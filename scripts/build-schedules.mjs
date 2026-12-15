@@ -1,4 +1,4 @@
-// Builds public/data/schedule/<year>.json from Retrosheet game logs (park CHI11 = Wrigley Field / Weeghman Park).
+// Builds public/data/schedule/<decade>s.json (seasons keyed by year) from Retrosheet game logs (park CHI11 = Wrigley Field / Weeghman Park).
 // The information used here was obtained free of charge from and is copyrighted by Retrosheet (www.retrosheet.org).
 // Usage: node scripts/build-schedules.mjs [firstYear] [lastYear]
 import fs from 'fs';
@@ -28,7 +28,10 @@ for (let y = first; y <= last; y++) {
   games.sort((a, b) => a.date.localeCompare(b.date) || a.dh - b.dh);
   const home = games.length ? games[0].home : null;
   let w = 0, l = 0, t = 0; for (const g of games) { if (g.hs > g.vs) w++; else if (g.hs < g.vs) l++; else t++; }
-  fs.writeFileSync(`public/data/schedule/${y}.json`, JSON.stringify({ year: y, home, record: [w, l, t], games }));
+  const dp = `public/data/schedule/${Math.floor(y / 10) * 10}s.json`;
+  const dec = fs.existsSync(dp) ? JSON.parse(fs.readFileSync(dp)) : {};
+  dec[y] = { year: y, home, record: [w, l, t], games };
+  fs.writeFileSync(dp, JSON.stringify(dec));
   index[y] = { n: games.length, home, w, l, t };
   console.log(y, games.length, home, `${w}-${l}-${t}`);
 }

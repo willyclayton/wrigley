@@ -223,8 +223,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     add('upperDeck', ribbon(up, D => [[upB(D), upTop(D)], [upB(D), roofY(D)]], [20, 20]), mat({ color: 0x3a4a44, roughness: 1 }));
     add('upperDeck', ribbon(up, D => [[upF(D) - 1.5, upY0 - 5], [D, upTop(D) - 9]], [20, 20], true), dark, { cast: false });
     const rf = (D: number) => upF(D) + 14;
-    const roofMat = new THREE.MeshStandardMaterial({ color: modern ? 0x8e9188 : 0x6c6f68, roughness: 0.85, side: THREE.DoubleSide });
-    add('roof', ribbon(up, D => [[rf(D), roofY(D) - 1.2], [rf(D), roofY(D)], [D + 2, roofY(D) + 2.5], [D + 2, roofY(D) + 1.3], [rf(D), roofY(D) - 1.2]], [20, 20]), roofMat);
+    const roofMat = new THREE.MeshStandardMaterial({ map: T.roofTexture(modern ? '#8e9188' : '#6c6f68'), roughness: 0.85, side: THREE.DoubleSide });
+    add('roof', ribbon(up, D => [[rf(D), roofY(D) - 1.2], [rf(D), roofY(D)], [D + 2, roofY(D) + 2.5], [D + 2, roofY(D) + 1.3], [rf(D), roofY(D) - 1.2]], [28, 40]), roofMat);
     // columns: roof posts at the upper deck, and the posts through the lower stands that fans still peer around
     const colGeo: THREE.BufferGeometry[] = [];
     for (let i = 2; i < up.length - 1; i += 3) {

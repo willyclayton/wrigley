@@ -1,6 +1,6 @@
-import '@fontsource/fraunces/500.css';
-import '@fontsource/fraunces/600.css';
-import '@fontsource-variable/inter';
+import '@fontsource/fraunces/latin-500.css';
+import '@fontsource/fraunces/latin-600.css';
+import '@fontsource-variable/inter/wght.css';
 import './style.css';
 import * as THREE from 'three';
 import { Engine, Pick, PinSpec } from './scene/engine';
@@ -22,14 +22,23 @@ const fmtDate = (d: string) => `${MONTHS[+d.slice(4, 6) - 1]} ${+d.slice(6, 8)}`
 const modelYear = (y: number) => Math.max(y, MODEL_FROM);
 
 // ---- data -----------------------------------------------------------------------------------
-const hash = new URLSearchParams(location.hash.slice(1));
+const rawHash = location.hash.slice(1);
+const hash = new URLSearchParams(/^\d{4}$/.test(rawHash) ? 'y=' + rawHash : rawHash);
 const state = { year: clampYear(+(hash.get('y') ?? LAST_YEAR)), compare: null as number | null, tab: 'history', overlay: false, pins: true };
 function clampYear(y: number) { return Math.max(FIRST_YEAR, Math.min(LAST_YEAR, Math.round(y) || LAST_YEAR)); }
 
 const [ctxData, photos] = await Promise.all([json<any>('data/context.json', null), json<Photo[]>('data/photos.json', [])]);
 const seasons = new Map<number, Season>();
+const decades = new Map<number, Promise<Record<string, Season>>>();
+/** Seasons are stored a decade to a file. */
 async function season(y: number): Promise<Season> {
-  if (!seasons.has(y)) seasons.set(y, await json<Season>(`data/schedule/${y}.json`, { year: y, home: null, record: [0, 0, 0], games: [] }));
+  if (!seasons.has(y)) {
+    const d = Math.floor(y / 10) * 10;
+    if (!decades.has(d)) decades.set(d, json<Record<string, Season>>(`data/schedule/${d}s.json`, {}));
+    const all = await decades.get(d)!;
+    for (const k in all) seasons.set(+k, all[k]);
+    if (!seasons.has(y)) seasons.set(y, { year: y, home: null, record: [0, 0, 0], games: [] });
+  }
   return seasons.get(y)!;
 }
 function featured(y: number): Game | null {
@@ -224,7 +233,7 @@ let modelTimer = 0;
 function setYear(y: number) {
   y = clampYear(y); if (y === state.year) return;
   state.year = y; renderHead(); renderTimeline(); showCard(null);
-  history.replaceState(null, '', '#y=' + y);
+  try { history.replaceState(null, '', '#' + y); } catch { /* sandboxed frame */ }
   clearTimeout(modelTimer);
   modelTimer = window.setTimeout(async () => {
     await Promise.all([season(y), season(modelYear(y))]);
@@ -274,4 +283,5 @@ if (hash.get('c')) setCompare(+hash.get('c')!);
 if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); }
 if (hash.get('acc')) $('#t-accuracy').click();
 void THREE;
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (/^\d{4}$/.test(h)) setYear(+h); });
 requestAnimationFrame(() => $('#loading').classList.add('done'));

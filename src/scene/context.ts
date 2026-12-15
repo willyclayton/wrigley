@@ -14,7 +14,7 @@ export interface ContextData {
 const cen = (p: P2[]): P2 => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length] as P2, [0, 0] as P2);
 const area = (p: P2[]) => Math.abs(p.reduce((a, q, i) => a + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0)) / 2;
 /** Clark Street runs diagonally; this is its east curb line as u for a given v. */
-const clarkU = (v: number) => -352 - (v + 100) * 0.52;
+const clarkU = (v: number) => -200 - (v + 210) * 0.472;
 
 function classify(b: ContextData['buildings'][0]): string {
   const c = cen(b.p), n = b.name || '';
@@ -124,20 +124,20 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       }
       const bed = new THREE.BoxGeometry(9, 0.3, 900); bed.rotateY(-Math.atan2(north[0], north[1])); bed.translate(off + north[0] * 80, -0.25, -(north[1] * 80)); geos.push(bed);
     }
-    for (const [u, v, w, d, h] of [[-300, 40, 30, 70, 16], [-345, 150, 34, 60, 14], [-400, 250, 40, 50, 18], [-320, 300, 26, 44, 12]]) {
+    for (const [u, v, w, d, h] of [[-310, 150, 30, 60, 16], [-330, 240, 34, 60, 14], [-390, 330, 40, 50, 18], [-300, 330, 26, 44, 12]]) {
       const shed = new THREE.BoxGeometry(w, h, d); shed.translate(u, h / 2, -v); geos.push(shed);
       const roof = new THREE.CylinderGeometry(0.1, w * 0.74, 8, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(1, 1, d / w); roof.translate(u, h + 4, -v); roofGeos.push(roof);
     }
-    for (const [u, v, r] of [[-292, 120, 22], [-330, 215, 26], [-285, 245, 18], [-372, 320, 24], [-300, 355, 16], [-310, -40, 18]]) {
+    for (const [u, v, r] of [[-300, 95, 14], [-350, 195, 18], [-296, 205, 14], [-372, 268, 20], [-340, 385, 18], [-425, 392, 15]]) {
       const pile = new THREE.ConeGeometry(r, r * 0.55, 14); pile.translate(u, r * 0.27, -v); darkGeos.push(pile);
     }
-    for (const u of [-280, -296, -312]) { const silo = new THREE.CylinderGeometry(7, 7, 42, 14); silo.translate(u, 21, 4 - (u + 296) * 0.05); geos.push(silo); }
+    for (const u of [-285, -299, -313]) { const silo = new THREE.CylinderGeometry(7, 7, 42, 14); silo.translate(u, 21, -55); geos.push(silo); }
     add('coalYard', mergeGeometries(geos)!, new THREE.MeshStandardMaterial({ color: 0x77695a, roughness: 1 }));
     add('coalYard', mergeGeometries(roofGeos)!, new THREE.MeshStandardMaterial({ color: 0x4d443b, roughness: 1 }));
     add('coalYard', mergeGeometries(darkGeos)!, new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 1 }));
   } else if (year >= 2017) {
     // Gallagher Way lawn
-    const lawn = flatPoly([[-300, -60], [-300, 120], [-380, 120], [-420, 60], [-372, -60]], -0.2, 40);
+    const lawn = flatPoly([[-245, 95], [-245, 250], [-372, 250], [-318, 95]], -0.2, 40);
     add('gallagher', lawn, new THREE.MeshStandardMaterial({ color: 0x4f8a43, roughness: 1 }), false);
   }
   void V;

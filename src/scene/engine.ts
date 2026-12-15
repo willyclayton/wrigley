@@ -20,7 +20,7 @@ export class Engine {
   private tierMats = new Map<Tier, THREE.Material>();
   private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3 } | null = null;
   private keys = new Set<string>(); private yaw = 0; private pitch = 0;
-  private last = performance.now(); private ray = new THREE.Raycaster();
+  private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true;
   pad = { right: 0, bottom: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
@@ -166,9 +166,9 @@ export class Engine {
   }
 
   private frame() {
-    const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.prev = this.last; this.last = now;
     if (this.tween) {
-      const tw = this.tween; tw.t = Math.min(1, tw.t + dt / tw.dur); const k = tw.t < 0.5 ? 4 * tw.t ** 3 : 1 - (-2 * tw.t + 2) ** 3 / 2;
+      const tw = this.tween; tw.t = Math.min(1, tw.t + Math.min(0.25, (now - this.prev) / 1000) / tw.dur); const k = tw.t < 0.5 ? 4 * tw.t ** 3 : 1 - (-2 * tw.t + 2) ** 3 / 2;
       this.camera.position.lerpVectors(tw.p0, tw.p1, k); this.controls.target.lerpVectors(tw.q0, tw.q1, k);
       if (tw.t >= 1) this.tween = null; this.dirty = true;
     }

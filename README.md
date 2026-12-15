@@ -27,7 +27,7 @@ npm run build    # static site in dist/
 | `src/scene/players.ts` | Posed figures in era uniforms, placed from a real line-up |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
-| `public/data/schedule/` | Home games by season (generated) |
+| `public/data/schedule/` | Home games by season, one file per decade (generated) |
 | `public/data/context.json` | Block geometry in field coordinates (generated) |
 | `scripts/` | Generators for the two data sets above |
 

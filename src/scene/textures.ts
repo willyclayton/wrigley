@@ -164,6 +164,15 @@ export function windowTexture(era: 'old' | 'new'): THREE.CanvasTexture {
   });
 }
 
+export function roofTexture(base: string): THREE.CanvasTexture {
+  return canvasTex('roof' + base, 256, 256, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h); speckle(c, w, h, 4000, 0.05);
+    c.fillStyle = 'rgba(0,0,0,0.16)'; for (let i = 0; i < 4; i++) c.fillRect(0, i * 64, w, 2);
+    c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(0, 0, 3, h);
+    c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(3, 0, 3, h);
+  });
+}
+
 export function glassTexture(): THREE.CanvasTexture {
   return canvasTex('glass', 64, 64, (c, w, h) => {
     c.fillStyle = '#b9c2c6'; c.fillRect(0, 0, w, h);
