@@ -1,3 +1,4 @@
+# Working script kept for reference: pixel picks and the fit used in heights.md. Loads/saves intermediate .npy files in the current directory (q.npy seeds the fit; regenerate by running a free fit first).
 import sys; sys.path.insert(0,'/home/user/wrigley/research/tools')
 import numpy as np; from resect import *
 np.set_printoptions(precision=1,suppress=True)

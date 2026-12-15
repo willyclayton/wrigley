@@ -131,7 +131,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (ivyCover > 0.8) add('wall', ribbon(bl, () => [[-0.9, 0.3], [-1.3, WALL * 0.5], [-0.7, WALL - 0.4]], [24, 11.5]), mat({ map: ivy, roughness: 1 }), { cast: false });
     // corners: green board fence on top of the brick to 2014 (15.9 ft in left, 15.5 in right), a sign band since
     for (const run of splitRuns(bl, corner)) {
-      const left = run[0].a[0] < 200, top = year >= 2015 ? 15 : left ? 15.92 : 15.5;
+      const left = run[0].a[0] < 200, top = year >= 2015 ? 18 : left ? 15.92 : 15.5;
       add('wall', ribbon(run, () => [[0.1, WALL], [0.1, top], [0.6, top], [0.6, WALL]], [12, 4]), mat({ color: year >= 2015 ? 0x1c2a24 : 0x2d5a41, roughness: 0.9 }));
     }
     // basket: in front of the seats from May 1970, round the corners from 1985
@@ -143,7 +143,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // nothing but an exit ramp behind the wall in each corner
     const board: P2 = [357, 307];
     const apex = bl.reduce((a, b) => dist(b.a, board) < dist(a.a, board) ? b : a).a;
-    const rake = year >= 2006 ? 0.46 : 0.42, h0 = WALL + 0.8, mainTop = year >= 2006 ? 27 : 24;
+    const rake = year >= 2006 ? 0.46 : 0.42, h0 = WALL + 0.8, mainTop = year >= 2015 ? 33 : year >= 2006 ? 27 : 24;
     const seated = (s: Station) => year >= 1985 || !corner(s);
     const prof = (D: number, s: Station): P2[] => {
       if (!seated(s)) return [[1.2, 8.5], [1.3, 8.5], [D - 1.1, 8.5], [D - 1, 8.5]];
@@ -218,14 +218,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       park.add(g);
     };
     vb('videoLF', [132, 379], [226, 371], 42, 44, 'lf');
-    vb('videoRF', [377, 80], [372, 13], 38, 31, 'rf');
+    vb('videoRF', [377, 80], [372, 13], 34, 30, 'rf');
   }
 
   // ---- foul poles ------------------------------------------------------------------------------
   {
     const f = old ? fenceLine(year) : null;
     const poles: P2[] = f ? [[-0.5, f[0][1] + 0.5], [f[f.length - 1][0] + 0.5, -0.5]] : [[-0.5, 355.5], [353.5, -0.5]];
-    const H = old ? 40 : 72;
+    const H = old ? 40 : 100; // about 100 ft today by three photo methods; "ninety-foot" in the 1950s (Shea)
     for (const [u, v] of poles) {
       const pole = add('foulPoles', new THREE.CylinderGeometry(0.35, 0.5, H, 10), mat({ color: old ? 0xf2efe4 : 0xf2c230, roughness: 0.5 })); pole.position.copy(V(u, v, H / 2));
       if (!old) {
@@ -244,8 +244,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   const LOW_RAKE = 0.235;
   const lowL = (D: number, s?: Station) => (s && !hasDeck(s) && year < 1928 ? D - 30 : Math.min(120, D * 0.68));
   const lowTop = (D: number, s?: Station) => 3.6 + lowL(D, s) * LOW_RAKE;
-  const upF = (D: number) => D * 0.44, upB = (D: number) => D * 0.78;
-  const upY0 = 44, upTop = (D: number) => upY0 + (upB(D) - upF(D) - 2) * 0.47, roofY = (D: number) => upTop(D) + 10;
+  const upF = (D: number) => D * 0.42, upB = (D: number) => D * 0.78;
+  const upY0 = 50, upTop = (D: number) => upY0 + (upB(D) - upF(D) - 2) * 0.47, roofY = (D: number) => upTop(D) + 10;
   const CONC = 45.5; // top of the street wall: concourse, mezzanine and bowl levels
   const seatLo = T.seatTexture(modern ? '#2e6b4a' : '#3b5c44', modern ? '#8f8d84' : '#77746a');
   const seatUp = T.seatTexture(modern ? '#2e6b4a' : '#3b5c44', modern ? '#9a988e' : '#7d7a70');
@@ -282,7 +282,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // rear wall of the upper deck: cream, with blind segmental arches
     add('upperDeck', ribbon(up, D => [[upB(D), roofY(D)], [upB(D), CONC + 4]], [13, 9999]), mat({ map: T.archWallTexture(year) })).geometry && fixFacadeUV(park.children[park.children.length - 1] as THREE.Mesh);
     add('upperDeck', ribbon(up, D => [[upB(D) - 0.6, upTop(D)], [upB(D) - 0.6, roofY(D)]], [20, 20]), mat({ color: 0x3a4a44, roughness: 1 }));
-    const rf = (D: number) => upF(D) - 4;
+    const rf = (D: number) => upF(D) - 2;
     add('roof', ribbon(up, D => [[rf(D), roofY(D) - 1.6], [rf(D), roofY(D)], [upB(D) + 1.5, roofY(D) + 1.5], [upB(D) + 1.5, roofY(D)], [rf(D), roofY(D) - 1.6]], [28, 40]), roofMat);
     // behind the deck: until the 2016-19 work a pitched roof over the ramps; since then open terraces
     if (year < 2016) add('roof', ribbon(up, D => [[upB(D), CONC + 9], [D + 1.5, CONC + 0.5], [D + 1.5, CONC - 0.5]], [28, 40]), roofMat);
@@ -320,11 +320,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const s = pool.reduce((a, b) => Math.abs(b.a[side === 0 ? 1 : 0] - at) < Math.abs(a.a[side === 0 ? 1 : 0] - at) ? b : a);
         const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
         const g = new THREE.Group(); g.position.copy(V(s.a[0] + dir[0] * (upB(D) - 2), s.a[1] + dir[1] * (upB(D) - 2), roofY(D) + 1.5)); g.rotation.y = Math.atan2(-dir[0], dir[1]);
-        const bank = new THREE.Mesh(new THREE.PlaneGeometry(len - 2, 13), lamp); bank.position.set(0, 30.6, 9.1); bank.rotation.x = 0.3; bank.name = 'lampBank';
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(len, 15, 1), mat({ color: 0xc9ccc8, metalness: 0.4, roughness: 0.6 })); frame.position.set(0, 30.5, 8.5); frame.rotation.x = 0.3;
+        const bank = new THREE.Mesh(new THREE.PlaneGeometry(len - 2, 13), lamp); bank.position.set(0, 25.6, 7.6); bank.rotation.x = 0.3; bank.name = 'lampBank';
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(len, 15, 1), mat({ color: 0xc9ccc8, metalness: 0.4, roughness: 0.6 })); frame.position.set(0, 25.5, 7); frame.rotation.x = 0.3;
         g.add(frame, bank);
         const legM = mat({ color: 0xc2c5c1, metalness: 0.4, roughness: 0.6 });
-        for (let x = -len / 2 + 4; x <= len / 2 - 3; x += (len - 8) / 4) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 33, 0.9), legM); leg.position.set(x, 16.5, 0); g.add(leg); const br = new THREE.Mesh(new THREE.BoxGeometry(0.6, 15, 0.6), legM); br.position.set(x, 27, 4.4); br.rotation.x = 0.62; g.add(br); }
+        for (let x = -len / 2 + 4; x <= len / 2 - 3; x += (len - 8) / 4) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 27, 0.9), legM); leg.position.set(x, 13.5, 0); g.add(leg); const br = new THREE.Mesh(new THREE.BoxGeometry(0.6, 15, 0.6), legM); br.position.set(x, 22, 3.8); br.rotation.x = 0.62; g.add(br); }
         g.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'lights'; m.castShadow = true; } });
         park.add(g);
       }

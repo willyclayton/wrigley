@@ -42,7 +42,7 @@ export function modelBasis(y: number): string {
   if (y <= 1926) return 'Grandstand plan from today’s mapped outline (the stand has stood there since 1923); bleachers and roof from the 1923 Engineering News-Record account. Heights are estimates.';
   if (y <= 1936) return 'Compared with the July 1929 panorama. Bleacher sizes are from 1923 engineering figures; deck heights are scaled from photographs (about ±15%).';
   if (y <= 1987) return 'Compared with a 1951 aerial photograph. Wall, scoreboard and field dimensions are published figures; deck and bleacher heights are scaled from photographs.';
-  return 'Plan from the 2026 OpenStreetMap outline. Published sizes for the scoreboard, video boards and wall; other heights are scaled from photographs.';
+  return 'Plan from the 2026 OpenStreetMap outline. Published sizes for the scoreboard, video boards and wall; deck, roof and pole heights are measured from 2024 photographs (±3 to ±6 ft).';
 }
 
 export interface Tenant { name: string; from: number; to: number; sport: string }
