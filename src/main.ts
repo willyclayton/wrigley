@@ -8,7 +8,7 @@ import { VIEWS } from './scene/park';
 import { V } from './scene/geom';
 import type { Lineup } from './scene/players';
 import { FEATURES, TIERS, tierOf } from './data/features';
-import { ERAS, EVENTS, FEATURED_GAME, FIRST_YEAR, KEYFRAMES, LAST_YEAR, MODEL_FROM, capacity, dimensions, eraOf, parkName, teamName, tenants } from './data/history';
+import { ERAS, EVENTS, FEATURED_GAME, FIRST_YEAR, KEYFRAMES, LAST_YEAR, MODEL_FROM, capacity, dimensions, modelBasis, eraOf, parkName, teamName, tenants } from './data/history';
 
 interface Game { date: string; dh: number; dow: string; vis: string; home: string; vs: number; hs: number; dn: string; att: number | null; mins: number | null; vline: string; hline: string; wp: string; lp: string; sv: string; vsp: string; hsp: string; vmgr: string; hmgr: string; vlu: [string, number][]; hlu: [string, number][] }
 interface Season { year: number; home: string | null; record: [number, number, number]; games: Game[] }
@@ -83,9 +83,7 @@ function renderHead() {
   const dims = dimensions(y);
   $('#facts').innerHTML = `<span class="chip">About <b>${capacity(y).toLocaleString()}</b> seats</span>` + (dims ? `<span class="chip">${dims}</span>` : '') + `<span class="chip">${esc(t)}</span>`;
   const n = $('#notice');
-  if (y < MODEL_FROM) { n.hidden = false; n.innerHTML = `The 3D model starts in ${MODEL_FROM}. You are seeing the ${MODEL_FROM} park; the history, photos and schedule are for ${y}. Earlier parks come in the next milestone.`; }
-  else if (!KEYFRAMES.includes(y)) { n.hidden = false; n.innerHTML = `This year is assembled from the dated-features table. Only ${KEYFRAMES.join(' and ')} have been checked end to end.`; }
-  else n.hidden = true;
+  n.hidden = false; n.textContent = modelBasis(y);
 }
 
 // ---- timeline -------------------------------------------------------------------------------

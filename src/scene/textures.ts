@@ -24,7 +24,9 @@ export const FIELD_MIN = -100, FIELD_SPAN = 560;
 /** Top-down painting of the playing surface, drawn directly in field feet. */
 export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const modern = year >= 1990;
-  return canvasTex('field' + (modern ? 'm' : 'o') + (year >= 2017 ? 'b' : ''), 4096, 4096, (c, w) => {
+  const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
+  const pens = year >= 1937 && year < 2017;
+  return canvasTex('field' + (modern ? 'm' : 'o') + (pens ? 'b' : '') + sig, 4096, 4096, (c, w) => {
     const s = w / FIELD_SPAN;
     const dirt = modern ? '#a8744b' : '#9a7350', grass = modern ? '#3f7d34' : '#5b8140';
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
@@ -55,11 +57,11 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     for (const [x, y, r] of [[0, 0, 13], [90, 0, 13], [0, 90, 13], [90, 90, 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     if (!modern) { c.save(); c.rotate(Math.PI / 4); c.fillRect(8, -2, 45, 4); c.restore(); } // worn path from plate to mound
     // bullpens along the foul lines until 2017
-    if (year < 2017) { c.fillRect(-11, 190, 9, 70); c.fillRect(190, -11, 70, 9); }
+    if (pens) { c.fillRect(-11, 190, 9, 70); c.fillRect(190, -11, 70, 9); }
     for (const [x, y] of [[37, -22], [-22, 37]]) { c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); }
     // chalk
     c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 0.35; c.lineCap = 'butt';
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(353, 0); c.moveTo(0, 0); c.lineTo(0, 355); c.stroke();
+    c.save(); poly(); c.clip(); c.beginPath(); c.moveTo(0, 0); c.lineTo(470, 0); c.moveTo(0, 0); c.lineTo(0, 470); c.stroke(); c.restore();
     c.save(); c.rotate(Math.PI / 4); c.lineWidth = 0.25;
     c.strokeRect(-3.5, 1.2, 6, 4); c.strokeRect(-3.5, -5.2, 6, 4); // batter's boxes (plate centred near x≈0.7)
     c.strokeRect(-9, -3.6, 5.5, 7.2); // catcher's box
@@ -131,27 +133,85 @@ export function concreteTexture(key: string, base: string): THREE.CanvasTexture 
 }
 
 /** One facade bay: used for the park exterior. */
+/** One 19.5-ft bay of the street wall, 45.5 ft tall: ground storey to 10 ft, mezzanine to 25, upper band to 42, fascia.
+ *  Bands measured from a 2007 photograph; skins by era from Pathy's year-by-year notes and the 1923, 1951 and later photos. */
 export function facadeTexture(year: number): THREE.CanvasTexture {
-  const restored = year >= 2016, mid = year >= 1960 && !restored;
-  return canvasTex('facade' + (restored ? 'r' : mid ? 'm' : 'o'), 256, 512, (c, w, h) => {
-    c.fillStyle = mid ? '#b9b4a6' : restored ? '#cfc6b2' : '#d8d0bc'; c.fillRect(0, 0, w, h);
-    speckle(c, w, h, 4000, 0.06);
-    // upper band: open steel work behind grille (restored + original), precast panels mid-century
-    if (mid) { c.fillStyle = '#a9a496'; for (let i = 0; i < 4; i++) c.fillRect(8 + i * 62, 20, 54, 250); }
-    else {
-      c.fillStyle = '#1d3a2c'; c.fillRect(0, 30, w, 230);
-      c.strokeStyle = restored ? '#2f6b4c' : '#35553f'; c.lineWidth = 3;
-      for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * 32, 30); c.lineTo(i * 32, 260); c.stroke(); }
-      for (let j = 0; j < 5; j++) { c.beginPath(); c.moveTo(0, 30 + j * 57); c.lineTo(w, 30 + j * 57); c.stroke(); }
-      if (restored) { c.lineWidth = 1.5; for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { c.beginPath(); c.arc(i * 32 + 16, 58 + j * 57, 11, 0, 7); c.stroke(); } }
+  const era = year >= 2016 ? 'r' : year >= 1959 ? 'p' : year >= 1938 ? 'g' : year >= 1927 ? 'c' : 'o';
+  return canvasTex('facade2' + era, 256, 596, (c, w, h) => {
+    const Y = (ft: number) => h - ft / 45.5 * h; // feet above the sidewalk -> canvas y
+    const band = (a: number, b: number, col: string) => { c.fillStyle = col; c.fillRect(0, Y(b), w, Y(a) - Y(b)); };
+    const green = era === 'o' ? '#2f4a3c' : era === 'g' ? '#3a4a44' : '#1f3a2c';
+    if (era === 'o') { // 1923-26: open steel frame, a white one-storey office block set under it
+      band(0, 45.5, '#22272a'); band(0, 11, '#d9d6cc');
+      c.fillStyle = '#39413f'; for (let i = 0; i < 4; i++) c.fillRect(20 + i * 60, Y(9), 34, Y(4.5) - Y(9));
+      c.strokeStyle = '#51605a'; c.lineWidth = 5; for (const f of [14, 26, 38]) { c.beginPath(); c.moveTo(0, Y(f)); c.lineTo(w, Y(f)); c.stroke(); }
+      c.lineWidth = 3; c.beginPath(); c.moveTo(0, Y(14)); c.lineTo(w, Y(38)); c.stroke(); // ramp
+    } else if (era === 'c' || era === 'g') { // stucco mezzanine, open third level, tile-roofed booths at the sidewalk
+      const wall = era === 'c' ? '#e9dfc2' : '#d9d6cc', trim = era === 'c' ? '#2f5a40' : '#c8502e';
+      band(0, 25, wall); band(25, 42, '#20262a'); band(42, 45.5, wall);
+      c.strokeStyle = '#59635f'; c.lineWidth = 2; for (let i = 1; i < 6; i++) { c.beginPath(); c.moveTo(i * w / 6, Y(42)); c.lineTo(i * w / 6, Y(25)); c.stroke(); }
+      c.beginPath(); c.moveTo(0, Y(29)); c.lineTo(w, Y(29)); c.stroke();
+      c.fillStyle = '#3b4444'; for (const x of [60, 150]) c.fillRect(x, Y(19), 34, Y(14) - Y(19));
+      c.fillStyle = '#14181a'; c.fillRect(150, Y(9), 90, Y(0) - Y(9)); // gate
+      c.fillStyle = wall; c.fillRect(22, Y(9), 96, Y(0) - Y(9)); c.fillStyle = '#2a3030'; c.fillRect(46, Y(7), 48, Y(3.4) - Y(7)); // ticket booth
+      c.fillStyle = era === 'c' ? '#9c4a2e' : '#8f4a34'; c.fillRect(0, Y(11.5), w, Y(9) - Y(11.5)); // pent roof
+      c.fillStyle = trim; c.fillRect(0, Y(25.6), w, 5); c.fillRect(0, Y(42.4), w, 4);
+    } else if (era === 'p') { // 1959-2015: precast panels and stucco, dark green steel
+      band(0, 10, '#a9a69e'); band(10, 25, '#bbb8b4'); band(25, 42, '#b3b0a8'); band(42, 45.5, '#d1d1d4');
+      c.fillStyle = '#a5a29a'; c.fillRect(12, Y(41), w - 24, Y(26) - Y(41));
+      c.fillStyle = '#5a6468'; for (const x of [58, 160]) c.fillRect(x, Y(19), 30, Y(14) - Y(19));
+      c.fillStyle = '#14181a'; c.fillRect(140, Y(8), 96, Y(0) - Y(8));
+      c.fillStyle = '#2a3030'; for (const x of [22, 78]) c.fillRect(x, Y(7.2), 40, Y(3.2) - Y(7.2));
+      c.fillStyle = green; c.fillRect(0, Y(10), w, 8); c.fillRect(0, Y(25), w, 6); c.fillRect(0, Y(42), w, 4);
+    } else { // 2016-: cream stucco, green steel and gates, clay-tile pent roof, brick course, open concourse
+      band(0, 10, '#d9d2bc'); band(10, 23, '#d9d2bc'); band(23, 25, '#a8563a'); band(25, 42, '#1b2422'); band(42, 45.5, '#d1d1d4');
+      c.strokeStyle = green; c.lineWidth = 3; for (let i = 0; i <= 6; i++) { c.beginPath(); c.moveTo(i * w / 6, Y(42)); c.lineTo(i * w / 6, Y(25)); c.stroke(); }
+      for (const f of [29, 42]) { c.beginPath(); c.moveTo(0, Y(f)); c.lineTo(w, Y(f)); c.stroke(); }
+      c.fillStyle = '#22382e'; for (const x of [54, 156]) c.fillRect(x, Y(20), 40, Y(14) - Y(20));
+      c.fillStyle = '#14201a'; c.fillRect(36, Y(8.6), w - 72, Y(0) - Y(8.6));
+      c.strokeStyle = '#2f5b43'; c.lineWidth = 2.5; for (let i = 0; i <= 10; i++) { c.beginPath(); c.moveTo(36 + i * (w - 72) / 10, Y(8.6)); c.lineTo(36 + i * (w - 72) / 10, Y(0)); c.stroke(); }
+      c.fillStyle = '#b4502f'; c.fillRect(0, Y(12), w, Y(9) - Y(12));
     }
-    c.fillStyle = restored ? '#9c4a2e' : '#5a5a52'; c.fillRect(0, 262, w, restored ? 26 : 10); // canopy / terracotta roof line
-    // ground floor: gate opening and brick/stucco piers
-    c.fillStyle = restored ? '#8d4634' : mid ? '#9a958a' : '#c9c0aa'; c.fillRect(0, 290, w, 222);
-    c.fillStyle = '#14181a'; c.fillRect(70, 340, 116, 172);
-    c.strokeStyle = '#2f5b43'; c.lineWidth = 3; for (let i = 0; i <= 6; i++) { c.beginPath(); c.moveTo(70 + i * 19.3, 340); c.lineTo(70 + i * 19.3, 512); c.stroke(); }
-    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 0, 4, h);
+    c.fillStyle = green; c.fillRect(0, 0, 7, h); // column line on the face of the wall
+    speckle(c, w, h, 3000, 0.05);
   });
+}
+
+/** Rear wall of the upper deck: light, with a blind segmental arch in each bay. */
+export function archWallTexture(year: number): THREE.CanvasTexture {
+  const wall = year >= 2016 ? '#d9d2bc' : year >= 1959 ? '#c4c1ba' : year >= 1938 ? '#d9d6cc' : '#e9dfc2';
+  return canvasTex('arch' + wall, 256, 256, (c, w, h) => {
+    c.fillStyle = wall; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(40,48,46,0.82)'; c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 110); c.quadraticCurveTo(w / 2, 40, w - 48, 110); c.lineTo(w - 48, h - 30); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, w, 14); c.fillRect(0, 0, 5, h);
+    speckle(c, w, h, 2000, 0.05);
+  });
+}
+
+/** White capitals on a dark board, for the pre-1934 roof-edge sign. */
+export function signTexture(text: string): THREE.CanvasTexture {
+  return canvasTex('sign' + text, 1024, 64, (c, w, h) => {
+    c.fillStyle = '#20302a'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f2efe4'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 34px Arial, sans-serif'; c.fillText(text, w / 2, h / 2 + 2, w - 30);
+  }, false);
+}
+
+/** Field-level scoreboards before 1937: a dark count panel and a line-score grid. Layout read from the 1914 panorama;
+ *  the 1923-36 board is not documented in detail and reuses it. */
+export function oldBoardTexture(home: string, vis: string): THREE.CanvasTexture {
+  return canvasTex('oldboard' + home + vis, 800, 560, (c, w, h) => {
+    c.fillStyle = '#1c3a2c'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#e8e4d6'; c.lineWidth = 4; c.strokeRect(8, 8, w - 16, h - 16);
+    c.fillStyle = '#e8e4d6'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '700 30px Arial, sans-serif';
+    ['BATTER', 'BALL', 'STRIKE', 'OUT', 'UMPIRE'].forEach((t, i) => { c.fillText(t, 30, 70 + i * 96); c.fillStyle = '#0b1410'; c.fillRect(190, 46 + i * 96, 70, 48); c.fillStyle = '#e8e4d6'; });
+    c.font = '700 22px Arial, sans-serif';
+    const rows = [vis.toUpperCase(), home.toUpperCase(), 'ST. LOUIS', 'KANSAS CITY', 'BROOKLYN', 'BUFFALO', 'PITTSBURGH', 'BALTIMORE'];
+    rows.forEach((t, r) => {
+      const y = 60 + r * 60; c.fillStyle = '#e8e4d6'; c.fillText(t, 300, y, 150);
+      for (let i = 0; i < 9; i++) { c.fillStyle = '#0b1410'; c.fillRect(462 + i * 35, y - 20, 28, 40); if (r < 2 && i < 6) { c.fillStyle = '#e8e4d6'; c.fillText(String(Math.floor(hash(r * 7 + i) * 2.2)), 470 + i * 35, y); } }
+    });
+    speckle(c, w, h, 3000, 0.05);
+  }, false);
 }
 
 export function windowTexture(era: 'old' | 'new'): THREE.CanvasTexture {
@@ -217,17 +277,42 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
   }, false);
 }
 
+/** Face of the Clark and Addison sign, drawn at 40 px per foot on a 36 x 22.9 ft field (see `marquee()` for the outline).
+ *  1934: green with gold trim, "Home of the Cubs"; about 1938: dark blue; 1960: red; 1982: lamp message board and a panel
+ *  below; 2016: brighter red, LED board. Body colours are estimates from black-and-white and later colour photographs. */
 export function marqueeTexture(year: number): THREE.CanvasTexture {
-  const red = year >= 1965;
-  return canvasTex('marquee' + (red ? 'r' : 'g') + (year >= 1982 ? 'e' : ''), 1024, 512, (c, w, h) => {
-    c.fillStyle = red ? '#b3202a' : '#2f6f63'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#f4f0e4'; c.lineWidth = 10; c.strokeRect(18, 18, w - 36, h - 36);
-    c.fillStyle = '#f4f0e4'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '700 120px Georgia, serif'; c.fillText('WRIGLEY FIELD', w / 2, 120);
-    c.font = '700 56px Georgia, serif'; c.fillText('HOME OF', w / 2, 225);
-    c.font = '700 84px Georgia, serif'; c.fillText('CHICAGO CUBS', w / 2, 305);
-    if (year >= 1982) { c.fillStyle = '#16130f'; c.fillRect(70, 370, w - 140, 100); c.fillStyle = '#ffb53a'; c.font = '700 48px monospace'; c.fillText('WELCOME TO THE FRIENDLY CONFINES', w / 2, 422, w - 180); }
-    else { c.fillStyle = '#f4f0e4'; c.fillRect(70, 370, w - 140, 100); c.fillStyle = '#1c1c1c'; c.font = '700 54px Georgia, serif'; c.fillText('GAME TODAY  3:00 P.M.', w / 2, 422); }
+  const era = year >= 2016 ? 5 : year >= 1982 ? 4 : year >= 1960 ? 3 : year >= 1938 ? 2 : 1;
+  return canvasTex('marquee3' + era, 1440, 916, (c, w, h) => {
+    const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
+    const body = ['', '#44724f', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = era === 1 ? '#e6cf8a' : '#f5f4f7';
+    c.fillStyle = body; c.fillRect(0, 0, w, h);
+    // speed-line stripes on the stepped shoulders
+    c.fillStyle = ink; for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) c.fillRect(X(side * x0) - (side < 0 ? 44 : 0), Y(y + i * 0.45), 44, 5);
+    // outline tube, a few inches inside the edge
+    c.strokeStyle = ink; c.lineWidth = 5; c.beginPath();
+    const half: [number, number][] = [[17.5, 11.9], [16.9, 12.9], [15.9, 14.3], [14.7, 16.5], [14.7, 20.5], [13.2, 20.5], [12.6, 19.5], [11, 20.1], [8, 21.1], [4, 22.1], [0, 22.4]];
+    half.slice().reverse().forEach((p, i) => i ? c.lineTo(X(-p[0]), Y(p[1])) : c.moveTo(X(-p[0]), Y(p[1]))); half.slice(0, -1).forEach(p => c.lineTo(X(p[0]), Y(p[1]))); c.stroke();
+    // lettering: hand-drawn bold sans capitals; the top line follows the arch
+    c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const top = 'WRIGLEY FIELD'; c.font = '900 128px "Arial Black", Arial, sans-serif';
+    const R = 74 * F, cy = Y(19.3) + R; // circle the top line sits on
+    const adv = top.split('').map(ch => c.measureText(ch).width * 0.93), tot = adv.reduce((a, b) => a + b, 0) * (27 * F / (adv.reduce((a, b) => a + b, 0)));
+    let x = -tot / 2; const k = tot / adv.reduce((a, b) => a + b, 0);
+    top.split('').forEach((ch, i) => { const ww = adv[i] * k, ang = (x + ww / 2) / R; c.save(); c.translate(w / 2 + Math.sin(ang) * R, cy - Math.cos(ang) * R); c.rotate(ang); c.scale(k * 0.93, 1); c.fillText(ch, 0, 0); c.restore(); x += ww; });
+    c.font = '900 64px "Arial Black", Arial, sans-serif'; c.fillText('H O M E   O F', w / 2, Y(16.2), 12 * F);
+    c.font = '900 120px "Arial Black", Arial, sans-serif'; c.fillText(era === 1 ? 'THE CUBS' : 'CHICAGO CUBS', w / 2, Y(13.3), (era === 1 ? 19 : 28) * F);
+    // message board, 31.2 x 6.6 ft
+    c.fillStyle = era >= 4 ? '#111216' : '#1a1d22'; c.fillRect(X(-15.6), Y(11.4), 31.2 * F, 6.6 * F);
+    if (era >= 4) {
+      c.fillStyle = era === 5 ? '#f3f1ea' : '#e8a030'; c.font = era === 5 ? '700 96px Georgia, serif' : '700 92px "Courier New", monospace';
+      c.fillText('WELCOME TO', w / 2, Y(9.7)); c.fillText('WRIGLEY FIELD', w / 2, Y(6.6));
+      if (era === 4) { c.fillStyle = 'rgba(17,18,22,0.35)'; for (let i = 0; i < 80; i++) c.fillRect(X(-15.6) + i * 15.6, Y(11.4), 4, 6.6 * F); for (let j = 0; j < 17; j++) c.fillRect(X(-15.6), Y(11.4) + j * 15.6, 31.2 * F, 4); }
+      c.fillStyle = ink; c.fillRect(X(-18), Y(4.7), 36 * F, 6); c.fillRect(X(-18), Y(4.3), 36 * F, 6); // two neon tubes
+    } else {
+      c.strokeStyle = 'rgba(245,244,247,0.25)'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(-15.6), Y(8.1)); c.lineTo(X(15.6), Y(8.1)); c.stroke();
+      c.fillStyle = '#f5f4f7'; c.font = '700 96px Arial, sans-serif'; c.fillText('BUY YOUR TICKETS EARLY', w / 2, Y(9.7), 29 * F); c.fillText('PLAYING HERE TODAY', w / 2, Y(6.5), 29 * F);
+    }
+    speckle(c, w, h, 3000, 0.03);
   }, false);
 }
 

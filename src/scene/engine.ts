@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, VIEWS } from './park';
+import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData } from './context';
 import { buildPlayers, Lineup } from './players';
 import { V } from './geom';
@@ -71,7 +72,8 @@ export class Engine {
     if (!w) {
       const root = new THREE.Group();
       const names = this.namesFor(year);
-      root.add(buildPark(year, names), buildContext(this.ctxData, year), buildPlayers(year, this.lineupFor(year)));
+      const players = buildPlayers(year, this.lineupFor(year)); if (year < 1923) placeEarly(players);
+      root.add(buildPark(year, names), buildContext(this.ctxData, year), players);
       const pins = new THREE.Group(); pins.name = 'pins';
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
@@ -99,7 +101,18 @@ export class Engine {
     });
   }
 
-  setView(id: string, instant = false) { const v = VIEWS[id]; if (v) this.flyTo(V(...v.pos), V(...v.look), instant); }
+  setView(id: string, instant = false) {
+    const v = VIEWS[id]; if (!v) return;
+    // field-relative views follow the diamond, which sat about 60 ft east and square to the streets before 1923
+    const early = this.viewYear < 1923 && id !== 'marquee' && id !== 'aerial';
+    const tf = (p: [number, number, number]) => { const q = V(...p); if (early) { q.applyAxisAngle(new THREE.Vector3(0, 1, 0), EARLY_FRAME.rot); q.x += EARLY_FRAME.o[0]; q.z -= EARLY_FRAME.o[1]; } return q; };
+    let pos = v.pos, look = v.look;
+    if (early && id === 'upper') pos = [-88, -88, 44];
+    if (early && id === 'bleachers') { pos = [150, 300, 22]; }
+    if (early && id === 'marquee') { pos = [-200, -230, 7]; look = [-80, -120, 20]; }
+    this.flyTo(tf(pos), tf(look), instant);
+  }
+  get viewYear() { return this.yearA; }
   flyTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false) {
     if (this.walking) this.setWalk(false);
     if (instant) { this.camera.position.copy(pos); this.controls.target.copy(look); this.controls.update(); this.dirty = true; return; }

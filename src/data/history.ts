@@ -1,15 +1,15 @@
 export interface Era { id: string; name: string; from: number; to: number; blurb: string; built: boolean }
 
 export const FIRST_YEAR = 1914, LAST_YEAR = 2025;
-/** Years whose 3D model has been checked end to end. */
-export const KEYFRAMES = [1938, 2025];
-/** Earliest year the 3D model can show. Earlier years arrive in Milestone 2. */
-export const MODEL_FROM = 1938;
+/** Years with a dated photograph of the whole park that the model was compared against (1914 and 1929 panoramas, 1951 aerial, present day). */
+export const KEYFRAMES = [1914, 1929, 1951, 2025];
+/** Earliest year the 3D model can show. */
+export const MODEL_FROM = 1914;
 
 export const ERAS: Era[] = [
-  { id: 'weeghman', name: 'Weeghman Park', from: 1914, to: 1922, blurb: 'Single-deck park for the Federal League, about 14,000 seats.', built: false },
-  { id: 'cubspark', name: 'Cubs Park', from: 1923, to: 1926, blurb: 'Grandstand cut apart, moved and widened.', built: false },
-  { id: 'upperdeck', name: 'Upper deck', from: 1927, to: 1936, blurb: 'Second deck added; marquee in 1934.', built: false },
+  { id: 'weeghman', name: 'Weeghman Park', from: 1914, to: 1922, blurb: 'Single-deck park for the Federal League, square to the street grid, with home plate about 60 ft east of today’s.', built: true },
+  { id: 'cubspark', name: 'Cubs Park', from: 1923, to: 1926, blurb: 'Grandstand cut apart, moved and widened.', built: true },
+  { id: 'upperdeck', name: 'Upper deck', from: 1927, to: 1936, blurb: 'Second deck added; marquee in 1934.', built: true },
   { id: 'ivy', name: 'Bleachers and ivy', from: 1937, to: 1987, blurb: 'Brick bleachers, hand-turned scoreboard, ivy.', built: true },
   { id: 'lights', name: 'Lights', from: 1988, to: 2005, blurb: 'Night baseball, suites and a new press box.', built: true },
   { id: 'expansion', name: 'Bleacher expansion', from: 2006, to: 2014, blurb: 'Bleachers widened over the sidewalks.', built: true },
@@ -19,11 +19,31 @@ export const eraOf = (y: number) => ERAS.find(e => y >= e.from && y <= e.to)!;
 
 export function parkName(y: number): string { return y <= 1919 ? 'Weeghman Park' : y <= 1926 ? 'Cubs Park' : 'Wrigley Field'; }
 
-/** Approximate seating capacity; only well-attested figures are listed and the nearest earlier one is shown. */
-const CAPACITY: [number, number][] = [[1914, 14000], [1923, 20000], [1928, 38396], [2015, 41649]];
+/** Seating capacity. 1914: Chicago Tribune, April 1914 ("about 18,000"; other lists say 14,000). 1923: Tribune, April 1923
+ *  (31,000-32,000; Engineering News-Record gave 29,300). 1927 on: the figures usually published. The nearest earlier one is shown. */
+const CAPACITY: [number, number][] = [[1914, 18000], [1923, 31000], [1927, 38396], [1987, 38143], [1989, 39600], [1990, 38711], [1994, 38765], [1998, 38884],
+  [2001, 39059], [2002, 39111], [2004, 39345], [2005, 39538], [2006, 41118], [2007, 41160], [2009, 41210], [2011, 41159], [2012, 41009], [2013, 41019], [2014, 41072],
+  [2015, 40929], [2016, 41268], [2017, 41649]];
 export function capacity(y: number): number { let c = CAPACITY[0][1]; for (const [yy, v] of CAPACITY) if (y >= yy) c = v; return c; }
 
-export function dimensions(y: number): string | null { return y >= 1938 ? 'LF 355 · CF 400 · RF 353 ft' : null; }
+/** Outfield distances. Nothing was posted before 1923; the 1914-22 figures are Ron Selter's estimates. */
+export function dimensions(y: number): string | null {
+  if (y >= 1937) return 'LF 355 · CF 400 · RF 353 ft';
+  if (y >= 1926) return 'LF 364 · CF 440 · RF 321 ft';
+  if (y >= 1923) return 'LF 319 · CF 446 · RF 318 ft';
+  if (y >= 1915) return 'LF 327 · CF 425 · RF 298 ft (est.)';
+  return 'LF 302–327 · RF 298 ft (est.)';
+}
+
+/** One line on what the model for a year rests on, shown under the header. */
+export function modelBasis(y: number): string {
+  if (y <= 1914) return 'Built from the 1894 Sanborn map, two opening-day panoramas and Tribune reports. Fence positions and all heights are estimates.';
+  if (y <= 1922) return 'Built from the 1914 photographs, the Sanborn map and Ron Selter’s reconstruction. No photograph of the 1915–22 outfield was available; bleachers and scoreboard are estimates.';
+  if (y <= 1926) return 'Grandstand plan from today’s mapped outline (the stand has stood there since 1923); bleachers and roof from the 1923 Engineering News-Record account. Heights are estimates.';
+  if (y <= 1936) return 'Compared with the July 1929 panorama. Bleacher sizes are from 1923 engineering figures; deck heights are scaled from photographs (about ±15%).';
+  if (y <= 1987) return 'Compared with a 1951 aerial photograph. Wall, scoreboard and field dimensions are published figures; deck and bleacher heights are scaled from photographs.';
+  return 'Plan from the 2026 OpenStreetMap outline. Published sizes for the scoreboard, video boards and wall; other heights are scaled from photographs.';
+}
 
 export interface Tenant { name: string; from: number; to: number; sport: string }
 export const TENANTS: Tenant[] = [
@@ -38,24 +58,24 @@ export const tenants = (y: number) => TENANTS.filter(t => y >= t.from && y <= t.
 
 export interface HistEvent { year: number; title: string; text: string; kind: 'build' | 'game' | 'club' }
 export const EVENTS: HistEvent[] = [
-  { year: 1914, kind: 'build', title: 'Weeghman Park opens', text: 'Charles Weeghman builds a steel-and-concrete park for his Federal League club on the grounds of a former Lutheran seminary. Architect Zachary Taylor Davis designs it; it goes up in about two months and opens on April 23 with roughly 14,000 seats.' },
-  { year: 1915, kind: 'club', title: 'Whales win the pennant, league folds', text: 'The renamed Chicago Whales take the Federal League title. The league collapses that winter.' },
+  { year: 1914, kind: 'build', title: 'Weeghman Park opens', text: 'Charles Weeghman builds a steel-and-concrete park for his Federal League club on the grounds of a former Lutheran seminary. Architect Zachary Taylor Davis designs it; it goes up in about two months and opens on April 23. The Tribune puts its capacity at about 18,000. Two seminary buildings still stand just beyond the left-field fence.' },
+  { year: 1915, kind: 'club', title: 'Whales win the pennant, league folds', text: 'In March the seminary buildings come down and wooden bleachers are built across left field. The renamed Chicago Whales take the Federal League title. The league collapses that winter.' },
   { year: 1916, kind: 'club', title: 'The Cubs move in', text: 'Weeghman buys the Cubs and brings them north from the West Side Grounds. Their first game here, on April 20, is a 7–6 win over Cincinnati in 11 innings.' },
   { year: 1918, kind: 'game', title: 'A World Series played elsewhere', text: 'The Cubs win the pennant but play their home World Series games at larger Comiskey Park.' },
   { year: 1920, kind: 'club', title: 'Renamed Cubs Park', text: 'With Weeghman gone and William Wrigley Jr. taking control of the club, the park becomes Cubs Park.' },
   { year: 1921, kind: 'club', title: 'Football arrives', text: 'The Chicago Staleys, renamed the Bears a year later, begin half a century of football here.' },
-  { year: 1923, kind: 'build', title: 'Grandstand moved and widened', text: 'Over the winter the grandstand is cut into sections and rolled apart, new seating fills the gaps, the field is lowered, and capacity rises to about 20,000.' },
+  { year: 1923, kind: 'build', title: 'Grandstand moved and widened', text: 'Over the winter the grandstand is cut into sections and rolled apart, new seating fills the gaps, the field is lowered and home plate moves about 60 feet west. Steel bleachers go up in left and right field and capacity rises to about 31,000.' },
   { year: 1927, kind: 'build', title: 'Wrigley Field, and an upper deck', text: 'The park takes the Wrigley name. An upper deck goes up along the third-base side in 1927 and the first-base side in 1928, lifting capacity past 38,000.' },
   { year: 1929, kind: 'game', title: 'First World Series here', text: 'Temporary bleachers are built over Waveland and Sheffield for the Series against the Philadelphia Athletics.' },
   { year: 1932, kind: 'game', title: 'The called shot', text: 'In Game 3 of the World Series on October 1, Babe Ruth gestures toward the outfield and then homers to center. Whether he was calling it is still argued.' },
-  { year: 1934, kind: 'build', title: 'The marquee', text: 'The art-deco sign goes up over the main gate at Clark and Addison. It starts out green.' },
+  { year: 1934, kind: 'build', title: 'The marquee', text: 'The sign goes up over the main gate at Clark and Addison. It starts out green with gold trim, unlit, and reads “Home of the Cubs”.' },
   { year: 1937, kind: 'build', title: 'Bleachers, scoreboard and ivy', text: 'The outfield is rebuilt in brick with boomerang-shaped bleachers and a hand-operated scoreboard. In September Bill Veeck has ivy planted along the new wall.' },
   { year: 1938, kind: 'game', title: 'The Homer in the Gloamin’', text: 'On September 28, with darkness about to end the game, player-manager Gabby Hartnett homers in the ninth to beat Pittsburgh 6–5. The Cubs take the pennant days later.' },
   { year: 1941, kind: 'build', title: 'Lights that never arrived', text: 'Steel bought for light towers is donated to the war effort after Pearl Harbor. The scoreboard gets its clock and the park its first organ.' },
   { year: 1944, kind: 'build', title: 'Scoreboard painted green', text: 'The reddish-brown scoreboard takes the green it has worn since.' },
   { year: 1945, kind: 'game', title: 'Last Series for 71 years', text: 'The Cubs lose the World Series to Detroit in seven games. They will not play another until 2016.' },
   { year: 1952, kind: 'build', title: 'Center-field bleachers closed', text: 'A section of seats in dead center is closed to give hitters a dark background.' },
-  { year: 1965, kind: 'build', title: 'Marquee painted red', text: 'The main-gate sign changes from green to the red it has today.' },
+  { year: 1960, kind: 'build', title: 'Marquee painted red', text: 'The main-gate sign, green when new and dark blue since about 1938, is painted red. Most accounts give March 1960; some say 1965.' },
   { year: 1968, kind: 'build', title: 'Upper deck rebuilt', text: 'From 1968 to 1971 the upper-deck seating is replaced a section at a time.' },
   { year: 1970, kind: 'build', title: 'The basket; the Bears leave', text: 'A wire basket is added along the top of the outfield wall. After the season the Bears move to Soldier Field.' },
   { year: 1981, kind: 'club', title: 'Tribune Company buys the Cubs', text: 'The Wrigley family sells the club after 65 years.' },

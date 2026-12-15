@@ -2,9 +2,11 @@
 
 A walkable 3D model of Wrigley Field and its block with a year slider from 1914 to today. Pick a year to see the park as it stood, with that season's home schedule, the history up to that point, and period photographs.
 
-## Status: Milestone 1
+## Status
 
-- **3D model:** 1938 and 2025 are the two checked eras. Years in between are assembled from the dated-features table (lights in 1988, basket in 1970, and so on). Years before 1938 show the 1938 park with a notice; the earlier parks are Milestone 2.
+- **3D model:** every year from 1914 to 2025. Five builds of the park (1914; 1915–22; 1923–26; 1927–36; 1937 on) with dated changes inside each, and surroundings that change by year (seminary buildings, railroad, coal yard, parking, later development, rooftop stands).
+- **What it rests on:** `research/` holds the notes each era was built from, with sources and what could not be established. The 1914, 1929, 1951 and present-day models were compared with a dated photograph of the whole park.
+- **Known gaps:** no published height exists for the upper deck or roof (scaled from photographs, about ±15%); the 1923 and 1950 Sanborn sheets of the park are not online, so pre-1937 footprints come from written dimensions; construction years for most neighboring flats are unknown beyond "1895 or later"; each facade bay is drawn alike.
 - **History, tenants and schedule:** every year from 1914 to 2025.
 - **Viewer:** preset views, walk mode, split-screen compare, accuracy overlay, view from any seat, photo pins.
 
@@ -24,8 +26,10 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 
 | Path | What |
 | --- | --- |
-| `src/scene/park.ts` | The ballpark, as a function of the year |
-| `src/scene/context.ts` | Streets, neighboring buildings, the "L", the 1938 coal yard |
+| `src/scene/park.ts` | The ballpark from 1923, as a function of the year |
+| `src/scene/parkEarly.ts` | Weeghman Park, 1914–22, in its own position and orientation |
+| `research/` | Era-by-era research notes and traced map data the model is built from |
+| `src/scene/context.ts` | Streets and everything around the park, by year |
 | `src/scene/players.ts` | Posed figures in era uniforms, placed from a real line-up |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
