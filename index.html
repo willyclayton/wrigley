@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#0c1116" />
 <title>Wrigley Field through time</title>
 <meta name="claude:search" content="An interactive 3D model of Wrigley Field in Chicago with a year slider from 1914 to 2025. Drag the timeline to see the ballpark in 1938 or today, walk around it, compare two years side by side, and read the history, home schedule and results for each season. Dark interface over a 3D ballpark scene; a historical stadium explorer or time machine." />
+  <script type="module" crossorigin src="./assets/app.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/app.css">
 </head>
 <body>
 <div id="stage"><canvas id="gl" aria-label="3D model of Wrigley Field"></canvas><div id="divider" hidden><span></span></div></div>
@@ -50,6 +52,5 @@
 
 <div id="lightbox" hidden></div>
 <div id="loading"><div><b>Wrigley Field</b><span>building 1914 &rarr; today</span></div></div>
-<script type="module" src="/src/main.ts"></script>
 </body>
 </html>

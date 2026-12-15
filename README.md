@@ -14,9 +14,11 @@ The model is built in code from map outlines and published dimensions. It is not
 
 ```
 npm install
-npm run dev      # local server
-npm run build    # static site in dist/
+npm run dev      # local server, open /app.html
+npm run deploy   # build, then copy the page to index.html and assets/ at the repo root
 ```
+
+GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` are committed. Edit `app.html` and `src/`, never `index.html`.
 
 ## Layout
 
