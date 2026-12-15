@@ -38,7 +38,7 @@ export function standStations(): Station[] {
 
 /** Outfield wall, left-field pole to right-field pole. */
 export function wallLine(): P2[] {
-  const arc = smooth([[98, 337], [250, 302], [283, 286], [311, 261], [329, 229], [336, 192], [339, 96]], 5).slice(5, 26);
+  const arc = smooth([[98, 337], [250, 302], [282, 284], [309, 259], [327, 228], [336, 192], [339, 96]], 5).slice(5, 26);
   return [[0, 355], [87, 346], [98, 337], ...arc, [339, 96], [352, 83], [353, 0]];
 }
 

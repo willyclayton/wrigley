@@ -20,7 +20,7 @@ export const eraOf = (y: number) => ERAS.find(e => y >= e.from && y <= e.to)!;
 export function parkName(y: number): string { return y <= 1919 ? 'Weeghman Park' : y <= 1926 ? 'Cubs Park' : 'Wrigley Field'; }
 
 /** Approximate seating capacity; only well-attested figures are listed and the nearest earlier one is shown. */
-const CAPACITY: [number, number][] = [[1914, 14000], [1915, 18000], [1923, 20000], [1928, 38396], [2015, 41649]];
+const CAPACITY: [number, number][] = [[1914, 14000], [1923, 20000], [1928, 38396], [2015, 41649]];
 export function capacity(y: number): number { let c = CAPACITY[0][1]; for (const [yy, v] of CAPACITY) if (y >= yy) c = v; return c; }
 
 export function dimensions(y: number): string | null { return y >= 1938 ? 'LF 355 · CF 400 · RF 353 ft' : null; }

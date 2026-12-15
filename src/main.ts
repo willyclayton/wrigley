@@ -243,6 +243,9 @@ function setYear(y: number) {
   if (state.tab !== 'season') renderPanel();
 }
 
+/** Where to look when a construction event is chosen in the history list. */
+const EVENT_VIEW: Record<number, string> = { 1938: 'plate', 1941: 'plate', 1944: 'plate', 1952: 'upper', 1965: 'marquee', 1970: 'bleachers', 1988: 'waveland', 1989: 'bleachers', 2006: 'upper', 2015: 'upper', 2017: 'aerial', 2018: 'aerial' };
+
 // ---- tools ----------------------------------------------------------------------------------
 $('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}">${v.label}</button>`).join('');
 $('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) { setWalk(false); engine.setView(v); } });
@@ -268,7 +271,8 @@ window.addEventListener('keydown', e => {
 document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (t) { state.tab = t; $('#panel').classList.add('open'); renderPanel(); } });
 $('#panel-toggle').addEventListener('click', () => $('#panel').classList.toggle('open'));
 $('#panel-body').addEventListener('click', e => {
-  const ev = (e.target as HTMLElement).closest('.ev') as HTMLElement | null; if (ev) setYear(+ev.dataset.year!);
+  const ev = (e.target as HTMLElement).closest('.ev') as HTMLElement | null;
+  if (ev) { const y = +ev.dataset.year!; setYear(y); if (EVENT_VIEW[y] && y >= MODEL_FROM) { setWalk(false); engine.setView(EVENT_VIEW[y]); } }
   const ph = (e.target as HTMLElement).closest('.ph') as HTMLElement | null; if (ph) openPhoto(ph.dataset.photo!);
 });
 engine.onPick = showCard;
