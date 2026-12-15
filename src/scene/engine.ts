@@ -1,0 +1,219 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { buildPark, VIEWS } from './park';
+import { buildContext, ContextData } from './context';
+import { buildPlayers, Lineup } from './players';
+import { V } from './geom';
+import { TIERS, Tier, tierOf } from '../data/features';
+
+export interface World { year: number; root: THREE.Group; pins: THREE.Group }
+export interface Pick { feature: string; year: number; point: THREE.Vector3; player?: { who: string; role: string; team: string }; photoId?: string }
+export interface PinSpec { id: string; pos: [number, number, number] }
+
+export class Engine {
+  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera; controls: OrbitControls;
+  private worlds = new Map<number, World>();
+  yearA = 2025; yearB: number | null = null; split = 0.5;
+  overlay = false; walking = false; pinsVisible = true;
+  onPick: (p: Pick | null) => void = () => {};
+  onCamera: () => void = () => {};
+  private tierMats = new Map<Tier, THREE.Material>();
+  private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3 } | null = null;
+  private keys = new Set<string>(); private yaw = 0; private pitch = 0;
+  private last = performance.now(); private ray = new THREE.Raycaster();
+  private dirty = true;
+  pad = { right: 0, bottom: 0 };
+  setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
+
+  constructor(private canvas: HTMLCanvasElement, private ctxData: ContextData,
+    private lineupFor: (y: number) => Lineup | null, private namesFor: (y: number) => { home: string; vis: string }, private pinsFor: (y: number) => PinSpec[]) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
+    this.camera = new THREE.PerspectiveCamera(48, 1, 1, 9000);
+    this.controls = new OrbitControls(this.camera, canvas);
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.497, minDistance: 6, maxDistance: 2200, zoomSpeed: 0.9, rotateSpeed: 0.55 });
+    this.controls.addEventListener('change', () => { this.dirty = true; this.onCamera(); });
+    this.light();
+    for (const [t, d] of Object.entries(TIERS)) this.tierMats.set(t as Tier, new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.85, side: THREE.DoubleSide }));
+    this.setView('aerial', true);
+    this.bind();
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
+    this.resize();
+    this.renderer.setAnimationLoop(() => this.frame());
+  }
+
+  private light() {
+    const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(44), THREE.MathUtils.degToRad(-38));
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(7000, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { sun: { value: sun } },
+      vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 d; uniform vec3 sun;
+        void main(){ float h = clamp(d.y, 0.0, 1.0);
+          vec3 c = mix(vec3(0.74, 0.84, 0.93), vec3(0.20, 0.44, 0.78), pow(h, 0.55));
+          c += vec3(1.0, 0.9, 0.7) * pow(max(dot(normalize(d), sun), 0.0), 220.0) * 0.9;
+          c = mix(c, vec3(0.78, 0.86, 0.93), smoothstep(0.06, 0.0, d.y));
+          gl_FragColor = vec4(c, 1.0); }`,
+    }));
+    sky.frustumCulled = false; this.scene.add(sky);
+    this.scene.fog = new THREE.Fog(0xc6d6e6, 1800, 6500);
+    this.scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.75));
+    const d = new THREE.DirectionalLight(0xfff1dc, 2.7); d.position.copy(sun).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150)); d.target.position.set(150, 0, -150);
+    d.castShadow = true; d.shadow.mapSize.set(4096, 4096);
+    const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6;
+    this.scene.add(d, d.target);
+  }
+
+  private world(year: number): World {
+    let w = this.worlds.get(year);
+    if (!w) {
+      const root = new THREE.Group();
+      const names = this.namesFor(year);
+      root.add(buildPark(year, names), buildContext(this.ctxData, year), buildPlayers(year, this.lineupFor(year)));
+      const pins = new THREE.Group(); pins.name = 'pins';
+      for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
+      root.add(pins);
+      w = { year, root, pins }; this.worlds.set(year, w); this.scene.add(root);
+      if (this.worlds.size > 5) { // drop the oldest world that is not on screen
+        for (const [y, old] of this.worlds) if (y !== this.yearA && y !== this.yearB && y !== year) { this.scene.remove(old.root); disposeTree(old.root); this.worlds.delete(y); break; }
+      }
+      this.applyOverlay(w);
+    }
+    return w;
+  }
+  /** Rebuild a year (used when its line-up data arrives after first paint). */
+  invalidate(year: number) { const w = this.worlds.get(year); if (w) { this.scene.remove(w.root); disposeTree(w.root); this.worlds.delete(year); this.dirty = true; } }
+
+  setYear(y: number) { this.yearA = y; this.world(y); this.dirty = true; }
+  setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; }
+  setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
+  setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }
+
+  private applyOverlay(w: World) {
+    w.root.traverse(o => {
+      const m = o as THREE.Mesh; if (!m.isMesh || !m.userData.feature) return;
+      if (!m.userData.orig) m.userData.orig = m.material;
+      m.material = this.overlay ? this.tierMats.get(tierOf(m.userData.feature, w.year))! : m.userData.orig;
+    });
+  }
+
+  setView(id: string, instant = false) { const v = VIEWS[id]; if (v) this.flyTo(V(...v.pos), V(...v.look), instant); }
+  flyTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false) {
+    if (this.walking) this.setWalk(false);
+    if (instant) { this.camera.position.copy(pos); this.controls.target.copy(look); this.controls.update(); this.dirty = true; return; }
+    this.tween = { t: 0, dur: 1.3, p0: this.camera.position.clone(), p1: pos, q0: this.controls.target.clone(), q1: look };
+  }
+
+  setWalk(on: boolean) {
+    this.walking = on; this.controls.enabled = !on; this.tween = null;
+    if (on) {
+      const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
+      this.yaw = Math.atan2(-dir.x, -dir.z); this.pitch = -0.05;
+      const t = this.controls.target.clone(); t.y = this.groundAt(t.x, t.z) + 5.6;
+      if (Math.abs(t.x) + Math.abs(t.z) < 1) t.set(-14, 5.6, 14);
+      this.camera.position.copy(t);
+    } else {
+      const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
+      this.controls.target.copy(this.camera.position).addScaledVector(dir, 60); this.controls.update();
+    }
+    this.dirty = true;
+  }
+  private groundAt(x: number, z: number): number {
+    const w = this.worlds.get(this.yearA); if (!w) return 0;
+    this.ray.set(new THREE.Vector3(x, this.camera.position.y + 3, z), new THREE.Vector3(0, -1, 0)); this.ray.far = 400;
+    const hits = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).filter(h => h.object.userData.feature !== 'roof' && h.object.userData.feature !== 'basket');
+    this.ray.far = Infinity;
+    return hits.length ? hits[0].point.y : 0;
+  }
+
+  private bind() {
+    const cv = this.canvas; let down: { x: number; y: number; t: number } | null = null; let drag = false;
+    cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; drag = false; this.tween = null; });
+    cv.addEventListener('pointermove', e => {
+      if (!down) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) drag = true;
+      if (this.walking && e.buttons) { this.yaw -= e.movementX * 0.004; this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.004, -1.3, 1.3); this.dirty = true; }
+    });
+    cv.addEventListener('pointerup', e => { if (down && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); down = null; });
+    window.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT') return; this.keys.add(e.key.toLowerCase()); });
+    window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => this.keys.clear());
+  }
+
+  private pick(cx: number, cy: number) {
+    const r = this.canvas.getBoundingClientRect(); const x = (cx - r.left) / r.width, y = (cy - r.top) / r.height;
+    const year = this.yearB !== null && x > this.split ? this.yearB : this.yearA;
+    const w = this.worlds.get(year); if (!w) return;
+    this.ray.setFromCamera(new THREE.Vector2(x * 2 - 1, -(y * 2 - 1)), this.camera);
+    if (this.pinsVisible) { const ph = this.ray.intersectObjects(w.pins.children, false); if (ph.length) { this.onPick({ feature: 'photo', year, point: ph[0].point, photoId: ph[0].object.userData.photoId }); return; } }
+    const hits = this.ray.intersectObjects(w.root.children.filter(c => c.name !== 'pins'), true);
+    for (const h of hits) {
+      let o: THREE.Object3D | null = h.object, feature: string | undefined, player: Pick['player'];
+      while (o) { feature = feature ?? o.userData.feature; player = player ?? o.userData.player; o = o.parent; }
+      if (feature) { this.onPick({ feature, year, point: h.point, player }); return; }
+    }
+    this.onPick(null);
+  }
+
+  resize() {
+    const p = this.canvas.parentElement!; const w = p.clientWidth, h = p.clientHeight;
+    this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
+    // keep the park centred in the part of the window the panels leave free
+    if (this.pad.right || this.pad.bottom) this.camera.setViewOffset(w, h, this.pad.right / 2, -this.pad.bottom / 2, w, h); else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix(); this.dirty = true;
+  }
+
+  private frame() {
+    const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    if (this.tween) {
+      const tw = this.tween; tw.t = Math.min(1, tw.t + dt / tw.dur); const k = tw.t < 0.5 ? 4 * tw.t ** 3 : 1 - (-2 * tw.t + 2) ** 3 / 2;
+      this.camera.position.lerpVectors(tw.p0, tw.p1, k); this.controls.target.lerpVectors(tw.q0, tw.q1, k);
+      if (tw.t >= 1) this.tween = null; this.dirty = true;
+    }
+    if (this.walking) {
+      const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0);
+      const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
+      const turn = (this.keys.has('arrowleft') ? 1 : 0) - (this.keys.has('arrowright') ? 1 : 0);
+      if (turn) { this.yaw += turn * dt * 1.6; this.dirty = true; }
+      if (f || s) {
+        const sp = (this.keys.has('shift') ? 60 : 22) * dt;
+        const p = this.camera.position; p.x += (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * sp; p.z += (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * sp;
+        const gy = this.groundAt(p.x, p.z) + 5.6; p.y += (gy - p.y) * Math.min(1, dt * 10); this.dirty = true; this.onCamera();
+      }
+      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    } else this.controls.update();
+    if (!this.dirty) return; this.dirty = false;
+
+    const size = this.renderer.getSize(new THREE.Vector2());
+    for (const w of this.worlds.values()) { w.root.visible = false; w.pins.visible = this.pinsVisible && !this.overlay; }
+    const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
+    if (a && b) {
+      this.renderer.setScissorTest(true);
+      const sx = Math.round(size.x * this.split);
+      a.root.visible = true; this.renderer.setScissor(0, 0, sx, size.y); this.renderer.render(this.scene, this.camera); a.root.visible = false;
+      b.root.visible = true; this.renderer.setScissor(sx, 0, size.x - sx, size.y); this.renderer.render(this.scene, this.camera);
+      this.renderer.setScissorTest(false);
+    } else if (a) { a.root.visible = true; this.renderer.render(this.scene, this.camera); }
+  }
+  requestRender() { this.dirty = true; }
+}
+
+let pinTex: THREE.Texture | null = null;
+function makePin(): THREE.Sprite {
+  if (!pinTex) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d')!;
+    c.fillStyle = 'rgba(12,18,24,0.82)'; c.beginPath(); c.arc(64, 64, 54, 0, 7); c.fill();
+    c.strokeStyle = '#ffd98a'; c.lineWidth = 7; c.stroke();
+    c.fillStyle = '#ffd98a'; c.beginPath(); c.roundRect(32, 46, 64, 42, 8); c.fill(); c.fillRect(50, 38, 28, 12);
+    c.fillStyle = 'rgba(12,18,24,0.95)'; c.beginPath(); c.arc(64, 67, 13, 0, 7); c.fill();
+    pinTex = new THREE.CanvasTexture(cv); pinTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: pinTex, sizeAttenuation: false, depthTest: false, transparent: true }));
+  s.scale.setScalar(0.045); s.renderOrder = 20; return s;
+}
+
+function disposeTree(root: THREE.Object3D) {
+  root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+}

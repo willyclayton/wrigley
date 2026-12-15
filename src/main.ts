@@ -1,0 +1,277 @@
+import '@fontsource/fraunces/500.css';
+import '@fontsource/fraunces/600.css';
+import '@fontsource-variable/inter';
+import './style.css';
+import * as THREE from 'three';
+import { Engine, Pick, PinSpec } from './scene/engine';
+import { VIEWS } from './scene/park';
+import { V } from './scene/geom';
+import type { Lineup } from './scene/players';
+import { FEATURES, TIERS, tierOf } from './data/features';
+import { ERAS, EVENTS, FEATURED_GAME, FIRST_YEAR, KEYFRAMES, LAST_YEAR, MODEL_FROM, capacity, dimensions, eraOf, parkName, teamName, tenants } from './data/history';
+
+interface Game { date: string; dh: number; dow: string; vis: string; home: string; vs: number; hs: number; dn: string; att: number | null; mins: number | null; vline: string; hline: string; wp: string; lp: string; sv: string; vsp: string; hsp: string; vmgr: string; hmgr: string; vlu: [string, number][]; hlu: [string, number][] }
+interface Season { year: number; home: string | null; record: [number, number, number]; games: Game[] }
+interface Photo { id: string; file: string; thumb: string; width: number; height: number; title: string; year: number; yearApprox: boolean; era: string; description: string; credit: string; license: string; licenseUrl: string | null; sourceUrl: string; viewpoint: string; lookingAt: string }
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
+const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const json = async <T>(url: string, fallback: T): Promise<T> => { try { const r = await fetch(url); return r.ok ? await r.json() : fallback; } catch { return fallback; } };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDate = (d: string) => `${MONTHS[+d.slice(4, 6) - 1]} ${+d.slice(6, 8)}`;
+const modelYear = (y: number) => Math.max(y, MODEL_FROM);
+
+// ---- data -----------------------------------------------------------------------------------
+const hash = new URLSearchParams(location.hash.slice(1));
+const state = { year: clampYear(+(hash.get('y') ?? LAST_YEAR)), compare: null as number | null, tab: 'history', overlay: false, pins: true };
+function clampYear(y: number) { return Math.max(FIRST_YEAR, Math.min(LAST_YEAR, Math.round(y) || LAST_YEAR)); }
+
+const [ctxData, photos] = await Promise.all([json<any>('data/context.json', null), json<Photo[]>('data/photos.json', [])]);
+const seasons = new Map<number, Season>();
+async function season(y: number): Promise<Season> {
+  if (!seasons.has(y)) seasons.set(y, await json<Season>(`data/schedule/${y}.json`, { year: y, home: null, record: [0, 0, 0], games: [] }));
+  return seasons.get(y)!;
+}
+function featured(y: number): Game | null {
+  const s = seasons.get(y); if (!s || !s.games.length) return null;
+  const f = FEATURED_GAME[y]; return (f && s.games.find(g => g.date === f.date)) || s.games[0];
+}
+
+/** Where a photo's camera stood, by the manifest's viewpoint keyword: [u, v, height] and what it looks at. */
+const VIEWPOINTS: Record<string, { pos: [number, number, number]; look: [number, number, number] }> = {
+  'behind-home-upper': { pos: [-104, -104, 62], look: [160, 160, 0] }, 'behind-home-lower': { pos: [-62, -62, 17], look: [160, 160, 5] },
+  'third-base-side': { pos: [-110, 70, 34], look: [180, 120, 0] }, 'first-base-side': { pos: [70, -110, 34], look: [120, 180, 0] },
+  'field-level': { pos: [20, 20, 6], look: [200, 200, 20] }, 'lf-bleachers': { pos: [60, 372, 30], look: [40, 40, 0] },
+  'cf-bleachers': { pos: [300, 296, 40], look: [0, 0, 0] }, 'rf-bleachers': { pos: [366, 150, 32], look: [30, 30, 0] },
+  'marquee-exterior': { pos: [-255, -255, 7], look: [-161, -161, 26] }, waveland: { pos: [130, 440, 8], look: [140, 300, 30] },
+  sheffield: { pos: [440, 160, 8], look: [330, 180, 30] }, 'west-exterior': { pos: [-330, 60, 8], look: [-200, 60, 30] }, aerial: { pos: [-260, -260, 520], look: [140, 140, 0] },
+};
+function photosNear(y: number): Photo[] { return photos.filter(p => Math.abs(p.year - y) <= (y >= 2006 ? 12 : 14)); }
+function pinsFor(y: number): PinSpec[] {
+  const seen = new Map<string, number>();
+  return photosNear(y).filter(p => VIEWPOINTS[p.viewpoint]).map(p => {
+    const k = seen.get(p.viewpoint) ?? 0; seen.set(p.viewpoint, k + 1);
+    const b = VIEWPOINTS[p.viewpoint].pos; return { id: p.id, pos: [b[0] + k * 9, b[1] - k * 9, b[2] + 3] as [number, number, number] };
+  });
+}
+
+await Promise.all([season(state.year), season(modelYear(state.year))]);
+const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
+  (y): Lineup | null => { const g = featured(y); return g ? { home: g.home, vis: g.vis, hlu: g.hlu, vlu: g.vlu, date: g.date } : null; },
+  (y) => { const g = featured(y); return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor' }; },
+  pinsFor);
+(window as any).engine = engine;
+
+// ---- header ---------------------------------------------------------------------------------
+function renderHead() {
+  const y = state.year, era = eraOf(y);
+  $('#year').textContent = String(y);
+  $('#parkname').innerHTML = `${parkName(y)}<small>${esc(era.name)} era, ${era.from}–${era.to === LAST_YEAR ? 'today' : era.to}</small>`;
+  const t = tenants(y).map(t => t.name.replace('Chicago ', '')).join(' · ');
+  const dims = dimensions(y);
+  $('#facts').innerHTML = `<span class="chip">About <b>${capacity(y).toLocaleString()}</b> seats</span>` + (dims ? `<span class="chip">${dims}</span>` : '') + `<span class="chip">${esc(t)}</span>`;
+  const n = $('#notice');
+  if (y < MODEL_FROM) { n.hidden = false; n.innerHTML = `The 3D model starts in ${MODEL_FROM}. You are seeing the ${MODEL_FROM} park; the history, photos and schedule are for ${y}. Earlier parks come in the next milestone.`; }
+  else if (!KEYFRAMES.includes(y)) { n.hidden = false; n.innerHTML = `This year is assembled from the dated-features table. Only ${KEYFRAMES.join(' and ')} have been checked end to end.`; }
+  else n.hidden = true;
+}
+
+// ---- timeline -------------------------------------------------------------------------------
+const span = LAST_YEAR - FIRST_YEAR;
+const pct = (y: number) => ((y - FIRST_YEAR) / span) * 100;
+const ERA_COLORS = ['#6d5a47', '#7d6a4c', '#8a7a52', '#4f8a63', '#4d7fa8', '#6b6fb3', '#b3565f'];
+function buildTimeline() {
+  $('#tl-eras').innerHTML = ERAS.map((e, i) => `<div class="${e.built ? '' : 'unbuilt'}" style="flex:${e.to - e.from + 1};background-color:${ERA_COLORS[i]}" title="${esc(e.name)}: ${esc(e.blurb)}"></div>`).join('');
+  $('#tl-events').innerHTML = EVENTS.map(e => `<i style="left:${pct(e.year)}%" title="${e.year}: ${esc(e.title)}"></i>`).join('') + KEYFRAMES.map(k => `<i class="key" style="left:${pct(k)}%" title="${k}: checked model"></i>`).join('');
+  $('#tl-labels').innerHTML = ERAS.map(e => `<span data-era="${e.id}" style="left:${pct(e.from - 0.5)}%;width:${((e.to - e.from + 1) / span) * 100}%"><b>${esc(e.name)}</b>${e.from}–${e.to === LAST_YEAR ? 'today' : e.to}</span>`).join('');
+  const track = $('#tl-track');
+  const at = (e: PointerEvent) => { const r = track.getBoundingClientRect(); setYear(FIRST_YEAR + ((e.clientX - r.left) / r.width) * span); };
+  $('#timeline').addEventListener('pointerdown', e => { ($('#timeline')).setPointerCapture(e.pointerId); at(e); });
+  $('#timeline').addEventListener('pointermove', e => { if (e.buttons) at(e); });
+}
+function renderTimeline() {
+  $('#tl-thumb').style.left = pct(state.year) + '%';
+  document.querySelectorAll('#tl-labels span').forEach(s => s.classList.toggle('cur', (s as HTMLElement).dataset.era === eraOf(state.year).id));
+}
+
+// ---- panel ----------------------------------------------------------------------------------
+function renderPanel() {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.tab === state.tab));
+  const body = $('#panel-body'), y = state.year;
+  if (body.dataset.tab !== state.tab) { body.scrollTop = 0; body.dataset.tab = state.tab; }
+  if (state.tab === 'history') {
+    const era = eraOf(y);
+    body.innerHTML = `<h2>${parkName(y)}, ${y}</h2><p class="lede">${esc(era.blurb)}</p>
+      <div class="key"><span><i style="background:var(--ivy)"></i>Construction</span><span><i style="background:var(--gold)"></i>On the field</span><span><i style="background:#8fb7ff"></i>Club</span></div>` +
+      EVENTS.map(e => `<button class="ev ${e.kind} ${e.year > y ? 'future' : ''} ${e.year === y ? 'now' : ''}" data-year="${e.year}"><i class="y">${e.year}</i><i class="dot"></i><b>${esc(e.title)}</b><span>${esc(e.text)}</span></button>`).join('');
+    const last = [...body.querySelectorAll('.ev:not(.future)')].pop() as HTMLElement | undefined;
+    if (last) body.scrollTop = Math.max(0, last.offsetTop - 150);
+  } else if (state.tab === 'season') {
+    const s = seasons.get(y);
+    if (!s) { body.innerHTML = '<p>Loading season…</p>'; season(y).then(() => state.year === y && state.tab === 'season' && renderPanel()); return; }
+    if (!s.games.length) { body.innerHTML = `<h2>${y} season</h2><p>No home games are on record at this park for ${y}.</p>`; return; }
+    const club = s.home === 'CHF' ? (y === 1914 ? 'Chicago Federals' : 'Chicago Whales') : 'Chicago Cubs';
+    const f = FEATURED_GAME[y], fg = featured(y);
+    const att = s.games.reduce((a, g) => a + (g.att ?? 0), 0), nAtt = s.games.filter(g => g.att).length;
+    const night = s.games.filter(g => g.dn === 'N').length;
+    body.innerHTML = `<h2>${y} ${club}</h2><p class="lede">${s.games.length} home games at ${parkName(y)}${y === 1918 ? '. The World Series home games were played at Comiskey Park.' : '.'}</p>
+      <div class="record"><div><b>${s.record[0]}–${s.record[1]}${s.record[2] ? '–' + s.record[2] : ''}</b><span>home record</span></div>
+      <div><b>${nAtt > s.games.length / 2 ? Math.round(att / nAtt).toLocaleString() : '—'}</b><span>average crowd</span></div>
+      <div><b>${night}</b><span>night games</span></div></div>` +
+      (f && fg ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>${esc(f.why)}</p></div>` : fg && y >= MODEL_FROM ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>The home opener, against ${esc(teamName(fg.vis))}. Click a figure for the name in that day’s starting line-up.</p></div>` : '') +
+      `<h3>Home schedule and results</h3>` + s.games.map(g => {
+        const r = g.hs > g.vs ? 'W' : g.hs < g.vs ? 'L' : 'T';
+        const inn = Math.max(g.vline.length, g.hline.length, 9);
+        const cells = (l: string) => Array.from({ length: inn }, (_, i) => `<td>${l[i] ?? ''}</td>`).join('');
+        const lu = (a: [string, number][]) => a.filter(x => x[0]).map(x => `<div>${esc(x[0])}<em>${['', 'P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'][x[1]] ?? ''}</em></div>`).join('');
+        const simple = /^[0-9x]*$/.test(g.vline + g.hline);
+        return `<details class="game ${fg && g === fg && y >= MODEL_FROM ? 'star' : ''}"><summary><span class="d">${fmtDate(g.date)}${g.dh ? ' (' + g.dh + ')' : ''}</span><span class="opp">${esc(teamName(g.vis))}</span><span class="sc">${g.hs}–${g.vs}</span><span class="wl ${r}">${r}</span></summary>
+          <div class="gd">${simple ? `<table><tr><th></th>${Array.from({ length: inn }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>R</th></tr><tr><td>${esc(teamName(g.vis))}</td>${cells(g.vline)}<td class="tot">${g.vs}</td></tr><tr><td>${esc(teamName(g.home))}</td>${cells(g.hline)}<td class="tot">${g.hs}</td></tr></table>` : ''}
+          ${g.dow}, ${g.dn === 'N' ? 'night' : 'day'} game${g.att ? ` · ${g.att.toLocaleString()} paid` : ''}${g.mins ? ` · ${Math.floor(g.mins / 60)}:${String(g.mins % 60).padStart(2, '0')}` : ''}<br>
+          ${g.wp && g.wp !== '(none)' ? `W: ${esc(g.wp)} · L: ${esc(g.lp)}${g.sv ? ` · S: ${esc(g.sv)}` : ''}` : ''}
+          ${g.hlu[0]?.[0] ? `<div class="lu"><div><h4>${esc(teamName(g.vis))}</h4>${lu(g.vlu)}</div><div><h4>${esc(teamName(g.home))}</h4>${lu(g.hlu)}</div></div>` : ''}</div></details>`;
+      }).join('');
+  } else if (state.tab === 'photos') {
+    const near = photosNear(y), rest = photos.filter(p => !near.includes(p)).sort((a, b) => a.year - b.year);
+    const tile = (p: Photo) => `<button class="ph" data-photo="${p.id}"><img loading="lazy" src="${p.thumb}" alt="${esc(p.title)}"><span>${p.yearApprox ? 'c. ' : ''}${p.year} · ${esc(p.title)}</span></button>`;
+    body.innerHTML = `<h2>Photographs</h2><p class="lede">${photos.length ? 'Public-domain and Creative Commons photographs. Gold camera pins in the model mark roughly where each was taken.' : 'No photographs have been added yet.'}</p>` +
+      (near.length ? `<h3>Around ${y}</h3><div class="grid">${near.sort((a, b) => a.year - b.year).map(tile).join('')}</div>` : photos.length ? `<h3>Around ${y}</h3><p>None within a dozen years of ${y} yet.</p>` : '') +
+      (rest.length ? `<h3>Other years</h3><div class="grid">${rest.map(tile).join('')}</div>` : '');
+  } else {
+    body.innerHTML = `<h2>How we know</h2><p class="lede">Every object in the model carries a tier. Turn on <b>Accuracy</b> to color the model by tier, or click any object to see its source.</p>` +
+      Object.values(TIERS).map(t => `<div class="tier"><i style="background:${t.color}"></i><b>${t.label}</b><span>${esc(t.meaning)}</span></div>`).join('') +
+      `<h3>What this model is</h3><p>A code-built reconstruction, not a scan. Plan shapes come from map outlines and published dimensions; heights and surface details are estimated from photographs. It is accurate in layout and proportion, and deliberately plain where the evidence is thin.</p>
+      <h3>Sources</h3><div class="src"><ul>
+      <li>Plan outlines and neighborhood: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL.</li>
+      <li>Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>.</li>
+      <li>Dates of construction and alterations: Chicago Cubs ballpark history, the City of Chicago landmark designation report, and Wikipedia’s “History of Wrigley Field”.</li>
+      <li>Photographs: credited individually; open any photo for its license and source.</li></ul></div>
+      <h3>Not affiliated</h3><p>An independent personal project. Not affiliated with or endorsed by the Chicago Cubs or Major League Baseball.</p>`;
+  }
+}
+
+// ---- object card ----------------------------------------------------------------------------
+let lastPick: Pick | null = null;
+function showCard(p: Pick | null) {
+  const card = $('#card'); lastPick = p;
+  if (!p) { card.hidden = true; return; }
+  if (p.feature === 'photo') { openPhoto(p.photoId!); return; }
+  const f = FEATURES[p.feature]; if (!f) { card.hidden = true; return; }
+  const tier = TIERS[tierOf(p.feature, p.year)];
+  let title = f.name, extra = '';
+  if (p.player) {
+    const g = featured(p.year);
+    title = p.player.who || p.player.role;
+    extra = `<p><b style="color:var(--ink)">${esc(p.player.role)}</b>${p.player.who ? `, ${esc(teamName(p.player.team))}` : ''}${g && p.player.who ? `, starting line-up of ${fmtDate(g.date)}, ${p.year}` : ''}</p>`;
+  }
+  card.hidden = false;
+  card.innerHTML = `<button class="x" aria-label="Close">×</button><h4>${esc(title)}</h4>
+    <span class="badge"><i style="background:${tier.color}"></i>${tier.label}</span> <span class="badge">${f.from}–${f.to ?? 'today'}</span>${extra}
+    <p>${esc(f.note)}</p><p><b style="color:var(--ink)">Source:</b> ${esc(f.source)}</p>${f.seating ? '<button class="act" data-act="sit">View from this seat</button>' : ''}`;
+}
+$('#card').addEventListener('click', e => {
+  const t = e.target as HTMLElement;
+  if (t.classList.contains('x')) showCard(null);
+  if (t.dataset.act === 'sit' && lastPick) { const p = lastPick.point.clone(); p.y += 4.2; engine.flyTo(p, V(41, 41, 3)); showCard(null); }
+});
+
+// ---- photos ---------------------------------------------------------------------------------
+function openPhoto(id: string) {
+  const p = photos.find(x => x.id === id); if (!p) return;
+  const lb = $('#lightbox'); lb.hidden = false;
+  const vp = VIEWPOINTS[p.viewpoint];
+  lb.innerHTML = `<img src="${p.file}" alt="${esc(p.title)}"><div><button class="x" aria-label="Close">×</button>
+    <div class="yr">${p.yearApprox ? 'c. ' : ''}${p.year}</div><h4>${esc(p.title)}</h4><p>${esc(p.description)}</p>
+    <p>Looking at: ${esc(p.lookingAt)}</p>
+    <p class="credit">${esc(p.credit)} · ${p.licenseUrl ? `<a href="${esc(p.licenseUrl)}" target="_blank" rel="noopener">${esc(p.license)}</a>` : esc(p.license)} · <a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">source</a></p>
+    ${vp ? `<button class="act" data-id="${p.id}">Stand where this was taken</button>` : ''}</div>`;
+}
+$('#lightbox').addEventListener('click', e => {
+  const t = e.target as HTMLElement;
+  if (t.classList.contains('act')) {
+    const p = photos.find(x => x.id === t.dataset.id)!; const vp = VIEWPOINTS[p.viewpoint];
+    if (Math.abs(p.year - state.year) > 12) setYear(p.year);
+    engine.flyTo(V(...vp.pos), V(...vp.look)); $('#lightbox').hidden = true;
+  } else if (t.id === 'lightbox' || t.classList.contains('x')) $('#lightbox').hidden = true;
+});
+
+// ---- compare --------------------------------------------------------------------------------
+function renderCompare() {
+  const bar = $('#comparebar'), div = $('#divider');
+  $('#t-compare').classList.toggle('on', state.compare !== null);
+  if (state.compare === null) { bar.hidden = true; div.hidden = true; engine.setCompare(null); return; }
+  bar.hidden = false; div.hidden = false;
+  bar.innerHTML = `<span>Left <b>${modelYear(state.year)}</b> · right</span><input id="cmp-year" type="number" min="${MODEL_FROM}" max="${LAST_YEAR}" value="${state.compare}" aria-label="Year on the right">` + KEYFRAMES.map(k => `<button data-y="${k}">${k}</button>`).join('');
+  div.style.left = engine.split * 100 + '%';
+  div.querySelectorAll('.splitlabel').forEach(n => n.remove());
+  div.insertAdjacentHTML('beforeend', `<div class="splitlabel l">${modelYear(state.year)}</div><div class="splitlabel r">${state.compare}</div>`);
+}
+async function setCompare(y: number | null) {
+  state.compare = y === null ? null : Math.max(MODEL_FROM, clampYear(y));
+  if (state.compare !== null) { await season(state.compare); engine.setCompare(state.compare); }
+  renderCompare();
+}
+$('#comparebar').addEventListener('click', e => { const y = (e.target as HTMLElement).dataset.y; if (y) setCompare(+y); });
+$('#comparebar').addEventListener('change', e => { const t = e.target as HTMLInputElement; if (t.id === 'cmp-year') setCompare(+t.value); });
+{
+  const div = $('#divider');
+  div.addEventListener('pointerdown', e => div.setPointerCapture(e.pointerId));
+  div.addEventListener('pointermove', e => { if (!e.buttons) return; engine.split = Math.max(0.05, Math.min(0.95, e.clientX / window.innerWidth)); div.style.left = engine.split * 100 + '%'; engine.requestRender(); });
+}
+
+// ---- year -----------------------------------------------------------------------------------
+let modelTimer = 0;
+function setYear(y: number) {
+  y = clampYear(y); if (y === state.year) return;
+  state.year = y; renderHead(); renderTimeline(); showCard(null);
+  history.replaceState(null, '', '#y=' + y);
+  clearTimeout(modelTimer);
+  modelTimer = window.setTimeout(async () => {
+    await Promise.all([season(y), season(modelYear(y))]);
+    if (state.year !== y) return;
+    engine.setYear(modelYear(y)); renderPanel(); if (state.compare !== null) renderCompare();
+  }, 140);
+  if (state.tab !== 'season') renderPanel();
+}
+
+// ---- tools ----------------------------------------------------------------------------------
+$('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}">${v.label}</button>`).join('');
+$('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) { setWalk(false); engine.setView(v); } });
+function setWalk(on: boolean) {
+  if (engine.walking === on) return;
+  engine.setWalk(on); $('#t-walk').classList.toggle('on', on);
+  const h = $('#hint'); h.hidden = !on && !state.overlay;
+  if (on) h.innerHTML = 'Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <kbd>Shift</kbd> to run · <kbd>Esc</kbd> to leave';
+  else if (state.overlay) legend();
+}
+function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${Object.values(TIERS).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
+$('#t-walk').addEventListener('click', () => setWalk(!engine.walking));
+$('#t-compare').addEventListener('click', () => setCompare(state.compare === null ? (modelYear(state.year) === KEYFRAMES[0] ? KEYFRAMES[1] : KEYFRAMES[0]) : null));
+$('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); if (state.overlay) legend(); else if (!engine.walking) $('#hint').hidden = true; });
+$('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); });
+$('#prev').addEventListener('click', () => setYear(state.year - 1));
+$('#next').addEventListener('click', () => setYear(state.year + 1));
+window.addEventListener('keydown', e => {
+  if ((e.target as HTMLElement).tagName === 'INPUT') return;
+  if (e.key === 'Escape') { if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (engine.walking) setWalk(false); else showCard(null); }
+  if (!engine.walking) { if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1); }
+});
+document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (t) { state.tab = t; $('#panel').classList.add('open'); renderPanel(); } });
+$('#panel-toggle').addEventListener('click', () => $('#panel').classList.toggle('open'));
+$('#panel-body').addEventListener('click', e => {
+  const ev = (e.target as HTMLElement).closest('.ev') as HTMLElement | null; if (ev) setYear(+ev.dataset.year!);
+  const ph = (e.target as HTMLElement).closest('.ph') as HTMLElement | null; if (ph) openPhoto(ph.dataset.photo!);
+});
+engine.onPick = showCard;
+
+// ---- go -------------------------------------------------------------------------------------
+const fit = () => { const wide = window.innerWidth > 900; engine.setPad(wide ? 390 : 0, wide ? 100 : 170); };
+fit(); window.addEventListener('resize', fit);
+buildTimeline(); renderHead(); renderTimeline(); renderPanel();
+engine.setYear(modelYear(state.year));
+if (hash.get('v')) engine.setView(hash.get('v')!, true);
+if (hash.get('c')) setCompare(+hash.get('c')!);
+if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); }
+if (hash.get('acc')) $('#t-accuracy').click();
+void THREE;
+requestAnimationFrame(() => $('#loading').classList.add('done'));
