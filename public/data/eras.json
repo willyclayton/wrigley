@@ -1,0 +1,822 @@
+[
+ {
+  "id": "1914-1922",
+  "from": 1914,
+  "to": 1922,
+  "label": "Single-deck Weeghman Park",
+  "image": "eras/1914-1922.jpg",
+  "width": 2400,
+  "height": 1500,
+  "note": "Zachary Taylor Davis's single-deck steel grandstand of 1914, with a short left-field wall and seminary buildings still standing beyond it.",
+  "gaps": "No street-side photo of any face of the park; everything is 1914 except one 1920 frame, so the 1915-22 outfield changes are not shown.",
+  "license": "Public domain",
+  "sources": [
+   {
+    "file": "public/photos/weeghman-left-field-1914.jpg",
+    "title": "Warm-ups in left field, April 1914",
+    "year": 1914,
+    "yearApprox": false,
+    "credit": "Chicago Daily News; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Weeghman_Park_left_field_April_1914.jpg",
+    "side": "waveland",
+    "rect": [
+     0,
+     0,
+     900,
+     560
+    ]
+   },
+   {
+    "file": "public/photos/weeghman-opening-day-1914.jpg",
+    "title": "Opening day at Weeghman Park",
+    "year": 1914,
+    "yearApprox": false,
+    "credit": "Kaufmann, Weimer & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663728/",
+    "side": "sheffield",
+    "rect": [
+     760,
+     0,
+     960,
+     540
+    ]
+   },
+   {
+    "file": "research/img/weeghman/wc_Max_Flack_Cubs_1920.jpg",
+    "title": "Max Flack at Cubs Park, right-field wall behind",
+    "year": 1920,
+    "yearApprox": false,
+    "credit": "Photographer unknown; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Max_Flack_Cubs_1920.jpg",
+    "side": "sheffield",
+    "rect": [
+     1600,
+     0,
+     800,
+     540
+    ]
+   },
+   {
+    "file": "public/photos/weeghman-opening-day-1914.jpg",
+    "title": "Opening day at Weeghman Park",
+    "year": 1914,
+    "yearApprox": false,
+    "credit": "Kaufmann, Weimer & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663728/",
+    "side": "clark",
+    "rect": [
+     0,
+     940,
+     1000,
+     560
+    ]
+   },
+   {
+    "file": "research/img/weeghman/wc_Weeghman_Park_Construction.jpg",
+    "title": "The finished grandstand, early April 1914",
+    "year": 1914,
+    "yearApprox": false,
+    "credit": "Chicago Daily News; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Weeghman_Park_Construction.jpg",
+    "side": "interior",
+    "rect": [
+     860,
+     980,
+     760,
+     520
+    ]
+   },
+   {
+    "file": "research/img/exterior/1914_opening_day_federal_league_postcard.jpg",
+    "title": "Opening day, Federal League ball park (tinted postcard)",
+    "year": 1914,
+    "yearApprox": false,
+    "credit": "Publisher unknown; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Weeghman_Park",
+    "side": "addison",
+    "rect": [
+     1480,
+     940,
+     920,
+     560
+    ]
+   },
+   {
+    "file": "research/img/weeghman/wc_Weeghman_Park_Panorama_1914.jpg",
+    "title": "\"Chicago's New Federal League Park\" panorama",
+    "year": 1914,
+    "yearApprox": false,
+    "credit": "Max Rigot (publisher), photographer unknown; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Weeghman_Park_Panorama_1914.jpg",
+    "side": "aerial",
+    "rect": [
+     0,
+     420,
+     2400,
+     640
+    ]
+   }
+  ]
+ },
+ {
+  "id": "1923-1936",
+  "from": 1923,
+  "to": 1936,
+  "label": "Moved, then double-decked",
+  "image": "eras/1923-1936.jpg",
+  "width": 2400,
+  "height": 1500,
+  "note": "The grandstand was cut apart and moved toward Clark & Addison in 1922-23, the field lowered and bleachers added; the upper deck followed in 1927-28.",
+  "gaps": "1923-26 (before the upper deck) is covered only by the January 1923 moving photo, so it is merged here. No street-level views of Waveland, Sheffield or Addison; those sides are seen from inside the park in the 1929 panoramas.",
+  "license": "Public domain",
+  "sources": [
+   {
+    "file": "research/img/neighborhood/loc_1929_cubs_park_crowd_panorama.jpg",
+    "title": "Crowd at Cubs Park, July 27, 1929",
+    "year": 1929,
+    "yearApprox": false,
+    "credit": "Kaufmann & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663541/",
+    "side": "waveland",
+    "rect": [
+     0,
+     0,
+     940,
+     540
+    ]
+   },
+   {
+    "file": "research/img/1923-1936/1929-kaufmann-fabry-pano-crop-lf-jurybox-waveland-wall.jpg",
+    "title": "Left-field 'jury box' and Waveland Ave (panorama detail)",
+    "year": 1929,
+    "yearApprox": false,
+    "credit": "Kaufmann & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663725/",
+    "side": "waveland",
+    "rect": [
+     800,
+     0,
+     900,
+     540
+    ]
+   },
+   {
+    "file": "research/img/1923-1936/1929-kaufmann-fabry-pano-crop-rf-bleachers-sheffield.jpg",
+    "title": "Right-field bleacher and houses across Sheffield (panorama detail)",
+    "year": 1929,
+    "yearApprox": false,
+    "credit": "Kaufmann & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663725/",
+    "side": "sheffield",
+    "rect": [
+     1560,
+     0,
+     840,
+     520
+    ]
+   },
+   {
+    "file": "research/img/1923-1936/1929-kaufmann-fabry-pano-crop-rf-bleacher-sheffield-wall.jpg",
+    "title": "Right-field bleacher and Sheffield Ave wall (panorama detail)",
+    "year": 1929,
+    "yearApprox": false,
+    "credit": "Kaufmann & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663725/",
+    "side": "sheffield",
+    "rect": [
+     1760,
+     400,
+     640,
+     680
+    ]
+   },
+   {
+    "file": "research/img/1923-1936/1929-kaufmann-fabry-pano-crop-3b-upper-deck-end.jpg",
+    "title": "Third-base end of the new upper deck (panorama detail)",
+    "year": 1929,
+    "yearApprox": false,
+    "credit": "Kaufmann & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663725/",
+    "side": "clark",
+    "rect": [
+     0,
+     400,
+     660,
+     680
+    ]
+   },
+   {
+    "file": "research/img/exterior/1923_relocation_clark_addison.jpg",
+    "title": "Grandstand cut apart and moved, from Clark & Addison",
+    "year": 1923,
+    "yearApprox": false,
+    "credit": "Popular Mechanics, 1923; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Relocation_of_Cubs_Park_grandstand_1922-23.jpg",
+    "side": "clark",
+    "rect": [
+     0,
+     960,
+     1040,
+     540
+    ]
+   },
+   {
+    "file": "public/photos/home-plate-action-1930.jpg",
+    "title": "Frisch, Hartnett and Klem at the plate",
+    "year": 1930,
+    "yearApprox": false,
+    "credit": "Underwood & Underwood; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/89714947/",
+    "side": "interior",
+    "rect": [
+     900,
+     960,
+     760,
+     540
+    ]
+   },
+   {
+    "file": "research/img/1923-1936/1929-kaufmann-fabry-pano-crop-1b-upper-deck-end.jpg",
+    "title": "First-base end of the new upper deck (panorama detail)",
+    "year": 1929,
+    "yearApprox": false,
+    "credit": "Kaufmann & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663725/",
+    "side": "addison",
+    "rect": [
+     1540,
+     960,
+     860,
+     540
+    ]
+   },
+   {
+    "file": "research/img/neighborhood/loc_1929_cubs_park_crowd_panorama.jpg",
+    "title": "Crowd at Cubs Park, July 27, 1929",
+    "year": 1929,
+    "yearApprox": false,
+    "credit": "Kaufmann & Fabry Co.; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2007663541/",
+    "side": "interior",
+    "rect": [
+     420,
+     380,
+     1560,
+     700
+    ]
+   }
+  ]
+ },
+ {
+  "id": "1937-1987",
+  "from": 1937,
+  "to": 1987,
+  "label": "Bleachers, scoreboard, ivy",
+  "image": "eras/1937-1987.jpg",
+  "width": 2400,
+  "height": 1500,
+  "note": "The 1937 rebuild gave the park its brick outfield wall, boomerang bleachers, center-field scoreboard and ivy; it then stayed without lights for fifty years.",
+  "gaps": "Addison St and Sheffield Ave appear only in the aerial postcard; there is no street-level photo of either, and nothing from the 1960s. The postcard is hand-coloured, so its colours are not evidence.",
+  "license": "CC BY-SA 2.0",
+  "sources": [
+   {
+    "file": "research/img/neighborhood/wc_Wrigley_Rooftops_780819b.jpg",
+    "title": "Waveland Ave houses beyond the left-field wall",
+    "year": 1978,
+    "yearApprox": false,
+    "credit": "Baseball Bugs; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Rooftops_780819b.JPG",
+    "side": "waveland",
+    "rect": [
+     0,
+     0,
+     820,
+     460
+    ]
+   },
+   {
+    "file": "research/img/exterior/postcard_nby_10175.jpg",
+    "title": "Game in progress, postcard",
+    "year": 1954,
+    "yearApprox": false,
+    "credit": "Newberry Library, via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_(NBY_10175).jpg",
+    "side": "waveland",
+    "rect": [
+     680,
+     0,
+     1000,
+     450
+    ]
+   },
+   {
+    "file": "research/img/exterior/1977_cubs_win_flag.jpg",
+    "title": "Back of the scoreboard and bleacher wall",
+    "year": 1977,
+    "yearApprox": false,
+    "credit": "Baseball Bugs; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cubs_Win_flag_1977.JPG",
+    "side": "waveland",
+    "rect": [
+     1560,
+     0,
+     840,
+     620
+    ]
+   },
+   {
+    "file": "research/img/exterior/1950s_milwaukee_road_tracks.jpg",
+    "title": "Milwaukee Road tracks and coal yard west of the park (c. 1953-57)",
+    "year": 1955,
+    "yearApprox": true,
+    "credit": "Photographer unknown; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Milwaukee_Road_tracks_at_Wrigley_Field,_1950s.jpg",
+    "side": "clark",
+    "rect": [
+     0,
+     340,
+     780,
+     640
+    ]
+   },
+   {
+    "file": "public/photos/marquee-snapshot-1939.jpg",
+    "title": "Marquee and upper-deck wall, family snapshot",
+    "year": 1939,
+    "yearApprox": true,
+    "credit": "\"still just me\" (Flickr); via Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_(52358841455).jpg",
+    "side": "clark",
+    "rect": [
+     0,
+     860,
+     780,
+     640
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Field,_Chicago,_Illinois_(65902).jpg",
+    "title": "Wrigley Field from the air, linen postcard (c. 1938-45)",
+    "year": 1938,
+    "yearApprox": true,
+    "credit": "Tichnor Brothers; Boston Public Library, via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field,_Chicago,_Illinois_(65902).jpg",
+    "side": "aerial",
+    "rect": [
+     520,
+     320,
+     1880,
+     1180
+    ]
+   }
+  ]
+ },
+ {
+  "id": "1988-2005",
+  "from": 1988,
+  "to": 2005,
+  "label": "Lights go up",
+  "image": "eras/1988-2005.jpg",
+  "width": 2400,
+  "height": 1500,
+  "note": "Six banks of lights were set on the grandstand roof in 1988 and a press box and mezzanine suites followed in 1989; the bleachers were still the 1937 ones.",
+  "gaps": "Addison St and Sheffield Ave appear only from above, and the Clark St side is only the marquee. The orthophoto is undated in the repo (early 2000s, before the bleacher expansion).",
+  "license": "CC BY-SA 3.0",
+  "sources": [
+   {
+    "file": "research/img/1937-1987/1996-highsmith-loc-18059-ballgame.jpg",
+    "title": "Ballgame at historic Wrigley Field",
+    "year": 1996,
+    "yearApprox": false,
+    "credit": "Carol M. Highsmith; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2011636253/",
+    "side": "interior",
+    "rect": [
+     0,
+     0,
+     900,
+     520
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Field_and_Wrigley_Rooftops.jpg",
+    "title": "Bleachers and rooftop clubs beyond the outfield",
+    "year": 2004,
+    "yearApprox": false,
+    "credit": "Kathy (kthypryn); via Wikimedia Commons",
+    "license": "CC BY 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_and_Wrigley_Rooftops.jpg",
+    "side": "waveland",
+    "rect": [
+     760,
+     0,
+     900,
+     460
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Scoreboard.jpg",
+    "title": "Scoreboard and bleacher wall from Waveland Ave (undated, before 2005)",
+    "year": 2000,
+    "yearApprox": true,
+    "credit": "Googie man; via Wikimedia Commons",
+    "license": "CC BY-SA 3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Scoreboard.jpg",
+    "side": "waveland",
+    "rect": [
+     1520,
+     0,
+     880,
+     600
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/19950904_06_Wrigley_Field_(5374185772).jpg",
+    "title": "Hanging scoreboard under the upper deck",
+    "year": 1995,
+    "yearApprox": false,
+    "credit": "David Wilson; via Wikimedia Commons",
+    "license": "CC BY 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:19950904_06_Wrigley_Field_(5374185772).jpg",
+    "side": "interior",
+    "rect": [
+     1780,
+     500,
+     620,
+     600
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Bob-horsch-wrigley-field-panoramic.jpg",
+    "title": "Panorama from the upper deck (undated, before the 2005-06 expansion)",
+    "year": 2000,
+    "yearApprox": true,
+    "credit": "Bob Horsch; via Wikimedia Commons",
+    "license": "CC BY-SA 3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bob-horsch-wrigley-field-panoramic.jpg",
+    "side": "interior",
+    "rect": [
+     1700,
+     1000,
+     700,
+     500
+    ]
+   },
+   {
+    "file": "research/img/exterior/1997_marquee_19970905.jpg",
+    "title": "Marquee, 5 September 1997",
+    "year": 1997,
+    "yearApprox": false,
+    "credit": "David Wilson; via Wikimedia Commons",
+    "license": "CC BY 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Wrigley_Field_marquee",
+    "side": "clark",
+    "rect": [
+     0,
+     1010,
+     780,
+     490
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Field_(USGS).png",
+    "title": "Orthophoto of the park block before the 2005-06 bleacher expansion",
+    "year": 2002,
+    "yearApprox": true,
+    "credit": "U.S. Geological Survey; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_(USGS).png",
+    "side": "aerial",
+    "rect": [
+     0,
+     300,
+     1880,
+     1200
+    ]
+   }
+  ]
+ },
+ {
+  "id": "2006-2014",
+  "from": 2006,
+  "to": 2014,
+  "label": "Bleachers pushed outward",
+  "image": "eras/2006-2014.jpg",
+  "width": 2400,
+  "height": 1500,
+  "note": "The 2005-06 rebuild pushed the bleachers out over the Waveland and Sheffield sidewalks, added a batter's-eye restaurant and a new bleacher gate.",
+  "gaps": "",
+  "license": "CC BY-SA 3.0",
+  "sources": [
+   {
+    "file": "research/img/1988-2025/Waveland_Avenue_2009.JPG",
+    "title": "Waveland Ave behind the left-field bleachers",
+    "year": 2009,
+    "yearApprox": false,
+    "credit": "Delaywaves; via Wikimedia Commons",
+    "license": "CC BY 3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Waveland_Avenue_2009.JPG",
+    "side": "waveland",
+    "rect": [
+     0,
+     0,
+     860,
+     560
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Field_-_panorama_-_upper_deck_-_2009-07-29.jpg",
+    "title": "Upper-deck panorama, 29 July 2009",
+    "year": 2009,
+    "yearApprox": false,
+    "credit": "Jauerback; via Wikimedia Commons",
+    "license": "CC BY-SA 3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_-_panorama_-_upper_deck_-_2009-07-29.jpg",
+    "side": "interior",
+    "rect": [
+     720,
+     0,
+     960,
+     440
+    ]
+   },
+   {
+    "file": "research/img/exterior/2012_bleacher_entrance.jpg",
+    "title": "Bleacher gate at Waveland & Sheffield",
+    "year": 2012,
+    "yearApprox": false,
+    "credit": "Ron Cogswell; via Wikimedia Commons",
+    "license": "CC BY 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Wrigley_Field_bleachers",
+    "side": "waveland",
+    "rect": [
+     1540,
+     0,
+     860,
+     560
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Sheffield_bleachers_070602.JPG",
+    "title": "Expanded bleachers over the Sheffield Ave sidewalk",
+    "year": 2007,
+    "yearApprox": false,
+    "credit": "Baseball Bugs; via Wikimedia Commons",
+    "license": "Public domain",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Sheffield_bleachers_070602.JPG",
+    "side": "sheffield",
+    "rect": [
+     1740,
+     440,
+     660,
+     640
+    ]
+   },
+   {
+    "file": "research/img/exterior/2008_addison_st_36298981171.jpg",
+    "title": "Addison St sidewalk looking east",
+    "year": 2008,
+    "yearApprox": false,
+    "credit": "David Wilson; via Wikimedia Commons",
+    "license": "CC BY 2.0",
+    "sourceUrl": "https://www.flickr.com/photo.gne?id=36298981171",
+    "side": "addison",
+    "rect": [
+     1620,
+     960,
+     780,
+     540
+    ]
+   },
+   {
+    "file": "research/img/exterior/loc_2007_highsmith_crop_addison_side.jpg",
+    "title": "Addison St side of the grandstand (detail)",
+    "year": 2007,
+    "yearApprox": false,
+    "credit": "Carol M. Highsmith; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2020722070/",
+    "side": "addison",
+    "rect": [
+     860,
+     1020,
+     900,
+     480
+    ]
+   },
+   {
+    "file": "research/img/exterior/loc_2007_highsmith.jpg",
+    "title": "Main entrance at Clark & Addison",
+    "year": 2007,
+    "yearApprox": false,
+    "credit": "Carol M. Highsmith; Library of Congress",
+    "license": "Public domain",
+    "sourceUrl": "https://www.loc.gov/item/2020722070/",
+    "side": "clark",
+    "rect": [
+     0,
+     960,
+     980,
+     540
+    ]
+   },
+   {
+    "file": "research/img/exterior/2009_exterior_caretaker_house_3224074739.jpg",
+    "title": "West side from the old parking lot",
+    "year": 2008,
+    "yearApprox": false,
+    "credit": "David Brossard; via Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://www.flickr.com/photo.gne?id=3224074739",
+    "side": "clark",
+    "rect": [
+     0,
+     440,
+     680,
+     620
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Field_Police.jpg",
+    "title": "Wrigley Field from the air",
+    "year": 2007,
+    "yearApprox": false,
+    "credit": "Towpilot; via Wikimedia Commons",
+    "license": "CC BY 3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_Police.jpg",
+    "side": "aerial",
+    "rect": [
+     460,
+     320,
+     1480,
+     860
+    ]
+   }
+  ]
+ },
+ {
+  "id": "2015-2025",
+  "from": 2015,
+  "to": 2025,
+  "label": "Video boards and plaza",
+  "image": "eras/2015-2025.jpg",
+  "width": 2400,
+  "height": 1500,
+  "note": "The 1060 Project added video boards in left and right field, rebuilt the bleachers and facade, and replaced the west parking lot with Gallagher Way, an office building and a hotel.",
+  "gaps": "",
+  "license": "CC BY-SA 4.0",
+  "sources": [
+   {
+    "file": "public/photos/video-board-and-ivy-2024.jpg",
+    "title": "Left-field video board, scoreboard and ivy",
+    "year": 2024,
+    "yearApprox": false,
+    "credit": "Nairn McWilliams; via Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cincinnati_Reds_at_Chicago_Cubs_(September_28,_2024),_Wrigley_Field_in_Chicago_IMG039_(54288686843).jpg",
+    "side": "waveland",
+    "rect": [
+     0,
+     0,
+     980,
+     520
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/View_from_1038_W_Waveland.jpg",
+    "title": "Into the park from a Waveland Ave rooftop (undated, after 2015)",
+    "year": 2021,
+    "yearApprox": true,
+    "credit": "Adc95; via Wikimedia Commons",
+    "license": "CC BY-SA 4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:View_from_1038_W_Waveland.jpg",
+    "side": "waveland",
+    "rect": [
+     860,
+     0,
+     900,
+     440
+    ]
+   },
+   {
+    "file": "public/photos/bleacher-gate-dusk-2021.jpg",
+    "title": "Bleacher gate at Waveland & Sheffield at dusk",
+    "year": 2021,
+    "yearApprox": false,
+    "credit": "Warren LeMay; via Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field,_Wrigleyville,_Lakeview,_Chicago,_IL_(51814315917).jpg",
+    "side": "waveland",
+    "rect": [
+     1660,
+     0,
+     740,
+     760
+    ]
+   },
+   {
+    "file": "public/photos/rooftop-view-sheffield-2024.jpg",
+    "title": "From a Sheffield Ave rooftop",
+    "year": 2024,
+    "yearApprox": false,
+    "credit": "David Wilson; via Wikimedia Commons",
+    "license": "CC BY 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:20240707_12_Wrigley_Field_rooftop_outing_(53922905357).jpg",
+    "side": "sheffield",
+    "rect": [
+     1740,
+     600,
+     660,
+     520
+    ]
+   },
+   {
+    "file": "research/img/exterior/2021_addison_sheffield_51484052613.jpg",
+    "title": "Addison St toward the Sheffield corner",
+    "year": 2021,
+    "yearApprox": false,
+    "credit": "Joe Passe; via Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://www.flickr.com/photo.gne?id=51484052613",
+    "side": "addison",
+    "rect": [
+     1560,
+     1000,
+     840,
+     500
+    ]
+   },
+   {
+    "file": "research/img/exterior/2025_grandstand_exterior_nov.jpg",
+    "title": "Restored marquee and facade, November 2025",
+    "year": 2025,
+    "yearApprox": false,
+    "credit": "Spatms; via Wikimedia Commons",
+    "license": "CC BY-SA 4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Wrigley_Field_marquee",
+    "side": "clark",
+    "rect": [
+     0,
+     960,
+     860,
+     540
+    ]
+   },
+   {
+    "file": "public/photos/west-facade-gallagher-way-2024.jpg",
+    "title": "West facade and Gallagher Way from Clark St",
+    "year": 2024,
+    "yearApprox": false,
+    "credit": "Nairn McWilliams; via Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cincinnati_Reds_at_Chicago_Cubs_(September_28,_2024),_Wrigley_Field_in_Chicago_IMG076_(54299887611).jpg",
+    "side": "clark",
+    "rect": [
+     0,
+     400,
+     680,
+     660
+    ]
+   },
+   {
+    "file": "research/img/1988-2025/Wrigley_Field_NE.jpg",
+    "title": "Wrigley Field from above Clark & Addison",
+    "year": 2022,
+    "yearApprox": false,
+    "credit": "Sea Cow; via Wikimedia Commons",
+    "license": "CC BY-SA 4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_NE.jpg",
+    "side": "aerial",
+    "rect": [
+     400,
+     300,
+     1640,
+     1200
+    ]
+   }
+  ]
+ }
+]
