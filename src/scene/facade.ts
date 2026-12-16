@@ -197,7 +197,7 @@ export function buildFacade(x: Ctx): Path {
   const hex = '#' + L.steel.toString(16).padStart(6, '0');
   const railM = alphaMat('fMeshRail' + hex, meshRailTex(hex), { roughness: 0.6, metalness: 0.3 });
   const brickM = sharedMat('fBrickBand', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), normalMap: brickBondNormal('running'), roughness: 0.92 }));
-  const ironM = alphaMat('fIron' + era, ironTex(era === 'r' ? '#1c3a2a' : '#22382e', era === 'r' ? 'lattice' : 'bars'), { roughness: 0.5, metalness: 0.5, depthWrite: true, transparent: false, alphaTest: 0.5 });
+  const ironM = alphaMat('fIron' + era, ironTex(era === 'r' ? '#2c5c42' : '#2f5544', era === 'r' ? 'lattice' : 'bars'), { roughness: 0.6, metalness: 0.15, depthWrite: true, transparent: false, alphaTest: 0.5 });
 
   for (let k = 0; k < BAYS; k++) {
     const s0 = k * bw, s1 = s0 + bw, sm = s0 + bw / 2, b = bayOf(year, k), a = s0 + colW / 2, z = s1 - colW / 2;

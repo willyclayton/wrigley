@@ -725,3 +725,15 @@ export function tileTexture(base: string): THREE.CanvasTexture {
     }
   });
 }
+
+/** Street end of a ramp dormer: a pale gable with a dark louvred opening under a segmental arch and a trim line round the edge. */
+export function dormerTexture(wall: string, trim: string): THREE.CanvasTexture {
+  return canvasTex('dormer' + wall + trim, 256, 136, (c, w, h) => {
+    c.fillStyle = wall; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1c2422'; c.beginPath(); c.moveTo(w * 0.2, h * 0.84); c.lineTo(w * 0.2, h * 0.42); c.quadraticCurveTo(w / 2, h * 0.12, w * 0.8, h * 0.42); c.lineTo(w * 0.8, h * 0.84); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(120,130,124,0.5)'; c.lineWidth = 1.5; for (let y = h * 0.3; y < h * 0.84; y += 5) { c.beginPath(); c.moveTo(w * 0.2, y); c.lineTo(w * 0.8, y); c.stroke(); }
+    c.strokeStyle = trim; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.2, h * 0.84); c.lineTo(w * 0.2, h * 0.42); c.quadraticCurveTo(w / 2, h * 0.12, w * 0.8, h * 0.42); c.lineTo(w * 0.8, h * 0.84); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(w / 2, h * 0.27); c.lineTo(w / 2, h * 0.84); c.stroke();
+    c.fillStyle = trim; c.fillRect(0, h - 6, w, 6); c.fillRect(0, 0, 5, h); c.fillRect(w - 5, 0, 5, h);
+    speckle(c, w, h, 1500, 0.05);
+  }, false);
+}

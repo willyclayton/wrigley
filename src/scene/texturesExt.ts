@@ -133,7 +133,7 @@ export function ironTex(color: string, kind: 'bars' | 'lattice' | 'picket' | 'tu
       frame(2, 2, w - 4, h - 4, 10); for (let i = 1; i < 8; i++) c.fillRect(i * w / 8 - 3, 0, 6, h);
       for (let y = 40; y < h; y += 34) c.fillRect(w * 0.2, y, w * 0.6, 7);
     }
-  }, false);
+  });
 }
 
 /** Ornamental steel grille of the 1920s upper openings, remade 2016: a sunburst fan over a diamond lattice. One tile is one panel. */
@@ -149,7 +149,7 @@ export function sunburstTex(color: string): THREE.CanvasTexture {
     c.lineWidth = 9; c.beginPath(); c.arc(w / 2, h - 14, w * 0.3, Math.PI, 0); c.stroke(); c.beginPath(); c.arc(w / 2, h - 14, w * 0.09, Math.PI, 0); c.stroke();
     c.lineWidth = 6; for (let i = 0; i <= 10; i++) { const a = Math.PI + i * Math.PI / 10; c.beginPath(); c.moveTo(w / 2 + Math.cos(a) * w * 0.09, h - 14 + Math.sin(a) * w * 0.09); c.lineTo(w / 2 + Math.cos(a) * w * 0.3, h - 14 + Math.sin(a) * w * 0.3); c.stroke(); }
     c.fillRect(w * 0.18, h * 0.42, w * 0.64, 8); c.fillRect(w * 0.18, h * 0.42, 8, h * 0.58); c.fillRect(w * 0.82 - 8, h * 0.42, 8, h * 0.58);
-  }, false);
+  });
 }
 
 /** Corrugated or flat sheet-steel cladding with seams. 256 px = 8 ft. */

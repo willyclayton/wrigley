@@ -65,6 +65,7 @@ export const FEATURES: Record<string, Feature> = {
   streetWall: { name: 'Street walls', from: 1914, to: 1936, tier: 'derived', source: 'Property lines from the Sanborn map; height about 11–12 ft from the 1929 panorama and Selter', note: 'Brick walls on the Sheffield and Waveland property lines. From July 1916 to 1922 the right-field wall carried a 10-foot wire screen.' },
   streets: { name: 'Streets', from: 1914, tier: 'derived', source: 'OpenStreetMap centerlines', note: 'Addison to the south, Clark to the west, Waveland to the north and Sheffield to the east. The street grid has not moved.' },
   elevated: { name: 'Elevated railway', from: 1900, tier: 'derived', source: 'OpenStreetMap', note: 'The North Side “L” opened on May 31, 1900, with four tracks and a station at Addison. The station was rebuilt in 1994.' },
+  statues: { name: 'Statues', from: 1999, tier: 'documented', source: 'Dated photographs of each statue in place; unveiling and moving dates from the club and press reports', note: 'Bronze figures on granite plinths. Harry Caray was unveiled at Addison and Sheffield in 1999 and moved to the bleacher gate at Waveland and Sheffield in 2010. Ernie Banks (2008), Billy Williams (2010), Ron Santo (2011) and Fergie Jenkins (2022) followed; the four players were gathered on the plaza west of the park in 2022.' },
   caretaker: { name: 'Caretaker’s house', from: 1923, tier: 'derived', source: OSM, note: 'A small house built into the left-field corner in 1923 for the groundskeeper.' },
 };
 
