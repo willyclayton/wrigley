@@ -4,33 +4,39 @@ import { blockText, sheetTex } from './texturesExt';
 import { mat, sharedMat, steelMat } from './park';
 
 /** How the street side of the board is finished in a given year. */
-export function boardBackEra(year: number): 'plain' | 'drum' { return year >= 2006 ? 'drum' : 'plain'; }
+export function boardBackEra(_year: number): 'plain' | 'drum' { return 'drum'; }
+/** Paint of the street side by period, sampled from dated photographs (research/catalog/scoreboard.md 2.3). The sign is
+ *  photographed from March 2003 on; before that its presence is inferred from its 1930s-40s construction. */
+function backPaint(year: number): [string, string] {
+  return year >= 2015 ? ['#cfcdc2', '#203455'] : year >= 2010 ? ['#9a9a9a', '#253c6e'] : year >= 2006 ? ['#aeb7bd', '#1f5fa5'] : ['#8a9da2', '#0f6079'];
+}
 
 /** Depth of the curved cladding behind the board at its centre, feet. */
-const SAG = 12, W = 75, H = 27, D = 7;
+const SAG = 6, W = 75, H = 27, D = 7;
 
 /** The pennant on the street side: navy field edged in red, white staff, CHICAGO over CUBS in white block capitals.
  *  75 x 27 ft at 27.3 px per foot. Laid out from 2012 and 2018 photographs taken at Waveland and Sheffield. */
 function pennantTexture(year: number): THREE.CanvasTexture {
-  const pale = year >= 2015 ? '#d9d7cf' : '#b3b0a5';
-  return T.canvasTex('sbPennant' + pale, 2048, 738, (c, w, h) => {
+  const [pale, field] = backPaint(year), old = year < 2006;
+  return T.canvasTex('sbPennant' + pale + field, 2048, 738, (c, w, h) => {
     const F = w / 75;
     c.fillStyle = pale; c.fillRect(0, 0, w, h);
     // standing-seam cladding
-    for (let x = 0; x < w; x += F * 1.33) { c.fillStyle = 'rgba(0,0,0,0.10)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + 2, 0, 2, h); }
+    for (let x = 0; x < w; x += F * 2.5) { c.fillStyle = 'rgba(0,0,0,0.10)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + 2, 0, 2, h); }
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0.12)'); g.addColorStop(0.12, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,36,30,0.14)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     // pennant: hoist 19 ft tall at the left, swallow-tail fly at the right, about 44 ft long
-    const x0 = 16.5 * F, x1 = 60.5 * F, yT0 = 3.2 * F, yB0 = 22.6 * F, yT1 = 6.4 * F, yB1 = 20.2 * F, notch = 54.5 * F, ym = (yT1 + yB1) / 2 + 0.3 * F;
+    const x0 = 15.5 * F, x1 = 61.5 * F, yT0 = 2.6 * F, yB0 = 23.6 * F, yT1 = 6.4 * F, yB1 = 20.2 * F, notch = 54.5 * F, ym = (yT1 + yB1) / 2 + 0.3 * F;
     const shape = (grow: number) => { c.beginPath(); c.moveTo(x0 - grow, yT0 - grow); c.lineTo(x1 + grow * 2, yT1 - grow); c.lineTo(notch + grow, ym); c.lineTo(x1 + grow * 2, yB1 + grow); c.lineTo(x0 - grow, yB0 + grow); c.closePath(); };
     shape(F * 0.55); c.fillStyle = '#f1efe8'; c.fill();
     shape(F * 0.3); c.fillStyle = '#c3282f'; c.fill();
-    shape(0); c.fillStyle = '#1b2f6e'; c.fill();
+    shape(0); c.fillStyle = field; c.fill();
     c.save(); shape(-F * 0.55); c.strokeStyle = '#c3282f'; c.lineWidth = F * 0.16; c.stroke(); c.restore();
     // staff with a ball finial
     c.save(); c.translate(x0 - F * 1.1, (yT0 + yB0) / 2); c.rotate(-0.045); c.fillStyle = '#f4f2ea'; c.fillRect(-F * 0.33, -12.4 * F, F * 0.66, 25.2 * F); c.beginPath(); c.arc(0, -12.6 * F, F * 0.62, 0, 6.3); c.fill(); c.restore();
     // lettering, following the slight taper
-    c.save(); c.translate(x0 + 18.2 * F, 7.6 * F); c.rotate(0.03); blockText(c, 'CHICAGO', 0, 0, 2.7 * F, { gap: 0.42, weight: 0.2, color: '#f4f2ea' }); c.restore();
-    c.save(); c.translate(x0 + 17.6 * F, 15.0 * F); blockText(c, 'CUBS', 0, 0, 8.4 * F, { gap: 0.13, weight: 0.24, slab: true, aspect: 0.82, color: '#f4f2ea', outline: '#c3282f', outlineW: F * 0.14 }); c.restore();
+    c.save(); c.translate(x0 + 18.2 * F, 7.6 * F); c.rotate(0.03); blockText(c, 'CHICAGO', 0, 0, 3.2 * F, { gap: 0.5, weight: 0.2, color: '#f4f2ea' }); c.restore();
+    c.save(); c.translate(x0 + 18.4 * F, 15.4 * F); blockText(c, 'CUBS', 0, 0, 9.5 * F, { gap: 0.12, weight: 0.25, slab: true, aspect: 0.66, color: '#f4f2ea', outline: '#c3282f', outlineW: F * 0.14 }); c.restore();
+    if (old) { for (let i = 0; i < 60; i++) { const x = (i * 97.3) % w, l = h * (0.2 + ((i * 37) % 60) / 100); const g2 = c.createLinearGradient(0, 0, 0, l); g2.addColorStop(0, 'rgba(70,60,45,0.16)'); g2.addColorStop(1, 'rgba(70,60,45,0)'); c.fillStyle = g2; c.fillRect(x, 0, 6 + (i % 5) * 3, l); } }
     T.speckle(c, w, h, 9000, 0.03, 5);
   }, false);
 }
@@ -65,13 +71,13 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
   sb.add(body, face);
 
   if (back === 'drum') {
-    // Since the 2006 rebuild the street side is a bowed wall of pale standing-seam metal carrying the pennant sign.
-    const skin = sharedMat('sbDrum' + (year >= 2015), () => mat({ map: pennantTexture(year), roughness: 0.55, metalness: 0.25 }));
+    // The street side is a shallow bowed wall of standing-seam sheet steel carrying the pennant sign.
+    const skin = sharedMat('sbDrum' + backPaint(year).join(''), () => mat({ map: pennantTexture(year), roughness: 0.55, metalness: 0.25 }));
     const capM = sharedMat('sbDrumCap', () => new THREE.MeshStandardMaterial({ color: 0x8f918b, roughness: 0.8, side: THREE.DoubleSide }));
     sb.add(new THREE.Mesh(bowed(W, SAG, -D, Y0 - 1.5, TOP + 0.6), skin));
     sb.add(new THREE.Mesh(bowCap(W, SAG, -D, TOP + 0.5, true), capM), new THREE.Mesh(bowCap(W, SAG, -D, Y0 - 1.4, false), capM));
-    // red obstruction beacon on the roof (2012 photograph)
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), sharedMat('sbBeacon', () => mat({ color: 0xb3261f, roughness: 0.4, emissive: 0x3a0806 }))); beacon.position.set(0, TOP + 0.6, -D - SAG * 0.45); sb.add(beacon);
+    // the clock is one-sided: from the street only its dark red housing shows above the parapet
+    if (year >= 1941) { const drum = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 3, 24), sharedMat('sbBeacon', () => mat({ color: 0x6e2a22, roughness: 0.7 }))); drum.rotation.x = Math.PI / 2; drum.position.set(0, TOP + 4.4, -2.6); sb.add(drum); }
   } else {
     // Before 2006: the bare back of the steel box, painted with the rest of the board; doors and a ladder up the middle
     const sheet = sharedMat('sbBackSheet' + bodyCol, () => mat({ color: year >= 1944 ? 0x2f6a4e : 0x7a4a38, map: sheetTex('#e4e6e0', 5), roughness: 0.65, metalness: 0.3 }));

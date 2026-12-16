@@ -15,7 +15,7 @@ export function bleacherGateSpec(year: number): GateSpec {
 }
 
 interface Ctx {
-  year: number; op: Path; sGate: number; gate: GateSpec; gated: Station[][]; topH: (s: Station) => number;
+  year: number; op: Path; sGate: number; gate: GateSpec; gated: Station[][]; lfGate: [number, number] | null; brickHalf: number; lfBoardS: number; topH: (s: Station) => number;
   brick: THREE.Material; soffit: THREE.Material; steel: THREE.Material;
   add: (feature: string, geo: THREE.BufferGeometry, material: THREE.Material, opts?: { cast?: boolean; receive?: boolean }) => THREE.Mesh;
   ribbon: (st: Station[], profile: (D: number, s: Station, i: number) => P2[], uvScale?: P2, flip?: boolean) => THREE.BufferGeometry;
@@ -72,6 +72,20 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
   const { year, op, sGate, gate, add, ribbon } = x, kit = new Kit();
   const green = steelMat(0x1d3f2c), cream = sharedMat('creamSteel', () => mat({ color: 0xd8d0b8, roughness: 0.7, metalness: 0.1 })), dark = sharedMat('dark2', () => new THREE.MeshStandardMaterial({ color: 0x15181a, roughness: 1, side: THREE.DoubleSide }));
 
+  if (gate.half === 0) {
+    // To 2005 (2003 photograph from the L): a low, flat-roofed entrance building wrapped round the corner - a plain grey
+    // parapet band over a shadowed row of ticket windows and turnstile bays, four globe lamps, a small sign pylon in front.
+    // Its lettering is not legible in the photograph; what stood here before the 1980s is not recorded.
+    const s0 = sGate - 33, s1 = sGate + 33, grey = concreteMat('#8f8b83', 0.9), globe = sharedMat('fGlobe', () => mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0x3a382e }));
+    const n = 8, w = (s1 - s0) / n;
+    kit.wall(op, s0, s1, 0, 7.2, dark, 1.2); kit.slab(op, s0, s1, 7.2, 0, 5.2, grey, false); kit.slab(op, s0, s1, 12, 0, 5.2, grey);
+    for (let i = 0; i < n; i++) kit.wall(op, s0 + i * w, s0 + (i + 1) * w, 7.2, 12, grey, 5.2, [0, 0, 1, 1]);
+    for (let i = 0; i <= n; i++) kit.box(op, s0 + i * w, i === 0 ? 7 : 1.4, 7.2, i === 0 ? 5 : 3.6, 0, grey, i === 0 ? 2.6 : 3.2);
+    for (let i = 0; i < n; i++) if (i % 2) kit.panel(op, s0 + (i + 0.5) * w, w - 2.2, 3.4, 3.4, sharedMat('oldGateTix', () => mat({ map: signTex('oldGateTix', { w: 256, h: 128, bg: '#cfcabb', lines: [], extra: (c, cw, ch) => { for (const f of [0.28, 0.72]) { c.fillStyle = '#1d2326'; c.fillRect(cw * f - 34, 22, 68, 84); c.strokeStyle = '#2f4a3c'; c.lineWidth = 6; c.strokeRect(cw * f - 34, 22, 68, 84); } } }), roughness: 0.8 })), 1.3);
+    for (const f of [0.14, 0.38, 0.62, 0.86]) { kit.put(op, s0 + (s1 - s0) * f, new THREE.SphereGeometry(0.8, 10, 8), globe, 6.8, 11.2); kit.box(op, s0 + (s1 - s0) * f, 0.15, 0.15, 1.6, 10.6, green, 6); }
+    for (const dx of [-1.1, 1.1]) kit.box(op, sGate + dx, 0.35, 9.5, 0.35, 0, cream, 16);
+    kit.box(op, sGate, 2.6, 2.6, 0.3, 7.2, green, 16);
+  }
   if (gate.half > 0) {
     const s0 = sGate - gate.half, s1 = sGate + gate.half, fh = gate.fenceH, cy = gate.canopyY;
     // iron fence: 2006 green pickets over a lattice band; 2015 black-green framed panels
@@ -107,6 +121,36 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     }
     // Harry Caray, moved here from Addison and Sheffield in 2010
     if (year >= 2010) { const st = statue('caller'), p = op.pos(sGate, 13, 0); st.position.copy(p); st.rotation.y = op.yaw(sGate); park.add(st); }
+  }
+  // ---- along the walls: pilasters, vents, gates ----
+  {
+    const era = year >= 2015 ? 2 : year >= 2006 ? 1 : 0, gap = [9.2, 13, 12][era], ph = [11.6, 12, 13][era], pw = [1.35, 1.7, 2][era], reach = gate.half > 0 ? gate.half + 5 : 36;
+    const ventM = sharedMat('blVent', () => mat({ color: 0x141414, roughness: 1 }));
+    for (let s = gap / 2; s < op.len - 2; s += gap) {
+      const dg = Math.abs(s - sGate); if (dg < reach || (era === 0 && dg > x.brickHalf) || (x.lfGate && s > x.lfGate[0] - 9 && s < x.lfGate[1] + 9)) continue;
+      kit.box(op, s, pw, ph, 0.7, 0, x.brick, era === 2 ? -0.35 : 0.1, 8);
+      if (era === 0) kit.panel(op, s + gap / 2, 1.35, 0.7, 8.6, ventM, 0.05);
+    }
+    if (era === 0) kit.panel(op, sGate - 70, 6, 7, 0, sharedMat('blOldDoor', () => mat({ color: 0xa9adab, roughness: 0.7 })), 0.06); // pale grey flush doors near the scoreboard on Waveland
+    const lattice = alphaMat('ironLFG', ironTex('#1d3a2c', 'lattice'), { roughness: 0.5, metalness: 0.5, depthWrite: true, transparent: false, alphaTest: 0.5 });
+    const tile = sharedMat('blCoping', () => mat({ map: T.tileTexture('#a8492f'), roughness: 0.8 }));
+    if (x.lfGate) {
+      // LEFT FIELD GATE: two brick pavilions with tile coping and a pale stone base, a green portal between them lettered in
+      // white, four bays of ornamental gates; TICKETS over two windows on the east pavilion (2018 photographs)
+      const [a, b] = x.lfGate, stone = concreteMat('#c9c3b4');
+      for (const [c, w] of [[a + 7.5, 15], [b - 8, 16]] as [number, number][]) { kit.box(op, c, w, 13.5, 9, 0, x.brick, -4.8, 8); kit.box(op, c, w + 0.3, 1.5, 9.3, 0, stone, -4.8); kit.box(op, c, w + 0.9, 0.55, 9.9, 13.5, tile, -4.8); }
+      const g0 = a + 15, g1 = b - 16, n = 4, w = (g1 - g0) / n;
+      kit.box(op, (g0 + g1) / 2, g1 - g0, 2, 0.7, 8.5, green, -1); for (let i = 0; i <= n; i++) kit.box(op, g0 + i * w, 0.7, 8.5, 0.7, 0, green, -1);
+      for (let i = 0; i < n - 1; i++) kit.panel(op, g0 + (i + 0.5) * w, w - 0.7, 8, 0, lattice, -0.9);
+      kit.panel(op, (g0 + g1) / 2, 15, 0.95, 9.05, cut('letLFG', lettersTex('LEFT FIELD GATE', '#f4f2ea', 0.6, 0.15)), -0.22);
+      kit.wall(op, g0, g1, 0, 13, dark, -14);
+      kit.panel(op, b - 8, 5, 1.3, 8.2, lit('ticketsBand', ticketsTex()), -0.25); for (const dx of [-1.8, 1.8]) kit.panel(op, b - 8 + dx, 2, 3.5, 3.4, lit('tktWin', ticketWindowTex()), -0.25);
+      kit.panel(op, a + 7.5, 2.5, 5, 3, sharedMat('blPlaque', () => mat({ color: 0x1f3a2c, roughness: 0.6 })), -0.25);
+    }
+    if (era === 1) { // 2006-14 left-field bleacher entrance: a brick pier with a tile cap and green lattice gates (2007 photograph)
+      kit.box(op, 62, 9, 11, 2.4, 0, x.brick, 0.2, 8); kit.box(op, 62, 9.8, 0.6, 3.2, 11, tile, 0.2); kit.panel(op, 62, 6, 8, 0, dark, 1.45); kit.panel(op, 62, 6, 8, 0, lattice, 1.5);
+    }
+    if (x.lfBoardS > 0) { kit.panel(op, x.lfBoardS, 12, 11, 0, dark, -0.42); kit.panel(op, x.lfBoardS, 12, 11, 0, lattice, -0.38, [0, 0, 2, 1]); } // gate in the Waveland wall under the left-field board
   }
   kit.build((g, m) => add('bleachers', g, m), mergeGeometries);
 }

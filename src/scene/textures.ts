@@ -36,7 +36,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const era = year < 1937 ? 0 : year < 1970 ? 1 : year < 1990 ? 2 : year < 2008 ? 3 : 4;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
   const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1950 ? 7 : year < 1990 ? 11 : 15;
-  return canvasTex('field3' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + sig, 2048, 2048, (c, w) => {
+  return canvasTex('field3' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2000 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -72,7 +72,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     for (let i = 0; i < 40; i++) { const x = hash(i * 3.3) * 480 - 70, y = hash(i * 7.7) * 480 - 70, r = 40 + hash(i * 1.3) * 90; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, grass2 + '66'); g.addColorStop(1, grass2 + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
     mow(false);
     c.restore();
-    poly(); c.strokeStyle = dirt; c.lineWidth = track * 2; c.lineJoin = 'round'; c.stroke(); // warning track / cinder path
+    poly(); c.strokeStyle = year >= 2000 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt through the 1980s, crushed red brick by the 2000s (1981, 1988, 2009 photographs) c.lineJoin = 'round'; c.stroke(); // warning track / cinder path
     // infield skin
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
     c.fillStyle = dirt; c.beginPath(); c.arc(42.78, 42.78, 95, 0, 7); c.fill(); c.restore();
