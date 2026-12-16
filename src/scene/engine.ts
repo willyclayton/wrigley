@@ -22,14 +22,17 @@ export class Engine {
   private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3 } | null = null;
   private keys = new Set<string>(); private yaw = 0; private pitch = 0;
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
-  private dirty = true;
+  private dirty = true; private coarse = false;
   pad = { right: 0, bottom: 0 };
+  /** Walk input from the on-screen pad: forward and sideways, each -1..1. */
+  stick = { f: 0, s: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
 
   constructor(private canvas: HTMLCanvasElement, private ctxData: ContextData,
     private lineupFor: (y: number) => Lineup | null, private namesFor: (y: number) => { home: string; vis: string }, private pinsFor: (y: number) => PinSpec[]) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const coarse = matchMedia('(pointer: coarse)').matches; this.coarse = coarse;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
     this.camera = new THREE.PerspectiveCamera(48, 1, 1, 9000);
@@ -52,17 +55,31 @@ export class Engine {
       uniforms: { sun: { value: sun } },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec3 d; uniform vec3 sun;
-        void main(){ float h = clamp(d.y, 0.0, 1.0);
-          vec3 c = mix(vec3(0.74, 0.84, 0.93), vec3(0.20, 0.44, 0.78), pow(h, 0.55));
-          c += vec3(1.0, 0.9, 0.7) * pow(max(dot(normalize(d), sun), 0.0), 220.0) * 0.9;
-          c = mix(c, vec3(0.78, 0.86, 0.93), smoothstep(0.06, 0.0, d.y));
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + 17.0; a *= 0.5; } return s; }
+        void main(){ vec3 n = normalize(d); float h = clamp(n.y, 0.0, 1.0);
+          vec3 c = mix(vec3(0.70, 0.82, 0.93), vec3(0.17, 0.40, 0.76), pow(h, 0.5));
+          float sd = max(dot(n, sun), 0.0);
+          c += vec3(1.0, 0.86, 0.62) * (pow(sd, 6.0) * 0.12 + pow(sd, 320.0) * 1.2);
+          // fair-weather cumulus on a flat layer overhead
+          vec2 q = n.xz / (n.y + 0.12) * 1.4;
+          float cl = smoothstep(0.52, 0.78, fbm(q + 3.0)) * smoothstep(0.02, 0.22, n.y);
+          float lit = 0.78 + 0.22 * fbm(q * 2.3 + sun.xz * 4.0);
+          c = mix(c, vec3(1.0, 0.99, 0.96) * lit, cl * 0.82);
+          c = mix(c, vec3(0.80, 0.87, 0.93), smoothstep(0.07, 0.0, n.y));
           gl_FragColor = vec4(c, 1.0); }`,
     }));
     sky.frustumCulled = false; this.scene.add(sky);
+    { // the same sky, blurred, lights every surface from all directions and gives glass and steel something to reflect
+      const pm = new THREE.PMREMGenerator(this.renderer), env = new THREE.Scene(); env.add(sky);
+      this.scene.environment = pm.fromScene(env, 0.04, 10, 8000).texture; this.scene.environmentIntensity = 0.55; pm.dispose(); this.scene.add(sky);
+    }
     this.scene.fog = new THREE.Fog(0xc6d6e6, 1800, 6500);
-    this.scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.75));
+    this.scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2));
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); d.position.copy(sun).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150)); d.target.position.set(150, 0, -150);
-    d.castShadow = true; d.shadow.mapSize.set(4096, 4096);
+    d.castShadow = true; d.shadow.mapSize.set(this.coarse ? 2048 : 4096, this.coarse ? 2048 : 4096);
     const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6;
     this.scene.add(d, d.target);
   }
@@ -142,14 +159,17 @@ export class Engine {
   }
 
   private bind() {
-    const cv = this.canvas; let down: { x: number; y: number; t: number } | null = null; let drag = false;
-    cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; drag = false; this.tween = null; });
+    const cv = this.canvas; let down: { x: number; y: number; t: number; id: number } | null = null; let drag = false, lx = 0, ly = 0;
+    cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; lx = e.clientX; ly = e.clientY; drag = false; this.tween = null; });
     cv.addEventListener('pointermove', e => {
-      if (!down) return;
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) drag = true;
-      if (this.walking && e.buttons) { this.yaw -= e.movementX * 0.004; this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.004, -1.3, 1.3); this.dirty = true; }
+      if (!down || e.pointerId !== down.id) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 10 : 5)) drag = true;
+      // touch pointers report no movementX in some browsers, so difference the positions
+      if (this.walking) { const k = e.pointerType === 'touch' ? 0.006 : 0.004; this.yaw -= (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch - (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
+      lx = e.clientX; ly = e.clientY;
     });
-    cv.addEventListener('pointerup', e => { if (down && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); down = null; });
+    cv.addEventListener('pointerup', e => { if (down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
+    cv.addEventListener('pointercancel', () => { down = null; });
     window.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT') return; this.keys.add(e.key.toLowerCase()); });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
@@ -173,6 +193,8 @@ export class Engine {
   resize() {
     const p = this.canvas.parentElement!; const w = p.clientWidth, h = p.clientHeight;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
+    // a tall phone screen needs a wider lens to keep the whole park in the frame
+    this.camera.fov = w / h >= 1.2 ? 48 : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
     // keep the park centred in the part of the window the panels leave free
     if (this.pad.right || this.pad.bottom) this.camera.setViewOffset(w, h, this.pad.right / 2, -this.pad.bottom / 2, w, h); else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix(); this.dirty = true;
@@ -186,12 +208,12 @@ export class Engine {
       if (tw.t >= 1) this.tween = null; this.dirty = true;
     }
     if (this.walking) {
-      const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0);
-      const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
+      const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) + this.stick.f;
+      const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0) + this.stick.s;
       const turn = (this.keys.has('arrowleft') ? 1 : 0) - (this.keys.has('arrowright') ? 1 : 0);
       if (turn) { this.yaw += turn * dt * 1.6; this.dirty = true; }
       if (f || s) {
-        const sp = (this.keys.has('shift') ? 60 : 22) * dt;
+        const sp = (this.keys.has('shift') ? 60 : 26) * dt;
         const p = this.camera.position; p.x += (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * sp; p.z += (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * sp;
         const gy = this.groundAt(p.x, p.z) + 5.6; p.y += (gy - p.y) * Math.min(1, dt * 10); this.dirty = true; this.onCamera();
       }
@@ -224,7 +246,7 @@ function makePin(): THREE.Sprite {
     pinTex = new THREE.CanvasTexture(cv); pinTex.colorSpace = THREE.SRGBColorSpace;
   }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: pinTex, sizeAttenuation: false, depthTest: false, transparent: true }));
-  s.scale.setScalar(0.045); s.renderOrder = 20; return s;
+  s.scale.setScalar(matchMedia('(max-width: 820px)').matches ? 0.034 : 0.04); s.renderOrder = 20; return s;
 }
 
 function disposeTree(root: THREE.Object3D) {

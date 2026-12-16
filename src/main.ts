@@ -27,7 +27,9 @@ const BASE = 'public/';
 // ---- data -----------------------------------------------------------------------------------
 const rawHash = location.hash.slice(1);
 const hash = new URLSearchParams(/^\d{4}$/.test(rawHash) ? 'y=' + rawHash : rawHash);
-const state = { year: clampYear(+(hash.get('y') ?? LAST_YEAR)), compare: null as number | null, tab: 'history', overlay: false, pins: true };
+const state = { year: clampYear(+(hash.get('y') ?? LAST_YEAR)), compare: null as number | null, tab: 'history', overlay: false, pins: window.innerWidth > 820, film: false };
+const PHONE = () => window.innerWidth <= 820;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 function clampYear(y: number) { return Math.max(FIRST_YEAR, Math.min(LAST_YEAR, Math.round(y) || LAST_YEAR)); }
 
 const [ctxData, photos] = await Promise.all([json<any>(BASE + 'data/context.json', null), json<Photo[]>(BASE + 'data/photos.json', []).then(a => a.map(p => ({ ...p, file: BASE + p.file, thumb: BASE + p.thumb })))]);
@@ -83,7 +85,7 @@ function renderHead() {
   const dims = dimensions(y);
   $('#facts').innerHTML = `<span class="chip">About <b>${capacity(y).toLocaleString()}</b> seats</span>` + (dims ? `<span class="chip">${dims}</span>` : '') + `<span class="chip">${esc(t)}</span>`;
   const n = $('#notice');
-  n.hidden = false; n.textContent = modelBasis(y);
+  n.textContent = modelBasis(y);
 }
 
 // ---- timeline -------------------------------------------------------------------------------
@@ -201,17 +203,24 @@ $('#lightbox').addEventListener('click', e => {
   if (t.classList.contains('act')) {
     const p = photos.find(x => x.id === t.dataset.id)!; const vp = VIEWPOINTS[p.viewpoint];
     if (Math.abs(p.year - state.year) > 12) setYear(p.year);
-    engine.flyTo(V(...vp.pos), V(...vp.look)); $('#lightbox').hidden = true;
+    engine.flyTo(V(...vp.pos), V(...vp.look)); $('#lightbox').hidden = true; $('#panel').classList.remove('open');
   } else if (t.id === 'lightbox' || t.classList.contains('x')) $('#lightbox').hidden = true;
 });
 
 // ---- compare --------------------------------------------------------------------------------
+const BUILD_YEARS = new Map(EVENTS.filter(e => e.kind === 'build').map(e => [e.year, e.title] as [number, string]));
+function yearOptions(sel: number) {
+  let h = '';
+  for (let y = MODEL_FROM; y <= LAST_YEAR; y++) h += `<option value="${y}"${y === sel ? ' selected' : ''}>${y}${BUILD_YEARS.has(y) ? ' · ' + esc(BUILD_YEARS.get(y)!) : ''}</option>`;
+  return h;
+}
 function renderCompare() {
-  const bar = $('#comparebar'), div = $('#divider');
-  $('#t-compare').classList.toggle('on', state.compare !== null);
+  const bar = $('#comparebar'), div = $('#divider'), on = state.compare !== null;
+  $('#t-compare').classList.toggle('on', on); $('#q-compare').classList.toggle('on', on); document.body.classList.toggle('cmp', on);
   if (state.compare === null) { bar.hidden = true; div.hidden = true; engine.setCompare(null); return; }
   bar.hidden = false; div.hidden = false;
-  bar.innerHTML = `<span>Left <b>${modelYear(state.year)}</b> · right</span><input id="cmp-year" type="number" min="${MODEL_FROM}" max="${LAST_YEAR}" value="${state.compare}" aria-label="Year on the right">` + KEYFRAMES.map(k => `<button data-y="${k}">${k}</button>`).join('');
+  const side = (k: string, label: string, y: number) => `<div class="side"><small>${label}</small><button data-${k}="-1" aria-label="${label}: earlier year">&#8249;</button><select data-sel="${k}" aria-label="${label} year">${yearOptions(y)}</select><button data-${k}="1" aria-label="${label}: later year">&#8250;</button></div>`;
+  bar.innerHTML = side('a', 'Left', modelYear(state.year)) + `<button class="swap" data-swap="1" title="Swap sides" aria-label="Swap sides">&#8644;</button>` + side('b', 'Right', state.compare) + `<button data-close="1" aria-label="Close comparison">&times;</button>`;
   div.style.left = engine.split * 100 + '%';
   div.querySelectorAll('.splitlabel').forEach(n => n.remove());
   div.insertAdjacentHTML('beforeend', `<div class="splitlabel l">${modelYear(state.year)}</div><div class="splitlabel r">${state.compare}</div>`);
@@ -219,21 +228,32 @@ function renderCompare() {
 async function setCompare(y: number | null) {
   state.compare = y === null ? null : Math.max(MODEL_FROM, clampYear(y));
   if (state.compare !== null) { await season(state.compare); engine.setCompare(state.compare); }
-  renderCompare();
+  renderCompare(); fit();
 }
-$('#comparebar').addEventListener('click', e => { const y = (e.target as HTMLElement).dataset.y; if (y) setCompare(+y); });
-$('#comparebar').addEventListener('change', e => { const t = e.target as HTMLInputElement; if (t.id === 'cmp-year') setCompare(+t.value); });
+/** Turn the split on with the earlier year on the left, or off. */
+function toggleCompare() {
+  if (state.compare !== null) { setCompare(null); return; }
+  const y = modelYear(state.year), other = y >= 1960 ? 1938 : LAST_YEAR;
+  if (other < y) { setCompare(y); setYear(other); } else setCompare(other);
+}
+$('#comparebar').addEventListener('click', e => {
+  const d = ((e.target as HTMLElement).closest('button') as HTMLElement | null)?.dataset; if (!d || state.compare === null) return;
+  if (d.a) setYear(state.year + +d.a); else if (d.b) setCompare(state.compare + +d.b);
+  else if (d.swap) { const a = modelYear(state.year), b = state.compare; setCompare(a); setYear(b); }
+  else if (d.close) setCompare(null);
+});
+$('#comparebar').addEventListener('change', e => { const t = e.target as HTMLSelectElement; if (t.dataset.sel === 'a') setYear(+t.value); else if (t.dataset.sel === 'b') setCompare(+t.value); });
 {
   const div = $('#divider');
-  div.addEventListener('pointerdown', e => div.setPointerCapture(e.pointerId));
-  div.addEventListener('pointermove', e => { if (!e.buttons) return; engine.split = Math.max(0.05, Math.min(0.95, e.clientX / window.innerWidth)); div.style.left = engine.split * 100 + '%'; engine.requestRender(); });
+  div.addEventListener('pointerdown', e => { div.setPointerCapture(e.pointerId); e.preventDefault(); });
+  div.addEventListener('pointermove', e => { if (!div.hasPointerCapture(e.pointerId)) return; engine.split = Math.max(0.05, Math.min(0.95, e.clientX / window.innerWidth)); div.style.left = engine.split * 100 + '%'; engine.requestRender(); });
 }
 
 // ---- year -----------------------------------------------------------------------------------
 let modelTimer = 0;
 function setYear(y: number) {
   y = clampYear(y); if (y === state.year) return;
-  state.year = y; renderHead(); renderTimeline(); showCard(null);
+  state.year = y; renderHead(); renderTimeline(); showCard(null); applyFilm();
   try { history.replaceState(null, '', '#' + y); } catch { /* sandboxed frame */ }
   clearTimeout(modelTimer);
   modelTimer = window.setTimeout(async () => {
@@ -249,19 +269,41 @@ const EVENT_VIEW: Record<number, string> = { 1938: 'plate', 1941: 'plate', 1944:
 
 // ---- tools ----------------------------------------------------------------------------------
 $('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}">${v.label}</button>`).join('');
-$('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) { setWalk(false); engine.setView(v); } });
+$('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) { setWalk(false); engine.setView(v); closeMenu(); } });
 function setWalk(on: boolean) {
   if (engine.walking === on) return;
   engine.setWalk(on); $('#t-walk').classList.toggle('on', on);
   const h = $('#hint'); h.hidden = !on && !state.overlay;
-  if (on) h.innerHTML = 'Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <kbd>Shift</kbd> to run · <kbd>Esc</kbd> to leave';
+  $('#stick').hidden = !(on && TOUCH);
+  if (on) h.innerHTML = TOUCH ? 'Drag to look around · use the pad to walk' : 'Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <kbd>Shift</kbd> to run · <kbd>Esc</kbd> to leave';
   else if (state.overlay) legend();
 }
 function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${Object.values(TIERS).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
-$('#t-walk').addEventListener('click', () => setWalk(!engine.walking));
-$('#t-compare').addEventListener('click', () => setCompare(state.compare === null ? (modelYear(state.year) === KEYFRAMES[0] ? KEYFRAMES[1] : KEYFRAMES[0]) : null));
-$('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); if (state.overlay) legend(); else if (!engine.walking) $('#hint').hidden = true; });
-$('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); });
+$('#t-walk').addEventListener('click', () => { setWalk(!engine.walking); closeMenu(); });
+$('#t-compare').addEventListener('click', () => { toggleCompare(); closeMenu(); });
+$('#q-compare').addEventListener('click', toggleCompare);
+const closeMenu = () => { $('#tools').classList.remove('open'); $('#tools-toggle').setAttribute('aria-expanded', 'false'); };
+$('#tools-toggle').addEventListener('click', () => { const o = $('#tools').classList.toggle('open'); $('#tools-toggle').setAttribute('aria-expanded', String(o)); });
+$('#gl').addEventListener('pointerdown', () => { closeMenu(); if (PHONE()) { $('#panel').classList.remove('open'); setInfo(false); } });
+const setInfo = (on: boolean) => { $('#head').classList.toggle('info', on); $('#info').setAttribute('aria-expanded', String(on)); };
+$('#info').addEventListener('click', () => setInfo(!$('#head').classList.contains('info')));
+/** A photographic tint for the selected year: black-and-white plates, early colour, warm print film. */
+function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('film-a', 'film-b', 'film-c', 'film-d'); if (state.film) c.add(y < 1936 ? 'film-a' : y < 1958 ? 'film-b' : y < 1996 ? 'film-c' : 'film-d'); }
+$('#t-film').addEventListener('click', () => { state.film = !state.film; $('#t-film').classList.toggle('on', state.film); applyFilm(); closeMenu(); });
+{ // walk pad for touch screens
+  const st = $('#stick'), knob = st.firstElementChild as HTMLElement;
+  const set = (e: PointerEvent | null) => {
+    if (!e) { engine.stick.f = engine.stick.s = 0; knob.style.transform = ''; return; }
+    const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    engine.stick.f = -y; engine.stick.s = x; knob.style.transform = `translate(${x * 33}px, ${y * 33}px)`;
+  };
+  st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); set(e); });
+  st.addEventListener('pointermove', e => { if (st.hasPointerCapture(e.pointerId)) set(e); });
+  for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, () => set(null));
+}
+$('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); if (state.overlay) legend(); else if (!engine.walking) $('#hint').hidden = true; closeMenu(); });
+$('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); closeMenu(); });
 $('#prev').addEventListener('click', () => setYear(state.year - 1));
 $('#next').addEventListener('click', () => setYear(state.year + 1));
 window.addEventListener('keydown', e => {
@@ -269,24 +311,27 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (engine.walking) setWalk(false); else showCard(null); }
   if (!engine.walking) { if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1); }
 });
-document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (t) { state.tab = t; $('#panel').classList.add('open'); renderPanel(); } });
+document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; const p = $('#panel'); if (PHONE() && p.classList.contains('open') && t === state.tab) { p.classList.remove('open'); return; } state.tab = t; p.classList.add('open'); renderPanel(); });
 $('#panel-toggle').addEventListener('click', () => $('#panel').classList.toggle('open'));
 $('#panel-body').addEventListener('click', e => {
   const ev = (e.target as HTMLElement).closest('.ev') as HTMLElement | null;
-  if (ev) { const y = +ev.dataset.year!; setYear(y); if (EVENT_VIEW[y] && y >= MODEL_FROM) { setWalk(false); engine.setView(EVENT_VIEW[y]); } }
+  if (ev) { const y = +ev.dataset.year!; setYear(y); if (PHONE()) $('#panel').classList.remove('open'); if (EVENT_VIEW[y] && y >= MODEL_FROM) { setWalk(false); engine.setView(EVENT_VIEW[y]); } }
   const ph = (e.target as HTMLElement).closest('.ph') as HTMLElement | null; if (ph) openPhoto(ph.dataset.photo!);
 });
 engine.onPick = showCard;
 
 // ---- go -------------------------------------------------------------------------------------
-const fit = () => { const wide = window.innerWidth > 900; engine.setPad(wide ? 390 : 0, wide ? 100 : 170); };
+function fit() { const wide = !PHONE(); engine.setPad(wide ? 390 : 0, wide ? 100 : state.compare !== null ? 170 : 110); }
 fit(); window.addEventListener('resize', fit);
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
 engine.setYear(modelYear(state.year));
+engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins);
 if (hash.get('v')) engine.setView(hash.get('v')!, true);
 if (hash.get('c')) setCompare(+hash.get('c')!);
 if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); }
 if (hash.get('acc')) $('#t-accuracy').click();
+if (hash.get('film')) $('#t-film').click();
+if (hash.get('walk')) setWalk(true);
 void THREE;
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (/^\d{4}$/.test(h)) setYear(+h); });
 requestAnimationFrame(() => $('#loading').classList.add('done'));

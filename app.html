@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0c1116" />
 <title>Wrigley Field through time</title>
 <meta name="claude:search" content="An interactive 3D model of Wrigley Field in Chicago with a year slider from 1914 to 2025. Drag the timeline to see the ballpark in 1938 or today, walk around it, compare two years side by side, and read the history, home schedule and results for each season. Dark interface over a 3D ballpark scene; a historical stadium explorer or time machine." />
@@ -12,24 +12,28 @@
 
 <header id="head">
   <div class="brand">Wrigley Field <i>through time</i></div>
-  <div class="yearrow"><button id="prev" aria-label="Previous year">&#8249;</button><div id="year">2025</div><button id="next" aria-label="Next year">&#8250;</button></div>
+  <div class="yearrow"><button id="prev" aria-label="Previous year">&#8249;</button><div id="year">2025</div><button id="next" aria-label="Next year">&#8250;</button><button id="info" aria-label="About this year's model" aria-expanded="false">i</button></div>
   <div id="parkname"></div>
   <div id="facts"></div>
-  <div id="notice" hidden></div>
+  <div id="notice"></div>
 </header>
 
 <nav id="tools">
+  <button id="tools-toggle" aria-expanded="false">Views</button>
+  <button id="q-compare">Before / After</button>
   <div class="group" id="views"></div>
-  <div class="group">
+  <div class="group" id="toggles">
     <button id="t-walk" title="Walk around at eye level">Walk</button>
-    <button id="t-compare" title="Split the view between two years">Compare</button>
+    <button id="t-compare" title="Split the view between two years and drag the divider">Before / After</button>
     <button id="t-accuracy" title="Color everything by how we know it">Accuracy</button>
     <button id="t-pins" class="on" title="Show where historic photos were taken">Photo pins</button>
+    <button id="t-film" title="Tint the view like a photograph of the selected year">Period photo</button>
   </div>
 </nav>
 
 <div id="comparebar" hidden></div>
 <div id="hint" hidden></div>
+<div id="stick" hidden aria-label="Walk"><i></i></div>
 <aside id="card" hidden></aside>
 
 <aside id="panel">
