@@ -711,12 +711,15 @@ export function splitRuns(st: Station[], keep: (s: Station) => boolean): Station
 }
 
 /** Named viewpoints, in field coordinates [u, v, height]. */
-export const VIEWS: Record<string, { label: string; pos: [number, number, number]; look: [number, number, number] }> = {
-  aerial: { label: 'Aerial', pos: [-470, -470, 560], look: [120, 120, 0] },
-  upper: { label: 'Upper deck', pos: [-112, -112, 68], look: [160, 160, 0] },
+/** Camera stations. All but the overview are places to stand: the camera stays put and looks around. */
+export const VIEWS: Record<string, { label: string; pos: [number, number, number]; look: [number, number, number]; orbit?: boolean; street?: boolean }> = {
+  aerial: { label: 'Overview', pos: [-470, -470, 560], look: [120, 120, 0], orbit: true },
   plate: { label: 'Home plate', pos: [-17, -17, 5.6], look: [200, 200, 22] },
+  upper: { label: 'Upper deck', pos: [-112, -112, 68], look: [160, 160, 0] },
   bleachers: { label: 'Bleachers', pos: [150, 352, 30], look: [40, 30, 0] },
-  marquee: { label: 'Marquee', pos: [-262, -262, 7], look: [-161, -161, 27] },
-  waveland: { label: 'Rooftops', pos: [150, 478, 64], look: [120, 130, 0] },
+  marquee: { label: 'Clark & Addison', pos: [-262, -262, 6], look: [-161, -161, 27], street: true },
+  wavelandSt: { label: 'Waveland Ave', pos: [40, 406, 6], look: [330, 392, 16], street: true },
+  sheffieldSt: { label: 'Sheffield Ave', pos: [406, 40, 6], look: [392, 330, 16], street: true },
+  waveland: { label: 'Rooftop', pos: [150, 478, 64], look: [120, 130, 0], street: true },
 };
 export { dist, lerp };

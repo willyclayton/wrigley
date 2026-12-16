@@ -5,7 +5,7 @@ import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge } from './context';
 import { buildPlayers, Lineup } from './players';
 import { V } from './geom';
-import { TIERS, Tier, tierOf } from '../data/features';
+import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; pins: THREE.Group }
 export interface Pick { feature: string; year: number; point: THREE.Vector3; player?: { who: string; role: string; team: string }; photoId?: string }
@@ -18,14 +18,15 @@ export class Engine {
   overlay = false; walking = false; pinsVisible = true;
   onPick: (p: Pick | null) => void = () => {};
   onCamera: () => void = () => {};
+  /** Called when a tap on the model sends the camera somewhere. */
+  onGo: () => void = () => {};
+  private zoomK = 1; private touches = new Map<number, { x: number; y: number }>(); private pinch = 0;
   private tierMats = new Map<Tier, THREE.Material>();
-  private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3 } | null = null;
+  private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3; stand: boolean } | null = null;
   private keys = new Set<string>(); private yaw = 0; private pitch = 0;
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true; private coarse = false;
   pad = { right: 0, bottom: 0 };
-  /** Walk input from the on-screen pad: forward and sideways, each -1..1. */
-  stick = { f: 0, s: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
 
   constructor(private canvas: HTMLCanvasElement, private ctxData: ContextData,
@@ -37,7 +38,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
     this.camera = new THREE.PerspectiveCamera(48, 1, 1, 9000);
     this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.497, minDistance: 6, maxDistance: 2600, zoomSpeed: 0.9, rotateSpeed: 0.55 });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.497, minDistance: 6, maxDistance: 2600, maxTargetRadius: 900, zoomSpeed: 0.9, rotateSpeed: 0.55 });
     this.controls.addEventListener('change', () => { this.dirty = true; this.onCamera(); });
     this.light();
     for (const [t, d] of Object.entries(TIERS)) this.tierMats.set(t as Tier, new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.85, side: THREE.DoubleSide }));
@@ -122,38 +123,59 @@ export class Engine {
   setView(id: string, instant = false) {
     const v = VIEWS[id]; if (!v) return;
     // field-relative views follow the diamond, which sat about 60 ft east and square to the streets before 1923
-    const early = this.viewYear < 1923 && id !== 'marquee' && id !== 'aerial';
+    const early = this.viewYear < 1923 && !v.street && !v.orbit;
     const tf = (p: [number, number, number]) => { const q = V(...p); if (early) { q.applyAxisAngle(new THREE.Vector3(0, 1, 0), EARLY_FRAME.rot); q.x += EARLY_FRAME.o[0]; q.z -= EARLY_FRAME.o[1]; } return q; };
     let pos = v.pos, look = v.look;
     if (early && id === 'upper') pos = [-88, -88, 44];
     if (early && id === 'bleachers') { pos = [150, 300, 22]; }
-    if (early && id === 'marquee') { pos = [-200, -230, 7]; look = [-80, -120, 20]; }
-    this.flyTo(tf(pos), tf(look), instant);
+    if (this.viewYear < 1923 && id === 'marquee') { pos = [-200, -230, 6]; look = [-80, -120, 20]; }
+    const P = tf(pos), Lk = tf(look);
+    if (v.orbit && this.camera.aspect < 1) P.sub(Lk).multiplyScalar(1.3).add(Lk); // step back on a tall screen
+    this.flyTo(P, Lk, instant, !v.orbit);
   }
   get viewYear() { return this.yearA; }
-  flyTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false) {
-    if (this.walking) this.setWalk(false);
-    if (instant) { this.camera.position.copy(pos); this.controls.target.copy(look); this.controls.update(); this.dirty = true; return; }
-    this.tween = { t: 0, dur: 1.3, p0: this.camera.position.clone(), p1: pos, q0: this.controls.target.clone(), q1: look };
-  }
-
-  setWalk(on: boolean) {
-    this.walking = on; this.controls.enabled = !on; this.tween = null;
-    if (on) {
-      const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
-      this.yaw = Math.atan2(-dir.x, -dir.z); this.pitch = -0.05;
-      const t = this.controls.target.clone(); t.y = this.groundAt(t.x, t.z) + 5.6;
-      if (Math.abs(t.x) + Math.abs(t.z) < 1) t.set(-14, 5.6, 14);
-      this.camera.position.copy(t);
-    } else {
-      const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
-      this.controls.target.copy(this.camera.position).addScaledVector(dir, 60); this.controls.update();
-    }
+  /** Move the camera. With `stand` it ends as a fixed viewpoint that looks around; otherwise it orbits `look`. */
+  flyTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false, stand = false) {
+    const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
+    const q0 = this.walking ? this.camera.position.clone().addScaledVector(dir, 80) : this.controls.target.clone();
+    this.controls.enabled = false; this.walking = false; this.zoomK = 1; this.resize();
+    this.tween = { t: instant ? 1 : 0, dur: 1.2, p0: this.camera.position.clone(), p1: pos.clone(), q0, q1: look.clone(), stand };
     this.dirty = true;
   }
-  private groundAt(x: number, z: number): number {
+  private endTween(stand: boolean, look: THREE.Vector3) {
+    if (stand) {
+      const d = look.clone().sub(this.camera.position).normalize();
+      this.yaw = Math.atan2(-d.x, -d.z); this.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)); this.walking = true; this.controls.enabled = false;
+    } else { this.walking = false; this.controls.enabled = true; this.controls.target.copy(look); this.controls.update(); }
+  }
+  /** Eye position for standing on (or just in front of) whatever was tapped. */
+  private standPos(h: THREE.Intersection, toward: THREE.Vector3): THREE.Vector3 | null {
+    const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+    const p = h.point.clone();
+    if (n.y < 0.45) { n.y = 0; if (n.lengthSq() < 1e-6) return null; n.normalize(); if (n.dot(toward) > 0) n.negate(); p.addScaledVector(n, 7); p.y = this.groundAt(p.x, p.z, h.point.y + 1); }
+    p.y += 5.6; return p;
+  }
+  private goTo(hits: THREE.Intersection[]) {
+    const w = this.worlds.get(this.yearA)!, solid = w.root.children.filter(c => c.name !== 'pins'), centre = V(150, 150, 4);
+    const toward = this.ray.ray.direction.clone(); void solid; void centre;
+    const up = (h: THREE.Intersection) => !h.face || h.face.normal.clone().transformDirection(h.object.matrixWorld).y >= 0.45;
+    const feat = (h: THREE.Intersection) => { let o: THREE.Object3D | null = h.object; while (o) { if (o.userData.feature) return o.userData.feature as string; o = o.parent; } return ''; };
+    // a tap that lands on a deck, terrace or walkway above seats means the seats: stand among them
+    let pick = hits[0];
+    const seat = (h: THREE.Intersection) => !!FEATURES[feat(h)]?.seating;
+    if (up(pick) ? !seat(pick) && feat(pick) !== 'field' && feat(pick) !== 'streets' : seat(pick)) pick = hits.slice(1, 10).find(h => FEATURES[feat(h)]?.seating && up(h)) ?? pick;
+    const best = this.standPos(pick, toward);
+    if (!best) return; const p = best;
+    const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir); dir.y = 0;
+    const far = Math.hypot(p.x - 150, p.z + 150) > 170;
+    const look = !this.walking && far ? V(150, 150, 8) : p.clone().addScaledVector(dir.lengthSq() > 1e-4 ? dir.normalize() : new THREE.Vector3(0.7, 0, -0.7), 80).setY(p.y - (this.walking ? 0 : 4));
+    this.flyTo(p, look, false, true); this.onGo();
+  }
+  /** Back to the orbiting overview from a standing viewpoint, without jumping. */
+  setWalk(on: boolean) { if (!on && this.walking) this.setView('aerial'); }
+  private groundAt(x: number, z: number, from = this.camera.position.y + 3): number {
     const w = this.worlds.get(this.yearA); if (!w) return 0;
-    this.ray.set(new THREE.Vector3(x, this.camera.position.y + 3, z), new THREE.Vector3(0, -1, 0)); this.ray.far = 400;
+    this.ray.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0)); this.ray.far = 400;
     const hits = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).filter(h => h.object.userData.feature !== 'roof' && h.object.userData.feature !== 'basket');
     this.ray.far = Infinity;
     return hits.length ? hits[0].point.y : 0;
@@ -161,12 +183,19 @@ export class Engine {
 
   private bind() {
     const cv = this.canvas; let down: { x: number; y: number; t: number; id: number } | null = null; let drag = false, lx = 0, ly = 0;
-    cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; lx = e.clientX; ly = e.clientY; drag = false; this.tween = null; });
+    const span = () => { const t = [...this.touches.values()]; return t.length === 2 ? Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) : 0; };
+    const zoom = (k: number) => { this.zoomK = THREE.MathUtils.clamp(this.zoomK * k, 1, 5); this.resize(); };
+    cv.addEventListener('wheel', e => { if (this.walking) { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015)); } }, { passive: false });
+    cv.addEventListener('pointerdown', e => { this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.pinch = span(); if (this.touches.size > 1) drag = true; });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(n, e => { this.touches.delete((e as PointerEvent).pointerId); this.pinch = 0; });
+    cv.addEventListener('pointerdown', e => { if (this.touches.size > 1) return; down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; lx = e.clientX; ly = e.clientY; drag = false; });
     cv.addEventListener('pointermove', e => {
+      if (this.touches.has(e.pointerId)) this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touches.size === 2) { const d = span(); if (this.walking && this.pinch > 0 && d > 0) zoom(d / this.pinch); this.pinch = d; return; }
       if (!down || e.pointerId !== down.id) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 10 : 5)) drag = true;
       // touch pointers report no movementX in some browsers, so difference the positions
-      if (this.walking) { const k = e.pointerType === 'touch' ? 0.006 : 0.004; this.yaw -= (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch - (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
+      if (this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0055 : 0.004) / this.zoomK; this.yaw -= (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch - (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
       lx = e.clientX; ly = e.clientY;
     });
     cv.addEventListener('pointerup', e => { if (down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
@@ -182,7 +211,11 @@ export class Engine {
     const w = this.worlds.get(year); if (!w) return;
     this.ray.setFromCamera(new THREE.Vector2(x * 2 - 1, -(y * 2 - 1)), this.camera);
     if (this.pinsVisible) { const ph = this.ray.intersectObjects(w.pins.children, false); if (ph.length) { this.onPick({ feature: 'photo', year, point: ph[0].point, photoId: ph[0].object.userData.photoId }); return; } }
-    const hits = this.ray.intersectObjects(w.root.children.filter(c => c.name !== 'pins'), true);
+    const hits = this.ray.intersectObjects(w.root.children.filter(c => c.name !== 'pins'), true).filter(h => { const m = (h.object as THREE.Mesh).material as THREE.Material; return !(m && (m.transparent || m.alphaTest > 0)); });
+    if (!this.overlay) { // tap to stand there; roofs and light towers are looked through to the seats or street below
+      const hs = hits.filter(h => !/^(roof|lights|scoreboard|videoBoard|flag)/.test(h.object.userData.feature ?? ''));
+      if (hs.length && !this.tween) this.goTo(hs); return;
+    }
     for (const h of hits) {
       let o: THREE.Object3D | null = h.object, feature: string | undefined, player: Pick['player'];
       while (o) { feature = feature ?? o.userData.feature; player = player ?? o.userData.player; o = o.parent; }
@@ -195,7 +228,8 @@ export class Engine {
     const p = this.canvas.parentElement!; const w = p.clientWidth, h = p.clientHeight;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
     // a tall phone screen needs a wider lens to keep the whole park in the frame
-    this.camera.fov = w / h >= 1.2 ? 48 : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
+    const base = w / h >= 1.2 ? (this.walking || this.tween?.stand ? 58 : 48) : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) / this.zoomK));
     // keep the park centred in the part of the window the panels leave free
     if (this.pad.right || this.pad.bottom) this.camera.setViewOffset(w, h, this.pad.right / 2, -this.pad.bottom / 2, w, h); else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix(); this.dirty = true;
@@ -205,14 +239,11 @@ export class Engine {
     const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.prev = this.last; this.last = now;
     if (this.tween) {
       const tw = this.tween; tw.t = Math.min(1, tw.t + Math.min(0.25, (now - this.prev) / 1000) / tw.dur); const k = tw.t < 0.5 ? 4 * tw.t ** 3 : 1 - (-2 * tw.t + 2) ** 3 / 2;
-      this.camera.position.lerpVectors(tw.p0, tw.p1, k); this.controls.target.lerpVectors(tw.q0, tw.q1, k);
-      if (tw.t >= 1) this.tween = null; this.dirty = true;
-    }
-    if (this.walking) {
-      const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) + this.stick.f;
-      const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0) + this.stick.s;
-      const turn = (this.keys.has('arrowleft') ? 1 : 0) - (this.keys.has('arrowright') ? 1 : 0);
-      if (turn) { this.yaw += turn * dt * 1.6; this.dirty = true; }
+      this.camera.position.lerpVectors(tw.p0, tw.p1, k); this.camera.lookAt(new THREE.Vector3().lerpVectors(tw.q0, tw.q1, k));
+      if (tw.t >= 1) { this.tween = null; this.endTween(tw.stand, tw.q1); this.resize(); } this.dirty = true;
+    } else if (this.walking) {
+      const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0);
+      const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
       if (f || s) {
         const sp = (this.keys.has('shift') ? 60 : 26) * dt;
         const p = this.camera.position; p.x += (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * sp; p.z += (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * sp;

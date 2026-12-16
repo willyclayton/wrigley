@@ -14,28 +14,24 @@
 
 <header id="head">
   <div class="brand">Wrigley Field <i>through time</i></div>
-  <div class="yearrow"><button id="prev" aria-label="Previous year">&#8249;</button><div id="year">2025</div><button id="next" aria-label="Next year">&#8250;</button><button id="info" aria-label="About this year's model" aria-expanded="false">i</button></div>
+  <div class="yearrow"><button id="prev" aria-label="Previous year">&#8249;</button><div id="year">2025</div><button id="next" aria-label="Next year">&#8250;</button></div>
   <div id="parkname"></div>
-  <div id="facts"></div>
-  <div id="notice"></div>
 </header>
 
-<nav id="tools">
-  <button id="tools-toggle" aria-expanded="false">Views</button>
+<nav id="top">
   <button id="q-compare">Before / After</button>
-  <div class="group" id="views"></div>
-  <div class="group" id="toggles">
-    <button id="t-walk" title="Walk around at eye level">Walk</button>
-    <button id="t-compare" title="Split the view between two years and drag the divider">Before / After</button>
-    <button id="t-accuracy" title="Color everything by how we know it">Accuracy</button>
-    <button id="t-pins" class="on" title="Show where historic photos were taken">Photo pins</button>
-    <button id="t-film" title="Tint the view like a photograph of the selected year">Period photo</button>
+  <button id="more" aria-label="More options" aria-expanded="false">&#8943;</button>
+  <div id="menu" hidden>
+    <button id="t-accuracy">How we know</button>
+    <button id="t-pins">Photo pins</button>
+    <button id="t-film">Period photo</button>
   </div>
 </nav>
 
+<nav id="views" aria-label="Viewpoints"></nav>
+
 <div id="comparebar" hidden></div>
 <div id="hint" hidden></div>
-<div id="stick" hidden aria-label="Walk"><i></i></div>
 <aside id="card" hidden></aside>
 
 <aside id="panel">
@@ -50,7 +46,7 @@
 </aside>
 
 <footer id="timeline">
-  <div id="tl-track"><div id="tl-eras"></div><div id="tl-events"></div><div id="tl-thumb"><span></span></div></div>
+  <div id="tl-track"><div id="tl-bubble" hidden></div><div id="tl-eras"></div><div id="tl-events"></div><div id="tl-thumb"><span></span></div></div>
   <div id="tl-labels"></div>
 </footer>
 
