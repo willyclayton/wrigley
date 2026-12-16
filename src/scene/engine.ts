@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, VIEWS } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
-import { buildContext, ContextData } from './context';
+import { buildContext, ContextData, modelEdge } from './context';
 import { buildPlayers, Lineup } from './players';
 import { V } from './geom';
 import { TIERS, Tier, tierOf } from '../data/features';
@@ -37,7 +37,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
     this.camera = new THREE.PerspectiveCamera(48, 1, 1, 9000);
     this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.497, minDistance: 6, maxDistance: 2200, zoomSpeed: 0.9, rotateSpeed: 0.55 });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.497, minDistance: 6, maxDistance: 2600, zoomSpeed: 0.9, rotateSpeed: 0.55 });
     this.controls.addEventListener('change', () => { this.dirty = true; this.onCamera(); });
     this.light();
     for (const [t, d] of Object.entries(TIERS)) this.tierMats.set(t as Tier, new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.85, side: THREE.DoubleSide }));
@@ -69,6 +69,7 @@ export class Engine {
           float lit = 0.78 + 0.22 * fbm(q * 2.3 + sun.xz * 4.0);
           c = mix(c, vec3(1.0, 0.99, 0.96) * lit, cl * 0.82);
           c = mix(c, vec3(0.80, 0.87, 0.93), smoothstep(0.07, 0.0, n.y));
+          c = mix(c, vec3(0.50, 0.58, 0.67), smoothstep(0.0, -0.45, n.y));
           gl_FragColor = vec4(c, 1.0); }`,
     }));
     sky.frustumCulled = false; this.scene.add(sky);
@@ -76,7 +77,7 @@ export class Engine {
       const pm = new THREE.PMREMGenerator(this.renderer), env = new THREE.Scene(); env.add(sky);
       this.scene.environment = pm.fromScene(env, 0.04, 10, 8000).texture; this.scene.environmentIntensity = 0.55; pm.dispose(); this.scene.add(sky);
     }
-    this.scene.fog = new THREE.Fog(0xc6d6e6, 1800, 6500);
+    this.renderer.clippingPlanes = modelEdge();
     this.scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2));
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); d.position.copy(sun).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150)); d.target.position.set(150, 0, -150);
     d.castShadow = true; d.shadow.mapSize.set(this.coarse ? 2048 : 4096, this.coarse ? 2048 : 4096);

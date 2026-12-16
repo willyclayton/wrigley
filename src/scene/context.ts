@@ -94,7 +94,14 @@ function classify(b: ContextData['buildings'][0]): string {
 // ------------------------------------------------------------------ street network, analysed once per data set
 
 /** The modelled blocks, in grid feet. Beyond this the city is a repeating block pattern out to the haze. */
-const NEAR = { e0: -1053.75, e1: 1049, n0: -907, n1: 1020 };
+/** The modelled area: the ballpark's block and the half-blocks facing it, in street-grid feet. */
+export const NEAR = { e0: -735, e1: 742, n0: -592, n1: 748 };
+const trimmed = new WeakMap<ContextData, ContextData>();
+/** Four vertical planes at the edge of the modelled area; the renderer cuts streets and tracks off cleanly there. */
+export function modelEdge(): THREE.Plane[] {
+  const e = new THREE.Vector3(GE[0], 0, -GE[1]), n = new THREE.Vector3(GN[0], 0, -GN[1]);
+  return [new THREE.Plane(e.clone(), -NEAR.e0), new THREE.Plane(e.clone().negate(), NEAR.e1), new THREE.Plane(n.clone(), -NEAR.n0), new THREE.Plane(n.clone().negate(), NEAR.n1)];
+}
 const SHEFFIELD_E = 402, ADDISON_N = -251, BLOCK_E = 323.5, BLOCK_N = 656;
 const PARK: P2 = [150, 150];
 /** The ballpark's own block, between the property lines (1894 Sanborn: 588 ft by 593 ft, the south-west corner cut by Clark). */
@@ -126,12 +133,6 @@ function network(data: ContextData): Net {
     const clark = /Clark/.test(name), add = /Addison/.test(name), wide = /Sheffield|Racine/.test(name), wav = /Waveland/.test(name);
     return { name, kind: r.kind, p: r.p.map(q => [q[0], q[1]] as P2), service, main: clark || add || wide, green: !(clark || add), hw: service ? 7.5 : clark ? 23 : add ? 22 : wide ? 20 : wav ? 18 : 15, walk: clark || add ? 10.4 : wide ? 18 : wav ? 20 : 16 };
   });
-  { // carry Clark Street on its bearing out to the haze at both ends
-    const cl = roads.filter(r => /Clark/.test(r.name)), ends = cl.flatMap(r => [r.p[0], r.p[r.p.length - 1]]);
-    const nw = ends.reduce((a, b) => (toGrid(b)[1] > toGrid(a)[1] ? b : a)), se = ends.reduce((a, b) => (toGrid(b)[1] < toGrid(a)[1] ? b : a)), L = dist(nw, se);
-    const dir: P2 = [(nw[0] - se[0]) / L, (nw[1] - se[1]) / L];
-    for (const [q, s] of [[nw, 1], [se, -1]] as [P2, number][]) roads.push({ ...cl[0], p: [q, [q[0] + dir[0] * 1500 * s, q[1] + dir[1] * 1500 * s], [q[0] + dir[0] * 3000 * s, q[1] + dir[1] * 3000 * s], [q[0] + dir[0] * 5200 * s, q[1] + dir[1] * 5200 * s]] });
-  }
   const net: Net = { roads, segs: [], pieces: [], nodes: [], bld: new Map() };
   for (const r of roads) for (let i = 0; i < r.p.length - 1; i++) if (dist(r.p[i], r.p[i + 1]) > 0.5) net.segs.push({ a: r.p[i], b: r.p[i + 1], r });
   // short pieces of every street, each knowing whether it is clear of crossings
@@ -201,6 +202,9 @@ const signMats = new Map<string, THREE.Material>();
 
 export function buildContext(data: ContextData, year: number): THREE.Group {
   const g = new THREE.Group(); g.name = 'context-' + year;
+  // only buildings that stand wholly inside the modelled area
+  if (!trimmed.has(data)) trimmed.set(data, { ...data, buildings: data.buildings.filter(b => b.p.every(q => inNear(q, -4))), rooftops: data.rooftops.filter(b => b.p.every(q => inNear(q, -4))) });
+  data = trimmed.get(data)!;
   const net = network(data);
   const era = year < 1930 ? 'early' : year < 1970 ? 'mid' : 'late';
   const add = (feature: string, geo: THREE.BufferGeometry, m: THREE.Material, cast = true) => {
@@ -240,32 +244,9 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     B('streets', 'lot', gLot, false).poly(gridBox(NEAR.e0, NEAR.n0, NEAR.e1, NEAR.n1), Y_BASE, WHITE, flatUV(96));
     // the ballpark's own block is paved wherever the park does not cover it
     B('streets', 'apron', CT.groundMat('apron' + (year < 1930), () => CT.paving(year < 1930 ? 'cinder' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : 0xd0cec8), flatUV(64));
-    // the distant city: one repeating block out to the haze, then the lakefront park and the lake
-    const farMat = CT.groundMat('far' + era, () => CT.farBlockTex(era), 0, 0, 1), far = B('streets', 'far', farMat, false), R = 9400, LAKE = 4250;
-    const tileUV = (q: P2): P2 => { const e = toGrid(q); return [(e[0] - SHEFFIELD_E) / BLOCK_E, (e[1] - ADDISON_N) / BLOCK_N]; };
-    for (const [e0, n0, e1, n1] of [[-R, -R, NEAR.e0, R], [NEAR.e1, -R, LAKE - 520, R], [NEAR.e0, -R, NEAR.e1, NEAR.n0], [NEAR.e0, NEAR.n1, NEAR.e1, R]]) far.poly(gridBox(e0, n0, e1, n1), Y_BASE, WHITE, tileUV);
-    B('streets', 'parkland', CT.groundMat('park', () => CT.grassTex('park'), 0, 0), false).poly(gridBox(LAKE - 520, -R, LAKE, R), Y_BASE, K(0xd8e0d0), flatUV(180));
-    B('streets', 'water').poly(gridBox(LAKE, -R, R, R), Y_BASE, K(0x5f7f95), flatUV(100));
-    // rows of flats standing on the block pattern, so the horizon has a roofline
-    const rows = B('blockOld', 'farWall', undefined, false), tops = B('blockOld', 'far', farMat, false);
-    for (let i = -14; i <= 12; i++) for (let j = -7; j <= 7; j++) for (const side of [0, 1]) for (const half of [0, 1]) {
-      const e0 = SHEFFIELD_E + i * BLOCK_E + (side ? 227.5 : 41), n0 = ADDISON_N + j * BLOCK_N + (half ? 332 : 42), e1 = e0 + 55, n1 = n0 + (half ? 282 : 284);
-      const c = fromGrid((e0 + e1) / 2, (n0 + n1) / 2), d = dist(c, PARK), h1 = hash(i * 71.3 + j * 13.7 + side * 5.1 + half * 2.3);
-      if (d > 4300 || e1 > LAKE - 540 || h1 < (era === 'early' ? 0.25 : 0.1)) continue;
-      if (e1 > NEAR.e0 - 6 && e0 < NEAR.e1 + 6 && n1 > NEAR.n0 - 6 && n0 < NEAR.n1 + 6) continue;
-      if (net.segs.some(s => /Clark/.test(s.r.name) && segDist(c, s.a, s.b)[0] < 175)) continue;
-      const h = 18 + h1 * 22, k = new THREE.Color().setScalar(0.74 + 0.3 * hash(i * 3.3 + j * 9.1 + side + half * 0.7)), cut = hash(i * 1.7 + j * 2.9 + side * 3 + half) * 110, p = half ? gridBox(e0, n0, e1, n1 - cut) : gridBox(e0, n0 + cut, e1, n1);
-      for (let w = 0; w < 4; w++) { const a = p[w], b = p[(w + 1) % 4], L = dist(a, b), u0 = h1 * 7; rows.wall(a, b, Y_BASE, h, u0, u0 + L / 100, 0, 1, k); }
-      tops.poly(p, h, k, tileUV);
-    }
-    // towers along the lakefront, few before the 1920s boom and many after the 1950s
-    const nTow = year < 1924 ? 0 : year < 1950 ? 9 : year < 1965 ? 18 : 34;
-    for (let i = 0; i < nTow; i++) {
-      const hh = hash(i * 17.7), e = 3300 + hash(i * 5.3) * 380, n = -4400 + (i + hash(i * 2.9)) * (8800 / nTow), w = 70 + hh * 70, dp = 60 + hash(i * 8.1) * 50, h = (i % 3 === 0 || year < 1950 ? 130 : 220) + hh * 150;
-      const p = gridBox(e, n, e + w, n + dp), k = K([0xc9c4b8, 0xa9a59c, 0x8f8a84, 0xb9b3a4, 0x9aa3a8][i % 5]);
-      for (let s = 0; s < 4; s++) { const a = p[s], b = p[(s + 1) % 4]; rows.wall(a, b, Y_BASE, h, 0, dist(a, b) / 45, 0, h / 36, k); }
-      B('blockOld', 'plain', undefined, false).poly(p, h, K(0x77736c), flatUV(40));
-    }
+    // the model stops at the edge of the surrounding blocks and stands on a plain base, like a site model
+    const base = B('streets', 'plain', undefined, false), bk = K(0x23272c), c4 = gridBox(NEAR.e0, NEAR.n0, NEAR.e1, NEAR.n1);
+    for (let w = 0; w < 4; w++) { const a = c4[w], b = c4[(w + 1) % 4]; base.wall(b, a, -22, Y_BASE, 0, 1, 0, 1, bk); }
   }
 
   // ------------------------------------------------------------------ streets, sidewalks and markings
