@@ -33,15 +33,15 @@ export function board1914Texture(): THREE.CanvasTexture {
     c.fillStyle = '#0a0f0c'; c.fillRect(L + 40, 268, 30, 40); c.fillRect(L + 82, 268, 30, 40); c.fillRect(L - 60, 340, 30, 40);
     // out-of-town section: pitcher / catcher column, club list, inning grid
     const X = 640; c.fillStyle = PAINT; c.font = '700 22px Arial, sans-serif'; c.fillText('P', X + 18, 30); c.fillText('C', X + 52, 30);
-    const clubs = ['CHICAGO', 'KANSAS CITY', 'ST. LOUIS', 'INDIANAPOLIS', 'BALTIMORE', 'BUFFALO', 'BROOKLYN', 'PITTSBURGH', 'CUBS', 'SOX'];
+    const clubs = ['CHICAGO', 'KAN. CITY', "IND'PLIS", 'ST. LOUIS', 'BALTIMORE', 'BUFFALO', 'BROOKLYN', 'PITTSBURG', 'CUBS', 'CINCINNATI', 'SOX', 'CLEVELAND']; // read from the Rigot panorama, 23 April 1914
     c.textAlign = 'left'; c.font = '700 20px Arial, sans-serif';
-    clubs.forEach((t, r) => { const y = 72 + r * 42; c.fillStyle = '#0a0f0c'; c.fillRect(X, y - 16, 30, 32); c.fillRect(X + 36, y - 16, 30, 32); c.fillStyle = PAINT; c.fillText(t, X + 76, y, 132); });
+    clubs.forEach((t, r) => { const y = 70 + r * 35; c.font = `700 ${t === 'CUBS' || t === 'SOX' ? 26 : 19}px Arial, sans-serif`; c.fillStyle = '#0a0f0c'; c.fillRect(X, y - 14, 30, 28); c.fillRect(X + 36, y - 14, 30, 28); c.fillStyle = PAINT; c.fillText(t, X + 76, y, 132); });
     c.fillStyle = '#8f948c'; c.fillRect(X + 216, 12, w - X - 228, h - 60);
     c.strokeStyle = '#1b231e'; c.lineWidth = 3;
-    for (let i = 0; i <= 10; i++) { const x = X + 216 + i * (w - X - 228) / 10; c.beginPath(); c.moveTo(x, 12); c.lineTo(x, h - 48); c.stroke(); }
-    for (let r = 0; r <= 10; r++) { const y = 51 + r * 42; c.beginPath(); c.moveTo(X + 216, y); c.lineTo(w - 12, y); c.stroke(); }
+    for (let i = 0; i <= 12; i++) { const x = X + 216 + i * (w - X - 228) / 12; c.beginPath(); c.moveTo(x, 12); c.lineTo(x, h - 48); c.stroke(); }
+    for (let r = 0; r <= 12; r++) { const y = 52 + r * 35; c.beginPath(); c.moveTo(X + 216, y); c.lineTo(w - 12, y); c.stroke(); }
     c.fillStyle = '#1b231e'; c.textAlign = 'center'; c.font = '700 20px Arial, sans-serif';
-    for (let i = 0; i < 10; i++) c.fillText(String(i + 1), X + 216 + (i + 0.5) * (w - X - 228) / 10, 32);
+    for (let i = 0; i < 12; i++) c.fillText(String(i + 1), X + 216 + (i + 0.5) * (w - X - 228) / 12, 32);
     grime(c, w, h, 5000, 0.05);
   }, false);
 }

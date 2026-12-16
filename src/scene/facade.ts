@@ -14,56 +14,79 @@ export type FacadeEra = 'o' | 'c' | 'g' | 'p' | 'r';
  *  2016 the restoration (stucco, brick band, clay tile, ornamental gates). */
 export const facadeEra = (year: number): FacadeEra => (year >= 2016 ? 'r' : year >= 1960 ? 'p' : year >= 1938 ? 'g' : year >= 1927 ? 'c' : 'o');
 
-export type Ground = 'gate' | 'tix' | 'wall' | 'store' | 'roll' | 'open' | 'door';
-export type Mezz = 'win' | 'grille' | 'blank';
+export type Ground = 'gate' | 'tix' | 'wall' | 'store' | 'roll' | 'open' | 'door' | 'base' | 'slit' | 'recess' | 'roundel';
+export type Mezz = 'win' | 'grille' | 'blank' | 'open' | 'chain' | 'three' | 'six' | 'precast';
 export type Upper = 'open' | 'panel' | 'chain';
-export interface Bay { ground: Ground; mezz: Mezz; upper: Upper; sign?: string; sub?: string; booth?: boolean; lamp?: boolean }
+/** `canopy` is the depth in feet of a clay-tile roof over the sidewalk; `skirt` a steep tile band on the wall face;
+ *  `beam` is lettering painted on the lintel; `booth` the number of ticket booths standing on the sidewalk. */
+export interface Bay { ground: Ground; mezz: Mezz; upper: Upper; sign?: string; beam?: string; booth?: number; lamp?: boolean; canopy?: number; skirt?: boolean; awning?: boolean }
 
 export const BAYS = 56;
-/** Bay numbers of the places that matter: 0 is at Waveland, the marquee hangs over bays 28 and 29, 55 is at Sheffield. */
-const WEST_END = 20, CORNER_END = 36;
+/** Bay numbers of the places that matter: 0 is at Waveland, the marquee hangs over bays 28 and 29, 55 is at Sheffield.
+ *  The layouts below are read from the photographs catalogued in research/catalog/facade-old.md and facade-new.md. */
+const WEST_END = 21, CORNER_END = 34;
 
 /** What each bay holds, by era. */
 export function bayOf(year: number, k: number): Bay {
   const era = facadeEra(year), side = k <= WEST_END ? 'west' : k <= CORNER_END ? 'corner' : 'addison';
   if (era === 'r') {
-    const b: Bay = { ground: 'wall', mezz: 'win', upper: 'open' };
-    if (k >= 25 && k <= 32) { b.ground = 'gate'; if (k === 26 || k === 31) b.sign = '3'; }          // marquee gate
-    else if (k === 23 || k === 24 || k === 33 || k === 34) { b.ground = 'tix'; b.mezz = k === 23 || k === 34 ? 'grille' : 'win'; }
-    else if (side === 'addison') {
-      if (k >= 52 && k <= 54) { b.ground = 'gate'; if (k === 53) b.sign = '1'; }                    // Addison and Sheffield
-      else if (k === 44 || k === 45) { b.ground = 'gate'; if (k === 44) b.sign = '2'; }
-      else b.ground = k % 3 === 0 ? 'store' : k % 3 === 1 ? 'tix' : 'wall';
+    // 2016 on. Curved corner: Gate 3 under hipped tile canopies, cream stucco and paired windows above. West side and
+    // Addison: a steep tile skirt on the wall and a sunburst grille in every bay (2017, 2019, 2024 and 2025 photographs).
+    const b: Bay = { ground: 'recess', mezz: 'grille', upper: 'open', skirt: true };
+    if (k >= 24 && k <= 34) {
+      b.skirt = false; b.mezz = 'win'; b.canopy = 3.2; b.ground = 'wall';
+      if (k >= 26 && k <= 31) { b.ground = 'gate'; b.canopy = 5.5; if (k === 28 || k === 30) b.sign = '3'; }
+      else if (k === 24) b.ground = 'tix'; else if (k === 25) b.ground = 'store'; else if (k === 34) b.ground = 'door';
     } else if (side === 'west') {
-      if (k >= 11 && k <= 13) { b.ground = 'gate'; if (k === 12) b.sign = '6'; }                    // west gate on the plaza
-      else if (k <= 2) { b.ground = 'gate'; if (k === 1) b.sign = '4'; }                            // left-field gate at Waveland
-      else b.ground = k % 2 ? 'store' : 'wall';
-      if (k % 4 === 1) b.mezz = 'grille';
+      if (k >= 20) b.ground = 'tix';                                               // four ticket bays south of the stair
+      else if (k === 13 || k === 14) { b.ground = 'gate'; b.mezz = 'open'; b.skirt = false; }   // gate on the plaza
+      else if (k === 12) b.mezz = 'six';                                           // the one solid bay, six small windows
+      else if (k === 11) b.mezz = 'open';                                          // outside stair
+      else if (k <= 1) { b.ground = 'gate'; b.mezz = 'open'; b.skirt = false; }
+    } else {
+      b.ground = 'slit';
+      if (k <= 36) b.mezz = 'win';
+      if (k >= 52 && k <= 54) { if (year < 2022) { b.ground = 'gate'; b.skirt = false; if (k === 53) b.sign = '1'; } else b.ground = 'store'; }
     }
     return b;
   }
   if (era === 'p') {
-    const b: Bay = { ground: 'wall', mezz: 'win', upper: side === 'addison' && k > 40 ? 'chain' : 'panel', lamp: true };
-    if (k >= 26 && k <= 31) b.ground = k === 28 || k === 29 ? 'tix' : 'roll';
-    else if (k >= 52 && k <= 54) b.ground = 'roll';
-    else if (k <= 2) b.ground = 'roll';
-    else if (k === 38 || k === 39 || k === 46) b.ground = 'tix';
-    else if (k === 43 || k === 49 || k === 12 || k === 18) b.ground = 'roll';
-    if (k === 30) b.sign = 'F'; if (k === 53) b.sign = 'D'; if (k === 1) b.sign = 'K';
+    // 1960-2015, as photographed 2003-2014: ticket windows 10-27 in four bays on the Clark side of the corner, Gate G under
+    // the west edge of the marquee, Gate F in roll-grille openings east of it, Gate D at the right-field end; stucco
+    // infill above on the Clark side, chain-link over the ramps elsewhere, ribbed precast at the ends.
+    const b: Bay = { ground: 'base', mezz: 'chain', upper: 'chain' };
+    if (k <= 1) { b.ground = 'roll'; b.sign = k === 0 ? 'K' : 'J'; }
+    else if (side === 'west') { if (k >= 16 && k <= 19) b.upper = 'panel'; }
+    else if (k >= 22 && k <= 36) {
+      b.mezz = 'win'; b.lamp = true; b.ground = 'wall';
+      if (k <= 26) b.upper = 'panel';
+      if (k === 22) b.ground = year >= 1988 ? 'roundel' : 'wall';
+      else if (k <= 26) { b.ground = 'tix'; if (k === 23) b.beam = 'ADVANCE TICKETS'; }
+      else if (k === 27) { b.ground = 'open'; b.beam = 'G'; }
+      else if (k <= 32) { b.ground = 'roll'; if (k === 29 || k === 32) b.beam = 'GATE F'; }
+      else if (k >= 35) { b.mezz = 'precast'; b.upper = 'panel'; }
+    } else if (k >= 50) {
+      b.mezz = 'precast'; b.upper = year >= 2010 ? 'chain' : 'panel';
+      if (k >= 53) { b.ground = 'roll'; if (k === 54) b.beam = 'GATE D'; }
+    }
     return b;
   }
   if (era === 'c' || era === 'g') {
-    const b: Bay = { ground: 'wall', mezz: 'win', upper: 'open' };
-    if (k >= 26 && k <= 31) { b.ground = 'open'; b.booth = k % 2 === 0; }
-    else if (k >= 52 && k <= 54) { b.ground = 'open'; b.booth = k === 53; }
-    else if (k <= 2) b.ground = 'open';
-    else if (k === 38 || k === 46 || k === 12) { b.ground = 'open'; b.booth = true; }
-    else if (k % 5 === 3) b.ground = 'door';
+    // 1927-1959 (1939 street photograph, 1951 and 1958 aerials): round the corner, pairs of small tile-roofed ticket booths
+    // on the sidewalk with gate openings between the pairs, all under one pent awning; a light wall with paired windows
+    // above and an open concourse over that. The west side is an open steel frame over a low base wall; Addison has a
+    // two-storey base wall with three small windows to the bay and the frame open above it.
+    if (side === 'west') return { ground: 'base', mezz: 'open', upper: 'open' };
+    if (side === 'corner' && k >= 22) return (k - 22) % 2 === 0 ? { ground: 'wall', mezz: 'win', upper: 'open', booth: 2, awning: true } : { ground: 'open', mezz: 'win', upper: 'open', awning: true };
+    const b: Bay = { ground: 'wall', mezz: 'three', upper: 'open' };
+    if (k >= 49 && k % 2 === 1) { b.ground = 'door'; b.awning = true; }
     return b;
   }
-  // 1923-26: an open steel frame with a one-storey white office block under it near the corner
+  // 1923-26: an open steel frame with a white office block under it near the corner; at the Sheffield end the stucco
+  // entrance photographed in October 1923 - a wide gate under a tile pent roof with a tile-roofed ticket booth beside it
   const b: Bay = { ground: k >= 22 && k <= 35 ? 'wall' : 'open', mezz: 'blank', upper: 'open' };
   if (k >= 27 && k <= 30) b.ground = 'open';
+  if (k === 54) { b.ground = 'open'; b.canopy = 3; } else if (k === 55 || k === 53) { b.ground = 'wall'; b.canopy = 3; if (k === 53) b.booth = 1; }
   return b;
 }
 
@@ -71,10 +94,10 @@ interface Look { stucco: string; steel: number; frame: string; ground: number; m
 function lookOf(era: FacadeEra): Look {
   switch (era) {
     case 'r': return { stucco: '#ddd5bd', steel: 0x1d4630, frame: '#1f3a2c', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#b4502f' };
-    case 'p': return { stucco: '#b7b3aa', steel: 0x1f3a2c, frame: '#e6e2d6', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
+    case 'p': return { stucco: '#b9b6b0', steel: 0x1f3a2c, frame: '#eeeeea', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
     case 'g': return { stucco: '#cfccc2', steel: 0x3a4a44, frame: '#e6e2d6', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#8f4a34' };
     case 'c': return { stucco: '#e9dfc2', steel: 0x2f5a40, frame: '#2f5a40', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#9c4a2e' };
-    default: return { stucco: '#d9d6cc', steel: 0x2f4a3c, frame: '#39413f', ground: 11, mezz: 11, open: 38, top: 45.5, brick: null, pent: null, tile: '' };
+    default: return { stucco: '#d9d6cc', steel: 0x2f4a3c, frame: '#39413f', ground: 11, mezz: 11, open: 38, top: 45.5, brick: null, pent: null, tile: '#8c4a32' };
   }
 }
 
@@ -94,9 +117,16 @@ function windowAt(c: CanvasRenderingContext2D, x: number, y: number, w: number, 
   c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(x - 5, y + h, w + 10, 5); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x - 5, y + h + 5, w + 10, 3);
 }
 /** Mezzanine wall of one bay between the column lines: two windows. */
-function mezzTex(era: FacadeEra, L: Look, wFt: number, hFt: number): THREE.CanvasTexture {
-  return T.canvasTex('fMezz' + era + wFt.toFixed(1), Math.round(wFt * PX), Math.round(hFt * PX), (c, w, h) => {
-    stucco(c, w, h, L.stucco, 3);
+function mezzTex(era: FacadeEra, L: Look, wFt: number, hFt: number, kind: Mezz = 'win'): THREE.CanvasTexture {
+  return T.canvasTex('fMezz' + era + kind + wFt.toFixed(1), Math.round(wFt * PX), Math.round(hFt * PX), (c, w, h) => {
+    if (kind === 'precast') { // vertical-ribbed buff panels about 2 ft wide, two tiers (Gate D, 2003 and 2010 photographs)
+      c.fillStyle = '#bab19b'; c.fillRect(0, 0, w, h); const n = Math.round(wFt / 2);
+      for (let i = 0; i < n; i++) { const x = i * w / n; c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + w / n * 0.38, 0, w / n * 0.24, h); c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(x + w / n * 0.62, 0, 3, h); }
+      c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, h / 2 - 1, w, 3); T.blotches(c, w, h, 10, 0.05, 5, 30, 100); T.speckle(c, w, h, 3000, 0.05, 2); return;
+    }
+    stucco(c, w, h, kind === 'three' && era !== 'r' ? '#a39a8c' : L.stucco, 3);
+    if (kind === 'three') { for (const f of [0.2, 0.5, 0.8]) windowAt(c, w * f - 1.1 * PX, h - 8.6 * PX, 2.2 * PX, 3.6 * PX, L.frame, [1, 2]); c.fillStyle = 'rgba(0,0,0,0.14)'; c.fillRect(0, 0, w, 10); return; }
+    if (kind === 'six') { for (const f of [0.14, 0.28, 0.42, 0.58, 0.72, 0.86]) windowAt(c, w * f - 0.9 * PX, h - 8.4 * PX, 1.8 * PX, 3.6 * PX, L.frame, [1, 2]); return; }
     const ww = (era === 'r' ? 3.1 : 2.6) * PX, wh = (era === 'r' ? 5.6 : 5) * PX, sill = h - (era === 'r' ? 4.2 : 4) * PX;
     for (const f of [0.3, 0.7]) windowAt(c, w * f - ww / 2, sill - wh, ww, wh, L.frame, era === 'r' ? [1, 2] : [1, 2]);
     if (era === 'g') { c.fillStyle = '#c8502e'; c.fillRect(0, 0, w, 7); }
@@ -121,7 +151,7 @@ function groundTex(era: FacadeEra, L: Look, kind: Ground, wFt: number, hFt: numb
     const Y = (ft: number) => h - ft * PX, green = '#' + L.steel.toString(16).padStart(6, '0');
     if (kind === 'tix') {
       // ticket windows: 2016, four square-headed windows under a lettered band; 1960-2015, segmental-arched recesses
-      const n = era === 'r' ? 4 : 3, ww = (era === 'r' ? 2.6 : 3.2) * PX;
+      const n = 4, ww = (era === 'r' ? 2.2 : 1.9) * PX;
       for (let i = 0; i < n; i++) {
         const x = w * (i + 0.5) / n - ww / 2, y0 = Y(7.4), hh = Y(3.3) - y0;
         if (era === 'r') { c.fillStyle = '#1b2a22'; c.fillRect(x - 4, y0 - 4, ww + 8, hh + 8); const g = c.createLinearGradient(0, y0, 0, y0 + hh); g.addColorStop(0, '#4d5a60'); g.addColorStop(1, '#141a1d'); c.fillStyle = g; c.fillRect(x, y0, ww, hh); c.fillStyle = '#e9e6da'; c.fillRect(x + ww * 0.1, y0 + 3, ww * 0.8, 9); }
@@ -138,6 +168,18 @@ function groundTex(era: FacadeEra, L: Look, kind: Ground, wFt: number, hFt: numb
     } else if (kind === 'door') {
       c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(w / 2 - 2.1 * PX, Y(7.4), 4.2 * PX, 7.4 * PX); c.fillStyle = green; c.fillRect(w / 2 - 1.9 * PX, Y(7.2), 3.8 * PX, 7.2 * PX);
       c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2; c.strokeRect(w / 2 - 1.9 * PX, Y(7.2), 1.9 * PX, 7.2 * PX); c.strokeRect(w / 2, Y(7.2), 1.9 * PX, 7.2 * PX);
+    } else if (kind === 'base') {
+      // low base wall under the open frame: red-brown in the 1950s colour slide, painted later
+      c.fillStyle = era === 'p' ? '#8e8d8a' : '#7a4a3c'; c.fillRect(0, 0, w, h); T.blotches(c, w, h, 12, 0.06, 11, 30, 110); T.speckle(c, w, h, 5000, 0.06, 6);
+      c.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 2.67 / 12 * PX * 3) c.fillRect(0, y, w, 1);
+    } else if (kind === 'slit') {
+      for (const f of [0.2, 0.4, 0.6, 0.8]) windowAt(c, w * f - 0.5 * PX, Y(7), 1 * PX, 4 * PX, L.frame, [1, 1]);
+    } else if (kind === 'recess') {
+      for (const f of [0.2, 0.5, 0.8]) { const x = w * f - 1.5 * PX; c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(x, Y(7.6), 3 * PX, 5 * PX); c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(x + 4, Y(7.6) + 5, 3 * PX - 6, 5 * PX - 7); }
+    } else if (kind === 'roundel') {
+      // painted club roundel, about 5.5 ft across, centre 5 ft above the sidewalk (2007 photograph)
+      const cx = w / 2, cy = Y(5), R = 2.75 * PX; c.fillStyle = '#1f4fa8'; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill(); c.fillStyle = '#f2f0e8'; c.beginPath(); c.arc(cx, cy, R * 0.8, 0, 7); c.fill();
+      c.strokeStyle = '#c8102e'; c.lineWidth = R * 0.2; c.beginPath(); c.arc(cx, cy, R * 0.52, 0.7, Math.PI * 2 - 0.7); c.stroke(); blockText(c, 'UBS', cx + R * 0.06, cy, R * 0.3, { color: '#c8102e', weight: 0.24, gap: 0.12 });
     } else if (kind === 'wall' && era !== 'o') {
       // small high windows of the rooms behind
       for (const f of [0.28, 0.72]) windowAt(c, w * f - 1.3 * PX, Y(7.8), 2.6 * PX, 3 * PX, L.frame, [2, 1]);
@@ -199,6 +241,18 @@ export function buildFacade(x: Ctx): Path {
   const brickM = sharedMat('fBrickBand', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), normalMap: brickBondNormal('running'), roughness: 0.92 }));
   const ironM = alphaMat('fIron' + era, ironTex(era === 'r' ? '#2c5c42' : '#2f5544', era === 'r' ? 'lattice' : 'bars'), { roughness: 0.6, metalness: 0.15, depthWrite: true, transparent: false, alphaTest: 0.5 });
 
+  const tileM = sharedMat('fTileRoof' + L.tile, () => mat({ map: T.tileTexture(L.tile || '#b4502f'), roughness: 0.8, side: THREE.DoubleSide }));
+  const awnM = sharedMat('fAwning', () => mat({ color: 0x2b3a33, roughness: 0.8, side: THREE.DoubleSide }));
+  const chainM = alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 });
+  /** Free quad through four points given as [station, out, height]; texture runs along the first edge. */
+  const quad = (pts: [number, number, number][], m: THREE.Material, uv: number[] = [0, 0, 1, 0, 1, 1, 0, 1]) => {
+    const g = new THREE.BufferGeometry(), v = pts.map(q => path.pos(q[0], q[1], q[2]));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap(q => [q.x, q.y, q.z]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); kit.raw(g, m);
+  };
+  const beamText = (t: string) => sharedMat('fBeamTxt' + t, () => { const m = mat({ map: signTex('fBeam' + t, { w: 64 * Math.max(2, t.length), h: 96, lines: [], extra: (c, w, h) => blockText(c, t, w / 2, h / 2, h * 0.62, { gap: 0.28, weight: 0.17, color: t === 'ADVANCE TICKETS' ? '#e3c253' : '#f2f0e8' }) }), roughness: 0.8 }); m.transparent = true; m.alphaTest = 0.4; return m; });
+  const cano = (k: number) => (k < 0 || k >= BAYS ? 0 : bayOf(year, k).canopy ?? 0);
+
   for (let k = 0; k < BAYS; k++) {
     const s0 = k * bw, s1 = s0 + bw, sm = s0 + bw / 2, b = bayOf(year, k), a = s0 + colW / 2, z = s1 - colW / 2;
     // ---- ground storey ----
@@ -215,14 +269,36 @@ export function buildFacade(x: Ctx): Path {
     // ---- mezzanine ----
     if (L.mezz > L.ground) {
       const top = L.brick ? L.brick[0] : L.mezz;
-      if (b.mezz === 'grille') { kit.wall(path, a, z, L.ground + 3.2, top, darkM, -6); kit.wall(path, a, z, L.ground + 3.2, top, alphaMat('fSun' + hex, sunburstTex(hex), { depthWrite: true, transparent: false, alphaTest: 0.5, metalness: 0.4 }), 0.05, [0, 0, 2, 1]); }
-      else kit.wall(path, a, z, L.ground, top, lit('M' + era, mezzTex(era, L, inner, top - L.ground)), 0.02);
-      if (L.brick) kit.wall(path, a, z, L.brick[0], L.brick[1], brickM, 0.02, [s0 / 8, L.brick[0] / 8, s1 / 8, L.brick[1] / 8]);
+      const gTop = L.brick && b.mezz === 'grille' ? L.brick[1] : top, m0 = L.ground + (b.skirt ? 2.6 : 0);
+      if (b.mezz === 'grille') { kit.wall(path, a, z, m0, gTop, darkM, -6); kit.wall(path, a, z, m0, gTop, alphaMat('fSun' + hex, sunburstTex(hex), { depthWrite: true, transparent: false, alphaTest: 0.5, metalness: 0.4 }), 0.05, [0, 0, 1, 1]); kit.wall(path, a, z, L.ground, m0, stuccoM, 0.02); }
+      else if (b.mezz === 'open' || b.mezz === 'chain') {
+        kit.wall(path, s0, s1, L.ground, top, darkM, -9); kit.slab(path, s0, s1, L.ground + 0.4, -9, 0, slabM);
+        const r0 = (L.ground + top) / 2 + (k % 2 ? 2.5 : -2.5), r1 = (L.ground + top) / 2 + (k % 2 ? -2.5 : 2.5);
+        quad([[s0, -6, r0], [s1, -6, r1], [s1, -6, r1 - 0.9], [s0, -6, r0 - 0.9]], slabM);
+        if (b.mezz === 'chain') kit.wall(path, a, z, L.ground, top, chainM, 0, [0, 0, inner / 1.5, (top - L.ground) / 1.5]); else kit.wall(path, a, z, L.ground + 0.4, L.ground + 4.2, railM, 0, [0, 0, 3, 1]);
+      }
+      else kit.wall(path, a, z, L.ground, top, lit('M' + era + b.mezz, mezzTex(era, L, inner, top - L.ground, b.mezz)), 0.02);
+      if (L.brick && b.mezz !== 'grille') kit.wall(path, a, z, L.brick[0], L.brick[1], brickM, 0.02, [s0 / 8, L.brick[0] / 8, s1 / 8, L.brick[1] / 8]);
     }
+    // ---- tile canopies, tile skirt, awnings ----
+    if (b.canopy) {
+      const d = b.canopy, y0 = L.ground + 0.3, y1 = y0 + d * 0.5, h0 = cano(k - 1) < d ? d * 0.9 : 0, h1 = cano(k + 1) < d ? d * 0.9 : 0, n = Math.round(bw / 4);
+      quad([[s0, d, y0], [s1, d, y0], [s1 - h1, 0, y1], [s0 + h0, 0, y1]], tileM, [0, 0, n, 0, n, 1, 0, 1]);
+      if (h0) quad([[s0, 0, y0], [s0, d, y0], [s0 + h0, 0, y1]], tileM, [0, 0, 1, 0, 0.5, 1]);
+      if (h1) quad([[s1, d, y0], [s1, 0, y0], [s1 - h1, 0, y1]], tileM, [0, 0, 1, 0, 0.5, 1]);
+      quad([[s0, d, y0 - 0.8], [s1, d, y0 - 0.8], [s1, d, y0], [s0, d, y0]], stuccoM); quad([[s0, 0, y0 - 0.8], [s1, 0, y0 - 0.8], [s1, d, y0 - 0.8], [s0, d, y0 - 0.8]], stuccoM);
+      if (h0) quad([[s0, 0, y0 - 0.8], [s0, d, y0 - 0.8], [s0, d, y0], [s0, 0, y0]], stuccoM); if (h1) quad([[s1, 0, y0 - 0.8], [s1, d, y0 - 0.8], [s1, d, y0], [s1, 0, y0]], stuccoM);
+    }
+    if (b.skirt) {
+      const n = Math.round(bw / 4); quad([[s0, 1, L.ground], [s1, 1, L.ground], [s1, 0.15, L.ground + 2.5], [s0, 0.15, L.ground + 2.5]], tileM, [0, 0, n, 0, n, 0.8, 0, 0.8]);
+      kit.box(path, s0, pierW + 0.4, 4, 1.5, L.ground, tileM, 0.2); if (k === BAYS - 1 || !bayOf(year, k + 1).skirt) kit.box(path, s1, pierW + 0.4, 4, 1.5, L.ground, tileM, 0.2);
+    }
+    if (b.awning) quad([[s0, 5, L.ground - 0.6], [s1, 5, L.ground - 0.6], [s1, 0, L.ground + 1.8], [s0, 0, L.ground + 1.8]], L.tile ? tileM : awnM, [0, 0, 5, 0, 5, 1, 0, 1]);
+    if (b.beam) kit.panel(path, sm, Math.min(inner - 2, b.beam.length * 0.95 + 0.6), 1.15, L.ground - 1.25, beamText(b.beam), 0.25);
     // ---- upper band: the ramps and concourse behind ----
-    const u0 = L.brick ? L.brick[1] : L.mezz, beam = era === 'o' ? 1 : 2.2;
+    const top0 = L.brick ? L.brick[0] : L.mezz, u0 = L.brick ? L.brick[1] : L.mezz, beam = era === 'o' ? 1 : 2.2;
     kit.box(path, sm, bw, beam, 0.9, u0, steel, -0.2);
-    if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, lit('precast', precastTex()), 0.02); kit.wall(path, a, z, L.open - 4, L.open, darkM, -5); kit.wall(path, a, z, L.open - 4, L.open, alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 }), 0, [0, 0, inner / 1.5, 4 / 1.5]); }
+    if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, b.mezz === 'precast' ? lit('M' + era + 'precast', mezzTex(era, L, inner, top0 - L.ground, 'precast')) : lit('precast', precastTex()), 0.02); kit.wall(path, a, z, L.open - 4, L.open, darkM, -5); kit.wall(path, a, z, L.open - 4, L.open, alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 }), 0, [0, 0, inner / 1.5, 4 / 1.5]); }
     else {
       kit.wall(path, s0, s1, u0, L.open, darkM, -9); kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false);
       // the ramp crossing behind: a sloping slab with its rail, rising one way on alternate bays
@@ -241,12 +317,13 @@ export function buildFacade(x: Ctx): Path {
     // ---- signs and fittings ----
     if (b.sign) {
       if (era === 'r') kit.panel(path, s0, 2.6, 3.3, L.ground + 3.6, lit('sign' + b.sign, gateSignTex(era, b.sign)), 1.25);
-      else kit.panel(path, sm, 7, 2.6, L.ground + 0.4, lit('signP' + b.sign, gateSignTex(era, b.sign)), 0.3);
+      else kit.panel(path, sm, 5, 1.9, L.ground + 0.3, lit('signP' + b.sign, gateSignTex(era, b.sign)), 0.3);
     }
-    if (b.lamp && k % 2 === 0) { const globe = new THREE.SphereGeometry(0.75, 10, 8); kit.put(path, s0, globe, sharedMat('fGlobe', () => mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0x3a382e })), 2.2, 15.5); kit.box(path, s0, 0.15, 0.15, 2.2, 15, steel, 0.5); }
-    if (b.booth) { // tile-roofed ticket booth standing out on the sidewalk (1927-1958)
-      kit.box(path, sm, 8, 8.2, 5.5, 0, stuccoM, 0.2); kit.panel(path, sm, 4.4, 3.2, 3.6, sharedMat('fBoothWin', () => mat({ color: 0x232b2e, roughness: 0.4 })), 5.75);
-      const roof = new THREE.ConeGeometry(6.6, 3.2, 4); roof.rotateY(Math.PI / 4); kit.put(path, sm, roof, sharedMat('fTile' + L.tile, () => mat({ map: T.tileTexture(L.tile), roughness: 0.8 })), 2.95, 9.8);
+    if (b.lamp) { const globe = new THREE.SphereGeometry(0.75, 10, 8); kit.put(path, s0, globe, sharedMat('fGlobe', () => mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0x3a382e })), 2.2, 22.4); kit.box(path, s0, 0.15, 0.15, 2.2, 21.6, steel, 0.5); }
+    for (let q = 0; q < (b.booth ?? 0); q++) { // small hip-roofed ticket booth standing on the sidewalk (1923-1958): about 9 ft wide, 6 ft deep, two windows
+      const c = b.booth === 1 ? sm : s0 + bw * (q ? 0.74 : 0.26);
+      kit.box(path, c, 8.6, 8.4, 6, 0, stuccoM, 0.2); for (const dx of [-1.9, 1.9]) kit.panel(path, c + dx, 2.2, 2.4, 4, sharedMat('fBoothWin', () => mat({ color: 0x232b2e, roughness: 0.4 })), 6.25);
+      const roof = new THREE.ConeGeometry(6.4, 2.6, 4); roof.rotateY(Math.PI / 4); kit.put(path, c, roof, tileM, 3.2, 9.7);
     }
   }
   // wayfinding boards on the corner (2016 on)

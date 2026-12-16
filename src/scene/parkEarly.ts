@@ -5,6 +5,7 @@ import * as T from './textures';
 import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat } from './park';
 import { Crowd, buildSeating } from './seating';
 import * as TE from './texturesEarly';
+import { brickBond, brickBondNormal, leafDoorTex, signTex } from './texturesExt';
 
 // ---------------------------------------------------------------------------------------------
 // Weeghman Park / Cubs Park, 1914-1922.
@@ -179,14 +180,30 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   const line = (fn: (t: number) => P2, a: number, b: number, n = 10): P2[] => Array.from({ length: n + 1 }, (_, i) => fn(a + (b - a) * i / n));
   const wall = (pts: P2[], out: P2, h: number, m: THREE.Material, feature = 'streetWall', th = 1.3) =>
     add(feature, ribbon(pts.map((a, i) => ({ a, b: [a[0] + out[0] * th, a[1] + out[1] * th] as P2, t: i / (pts.length - 1) })), () => [[0, 0], [0, h], [th, h], [th, 0]], [8, 8]), m);
-  wall(line(y => [SHEFF, y], -FRONT - 60, WAVE), [1, 0], 12, brick);
-  { // street face: piers and segmental-arched recessed panels (Rigot panorama); field face from 1916: painted advertising (c.1920 photograph)
-    const q = new QuadList(), y0 = -FRONT - 60, n = Math.round((WAVE - y0) / 14);
-    q.quad(p3(SHEFF + 1.36, y0, 0), p3(SHEFF + 1.36, WAVE, 0), p3(SHEFF + 1.36, WAVE, 12), p3(SHEFF + 1.36, y0, 12), 0, n, 0, 1);
+  // Sheffield wall, from the opening-day and Rigot panoramas (research/catalog/early.md 1.4): the south part is about 10 ft of
+  // common brick with square piers at 18-ft centres under light stone caps and one plank-door gate five bays north of the
+  // stand; the north part is taller, with pilasters and segmental-arched openings on its street face.
+  const NORTH = 112, hS = 10.5, hN = 14.5, wy0 = -FRONT - 60, GATE = -FRONT + 90;
+  const brickE = sharedMat('brickEarly', () => mat({ map: brickBond('early', { lo: '#84483a', hi: '#a66049', mortar: '#b8b2a6', bond: 'common', dark: 0.1, grime: 0.5 }), normalMap: brickBondNormal('common'), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.95 }));
+  wall(line(y => [SHEFF, y], wy0, GATE - 5, 2), [1, 0], hS, brickE); wall(line(y => [SHEFF, y], GATE + 5, NORTH, 2), [1, 0], hS, brickE);
+  box('streetWall', SHEFF, SHEFF + 1.3, GATE - 5, GATE + 5, 8, hS, brickE);
+  wall(line(y => [SHEFF, y], NORTH, WAVE, 4), [1, 0], hN, brickE);
+  {
+    const capM = sharedMat('capEarly', () => mat({ color: 0xd8d4c8, roughness: 0.9 })), doorM = sharedMat('gateDoorEarly', () => mat({ map: leafDoorTex('#2b2f29', 'board'), roughness: 0.9, side: THREE.DoubleSide }));
+    for (let y = wy0; y <= NORTH + 1; y += 18) {
+      if (Math.abs(y - GATE) < 6) continue;
+      box('streetWall', SHEFF - 0.35, SHEFF + 1.65, y - 1, y + 1, 0, hS + 1, brickE); box('streetWall', SHEFF - 0.6, SHEFF + 1.9, y - 1.25, y + 1.25, hS + 1, hS + 1.7, capM);
+    }
+    for (const dx of [-0.08, 1.38]) { const q = new QuadList(); q.quad(p3(SHEFF + dx, GATE - 5, 0), p3(SHEFF + dx, GATE + 5, 0), p3(SHEFF + dx, GATE + 5, 8), p3(SHEFF + dx, GATE - 5, 8), 0, 1, 0, 1); add('streetWall', q.build()!, doorM, { cast: false }); }
+    // street face of the north part: pilasters and three arched openings to the bay, with a larger arched gate
+    const q = new QuadList(), n = Math.round((WAVE - NORTH) / 14);
+    q.quad(p3(SHEFF + 1.36, NORTH, 0), p3(SHEFF + 1.36, WAVE, 0), p3(SHEFF + 1.36, WAVE, hN), p3(SHEFF + 1.36, NORTH, hN), 0, n, 0, 1);
     add('streetWall', q.build()!, sharedMat('archWallEarly', () => mat({ map: TE.archedWallTexture(), side: THREE.DoubleSide, roughness: 0.95 })), { cast: false });
-    if (year >= 1916) { const a = new QuadList(); a.quad(p3(SHEFF - 0.06, 0, 0), p3(SHEFF - 0.06, 318, 0), p3(SHEFF - 0.06, 318, 12), p3(SHEFF - 0.06, 0, 12), 0, 8, 0, 1); add('streetWall', a.build()!, sharedMat('adWallEarly', () => mat({ map: TE.adWallTexture(), side: THREE.DoubleSide })), { cast: false }); }
+    for (let k = 0; k <= n; k++) box('streetWall', SHEFF + 1.2, SHEFF + 1.75, NORTH + k * (WAVE - NORTH) / n - 0.9, NORTH + k * (WAVE - NORTH) / n + 0.9, 0, hN, brickE);
+    // field face from 1919-20: the Wilson sign painted along the wall (Pathy); bare brick before that
+    if (year >= 1919) { const a = new QuadList(); a.quad(p3(SHEFF - 0.06, 0, 0), p3(SHEFF - 0.06, 318, 0), p3(SHEFF - 0.06, 318, hS), p3(SHEFF - 0.06, 0, hS), 0, 8, 0, 1); add('streetWall', a.build()!, sharedMat('adWallEarly', () => mat({ map: TE.adWallTexture(), side: THREE.DoubleSide })), { cast: false }); }
   }
-  if (year >= 1916) add('streetWall', ribbon(line(y => [SHEFF, y], 0, 318).map((a, i, arr) => ({ a, b: [a[0] + 1, a[1]] as P2, t: i / (arr.length - 1) })), () => [[0.3, 12], [0.3, 22]], [2, 2]),
+  if (year >= 1916) add('streetWall', ribbon(line(y => [SHEFF, y], 0, 318).map((a, i, arr) => ({ a, b: [a[0] + 1, a[1]] as P2, t: i / (arr.length - 1) })), () => [[0.3, hS], [0.3, hS + 10]], [2, 2]),
     alphaMat('screen-early', T.meshTexture('scr', '#8b958c', 6, 2, 0.9), { roughness: 0.7 }), { cast: false });
 
   const bench = mat({ map: T.benchTexture('#7d6f58', '#8f8a7c') });
@@ -211,6 +228,14 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     crowd.flush(park, 'oldBleachers');
     board([82, 300.4], 60, 25.5, 0, TE.board1914Texture()); // beside Eliza Hall on the fence line (from about 1 May; on opening day it stood ~25 ft further in)
     pole([288, 316], 78);
+    // signs read in the April 1914 photographs: two boards on Eliza Hall facing the field, and a roof sign across Sheffield
+    const sign = (key: string, x: number, y: number, h: number, w: number, hh: number, rot: number, lines: [string, number][]) => {
+      const tx = signTex('e14' + key, { w: 1024, h: Math.round(1024 * hh / w), bg: '#efece0', fg: '#15171a', border: '#15171a', lines: lines.map(([t, size], i) => ({ t, size, y: (i + 0.5) / lines.length + (lines.length > 1 ? (0.5 - (i + 0.5) / lines.length) * 0.18 : 0) })) });
+      const m = add('oldFence', new THREE.PlaneGeometry(w, hh), mat({ map: tx, side: THREE.DoubleSide, roughness: 0.9 }), { cast: false }); m.position.copy(V(x, y, h)); m.rotation.y = rot;
+    };
+    sign('cement', 100, 302.2, 24, 30, 5, 0, [['UNIVERSAL PORTLAND CEMENT', 0.34], ['USED IN FEDERAL BALL PARK', 0.3]]);
+    sign('blome', 100, 302.2, 15.5, 18, 6, 0, [['ERECTED BY', 0.13], ['BLOME SINEK CO.', 0.26], ['BUILDING CONSTRUCTION', 0.17], ['CITY HALL SQUARE BLDG. CHICAGO', 0.12]]);
+    sign('bismarck', SHEFF + 86, 190, 44, 25, 10, -Math.PI / 2, [['BISMARCK', 0.3], ['GARDEN', 0.3], ['BROADWAY AND GRACE STS.', 0.14]]);
   } else {
     // wooden bleachers from the left-field corner to centre, on the site of the seminary buildings
     wall(line(x => [x, WAVE], -FRONT - 60, SHEFF), [0, 1], 12, brick);

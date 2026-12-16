@@ -462,7 +462,6 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   buildFacade({ year, st, add });
   {
     const fe = facadeEra(year);
-    if (fe === 'r') add('facade', ribbon(st, D => [[D, 12.8], [D + 5, 10], [D + 5, 9.6], [D, 9.6]], [4, 4]), sharedMat('tile' + fe, () => mat({ map: T.tileTexture('#b4502f'), roughness: 0.8 })));
     if (fe === 'r' || fe === 'p') add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
     // a plain backing a few feet inside, so nothing shows through the open levels
     add('facade', ribbon(st, D => [[D - 9.2, CONC], [D - 9.2, 0]], [20, 20]), sharedMat('facadeBack', () => mat({ color: 0x141a19, roughness: 1 })), { cast: false });
