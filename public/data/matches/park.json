@@ -1,0 +1,110 @@
+[
+ {
+  "photo": "research/img/1988-2025/Wrigley_Field_in_line_with_home_plate.jpg",
+  "year": 2025,
+  "pos": [
+   568,
+   581.4,
+   257.2
+  ],
+  "look": [
+   13,
+   14.7,
+   -17
+  ],
+  "hfov": 69.5,
+  "roll": -0.2,
+  "quality": "good",
+  "residual": "camera fits plate, mound, second base and both pole tops to 1 px; scoreboard still reads roughly 15-20 px higher in the photo than the model (model lower edge raised to 60.5 ft, documented 27 ft height kept)"
+ },
+ {
+  "photo": "research/img/1988-2025/Wrigley_Field_S.jpg",
+  "year": 2025,
+  "pos": [
+   -66,
+   706,
+   207
+  ],
+  "look": [
+   16.7,
+   406.6,
+   127.4
+  ],
+  "hfov": 67.7,
+  "roll": 0,
+  "quality": "good",
+  "residual": "field, left-field board and pole line up; light towers still slighter than the photo, corner building generic"
+ },
+ {
+  "photo": "public/photos/aerial-clark-addison-2022.jpg",
+  "year": 2025,
+  "pos": [
+   -399,
+   -395,
+   228.5
+  ],
+  "look": [
+   -68,
+   -83,
+   103
+  ],
+  "hfov": 69.5,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "camera from four points only (rms 15 px); terrace pavilions behind the upper deck not modelled"
+ },
+ {
+  "photo": "research/img/1937-1987/1951-aerial-grogan-loc.jpg",
+  "year": 1951,
+  "pos": [
+   -1601.3,
+   -2387.1,
+   1375.2
+  ],
+  "look": [
+   -1158,
+   -1746,
+   1026
+  ],
+  "hfov": 14.8,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "telephoto fit, rms 11 px; roof, facade, bleachers and scoreboard line up; west-side open ramp frame and ticket sheds at the base are not modelled"
+ },
+ {
+  "photo": "research/img/1923-1936/1929-kaufmann-fabry-pano-crop-3b-upper-deck-end.jpg",
+  "year": 1929,
+  "pos": [
+   305,
+   312,
+   28
+  ],
+  "look": [
+   262,
+   -45,
+   50
+  ],
+  "hfov": 30,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "hand-set from the centre-field corner; the crop shows the right-field end of the first-base stand despite its file name; section proportions (lip, deck front, open band, lower deck) agree within 3 percent but the frame is not registered"
+ },
+ {
+  "photo": "public/photos/video-board-and-ivy-2024.jpg",
+  "year": 2025,
+  "pos": [
+   75,
+   -48,
+   12
+  ],
+  "look": [
+   262,
+   340,
+   62
+  ],
+  "hfov": 50,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "hand-set camera in the first-base side seats; a free fit would not converge to a plausible seat position (rms 15-17 px with the camera height fixed); left-field board corners read 9-27 px higher in the model and scoreboard corners 7-12 px lower, so the relative heights of the two boards are not resolved"
+ }
+]

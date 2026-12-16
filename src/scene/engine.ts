@@ -234,9 +234,24 @@ export class Engine {
     this.onPick(null);
   }
 
+  private matched: { pos: number[]; look: number[]; hfov: number; roll: number; frameW: () => number } | null = null;
+  /** Lock the camera to a photograph's calibrated camera. frameW gives the on-screen width of the photo frame, which spans hfov. */
+  setMatch(m: { pos: number[]; look: number[]; hfov: number; roll?: number } | null, frameW: () => number = () => this.canvas.clientWidth) {
+    if (!m) { if (this.matched) { this.matched = null; this.free = false; this.camera.up.set(0, 1, 0); this.resize(); } return; }
+    this.tween = null; this.walking = false; this.controls.enabled = false; this.free = true; this.onMode(false);
+    this.matched = { pos: m.pos, look: m.look, hfov: m.hfov, roll: m.roll || 0, frameW }; this.resize();
+  }
+  private applyMatch() {
+    const m = this.matched!, c = this.camera, h = this.canvas.clientHeight;
+    c.clearViewOffset(); c.up.set(0, 1, 0); c.position.set(m.pos[0], m.pos[2], -m.pos[1]); c.lookAt(m.look[0], m.look[2], -m.look[1]); c.rotateZ(THREE.MathUtils.degToRad(m.roll));
+    c.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(m.hfov) / 2) * h / Math.max(1, m.frameW())));
+    c.updateProjectionMatrix(); this.dirty = true;
+  }
+
   resize() {
     const p = this.canvas.parentElement!; const w = p.clientWidth, h = p.clientHeight;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
+    if (this.matched) { this.applyMatch(); return; }
     // a tall phone screen needs a wider lens to keep the whole park in the frame
     const base = w / h >= 1.2 ? (this.walking || this.tween?.stand ? 58 : 48) : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
     this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) / this.zoomK));

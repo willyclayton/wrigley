@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { hash } from './geom';
+
+// Canvas textures used only by the 1914-1922 park (parkEarly.ts). Everything is drawn; no photograph pixels.
+
+const cache = new Map<string, THREE.CanvasTexture>();
+function tex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
+  const hit = cache.get(key); if (hit) return hit;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d')!; draw(c, w, h);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  cache.set(key, t); return t;
+}
+function grime(c: CanvasRenderingContext2D, w: number, h: number, n: number, a: number, seed = 1) {
+  for (let i = 0; i < n; i++) { const d = hash(i * 13 + seed); c.fillStyle = d > 0.5 ? `rgba(255,255,255,${a * d})` : `rgba(0,0,0,${a * (1 - d)})`; c.fillRect(hash(i * 3 + seed) * w, hash(i * 7 + seed + 5) * h, 1 + d * 2, 1 + d * 2); }
+}
+const PAINT = '#e6e2d2', BOARD = '#16211b';
+
+/** 1914 scoreboard, 60 ft x 25 ft: batter / ball-strike / out / umpire block at the left, a blank dark field, then the
+ *  out-of-town column and a lighter inning grid (Rigot panorama, 23 April 1914; Daily News negative, May 1914). */
+export function board1914Texture(): THREE.CanvasTexture {
+  return tex('early-board14', 1200, 500, (c, w, h) => {
+    c.fillStyle = BOARD; c.fillRect(0, 0, w, h);
+    c.fillStyle = PAINT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const L = 150; // centre of the left block
+    c.font = '700 46px Arial, sans-serif'; c.fillText('BATTER', L, 52);
+    c.font = '700 40px Arial, sans-serif'; c.fillText('BALL', L - 62, 232); c.fillText('STRIKE', L + 72, 232); c.fillText('OUT', L + 10, 360);
+    c.font = '700 26px Arial, sans-serif'; c.fillText('UMPIRE', L + 6, 440); c.font = '700 16px Arial, sans-serif'; c.fillText('PLATE', L - 100, 418); c.fillText('BASES', L + 112, 418);
+    c.font = '700 26px Arial, sans-serif';
+    for (let i = 0; i < 7; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(L - 126 + i * 36, 100, 30, 36); c.fillRect(L - 126 + i * 36, 146, 30, 36); c.fillStyle = PAINT; c.fillText(String(1 + (i * 3) % 9), L - 111 + i * 36, 119); }
+    for (let i = 0; i < 3; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(L - 120 + i * 38, 268, 30, 40); c.fillStyle = PAINT; c.fillText(String(i + 1), L - 105 + i * 38, 289); }
+    c.fillStyle = '#0a0f0c'; c.fillRect(L + 40, 268, 30, 40); c.fillRect(L + 82, 268, 30, 40); c.fillRect(L - 60, 340, 30, 40);
+    // out-of-town section: pitcher / catcher column, club list, inning grid
+    const X = 640; c.fillStyle = PAINT; c.font = '700 22px Arial, sans-serif'; c.fillText('P', X + 18, 30); c.fillText('C', X + 52, 30);
+    const clubs = ['CHICAGO', 'KANSAS CITY', 'ST. LOUIS', 'INDIANAPOLIS', 'BALTIMORE', 'BUFFALO', 'BROOKLYN', 'PITTSBURGH', 'CUBS', 'SOX'];
+    c.textAlign = 'left'; c.font = '700 20px Arial, sans-serif';
+    clubs.forEach((t, r) => { const y = 72 + r * 42; c.fillStyle = '#0a0f0c'; c.fillRect(X, y - 16, 30, 32); c.fillRect(X + 36, y - 16, 30, 32); c.fillStyle = PAINT; c.fillText(t, X + 76, y, 132); });
+    c.fillStyle = '#8f948c'; c.fillRect(X + 216, 12, w - X - 228, h - 60);
+    c.strokeStyle = '#1b231e'; c.lineWidth = 3;
+    for (let i = 0; i <= 10; i++) { const x = X + 216 + i * (w - X - 228) / 10; c.beginPath(); c.moveTo(x, 12); c.lineTo(x, h - 48); c.stroke(); }
+    for (let r = 0; r <= 10; r++) { const y = 51 + r * 42; c.beginPath(); c.moveTo(X + 216, y); c.lineTo(w - 12, y); c.stroke(); }
+    c.fillStyle = '#1b231e'; c.textAlign = 'center'; c.font = '700 20px Arial, sans-serif';
+    for (let i = 0; i < 10; i++) c.fillText(String(i + 1), X + 216 + (i + 0.5) * (w - X - 228) / 10, 32);
+    grime(c, w, h, 5000, 0.05);
+  }, false);
+}
+
+/** 1915-1922 centre-field board, 66 ft x 26 ft: three flat panels, dark - light - dark (c.1920 Daily News photograph). */
+export function board1915Texture(home: string, vis: string): THREE.CanvasTexture {
+  return tex('early-board15' + home + vis, 1216, 448, (c, w, h) => {
+    c.fillStyle = BOARD; c.fillRect(0, 0, w, h);
+    c.fillStyle = PAINT; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 30px Arial, sans-serif';
+    ['BATTER', 'BALL', 'STRIKE', 'OUT', 'UMPIRE'].forEach((t, i) => { const y = 60 + i * 82; c.fillStyle = PAINT; c.fillText(t, 22, y, 150); c.fillStyle = '#0a0f0c'; c.fillRect(190, y - 24, 56, 48); });
+    // middle panel: a light painted advertising board (kept generic)
+    c.fillStyle = '#d8d2bd'; c.fillRect(280, 0, 520, h); c.strokeStyle = '#3b3a32'; c.lineWidth = 6; c.strokeRect(296, 16, 488, h - 32);
+    c.fillStyle = '#4a4a40'; c.fillRect(350, 70, 380, 34); c.fillRect(400, 150, 280, 22); c.fillRect(380, 210, 320, 22); c.fillRect(350, 320, 380, 44);
+    // right panel: line scores
+    c.font = '700 20px Arial, sans-serif';
+    const rows = [vis.toUpperCase(), home.toUpperCase(), 'NEW YORK', 'BROOKLYN', 'BOSTON', 'PHILADELPHIA', 'PITTSBURGH', 'ST. LOUIS', 'CINCINNATI'];
+    rows.forEach((t, r) => { const y = 34 + r * 47; c.fillStyle = PAINT; c.fillText(t, 818, y, 120); for (let i = 0; i < 9; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(948 + i * 29, y - 17, 23, 34); if (r < 2 && i < 5) { c.fillStyle = PAINT; c.fillText(String(Math.floor(hash(r * 7 + i) * 2.2)), 953 + i * 29, y); } } });
+    c.fillStyle = '#0a0f0c'; c.fillRect(276, 0, 6, h); c.fillRect(798, 0, 6, h);
+    grime(c, w, h, 5000, 0.05);
+  }, false);
+}
+
+/** Street face of the Sheffield wall: common brick, piers, a segmental-arched recessed panel per bay. One tile = one 14-ft bay, full height. */
+export function archedWallTexture(): THREE.CanvasTexture {
+  return tex('early-archwall', 256, 224, (c, w, h) => {
+    c.fillStyle = '#7d5a48'; c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 28; r++) for (let k = 0; k < 9; k++) { const d = hash(r * 31 + k * 7); c.fillStyle = `rgba(${d > 0.5 ? '150,100,80' : '60,40,32'},${0.25 + 0.3 * Math.abs(d - 0.5)})`; c.fillRect(k * 30 + (r % 2) * 15 - 15, r * 8, 28, 6.5); }
+    c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, 0, 26, h); c.fillRect(w - 26, 0, 26, h); // piers read darker at their edges
+    c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(4, 0, 18, h); c.fillRect(w - 22, 0, 18, h);
+    c.fillStyle = '#4d3a30'; c.beginPath(); c.moveTo(52, 150); c.lineTo(52, 86); c.quadraticCurveTo(w / 2, 52, w - 52, 86); c.lineTo(w - 52, 150); c.closePath(); c.fill();
+    c.strokeStyle = '#9b7662'; c.lineWidth = 7; c.beginPath(); c.moveTo(48, 88); c.quadraticCurveTo(w / 2, 50, w - 48, 88); c.stroke();
+    c.fillStyle = '#a79b88'; c.fillRect(46, 150, w - 92, 7); c.fillStyle = '#8f8676'; c.fillRect(0, 0, w, 9);
+    grime(c, w, h, 1800, 0.06, 4);
+  });
+}
+
+/** Field face of the right-field wall from 1916: painted advertising panels (generic - no real lettering). One tile = 40 ft x 12 ft. */
+export function adWallTexture(): THREE.CanvasTexture {
+  return tex('early-adwall', 640, 192, (c, w, h) => {
+    c.fillStyle = '#1d2a22'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = PAINT; c.lineWidth = 4; c.strokeRect(10, 14, w - 20, h - 40);
+    c.fillStyle = PAINT; c.fillRect(40, 50, 44, 60); c.fillRect(110, 46, 330, 40); c.fillRect(470, 50, 130, 34); c.fillRect(110, 104, 200, 18); c.fillRect(330, 104, 270, 18);
+    c.fillStyle = '#141d18'; for (let i = 0; i < 9; i++) c.fillRect(118 + i * 36, 52, 8, 28);
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, h - 22, w, 22);
+    grime(c, w, h, 2500, 0.06, 9);
+  });
+}
+
+/** White one-storey office block tucked under the stand at Clark and Addison (January 1923 photograph). Tile = 9 ft x 13 ft. */
+export function officeTexture(): THREE.CanvasTexture {
+  return tex('early-office', 144, 208, (c, w, h) => {
+    c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#23282b'; c.fillRect(48, 52, 48, 92); c.strokeStyle = '#f2efe4'; c.lineWidth = 4; c.strokeRect(48, 52, 48, 92); c.beginPath(); c.moveTo(48, 98); c.lineTo(96, 98); c.moveTo(72, 52); c.lineTo(72, 144); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 30, w, 30);
+    grime(c, w, h, 600, 0.05, 2);
+  });
+}
+
+/** Pennant on the roof poles (alternating with the national flag in the 1914 photographs). */
+export function pennantTexture(): THREE.CanvasTexture {
+  return tex('early-pennant', 128, 64, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.fillStyle = '#f0ece0'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h / 2); c.lineTo(0, h); c.closePath(); c.fill();
+    c.fillStyle = '#23365c'; c.beginPath(); c.moveTo(0, 14); c.lineTo(w * 0.56, h / 2); c.lineTo(0, h - 14); c.closePath(); c.fill();
+  }, false);
+}

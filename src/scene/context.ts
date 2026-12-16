@@ -16,51 +16,108 @@ const gridRect = (u: number, v: number, w: number, d: number): P2[] => [
 ];
 const gridBox = (e0: number, n0: number, e1: number, n1: number): P2[] => [fromGrid(e0, n0), fromGrid(e1, n0), fromGrid(e1, n1), fromGrid(e0, n1)];
 
-/** First year each present-day building is drawn, where research gave a date (research/neighborhood.md). */
+/** Rectangle given by a grid-east and grid-north range. */
+const G = (e0: number, n0: number, e1: number, n1: number): P2[] => gridBox(e0, n0, e1, n1);
+/** Rectangle centred on a grid point, `w` long along a bearing (degrees east of grid north) and `d` deep. */
+const rotBox = (e: number, n: number, w: number, d: number, bearing: number): P2[] => {
+  const a = bearing * Math.PI / 180, ax = [Math.sin(a) * w / 2, Math.cos(a) * w / 2], bx = [Math.cos(a) * d / 2, -Math.sin(a) * d / 2];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => fromGrid(e + ax[0] * i + bx[0] * j, n + ax[1] * i + bx[1] * j));
+};
+/** Clark Street's centre line in grid feet (east for a given north), and the bearing of the street. */
+const clarkE = (n: number) => (n < -122 ? -194 - (n + 254) * 77 / 132 : -271 - (n + 122) * 301 / 529);
+const CLARK_BEARING = -29.6;
+
+/** First year each present-day building is drawn, where a photograph or a document gave a date (research/neighborhood.md).
+ *  Dates marked ~ are bracketed by photographs only: the building is absent in the earlier one and present in the later. */
 const BUILT: Record<number, number> = {
   1265761908: 1923, // caretaker's house
   210328543: 1915, // Engine Co. 78 firehouse
   31136054: 1941, // tavern on the Waveland/Sheffield corner (a stand before that)
+  158622288: 1999, // 1050 W Waveland: frame house in the 1951 aerial, rooftop building "dates to 1999"
+  210328647: 2003, // ~ 1048 W Waveland: frame house in 1951, modern rooftop building by 2008
   210328639: 2005, // 1044 W Waveland, purpose-built rooftop building (1999-2010)
+  210328617: 2001, // ~ gabled frame house in the 1978 photograph, cream rooftop building by 2008
+  210329869: 2006, 210329839: 2006, // ~ 3617-3621 N Sheffield: a parking lot in the c.2002 orthophoto
+  210331426: 2014, // ~ corner of Addison and Sheffield: cream three-storey building in the 2021 photograph, an older one in 2002
+  1079724658: 2020, 1019650755: 2020, // ~ large recent blocks west of Clark; the 2002 orthophoto and a c.2010 aerial show small older buildings there
+  1002191518: 2012, // ~ stands in what the c.2002 orthophoto shows as an open parking lot
   424621447: 2018, 445947686: 2018, 445947685: 2018, 1265638381: 2023, 210331414: 1900,
 };
-const SKIP = new Set([1161285297]); // mapped as building=no
-/** Storey counts read from photographs where the map has none. */
-const STOREYS: Record<number, number> = { 210329839: 3, 210329869: 3, 31136054: 2 };
+const SKIP = new Set([1161285297, 210328756]); // mapped as building=no; a surface parking lot mapped as a building
+/** Storey counts read from photographs where the map has none, or where the map's count is not what the photographs show. */
+const STOREYS: Record<number, number> = { 210329839: 3, 210329869: 3, 31136054: 2, 826048746: 3, 210328599: 1.2, 1058679140: 3, 1058679139: 3, 210329979: 2.4, 210331426: 3, 210329942: 1.7, 210329956: 2.3 };
+/** What individual buildings look like in the photographs: face material, roof form. */
+const LOOK: Record<number, { style?: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; hip?: boolean }> = {
+  826048746: { style: 'flat', face: 'brown' }, // dark-brick double three-flat with twin pediments (1951, 1978, 2008 photographs)
+  1058679140: { style: 'flat', face: 'buff' }, 1058679139: { style: 'flat', face: 'buff' }, // light three-storey block, north-west corner of Kenmore (1929, 1951, 1978)
+  210329976: { style: 'flat', face: 'brown' }, 210330000: { style: 'flat', face: 'brown' }, // long dark-brick block at Sheffield and Waveland (1914, 1951)
+  210329979: { style: 'flat', face: 'brown', hip: true }, // 3701 N Kenmore: brick house with the sloping roof
+  210329962: { style: 'flat', face: 'red' }, 210329956: { style: 'frame' }, // white gable-fronted frame house (2010 photograph)
+  210329942: { style: 'flat', face: 'brown', hip: true }, // low dark-brick building under a broad hipped roof (2010 photograph)
+  210329929: { style: 'flat', face: 'stone' }, 210329920: { style: 'flat', face: 'red' }, 210329877: { style: 'flat', face: 'stone' },
+  210329826: { style: 'flat', face: 'stone' }, 210329811: { style: 'shop', face: 'brown' }, 210328599: { style: 'shop', face: 'buff' },
+};
 
 type Style = 'flat' | 'shop' | 'frame' | 'plain' | 'ware' | 'inst' | 'glass' | 'nbrick' | 'panel' | 'mid';
-interface Lost { feature: string; from: number; to: number; p: P2[]; storeys: number; roof?: 'hip' | 'flat'; color: number; style?: Style }
-/** Buildings that stood near the park and are gone, or stood before today's replaced them. */
+interface Lost { feature: string; from: number; to: number; p: P2[]; storeys: number; roof?: 'hip' | 'flat'; color: number; style?: Style; face?: 'red' | 'brown' | 'stone' | 'buff' }
+/** Buildings that stood near the park and are gone, or stood before today's replaced them. Footprints of the 1951 buildings are read
+ *  from the Grogan aerial (Library of Congress), those of 1965-2014 from the c.2002 USGS orthophoto; both are good to about 15 ft. */
 const LOST: Lost[] = [
   { feature: 'seminary', from: 1893, to: 1914, p: [[73, 342], [136, 336], [132, 294], [69, 300]], storeys: 3.5, roof: 'hip', color: 0x8a4a3a, style: 'inst' },
   { feature: 'seminary', from: 1892, to: 1914, p: [[252, 339], [321, 333], [318, 303], [250, 309]], storeys: 2.2, roof: 'hip', color: 0x6e4638, style: 'inst' },
-  // 3627, 3631 and 3633 N Sheffield, three-flats demolished 2025-26
-  ...[8, 35, 62].map((v, i): Lost => ({ feature: 'sheffieldFlats', from: 1905, to: 2024, p: gridRect(453 + 0.0845 * v, v, 90, 25), storeys: 3, color: [0x9a5a44, 0xa56a4f, 0x8a4f3c][i], style: 'flat' })),
-  // south side of Addison before the 2016 clearance: low shops, a garage and flats
-  ...[[40, 38, 70, 1], [78, 30, 90, 2], [108, 44, 64, 1], [152, 26, 100, 3], [178, 40, 80, 2], [218, 34, 60, 1], [252, 44, 96, 3]].map(([u, w, d, st], i): Lost =>
-    ({ feature: 'addisonRow', from: 1914, to: 2015, p: gridRect(u - GN[0] * d, -297 - 0.0845 * u - GN[1] * d, w, d), storeys: st, color: [0xa39480, 0x8f6b55, 0x9a5a44, 0xb08a68, 0x7d5544, 0xa56a4f, 0x8a4f3c][i], style: 'shop' })),
-  { feature: 'addisonRow', from: 1923, to: 2015, p: gridRect(70, -478, 96, 70), storeys: 5.5, color: 0x8b5a46, style: 'ware' }, // storage warehouse seen in 1951
-  { feature: 'gasStation', from: 1930, to: 1975, p: gridRect(305, -372, 46, 26), storeys: 1, color: 0xe4e0d6 }, // Addison/Sheffield, seen 1951
-  { feature: 'addisonRow', from: 1914, to: 1929, p: gridRect(300, -392, 40, 70), storeys: 2, color: 0x8f6b55, style: 'shop' },
-  { feature: 'addisonRow', from: 1976, to: 2015, p: gridRect(300, -392, 40, 70), storeys: 1, color: 0xa39480, style: 'shop' },
-  { feature: 'gasStation', from: 1930, to: 1975, p: gridRect(500, 418, 64, 30), storeys: 1, color: 0xe8e4da }, // Waveland/Sheffield, seen 1951
+  // 3627, 3631 and 3633 N Sheffield, three-flats demolished 2025-26 (greystone and brick fronts in the 2007 photographs)
+  ...([[47, 74, 'stone'], [77, 112, 'red'], [114, 137, 'stone']] as [number, number, 'stone' | 'red'][]).map(([n0, n1, face]): Lost => ({ feature: 'sheffieldFlats', from: 1905, to: 2024, p: G(449, n0, 540, n1), storeys: 3, color: 0x9a5a44, style: 'flat', face })),
+  // 3617-3621 N Sheffield before the lot was cleared (a continuous row in the 1951 aerial, a parking lot by 2002)
+  { feature: 'blockOld', from: 1905, to: 1995, p: G(445, -43, 540, -13), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'stone' },
+  { feature: 'blockOld', from: 1905, to: 1995, p: G(445, -75, 540, -46), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'red' },
+  { feature: 'blockOld', from: 1914, to: 2013, p: G(440, -219, 499, -146), storeys: 2, color: 0x8f6b55, style: 'shop', face: 'brown' }, // older corner building at Addison and Sheffield
+  // frame houses on Waveland where the rooftop buildings now stand (1951 aerial, 1978 photograph)
+  { feature: 'blockOld', from: 1900, to: 1998, p: G(-157, 455, -139, 503), storeys: 1.8, color: 0xd9d2bc, style: 'frame' },
+  { feature: 'blockOld', from: 1900, to: 2002, p: G(-132, 458, -115, 504), storeys: 1.8, color: 0xc8c0ae, style: 'frame' },
+  { feature: 'frameHouse', from: 1890, to: 2004, p: G(-110, 462, -90, 506), storeys: 1.8, color: 0xc8c0ae, style: 'frame' },
+  { feature: 'blockOld', from: 1900, to: 2000, p: G(-34, 458, -15, 498), storeys: 1.8, color: 0xe8e4d8, style: 'frame' },
+  // houses west of Seminary on the north side of Waveland (dark gabled roofs in the 1951 aerial; an open lot by 2002)
+  ...[[-300, -277], [-338, -316], [-370, -348], [-402, -380]].map(([e0, e1], i): Lost => ({ feature: 'blockOld', from: 1900, to: 1962, p: G(e0, 440, e1, 486 + (i % 2) * 6), storeys: 1.8, color: 0xb7a98c, style: 'frame' })),
+  // south side of Addison as the 1951 aerial shows it, west to east
+  { feature: 'addisonRow', from: 1914, to: 2015, p: G(-40, -386, 46, -340), storeys: 1.3, roof: 'hip', color: 0x7d5544 }, // gabled building behind the corner shops
+  { feature: 'addisonRow', from: 1914, to: 2015, p: G(61, -336, 84, -290), storeys: 1.1, color: 0xa39480, style: 'shop', face: 'buff' },
+  { feature: 'addisonRow', from: 1914, to: 2015, p: G(85, -352, 117, -290), storeys: 4, color: 0x8f6b55, style: 'flat', face: 'brown' }, // tall narrow block with a painted sign on its west wall
+  { feature: 'addisonRow', from: 1914, to: 2015, p: G(122, -346, 172, -290), storeys: 3, color: 0x8a4f3c, style: 'flat', face: 'red' },
+  { feature: 'gasStation', from: 1930, to: 1975, p: G(215, -346, 288, -320), storeys: 1, color: 0x6a6660 }, // service building behind a pump island, seen 1951
+  { feature: 'addisonRow', from: 1976, to: 2015, p: G(215, -336, 288, -290), storeys: 1.1, color: 0xa39480, style: 'shop', face: 'red' },
+  { feature: 'addisonRow', from: 1914, to: 1929, p: G(215, -336, 288, -290), storeys: 2, color: 0x8f6b55, style: 'shop', face: 'red' },
+  { feature: 'addisonRow', from: 1914, to: 2015, p: G(300, -340, 362, -290), storeys: 1.1, color: 0xa39480, style: 'shop', face: 'brown' },
+  { feature: 'addisonRow', from: 1923, to: 1980, p: G(-100, -492, 47, -438), storeys: 5.5, color: 0x8b5a46, style: 'ware' }, // storage warehouse set back from the street: seen 1951, gone in a c.2010 aerial (end year not known)
+  { feature: 'gasStation', from: 1930, to: 1975, p: G(468, 452, 532, 482), storeys: 1, color: 0xe8e4da }, // Waveland/Sheffield, three service bays, seen 1951
   { feature: 'cornerStand', from: 1933, to: 1940, p: gridRect(470, 288, 26, 30), storeys: 0.8, color: 0xc9c2b0 },
-  { feature: 'frameHouse', from: 1890, to: 2004, p: [[-67, 505], [-50, 504], [-53, 468], [-70, 469]], storeys: 1.8, roof: 'hip', color: 0xc8c0ae, style: 'frame' },
   { feature: 'pipeYard', from: 1890, to: 1929, p: gridRect(-455, -160, 28, 110), storeys: 1, color: 0x77695a },
   { feature: 'pipeYard', from: 1890, to: 1929, p: gridRect(-410, -150, 26, 100), storeys: 1, color: 0x77695a },
-  { feature: 'mcdonalds', from: 1980, to: 2015, p: gridRect(-440, -135, 52, 86), storeys: 1.2, color: 0xb9a88c },
-  { feature: 'lotShops', from: 1965, to: 2004, p: gridRect(-372, 150, 30, 46), storeys: 1, color: 0xc7bfae },
-  { feature: 'lotShops', from: 1965, to: 2004, p: gridRect(-400, 215, 34, 70), storeys: 1, color: 0xa7a59c },
+  // the triangle and the Clark frontage in the c.2002 orthophoto: a restaurant set square to Clark, a long car wash on Waveland, a small shop
+  { feature: 'mcdonalds', from: 1980, to: 2015, p: rotBox(-407, -47, 60, 86, CLARK_BEARING), storeys: 1.2, color: 0xd8d2c4 },
+  { feature: 'lotShops', from: 1965, to: 2013, p: G(-455, 316, -321, 351), storeys: 1, color: 0xc7bfae },
+  { feature: 'lotShops', from: 1965, to: 2013, p: rotBox(-332, 102, 50, 50, CLARK_BEARING), storeys: 1, color: 0x8f8f8a },
+];
+/** Open lots that photographs show: [feature, from, to, polygon]. */
+const LOTS: [string, number, number, P2[]][] = [
+  ['parking', 1963, 2100, G(-431, 428, -250, 540)], // north-west of Seminary and Waveland (c.2002 orthophoto)
+  ['parking', 1976, 2100, G(437, 428, 560, 500)], // the former filling station at Waveland and Sheffield
+  ['parking', 1996, 2005, G(440, -76, 560, -13)],
+  ['parking', 1965, 2100, G(-731, -564, -454, -439)], // surface lot south-west of Clark and Addison (mapped today as a parking lot) // 3617-3621 N Sheffield between demolition and rebuilding
 ];
 
 /** Year the rooftop grandstand on each mapped roof is first drawn. Only 1050 W Waveland (1999) has a published year;
  *  the rest are spread across 1996-2006, by which time nearly every roof had been rebuilt in steel. */
 const STAND_FROM: Record<number, number> = {
-  451958286: 1999, 450948749: 1996, 451958287: 1998, 451958285: 2000, 450948750: 2005, 451958288: 2004, 451958289: 2002, 451958290: 2003, 451958291: 2001,
+  451958286: 1999, 450948749: 1996, 451958287: 2001, 451958285: 2003, 450948750: 2005, 451958288: 2004, 451958289: 2002, 451958290: 2006, 451958291: 2001,
 };
 
-/** Centre-line of the Chicago & Evanston (Milwaukee Road) double track, from the 1894 Sanborn sheet. */
-const TRACK: P2[] = [[-133, 1070], [-188, 424], [-221, 53], [-265, -38], [-373, -188], [-520, -330]];
+/** Chicago & Evanston (Milwaukee Road) main tracks and the coal-yard siding, from the 1894 Sanborn sheet 116 (grid feet):
+ *  the two mains run 44 and 57 ft west of the park's block line and swing south-west across Clark just north of Addison. */
+const RAILS_G: P2[][] = [
+  [[-284, 760], [-283, 364], [-284, 92], [-285, 24], [-298, -27], [-320, -95], [-347, -231], [-384, -420], [-420, -600]],
+  [[-272, 760], [-270.5, 364], [-271, 92], [-272, 24], [-286, -27], [-308, -95], [-335, -231], [-372, -420], [-408, -600]],
+];
+const SIDING_G: P2[] = [[-297, 372], [-297, 92], [-299, 40], [-290, 0]];
 const offsetLine = (p: P2[], o: number): P2[] => p.map((q, i) => {
   const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = dist(a, b) || 1;
   return [q[0] - (b[1] - a[1]) / L * o, q[1] + (b[0] - a[0]) / L * o] as P2;
@@ -73,6 +130,18 @@ export interface ContextData {
   rails: { id: number; kind: string; bridge: boolean; p: P2[] }[];
 }
 
+/** A footprint cut to the modelled area (inset by `pad` feet), in field coordinates. */
+function clipNear(poly: P2[], pad: number): P2[] {
+  let g = poly.map(toGrid);
+  const cut = (inside: (q: P2) => boolean, hit: (a: P2, b: P2) => P2) => {
+    const out: P2[] = [];
+    for (let i = 0; i < g.length; i++) { const a = g[i], b = g[(i + 1) % g.length], ia = inside(a), ib = inside(b); if (ia) out.push(a); if (ia !== ib) out.push(hit(a, b)); }
+    g = out;
+  };
+  const X = (x: number) => (a: P2, b: P2): P2 => [x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])], Y = (y: number) => (a: P2, b: P2): P2 => [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]), y];
+  cut(q => q[0] >= NEAR.e0 + pad, X(NEAR.e0 + pad)); cut(q => q[0] <= NEAR.e1 - pad, X(NEAR.e1 - pad)); cut(q => q[1] >= NEAR.n0 + pad, Y(NEAR.n0 + pad)); cut(q => q[1] <= NEAR.n1 - pad, Y(NEAR.n1 - pad));
+  return g.map(q => fromGrid(q[0], q[1]));
+}
 const cen = (p: P2[]): P2 => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length] as P2, [0, 0] as P2);
 const area = (p: P2[]) => Math.abs(p.reduce((a, q, i) => a + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0)) / 2;
 /** Clark Street runs diagonally; this is its east curb line as u for a given v. */
@@ -203,7 +272,11 @@ const signMats = new Map<string, THREE.Material>();
 export function buildContext(data: ContextData, year: number): THREE.Group {
   const g = new THREE.Group(); g.name = 'context-' + year;
   // only buildings that stand wholly inside the modelled area
-  if (!trimmed.has(data)) trimmed.set(data, { ...data, buildings: data.buildings.filter(b => b.p.every(q => inNear(q, -4))), rooftops: data.rooftops.filter(b => b.p.every(q => inNear(q, -4))) });
+  // buildings are cut at the edge of the modelled area; slivers left by the cut are dropped
+  if (!trimmed.has(data)) trimmed.set(data, {
+    ...data, rooftops: data.rooftops.filter(b => b.p.every(q => inNear(q, -4))),
+    buildings: data.buildings.map(b => { if (b.p.every(q => inNear(q, -4))) return b; const p = clipNear(b.p, 4); return { ...b, p }; }).filter(b => b.p.length >= 3 && area(b.p) > 420),
+  });
   data = trimmed.get(data)!;
   const net = network(data);
   const era = year < 1930 ? 'early' : year < 1970 ? 'mid' : 'late';
@@ -243,7 +316,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   {
     B('streets', 'lot', gLot, false).poly(gridBox(NEAR.e0, NEAR.n0, NEAR.e1, NEAR.n1), Y_BASE, WHITE, flatUV(96));
     // the ballpark's own block is paved wherever the park does not cover it
-    B('streets', 'apron', CT.groundMat('apron' + (year < 1930), () => CT.paving(year < 1930 ? 'cinder' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : 0xd0cec8), flatUV(64));
+    B('streets', 'apron', CT.groundMat('apron2' + (year < 1930), () => CT.paving(year < 1930 ? 'alleyDirt' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : year >= 2017 ? 0xc79a86 : 0xd0cec8), flatUV(64)); // brick-red walks round the park since the 2010s works
     // the model stops at the edge of the surrounding blocks and stands on a plain base, like a site model
     const base = B('streets', 'plain', undefined, false), bk = K(0x23272c), c4 = gridBox(NEAR.e0 + 0.75, NEAR.n0 + 0.75, NEAR.e1 - 0.75, NEAR.n1 - 0.75); // just inside the cut, so the cut never grazes these faces
     for (let w = 0; w < 4; w++) { const a = c4[w], b = c4[(w + 1) % 4]; base.wall(b, a, -22, Y_BASE, 0, 1, 0, 1, bk); }
@@ -386,7 +459,8 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     if (SKIP.has(b.id) || (BUILT[b.id] ?? FEATURES[feat].from) > year) continue;
     if (b.p.length < 3) continue;
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
-    const lv = b.levels || STOREYS[b.id] || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
+    let lv = STOREYS[b.id] || b.levels || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
+    if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
     const hh = hash(b.id * 2.3 + 1), o = obb(A.p), boxy = A.area > o.rect * 0.82;
     let style: Style, face: Spec['face'] = hh < 0.34 ? 'red' : hh < 0.56 ? 'brown' : hh < 0.82 ? 'stone' : 'buff', hip = false, color: number | undefined;
     if (feat === 'hotel') style = 'nbrick';
@@ -394,7 +468,10 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     else if (feat === 'newBuild') style = b.id % 2 ? 'panel' : 'glass';
     else if ((BUILT[b.id] ?? 0) >= 1990) style = 'nbrick';
     else if (feat === 'caretaker') { style = 'flat'; face = 'red'; hip = true; }
-    else if (b.id === 210328543) { style = 'inst'; hip = true; } // the firehouse
+    else if (b.id === 210328543) { style = 'inst'; } // the firehouse: two storeys of red brick under a flat roof
+    else if (b.id === 210331426 || b.id === 210328639) { style = 'mid'; } // cream and tan masonry of the 2000s-2010s
+    else if (b.id === 210328647) { style = 'panel'; } // cream three-storey corner building of the 2010s
+    else if (LOOK[b.id]) { const k = LOOK[b.id]; style = k.style ?? 'flat'; face = k.face ?? face; hip = !!k.hip; }
     else if (b.id === 210331414) { style = 'ware'; } // the 'L' station house
     else if (lv >= 5) style = 'ware';
     else if (a < 520 || A.front < 0) { style = 'plain'; color = year < 1925 ? [0x6b5d4c, 0x7a6a56, 0x5a5046][b.id % 3] : [0x8f6a55, 0xa39a8a, 0x77695a, 0xb0a898, 0x96735c][b.id % 5]; }
@@ -413,7 +490,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   LOST.forEach((l, i) => {
     if (year < l.from || year > l.to || year < FEATURES[l.feature].from) return;
     const feat = l.feature === 'seminary' && year > 1914 ? 'frameHouse' : l.feature;
-    emit({ key: 'L' + i, id: 9000 + i * 37, p: l.p, storeys: l.storeys, feat, style: l.style ?? 'plain', face: (['red', 'brown', 'stone', 'buff'] as const)[i % 4], hip: l.roof === 'hip', color: l.color });
+    emit({ key: 'L' + i, id: 9000 + i * 37, p: l.p, storeys: l.storeys, feat, style: l.style ?? 'plain', face: l.face ?? (['red', 'brown', 'stone', 'buff'] as const)[i % 4], hip: l.roof === 'hip', color: l.color });
     const o = obb(l.p);
     if (l.feature === 'gasStation') { // canopy over the pump island, toward the street
       const q = nearest(net, o.c), dl = q.d || 1, dx = (q.c[0] - o.c[0]) / dl, dy = (q.c[1] - o.c[1]) / dl, c: P2 = [o.c[0] + dx * (o.hs + 14), o.c[1] + dy * (o.hs + 14)], ang = Math.atan2(o.ax[1], o.ax[0]);
@@ -421,7 +498,10 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       for (const k of [-7, 7]) pl.box(c[0] + o.ax[0] * k, c[1] + o.ax[1] * k, -0.4, 1.6, 5.2, 1.6, ang, K(0xb33a2c));
       B(feat, 'flatlot', CT.groundMat('rd' + roadRes, () => CT.paving(roadRes as 'old'), 3, 0.7), false).poly(gridRect(c[0] - GE[0] * 45 - GN[0] * 32, c[1] - GE[1] * 45 - GN[1] * 32, 90, 64), Y_FLAT, WHITE, flatUV(64));
     }
-    if (l.feature === 'mcdonalds') { const pl = B(feat, 'plain'); pl.box(o.c[0], o.c[1], 13, o.hl * 2 + 3, 4.5, o.hs * 2 + 3, Math.atan2(o.ax[1], o.ax[0]), K(0x5a3a2c)); }
+    if (l.feature === 'mcdonalds') { // red mansard band round a pale flat roof (c.2002 orthophoto, c.2010 aerial)
+      const pl = B(feat, 'plain'), ang = Math.atan2(o.ax[1], o.ax[0]); pl.box(o.c[0], o.c[1], 13, o.hl * 2 + 3, 4.5, o.hs * 2 + 3, ang, K(0x9a3a2a)); pl.box(o.c[0], o.c[1], 17.5, o.hl * 2 - 12, 0.4, o.hs * 2 - 12, ang, K(0xd9d6cc));
+    }
+    if (l.feature === 'lotShops' && o.hl > 40) B(feat, 'plain').box(o.c[0], o.c[1], 14.6, o.hl * 2 + 2, 0.5, o.hs * 2 + 2, Math.atan2(o.ax[1], o.ax[0]), K(year >= 2005 ? 0xd8c25a : 0x4a4845)); // the car wash: dark roof in 2002, yellow by c.2010
     if (l.style === 'ware') { // painted sign high on the blank side wall
       const m = signMat('STORAGE', '#e9e2cc', '#2a2622'), a = l.p[0], b = l.p[3], sgb = B(feat, 'signSTORAGE', m);
       const nx = (b[1] - a[1]), ny = -(b[0] - a[0]), L = Math.hypot(nx, ny), off = 0.25, A0: P2 = [a[0] - nx / L * off + (b[0] - a[0]) * 0.15, a[1] - ny / L * off + (b[1] - a[1]) * 0.15], B0: P2 = [a[0] - nx / L * off + (b[0] - a[0]) * 0.85, a[1] - ny / L * off + (b[1] - a[1]) * 0.85];
@@ -433,7 +513,9 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   if (year >= FEATURES.rooftops.from) {
     const roofs = data.rooftops.filter(r => year >= (STAND_FROM[r.id] ?? 9999)).map(r => ({ p: r.p, base: -1 }));
     // the first two formal clubs, 3633 (1988) and 3627 N Sheffield (1993), on buildings since demolished
-    for (const [v, from] of [[62, 1988], [8, 1993]]) if (year >= from && year <= 2024) roofs.push({ p: gridRect(463 + 0.0845 * v, v + 2, 60, 21), base: 37.5 });
+    for (const [n, from] of [[114, 1988], [47, 1993]]) if (year >= from && year <= 2024) roofs.push({ p: G(459, n + 2, 519, n + 23), base: 37.5 });
+    // Sheffield roofs the map has no outline for, all carrying stands or decks in the 2010 photograph
+    if (year >= 2005) for (const [e0, n0, e1, n1] of [[456, 263, 482, 283], [500, 204, 526, 252], [458, 173, 482, 198], [458, 140, 484, 168]]) roofs.push({ p: G(e0, n0, e1, n1), base: -1 });
     const al = B('rooftops', 'bleacher'), tr = B('rooftops', 'truss'), rl = B('rooftops', 'railing'), cr = B('rooftops', 'crowd'), pl = B('rooftops', 'plain');
     const alu = K(0xc4c8ca), steel = K(year < 2004 ? 0x6a5a4a : 0x8d9396);
     roofs.forEach((r, ri) => {
@@ -505,22 +587,30 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   // ------------------------------------------------------------------ west of the park: railroad, coal yard, parking, plaza
   const flatLayer = (feature: string, p: P2[], key: string, map: () => THREE.CanvasTexture, uv: (q: P2) => P2, k = WHITE, layer = 3, y = Y_FLAT) => B(feature, 'flat' + key + layer, CT.groundMat(key, map, layer, 0.6), false).poly(p, y, k, uv);
   const gridUV = (fe: number, fn: number) => (q: P2): P2 => { const e = toGrid(q); return [e[0] / fe, e[1] / fn]; };
-  const TRI: P2[] = [[-243, 24], [-212, 410], [-486, 434], [-312, 24]]; // between the tracks, Waveland and Clark
-  const DEE: P2[] = [[-473, -58], [-322, -33], [-324, -192], [-483, -178]]; // west side of Clark at Addison
+  const gp = (q: number[][]): P2[] => q.map(([e, n]) => fromGrid(e, n));
+  /** East edge of Clark's east sidewalk for a grid north. */
+  const clarkEdge = (n: number) => clarkE(n) + 34;
+  const WAVE_S = 366; // south edge of Waveland's sidewalk
+  // the whole triangle between the park's west wall, Waveland and Clark, and its parts
+  const TRI: P2[] = gp([[-226, WAVE_S], [clarkEdge(WAVE_S), WAVE_S], [clarkEdge(60), 60], [clarkEdge(-122), -122], [-226, -138]]);
+  const TRI_N: P2[] = gp([[-226, WAVE_S], [clarkEdge(WAVE_S), WAVE_S], [clarkEdge(60), 60], [-226, 60]]); // marked stalls in the c.2002 orthophoto
+  const TRI_S: P2[] = gp([[-226, 60], [clarkEdge(60), 60], [clarkEdge(-122), -122], [-226, -138]]); // open concrete toward the Clark/Addison corner
+  const YARD: P2[] = gp([[-306, WAVE_S], [clarkEdge(WAVE_S), WAVE_S], [clarkEdge(0), 0], [-306, 0]]); // west of the Seminary Avenue strip
+  const DEE: P2[] = gp([[-552, -218], [clarkE(-218) - 34, -218], [clarkE(-122) - 34, -122], [clarkE(112) - 34, 112], [-552, 112]]); // west side of Clark at Addison
   const lotCars: P2[][] = [];
+  const stalls = (feature: string, p: P2[]) => { flatLayer(feature, p, 'stalls', CT.stallTex, gridUV(54, 60)); lotCars.push(p); };
+  for (const [feat, from, to, p] of LOTS) if (year >= from && year <= to) stalls(year > FEATURES.parking.to! ? 'streets' : feat, p);
 
-  // Chicago & Evanston / Milwaukee Road double track in Seminary Avenue, 1885 to about 1973
-  if (year <= FEATURES.railroad.to!) {
-    const line = smooth(TRACK.map(q => [q[0] - 14, q[1]] as P2), 6), bed = B('railroad', 'trackbed', CT.groundMat('track', CT.trackTex, 5, 1.5), false);
-    for (const o of [-6.5, 6.5]) ribbon(bed, offsetLine(line, o), 5.5, Y_FLAT + 0.05, 8);
-  }
+  // Chicago & Evanston / Milwaukee Road double track in the Seminary Avenue strip, 1885 to about 1973
+  const trackBed = () => B('railroad', 'trackbed', CT.groundMat('track', CT.trackTex, 5, 1.5), false);
+  if (year <= FEATURES.railroad.to!) for (const r of RAILS_G) ribbon(trackBed(), smooth(gp(r), 6), 5.2, Y_FLAT + 0.05, 8);
   // streetcar tracks and trolley wire in Clark Street until September 1957
   const streetcar = year <= FEATURES.streetcar.to!;
   if (streetcar) {
     const rails = B('streetcar', 'paint'), k = K(0x2a2826), wire: number[] = [];
     for (const pc of net.pieces) if (/Clark/.test(pc.r.name) && pc.inNear) for (const o of [-7.55, -2.85, 2.85, 7.55]) {
-      const at = (q: P2) => [q[0] + pc.n[0] * o, Y_ROAD + 0.04, -(q[1] + pc.n[1] * o)], w = (q: P2, d: number) => [q[0] + pc.n[0] * (o + d), Y_ROAD + 0.04, -(q[1] + pc.n[1] * (o + d))];
-      ring(rails, [w(pc.a, -0.2), w(pc.b, -0.2), w(pc.b, 0.2), w(pc.a, 0.2)], k, 8); void at;
+      const w = (q: P2, d: number) => [q[0] + pc.n[0] * (o + d), Y_ROAD + 0.04, -(q[1] + pc.n[1] * (o + d))];
+      ring(rails, [w(pc.a, -0.2), w(pc.b, -0.2), w(pc.b, 0.2), w(pc.a, 0.2)], k, 8);
       if (o === -7.55 || o === 2.85) wire.push(pc.a[0] + pc.n[0] * (o + 2.35), 21.4, -(pc.a[1] + pc.n[1] * (o + 2.35)), pc.b[0] + pc.n[0] * (o + 2.35), 21.4, -(pc.b[1] + pc.n[1] * (o + 2.35)));
     }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
@@ -528,55 +618,59 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   }
 
   if (year <= 1961) {
-    // coal yard: open yard with sheds before 1920, five concrete silos and a tipple 1920-1961
-    flatLayer('coalYard', TRI.slice(0, 2).concat([[-395, 210], [-312, 24]]), 'cinder', () => CT.paving('cinder'), flatUV(64), K(0x9a948c));
+    // coal yard. 1894 Sanborn: one large single-storey frame shed (9,480 sq ft) between the tracks and Clark. From 1920 to 1961:
+    // concrete silos in a row beside the siding, a tipple and its hoist house south of them, and a board fence on Clark (1951 aerial).
+    flatLayer('coalYard', YARD, 'cinder', () => CT.paving('cinder'), flatUV(64), K(0x8f8a82));
     const wood = B('coalYard', 'plank'), coal = B('coalYard', 'coal'), sh = B('coalYard', 'shingle');
-    const sheds = year < 1920 ? [[-300, 150, 30, 60, 16], [-325, 205, 34, 50, 14], [-290, 60, 22, 40, 12]] : [[-345, 230, 26, 40, 12]];
-    for (const [u, v, w, d, h] of sheds) {
-      const p: P2[] = [[u - w / 2, v - d / 2], [u + w / 2, v - d / 2], [u + w / 2, v + d / 2], [u - w / 2, v + d / 2]], k = K(0x8a7c6a);
-      for (let i = 0; i < 4; i++) wood.wall(p[i], p[(i + 1) % 4], Y_BASE, h, 0, dist(p[i], p[(i + 1) % 4]) / 14, 0, h / 14, k);
-      const T3 = (x: number, y: number, z: number) => [x, y, -z], rk = K(0x4d443b), e = 1.5;
-      ring(sh, [T3(u - w / 2 - e, h - 0.5, v - d / 2 - e), T3(u - w / 2 - e, h - 0.5, v + d / 2 + e), T3(u, h + w * 0.3, v + d / 2 + e), T3(u, h + w * 0.3, v - d / 2 - e)], rk, 1, [0, 1, 0], [0, 0, 4, 0, 4, 2, 0, 2]);
-      ring(sh, [T3(u + w / 2 + e, h - 0.5, v - d / 2 - e), T3(u + w / 2 + e, h - 0.5, v + d / 2 + e), T3(u, h + w * 0.3, v + d / 2 + e), T3(u, h + w * 0.3, v - d / 2 - e)], rk, 1, [0, 1, 0], [0, 0, 4, 0, 4, 2, 0, 2]);
-      wood.tri([u - w / 2, h, v - d / 2], [u + w / 2, h, v - d / 2], [u, h + w * 0.3, v - d / 2], k); wood.tri([u + w / 2, h, v + d / 2], [u - w / 2, h, v + d / 2], [u, h + w * 0.3, v + d / 2], k);
-    }
-    (year < 1920 ? [[-285, 105, 14], [-340, 150, 16], [-275, 225, 14], [-330, 255, 15], [-300, 280, 11]] : [[-282, 95, 12], [-275, 215, 13], [-318, 250, 12]]).forEach(([u, v, r], i) => {
-      const pile = new THREE.ConeGeometry(r, r * 0.5, 11, 2); const pp = pile.attributes.position as THREE.BufferAttribute;
-      for (let j = 0; j < pp.count; j++) { const kk = 0.85 + 0.35 * hash(j * 3.7 + i * 11); pp.setXYZ(j, pp.getX(j) * kk * 1.25, pp.getY(j) * (0.8 + 0.3 * hash(j + i)), pp.getZ(j) * kk); }
-      const uvA = pile.attributes.uv as THREE.BufferAttribute; for (let j = 0; j < uvA.count; j++) uvA.setXY(j, uvA.getX(j) * 4, uvA.getY(j) * 2);
-      pile.rotateY(i * 1.3); pile.translate(u, r * 0.25 - 0.5, -v); coal.add(pile, WHITE);
-    });
-    if (year < 1932) put(instances(wagonGeo(), CT.mat('props'), [{ u: -292, v: 118, ang: 1.9 }, { u: -318, v: 178, ang: -0.6 }, { u: -268, v: 250, ang: 1.5 }, { u: -340, v: 40, ang: 2.1 }], 'coalYard'));
-    if (year >= 1920) {
-      const silo = B('coalYard', 'silo'), corr = B('coalYard', 'corr'), ck = K(0xf2eee4);
-      for (const [u, v] of [[-316, 132], [-327, 156], [-338, 180], [-296, 143], [-307, 167]]) {
-        const s = new THREE.CylinderGeometry(11.5, 11.5, 64, 20, 1, true); s.rotateY(u); s.translate(u, 32, -v); silo.add(s, ck);
-        const cap = new THREE.ConeGeometry(12, 3.2, 20); cap.translate(u, 65.6, -v); const cu = cap.attributes.uv as THREE.BufferAttribute; for (let j = 0; j < cu.count; j++) cu.setY(j, 0.9 + cu.getY(j) * 0.1); silo.add(cap, K(0xd9d5ca));
+    const piles: number[][] = [];
+    if (year < 1920) {
+      const shed = gp([[-309, 209], [-396, 160], [-390, 149], [-309, 16]]), k = K(0x8a7c6a), h = 15;
+      for (let i = 0; i < shed.length; i++) { const a = shed[i], b = shed[(i + 1) % shed.length]; wood.wall(a, b, Y_BASE, h, 0, dist(a, b) / 14, 0, h / 14, k); wood.wall(b, a, Y_BASE, h, 0, dist(a, b) / 14, 0, h / 14, k); }
+      sh.poly(shed, h, K(0x4d443b), flatUV(8));
+      for (const [e, n, r] of [[-330, 250, 13], [-370, 300, 15], [-335, 320, 12], [-420, 335, 13]]) piles.push([...fromGrid(e, n), r]);
+      put(instances(wagonGeo(), CT.mat('props'), [[-345, 275, 1.9], [-395, 318, -0.6], [-325, 345, 1.5]].map(([e, n, ang]) => { const q = fromGrid(e, n); return { u: q[0], v: q[1], ang }; }), 'coalYard'));
+    } else {
+      const silo = B('coalYard', 'silo'), corr = B('coalYard', 'corr'), st = B('coalYard', 'steel'), ck = K(0xf2eee4);
+      for (let i = 0; i < 5; i++) {
+        const [u, v] = fromGrid(-352 + i * 4, 136 + i * 25.5);
+        const s = new THREE.CylinderGeometry(12, 12, 68, 20, 1, true); s.rotateY(i); s.translate(u, 34, -v); silo.add(s, ck);
+        const cap = new THREE.ConeGeometry(12.4, 3, 20); cap.translate(u, 69.5, -v); const cu = cap.attributes.uv as THREE.BufferAttribute; for (let j = 0; j < cu.count; j++) cu.setY(j, 0.9 + cu.getY(j) * 0.1); silo.add(cap, K(0xd9d5ca));
       }
-      corr.box(-300, 116, 0, 16, 76, 16, 0, K(0x9a9c98)); corr.box(-316, 158, 66, 48, 9, 13, Math.atan2(24, -11), K(0x8f918d));
-      sh.box(-300, 116, 76, 18, 1, 18, 0, K(0x4d443b));
-      // siding between the silos and the park, with hoppers and a boxcar
-      const spur = smooth([[-262, 40], [-268, 110], [-266, 200], [-246, 290]] as P2[], 6);
-      ribbon(B('railroad', 'trackbed', CT.groundMat('track', CT.trackTex, 5, 1.5), false), spur, 5.5, Y_FLAT + 0.05, 8);
-      [0.3, 0.44, 0.58].forEach((t, i) => {
+      // hoist house with a flat roof, and the open steel headframe that lifted coal to the silo tops
+      const hh = fromGrid(-346, 106), hf = fromGrid(-322, 112);
+      corr.box(hh[0], hh[1], Y_BASE, 34, 24, 24, ANG_E, K(0xb9b4a8)); sh.box(hh[0], hh[1], 24 + Y_BASE, 36, 1, 26, ANG_E, K(0x3d3833));
+      for (const [de, dn] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) { const q = fromGrid(-322 + de, 112 + dn); st.box(q[0], q[1], Y_BASE, 1.1, 74, 1.1, ANG_E, K(0x2a2826)); }
+      for (const y of [18, 36, 54, 72]) st.box(hf[0], hf[1], y, 13, 0.9, 13, ANG_E, K(0x2a2826));
+      { const a = fromGrid(-322, 112), b = fromGrid(-346, 150); st.box((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 68, dist(a, b), 3.5, 5, Math.atan2(b[1] - a[1], b[0] - a[0]), K(0x4a4642)); } // gallery to the silo tops
+      for (const [e, n, r] of [[-322, 300, 13], [-352, 330, 12], [-330, 258, 10]]) piles.push([...fromGrid(e, n), r]);
+      // siding beside the silos, with hoppers and a boxcar
+      const spur = smooth(gp(SIDING_G), 6); ribbon(trackBed(), spur, 5.2, Y_FLAT + 0.05, 8);
+      [0.25, 0.4, 0.72].forEach((t, i) => {
         const j = Math.floor(t * spur.length), q = spur[j], q2 = spur[j + 1], ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]), kind = i === 2 ? 'boxcar' : 'hopper';
         B('railroad', 'veh' + kind, CT.vehicleMat(kind)).box(q[0], q[1], 2.9, kind === 'boxcar' ? 40 : 34, kind === 'boxcar' ? 10 : 8.2, 9.4, ang, WHITE, CT.VEH_UV);
         B('railroad', 'steel').box(q[0], q[1], 0.3, 30, 2.6, 6.5, ang, K(0x1a1918));
       });
       // board fence along Clark with a painted coal-dealer's sign
-      const fence = B('coalYard', 'signCOAL', signMat('COAL  ·  COKE  ·  WOOD', '#26372c', '#e6dfc6', 1024, 64)), N = 7;
-      for (let i = 0; i < N; i++) { const v = 40 + i * 30, a: P2 = [clarkU(v) + 8, v], b: P2 = [clarkU(v + 30) + 8, v + 30]; fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); fence.wall(a, b, Y_BASE, 9.5, i / N, (i + 1) / N, 0, 1, WHITE); }
+      const fence = B('coalYard', 'signCOAL', signMat('COAL  ·  COKE  ·  WOOD', '#e6dfc6', '#26372c', 1024, 64)), N = 6;
+      for (let i = 0; i < N; i++) { const n0 = 4 + i * 34, a = fromGrid(clarkEdge(n0), n0), b = fromGrid(clarkEdge(n0 + 34), n0 + 34); fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); fence.wall(a, b, Y_BASE, 9.5, i / N, (i + 1) / N, 0, 1, WHITE); }
     }
+    piles.forEach(([u, v, r], i) => {
+      const pile = new THREE.ConeGeometry(r, r * 0.5, 11, 2); const pp = pile.attributes.position as THREE.BufferAttribute;
+      for (let j = 0; j < pp.count; j++) { const kk = 0.85 + 0.35 * hash(j * 3.7 + i * 11); pp.setXYZ(j, pp.getX(j) * kk * 1.25, pp.getY(j) * (0.8 + 0.3 * hash(j + i)), pp.getZ(j) * kk); }
+      const uvA = pile.attributes.uv as THREE.BufferAttribute; for (let j = 0; j < uvA.count; j++) uvA.setXY(j, uvA.getX(j) * 4, uvA.getY(j) * 2);
+      pile.rotateY(i * 1.3); pile.translate(u, r * 0.25 - 0.5, -v); coal.add(pile, WHITE);
+    });
   } else if (year <= 2014) {
-    flatLayer('parking', TRI, 'stalls', CT.stallTex, gridUV(54, 60)); lotCars.push(TRI);
+    stalls('parking', TRI_N);
+    flatLayer('parking', TRI_S, 'apron' + (year < 1930), () => CT.paving('alleyConc'), flatUV(64), K(0xd6d4cd));
   } else if (year <= 2016) {
     flatLayer('gallagher', TRI, 'dig', () => CT.paving('alleyDirt'), flatUV(64), K(0xd9c9b0)); // excavated for the clubhouse and plaza works
   } else {
-    flatLayer('gallagher', TRI, 'plaza', CT.plazaTex, flatUV(24));
-    flatLayer('gallagher', [[-245, 95], [-245, 250], [-372, 250], [-318, 95]], 'lawn', () => CT.grassTex('lawn'), flatUV(40), K(0xb8c4b0), 4, Y_FLAT + 0.02);
+    flatLayer('gallagher', TRI, 'plaza', CT.plazaTex, flatUV(24), K(0xd8a48e)); // red-brown brick pavers (2022 aerials)
+    flatLayer('gallagher', gp([[-262, 72], [-262, 206], [clarkEdge(206) + 30, 206], [clarkEdge(72) + 14, 72]]), 'lawn', () => CT.grassTex('lawn'), flatUV(40), K(0xb8c4b0), 4, Y_FLAT + 0.02);
   }
   // the Clark/Addison corner lot: pipe yard, then parking, then a restaurant and its lot, then the hotel
-  if (year < 1930) flatLayer('pipeYard', DEE, 'cinder', () => CT.paving('cinder'), flatUV(64), K(0xc9bfae));
+  if (year < 1930) flatLayer('pipeYard', DEE, 'dig', () => CT.paving('alleyDirt'), flatUV(64), K(0xc9bfae));
   else if (year <= 2015) { if (year >= 1960) flatLayer('parking', DEE, 'stalls', CT.stallTex, gridUV(54, 60)); else flatLayer('parking', DEE, 'cinder', () => CT.paving('cinder'), flatUV(64)); lotCars.push(DEE); }
   else if (year <= 2017) flatLayer('hotel', DEE, 'dig', () => CT.paving('alleyDirt'), flatUV(64), K(0xd9c9b0));
 
@@ -642,6 +736,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
           if (pc.s < next[si]) return; next[si] = pc.s + (r.green ? 33 : 48); ts++;
           const q: P2 = [pc.m[0] + pc.n[0] * sg * (r.hw + 4.4), pc.m[1] + pc.n[1] * sg * (r.hw + 4.4)];
           if (!pc.open[si] || hash(ts * 5.1) > tDens * (r.green ? 1 : year >= 1995 ? 0.6 : 0.12) || inPark(q) || inLots(q) || inOther(net, q, r.name, 16)) return;
+          if (year >= 1990) { const e = toGrid(q); if (e[1] > 415 && e[1] < 445 && e[0] > -235 && e[0] < 45) return; } // no trees before the rooftop buildings (2008 photograph)
           tree(q, ts);
         });
       }
@@ -655,7 +750,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       if (data.buildings.some(b => pointInPoly(q, b.p))) continue;
       tree(q, i + 900, 0.85);
     }
-    if (year >= 2017) for (const [u, v] of [[-262, 80], [-268, 268], [-300, 280], [-340, 290], [-385, 270], [-250, 300], [-256, 180]]) tree([u, v], u + v, 0.55);
+    if (year >= 2017) for (const [e, n] of [[-278, 216], [-312, 216], [-346, 216], [-380, 216], [-368, 150], [-340, 96], [-250, 40]]) tree(fromGrid(e, n), e + n, 0.55); // young trees round the plaza lawn
     put(instances(treeGeo(vase), CT.mat('leaf'), trees, 'streets'));
 
     // street lamps and line poles

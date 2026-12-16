@@ -24,6 +24,7 @@
   <button id="more" aria-label="More options" aria-expanded="false">&#8943;</button>
   <div id="menu" hidden>
     <button id="t-accuracy">How we know</button>
+    <button id="t-eras" hidden>Era collages</button>
     <button id="t-pins">Photo pins</button>
     <button id="t-film">Period photo</button>
   </div>
@@ -53,6 +54,9 @@
 </footer>
 
 <div id="lightbox" hidden></div>
+<div id="match" hidden><div id="mt-frame"><img id="mt-img" alt="" /></div>
+  <div id="mt-head"><button id="mt-prev" aria-label="Previous photo">‹</button><div><b id="mt-year"></b><span id="mt-title"></span></div><button id="mt-next" aria-label="Next photo">›</button><button id="mt-x" aria-label="Close">×</button></div>
+  <div id="mt-bar"><span>3D</span><input id="mt-mix" type="range" min="0" max="100" value="50" aria-label="Blend between model and photograph" /><span>Photo</span><small id="mt-credit"></small></div></div>
 <div id="erapic" hidden><div id="ep-scroll"><div id="ep-wrap"><img id="ep-img" alt="" /><div id="ep-hot"></div></div></div>
   <div id="ep-head"><button id="ep-prev" aria-label="Earlier era">‹</button><div><b id="ep-years"></b><span id="ep-label"></span></div><button id="ep-next" aria-label="Later era">›</button><button id="ep-x" aria-label="Close">×</button></div>
   <div id="ep-cap" hidden></div></div>

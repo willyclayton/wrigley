@@ -121,7 +121,7 @@ export function grassTex(kind: 'yard' | 'lawn' | 'park'): THREE.CanvasTexture {
 export function lotTex(era: 'early' | 'mid' | 'late'): THREE.CanvasTexture {
   return tex('lot' + era, 512, 512, (c, w, h) => {
     const r = rng(era.length * 3 + 1);
-    c.fillStyle = era === 'early' ? '#7d7458' : era === 'mid' ? '#6b7150' : '#5e7648'; c.fillRect(0, 0, w, h);
+    c.fillStyle = era === 'early' ? '#7d7458' : era === 'mid' ? '#6d6f58' : '#666f58'; c.fillRect(0, 0, w, h);
     blotch(c, w, h, 50, 20, 90, era === 'early' ? '120,104,78' : '128,116,90', era === 'late' ? 0.3 : 0.5, r);
     blotch(c, w, h, 40, 16, 70, '50,84,36', era === 'early' ? 0.25 : 0.4, r);
     blotch(c, w, h, 12, 10, 34, '168,166,158', era === 'early' ? 0.1 : 0.35, r);

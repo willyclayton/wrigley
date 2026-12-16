@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, Station, V, dist, flatPoly, ribbon } from './geom';
 import * as T from './textures';
-import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, fixFacadeUV, mat, plankMat, sharedMat, steelMat } from './park';
+import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat } from './park';
 import { Crowd, buildSeating } from './seating';
+import * as TE from './texturesEarly';
 
 // ---------------------------------------------------------------------------------------------
 // Weeghman Park / Cubs Park, 1914-1922.
@@ -26,18 +27,26 @@ export function placeEarly(g: THREE.Object3D) { g.position.set(EARLY_FRAME.o[0],
 
 const SHEFF = 298, WAVE = 364, FRONT = 58, DEPTH = 100;
 
+// Plan of the stand front: wings 58 ft outside the foul lines, joined behind the plate by a quarter-circle whose centre is
+// 12 ft up the diagonal, which puts the screen about 53 ft behind the plate (Selter estimates 62; the May 1914 negative was
+// taken from foul ground some 45 ft behind the plate, so it cannot be much less than 50). Eight bays of about 33 ft in each
+// wing (the Rigot panorama shows seven to eight flag and column bays along the third-base wing).
+const ARC = 12, ARC_R = FRONT + ARC, WING3 = 270; // third-base wing ends about 270 ft up the line (Rigot panorama, seen square-on)
 function standStations(): Station[] {
   const pts: [P2, P2][] = [];
-  for (let i = 0; i <= 8; i++) { const y = 270 - (230 * i) / 8; pts.push([[-FRONT, y], [-FRONT - DEPTH, y]]); }
-  for (let i = 1; i < 10; i++) { const a = Math.PI + (Math.PI / 2) * (i / 10); pts.push([[40 + 98 * Math.cos(a), 40 + 98 * Math.sin(a)], [40 + 198 * Math.cos(a), 40 + 198 * Math.sin(a)]]); }
-  for (let i = 0; i <= 8; i++) { const x = 40 + (245 * i) / 8; pts.push([[x, -FRONT], [x, -FRONT - DEPTH]]); }
+  for (let i = 0; i <= 8; i++) { const y = WING3 - ((WING3 - ARC) * i) / 8; pts.push([[-FRONT, y], [-FRONT - DEPTH, y]]); }
+  for (let i = 1; i < 8; i++) { const a = Math.PI + (Math.PI / 2) * (i / 8); pts.push([[ARC + ARC_R * Math.cos(a), ARC + ARC_R * Math.sin(a)], [ARC + (ARC_R + DEPTH) * Math.cos(a), ARC + (ARC_R + DEPTH) * Math.sin(a)]]); }
+  for (let i = 0; i <= 8; i++) { const x = ARC + ((285 - ARC) * i) / 8; pts.push([[x, -FRONT], [x, -FRONT - DEPTH]]); }
   return pts.map((p, i) => ({ a: p[0], b: p[1], t: i / (pts.length - 1) }));
 }
 
 /** Outfield boundary, left-field side round to the Sheffield wall at the right-field line. */
 function fence(year: number): P2[] {
-  if (year === 1914) // board fence in front of the seminary buildings; jury-box bleachers against the Sheffield wall
-    return [[-FRONT, 302], [-24, 303], [41, 304], [75, 334], [150, 327], [SHEFF, 322], [SHEFF, 252], [SHEFF - 36, 252], [SHEFF - 36, 132], [SHEFF, 132], [SHEFF, -FRONT]];
+  // 1914, as it stood from 28 April: board fence hard against the porch of Eliza Hall (its south wall is at y = 303 in this
+  // frame, the one-storey annex 9 ft in front of that), the scoreboard beside the hall, deeper in left-centre, then along the
+  // front of the president's house to the flagpole; jury-box bleachers against the Sheffield wall.
+  if (year === 1914)
+    return [[-FRONT, 292], [42, 292], [52, 300], [112, 300], [150, 327], [SHEFF, 322], [SHEFF, 252], [SHEFF - 36, 252], [SHEFF - 36, 112], [SHEFF, 112], [SHEFF, -FRONT]];
   return [[-FRONT, 327], [244, 327], [256, 346], [SHEFF - 4, 318], [SHEFF, 318], [SHEFF, -FRONT]]; // bleacher front, diagonal board, wall
 }
 
@@ -48,11 +57,17 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     m.castShadow = opts.cast ?? true; m.receiveShadow = opts.receive ?? true; park.add(m); return m;
   };
   const steel = steelMat(0x3b4a44);
+  const steel2 = sharedMat('steelEarly2', () => mat({ color: 0x3b4a44, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
   const brick = brickMat('old');
   const boards = plankMat('#2b3028');
   const crowd = new Crowd(year);
   const white = mat({ color: 0xf2efe4 });
+  const trim = sharedMat('trimEarly', () => mat({ color: 0xd6d3c6, roughness: 0.95, side: THREE.DoubleSide })); // light-painted fascia and pediments
   const st = standStations(), f = fence(year);
+  const p3 = (x: number, y: number, h: number) => [x, h, -y];
+  const box = (feature: string, x0: number, x1: number, y0: number, y1: number, h0: number, h1: number, m: THREE.Material, cast = true) => {
+    const b = add(feature, new THREE.BoxGeometry(x1 - x0, h1 - h0, y1 - y0), m, { cast }); b.position.copy(V((x0 + x1) / 2, (y0 + y1) / 2, (h0 + h1) / 2)); return b;
+  };
 
   // ---- field ----
   const outline: P2[] = [...st.map(s => s.a), [SHEFF, -FRONT], ...f.slice().reverse()];
@@ -61,93 +76,148 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
 
   // ---- grandstand: one deck, steel and concrete, roofed for its whole length ----
   const RAKE = 0.25, top = 4 + (DEPTH - 2) * RAKE;
+  // Section (April 1914 construction photograph, opening-day postcard): a low uncovered tier of boxes in front, a wide
+  // cross-aisle, then the roofed grandstand rows; the roof starts over the aisle, not over the front wall.
+  const BOX = 32, AISLE = 38, BOXY = 4 + BOX * 0.18;
+  const deckY = (d: number) => (d <= BOX ? 4 + d * 0.18 : d <= AISLE ? BOXY : BOXY + (d - AISLE) * (top - BOXY) / (DEPTH - 2 - AISLE));
   // front: dark boards with wire mesh and a pipe rail above (1914 photograph)
   add('lowerDeck', ribbon(st, () => [[0, 0], [0, 4], [0.6, 4]], [8, 8]), plankMat('#2b3028'));
   add('lowerDeck', ribbon(st, () => [[0.1, 4], [0.1, 6.6]], [6, 2.6]), alphaMat('rail-early', T.railTexture('#3b4a44')), { cast: false });
-  add('lowerDeck', ribbon(st, () => [[0.6, 3.9], [20, 4 + 20 * 0.18 - 0.12], [23, 4 + 20 * 0.18 - 0.12], [DEPTH - 2, top - 0.12]], [10, 10]), concreteMat('#a9a497'));
+  add('lowerDeck', ribbon(st, () => [[0.6, 3.9], [BOX, BOXY - 0.12], [AISLE, BOXY - 0.12], [DEPTH - 2, top - 0.12]], [10, 10]), concreteMat('#a9a497'));
   // box seats in front, a cross-aisle, grandstand seats behind (seat colour is not recorded: dark painted wood assumed)
   const seat = { kind: 'chair' as const, color: '#3f4a3c', tread: '#a9a497', year, feature: 'lowerDeck', stations: st };
-  buildSeating(add, { ...seat, span: () => ({ d0: 0.8, y0: 4 + 0.8 * 0.18, d1: 20, y1: 4 + 20 * 0.18 }), fill: 0.9, seed: 41 }, crowd);
-  buildSeating(add, { ...seat, span: () => ({ d0: 23, y0: 4 + 20 * 0.18, d1: DEPTH - 2.5, y1: top }), fill: 0.86, seed: 43 }, crowd);
+  buildSeating(add, { ...seat, span: () => ({ d0: 0.8, y0: 4 + 0.8 * 0.18, d1: BOX, y1: BOXY }), fill: 0.9, seed: 41 }, crowd);
+  buildSeating(add, { ...seat, span: () => ({ d0: AISLE, y0: BOXY, d1: DEPTH - 2.5, y1: top }), fill: 0.86, seed: 43 }, crowd);
   crowd.flush(park, 'lowerDeck');
-  const fac = add('facade', ribbon(st, () => [[DEPTH, top + 10], [DEPTH, 0]], [19.5, 9999]), mat({ map: T.facadeTexture(1923) })); fixFacadeUV(fac);
-  const roofMat = sharedMat('roofEarly', () => new THREE.MeshStandardMaterial({ map: T.roofDetail('#55584f'), roughness: 0.9, side: THREE.DoubleSide }));
-  const R0 = 6, RY = 41; // roof front edge 6 ft behind the front wall; low double pitch
-  add('roof', ribbon(st, () => [[R0, RY - 2.5], [R0, RY], [52, RY + 8], [DEPTH + 2, RY + 1], [DEPTH + 2, RY], [52, RY + 6.8], [R0, RY - 2.5]], [28, 40]), roofMat);
-  add('roof', ribbon(st, () => [[R0 - 0.2, RY - 2.6], [R0 - 0.2, RY + 0.2]], [20, 3]), mat({ color: 0xd9d6cc }));
-  const cols: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [], cloth: THREE.BufferGeometry[] = [], truss = new QuadList();
+  // Street side: no masonry facade. The January 1923 photograph from Clark and Addison shows the back of the 1914 stand as
+  // an open steel frame - columns to the ground, two lines of girts, the underside of the seating bank - with the sky
+  // visible between the last row and the roof (all three 1914 photographs), and a white office block under the curve.
+  add('facade', ribbon(st, () => [[DEPTH - 2, top - 0.6], [1, 3.3]], [12, 12]), sharedMat('soffitEarly', () => mat({ color: 0x5f5c53, roughness: 1, side: THREE.DoubleSide })));
+  add('facade', ribbon(st, () => [[DEPTH - 1.4, 11.6], [DEPTH - 1.4, 12.8]], [8, 2]), steel2, { cast: false });
+  add('facade', ribbon(st, () => [[DEPTH - 1.4, top - 1.5], [DEPTH - 1.4, top]], [8, 2]), steel2, { cast: false });
+  add('facade', ribbon(st, () => [[DEPTH - 1.4, top], [DEPTH - 1.4, top + 3.6]], [6, 3.6]), alphaMat('rail-early', T.railTexture('#3b4a44')), { cast: false });
+  {
+    const off = st.filter(s => s.t >= 0.62 && s.t <= 0.8);
+    add('facade', ribbon(off, () => [[DEPTH + 0.4, 0], [DEPTH + 0.4, 16]], [9, 16]), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
+    add('facade', ribbon(off, () => [[DEPTH + 0.4, 16], [DEPTH - 26, 16], [DEPTH - 26, 0]], [9, 13]), sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
+    // white one-storey building under the back of the stand at its Sheffield end, and the exit stair down the end (Rigot panorama)
+    box('facade', 250, 285 + 8, -FRONT - DEPTH - 2, -FRONT - 66, 0, 11, sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
+    const stair = new QuadList(), sx = 285.6;
+    stair.quad(p3(sx, -FRONT - 84, deckY(84)), p3(sx + 8, -FRONT - 84, deckY(84)), p3(sx + 8, -FRONT - 30, 9), p3(sx, -FRONT - 30, 9), 0, 1, 0, 7);
+    stair.quad(p3(sx + 8, -FRONT - 30, 9), p3(sx + 16, -FRONT - 30, 9), p3(sx + 16, -FRONT - 62, 0.3), p3(sx + 8, -FRONT - 62, 0.3), 0, 1, 0, 4);
+    add('facade', stair.build()!, sharedMat('stairEarly', () => mat({ map: T.plankTexture('#8d8778', 'stair'), side: THREE.DoubleSide })));
+  }
+  const roofTop = sharedMat('roofEarlyTop', () => new THREE.MeshStandardMaterial({ map: T.roofDetail('#b3b1a4'), roughness: 0.95, side: THREE.DoubleSide }));
+  const roofUnder = sharedMat('roofEarlyUnder', () => new THREE.MeshStandardMaterial({ color: 0x3a3f3a, roughness: 1, side: THREE.DoubleSide }));
+  const R0 = 30, RY = 43, RIDGE = 65, RH = 12, PF = (RH - 8) * 0.2, PB = (RH - 8) * 0.69; // roof front edge over the cross-aisle, about 43 ft up, ridge about 55 ("56 feet high"; eave/ridge ratio from the April 1914 construction photograph); low double pitch
+  const underY = (d: number) => (d <= RIDGE ? RY - 2 + (d - R0) * (RH + 0.8) / (RIDGE - R0) : RY + RH - 1.2 - (d - RIDGE) * (RH - 1) / (DEPTH + 2 - RIDGE));
+  add('roof', ribbon(st, () => [[R0, RY], [RIDGE, RY + RH], [DEPTH + 2, RY + 1]], [28, 40]), roofTop);
+  add('roof', ribbon(st, () => [[R0, RY - 2], [RIDGE, RY + RH - 1.2], [DEPTH + 2, RY - 0.2]], [28, 40]), roofUnder, { cast: false });
+  add('roof', ribbon(st, () => [[R0 - 0.2, RY - 2.1], [R0 - 0.2, RY + 0.2]], [20, 3]), trim);
+  add('roof', ribbon(st, () => [[DEPTH + 2.1, RY - 0.3], [DEPTH + 2.1, RY + 1.1]], [20, 3]), trim, { cast: false });
+  const cols: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [], cloth: THREE.BufferGeometry[] = [], pennant: THREE.BufferGeometry[] = [], truss = new QuadList();
   st.forEach((s, i) => {
     const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
     const at = (d: number, y0: number, y1: number, r: number, into: THREE.BufferGeometry[]) => { const c = new THREE.CylinderGeometry(r, r, y1 - y0, 6); c.translate(s.a[0] + dir[0] * d, (y0 + y1) / 2, -(s.a[1] + dir[1] * d)); into.push(c); };
-    at(32, 4 + 32 * RAKE - 1, RY + 4, 0.4, cols); at(DEPTH - 2, top, RY + 1.5, 0.45, cols);
+    // three column lines: behind the cross-aisle, mid-bank, and the back row carried down to the ground (1914 and 1923 photographs)
+    at(42, deckY(42) - 0.5, underY(42), 0.42, cols); at(70, deckY(70) - 0.5, underY(70), 0.42, cols); at(DEPTH - 2, 0, underY(DEPTH - 2), 0.45, cols);
     { // roof trusses on every column line (1914 photograph shows the open web under the roof)
       const Pq = (d: number, y: number) => [s.a[0] + dir[0] * d, y, -(s.a[1] + dir[1] * d)];
-      truss.quad(Pq(R0 + 1, RY - 5.2), Pq(52, RY + 1.6), Pq(52, RY + 6.6), Pq(R0 + 1, RY - 0.4), 0, 6, 0, 1);
-      truss.quad(Pq(52, RY + 1.6), Pq(DEPTH + 1, RY - 4.6), Pq(DEPTH + 1, RY + 0.2), Pq(52, RY + 6.6), 0, 6, 0, 1);
+      truss.quad(Pq(R0 + 1, RY - 5.2), Pq(RIDGE, RY + RH - 6.4), Pq(RIDGE, RY + RH - 1.4), Pq(R0 + 1, RY - 2.1), 0, 6, 0, 1);
+      truss.quad(Pq(RIDGE, RY + RH - 6.4), Pq(DEPTH + 1, RY - 4.6), Pq(DEPTH + 1, RY - 0.3), Pq(RIDGE, RY + RH - 1.4), 0, 6, 0, 1);
     }
-    if (i % 2 === 0) at(10, 4 + 10 * 0.18, RY - 1, 0.35, cols);
-    if (i % 1 === 0 && i > 0 && i < st.length - 1 && flags.length < 22) { // "twenty-two American flags on poles atop the roof"
+    if (i > 0 && i < st.length - 1 && flags.length < 22) { // "twenty-two American flags on poles atop the roof"; pennants alternate with them in the photographs
       at(R0 + 1, RY, RY + 12, 0.12, flags);
-      const fl = new THREE.PlaneGeometry(4.5, 2.6); fl.rotateY(Math.atan2(dir[0], dir[1])); fl.translate(s.a[0] + dir[0] * (R0 + 1) + dir[1] * 2.3, RY + 10.6, -(s.a[1] + dir[1] * (R0 + 1) - dir[0] * 2.3)); cloth.push(fl);
+      const fl = new THREE.PlaneGeometry(4.5, 2.6); fl.rotateY(Math.atan2(dir[0], dir[1])); fl.translate(s.a[0] + dir[0] * (R0 + 1) + dir[1] * 2.3, RY + 10.6, -(s.a[1] + dir[1] * (R0 + 1) - dir[0] * 2.3)); (i % 2 ? cloth : pennant).push(fl);
     }
   });
   add('roof', mergeGeometries(cols)!, steel);
   add('roof', truss.build()!, alphaMat('truss-early', T.trussTexture('#3b4a44'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), { cast: false });
   add('roof', mergeGeometries(flags)!, white, { cast: false });
   add('roof', mergeGeometries(cloth)!, sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.flagTexture(), side: THREE.DoubleSide, roughness: 0.9 })), { cast: false });
-  // gable ends
+  if (pennant.length) add('roof', mergeGeometries(pennant)!, alphaMat('pennant-early', TE.pennantTexture(), { roughness: 0.9 }), { cast: false });
+  // gable ends: a light-painted pediment and frieze under the roof only; the stand is open below it (Rigot panorama, April 1914 construction photograph)
   for (const s of [st[0], st[st.length - 1]]) {
     const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
     const P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
-    const g = new THREE.BufferGeometry().setFromPoints([P(R0, RY - 2.5), P(52, RY + 6.8), P(DEPTH + 2, RY), P(0, 0), P(0, 4), P(DEPTH, top), P(0, 0), P(DEPTH, top), P(DEPTH, 0)]);
-    g.computeVertexNormals(); add('lowerDeck', g, new THREE.MeshStandardMaterial({ color: 0xcfcabb, side: THREE.DoubleSide, roughness: 1 }));
+    const a = P(R0, RY - 6), b = P(DEPTH + 2, RY - 6), c = P(DEPTH + 2, RY + 1), r = P(RIDGE, RY + RH), e = P(R0, RY);
+    const g = new THREE.BufferGeometry().setFromPoints([a, b, c, a, c, r, a, r, e]);
+    g.computeVertexNormals(); add('roof', g, trim);
   }
-  // press box: a small shed on top of the roof behind the plate
-  const behind = st.filter(s => s.t >= 0.43 && s.t <= 0.57);
-  add('pressBox', ribbon(behind, () => [[10, RY + 0.8], [10, RY + 8], [24, RY + 9.5], [24, RY + 3.4]], [8, 8]), mat({ color: 0x8d8a80, roughness: 0.9 }));
-  add('pressBox', ribbon(behind, () => [[9.9, RY + 3], [9.9, RY + 6.6]], [4, 4]), mat({ color: 0x1b1f22 }), { cast: false });
-  // dugouts and backstop screen
-  for (const side of [0, 1]) {
-    const run = st.filter(s => side === 0 ? (s.a[0] < -50 && s.a[1] >= 46 && s.a[1] <= 100) : (s.a[1] < -50 && s.a[0] >= 46 && s.a[0] <= 100));
-    if (run.length > 1) { add('dugouts', ribbon(run, () => [[-9, 3.4], [-9, 4.2], [0, 4.6]], [10, 10]), mat({ color: 0x4a4f44 })); add('dugouts', ribbon(run, () => [[-0.3, 0.05], [-0.3, 4.4]], [10, 10]), sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 })), { cast: false }); }
+  // press box: a shed on top of the roof behind the plate, its roof tipped up toward the field like a visor
+  const behind = st.filter(s => s.t >= 0.37 && s.t <= 0.63);
+  add('pressBox', ribbon(behind, () => [[37, RY + 1.8 + PF], [37, RY + 5.4 + PF], [37.3, RY + 5.4 + PF]], [8, 8]), trim);
+  add('pressBox', ribbon(behind, () => [[54, RY + 5.6 + PB], [54, RY + 10.4 + PB]], [8, 8]), sharedMat('pressEarly', () => mat({ color: 0x8d8a80, roughness: 0.9, side: THREE.DoubleSide })));
+  add('pressBox', ribbon(behind, () => [[33, RY + 13.4 + PF], [55, RY + 10 + PB], [55, RY + 9.4 + PB], [33, RY + 12.8 + PF]], [8, 8]), sharedMat('pressEarly', () => mat({ color: 0x8d8a80, roughness: 0.9, side: THREE.DoubleSide })));
+  add('pressBox', ribbon(behind, () => [[53.8, RY + 5.8 + PB], [53.8, RY + 10.2 + PB]], [4, 4]), sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 })), { cast: false });
+  for (const s of [behind[0], behind[behind.length - 1]]) { // end walls
+    const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
+    const P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
+    const g = new THREE.BufferGeometry().setFromPoints([P(37, RY + 1.8 + PF), P(54, RY + 5.6 + PB), P(54, RY + 10 + PB), P(37, RY + 1.8 + PF), P(54, RY + 10 + PB), P(37, RY + 12.4 + PF)]);
+    g.computeVertexNormals(); add('pressBox', g, sharedMat('pressEarly', () => mat({ color: 0x8d8a80, roughness: 0.9, side: THREE.DoubleSide })));
   }
-  add('lowerDeck', ribbon(behind.slice(1, -1), () => [[-1, 4], [-1, 30]], [2, 2]), alphaMat('net-early', T.meshTexture('net', '#5c6a60', 8, 1.6, 0.75), { roughness: 0.8 }), { cast: false });
+  // roof-edge sign boxes on the street side at Clark and Addison (January 1923 photograph; in place "by the early 1920s")
+  if (year >= 1921) for (const t of [0.42, 0.58]) {
+    const s = st.reduce((b, q) => (Math.abs(q.t - t) < Math.abs(b.t - t) ? q : b)), D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
+    const m = add('roof', new THREE.BoxGeometry(12, 6, 5), trim); m.position.copy(V(s.a[0] + dir[0] * (DEPTH - 4), s.a[1] + dir[1] * (DEPTH - 4), RY + 4.5)); m.rotation.y = Math.atan2(dir[1], dir[0]) + Math.PI / 2;
+  }
+  // dugouts: low flat light roofs on posts in front of the stand wall (May 1914 negative, Rigot panorama)
+  const dug = sharedMat('dugoutEarly', () => mat({ color: 0xbdb9aa, roughness: 0.95 })), dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
+  box('dugouts', -FRONT - 0.2, -FRONT + 9.5, 52, 88, 5.2, 5.7, dug); box('dugouts', -FRONT + 0.1, -FRONT + 0.4, 52, 88, 0.05, 5.2, dark, false);
+  box('dugouts', 52, 88, -FRONT - 0.2, -FRONT + 9.5, 5.2, 5.7, dug); box('dugouts', 52, 88, -FRONT + 0.1, -FRONT + 0.4, 0.05, 5.2, dark, false);
+  {
+    const posts: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 4; k++) for (const side of [0, 1]) { const c = new THREE.CylinderGeometry(0.15, 0.15, 5.2, 5), a = 52.3 + k * 11.8, b = -FRONT + 9.2; c.translate(side ? a : b, 2.6, side ? -b : -a); posts.push(c); }
+    // backstop: wire on a steel frame behind the plate
+    for (const s of behind) { const c = new THREE.CylinderGeometry(0.22, 0.22, 26, 5), D = dist(s.a, s.b); c.translate(s.a[0] - (s.b[0] - s.a[0]) / D, 13, -(s.a[1] - (s.b[1] - s.a[1]) / D)); posts.push(c); }
+    add('dugouts', mergeGeometries(posts)!, steel);
+  }
+  add('lowerDeck', ribbon(behind, () => [[-1, 4], [-1, 26]], [2, 2]), alphaMat('net-early', T.meshTexture('net', '#5c6a60', 8, 1.6, 0.75), { roughness: 0.8 }), { cast: false });
+  add('lowerDeck', ribbon(behind, () => [[-1, 25.6], [-1, 26.1]], [8, 2]), steel2, { cast: false });
 
   // ---- Sheffield wall (brick, about 12 ft) and, from July 1916, a 10-ft wire screen on top of it ----
   const line = (fn: (t: number) => P2, a: number, b: number, n = 10): P2[] => Array.from({ length: n + 1 }, (_, i) => fn(a + (b - a) * i / n));
   const wall = (pts: P2[], out: P2, h: number, m: THREE.Material, feature = 'streetWall', th = 1.3) =>
     add(feature, ribbon(pts.map((a, i) => ({ a, b: [a[0] + out[0] * th, a[1] + out[1] * th] as P2, t: i / (pts.length - 1) })), () => [[0, 0], [0, h], [th, h], [th, 0]], [8, 8]), m);
   wall(line(y => [SHEFF, y], -FRONT - 60, WAVE), [1, 0], 12, brick);
+  { // street face: piers and segmental-arched recessed panels (Rigot panorama); field face from 1916: painted advertising (c.1920 photograph)
+    const q = new QuadList(), y0 = -FRONT - 60, n = Math.round((WAVE - y0) / 14);
+    q.quad(p3(SHEFF + 1.36, y0, 0), p3(SHEFF + 1.36, WAVE, 0), p3(SHEFF + 1.36, WAVE, 12), p3(SHEFF + 1.36, y0, 12), 0, n, 0, 1);
+    add('streetWall', q.build()!, sharedMat('archWallEarly', () => mat({ map: TE.archedWallTexture(), side: THREE.DoubleSide, roughness: 0.95 })), { cast: false });
+    if (year >= 1916) { const a = new QuadList(); a.quad(p3(SHEFF - 0.06, 0, 0), p3(SHEFF - 0.06, 318, 0), p3(SHEFF - 0.06, 318, 12), p3(SHEFF - 0.06, 0, 12), 0, 8, 0, 1); add('streetWall', a.build()!, sharedMat('adWallEarly', () => mat({ map: TE.adWallTexture(), side: THREE.DoubleSide })), { cast: false }); }
+  }
   if (year >= 1916) add('streetWall', ribbon(line(y => [SHEFF, y], 0, 318).map((a, i, arr) => ({ a, b: [a[0] + 1, a[1]] as P2, t: i / (arr.length - 1) })), () => [[0.3, 12], [0.3, 22]], [2, 2]),
     alphaMat('screen-early', T.meshTexture('scr', '#8b958c', 6, 2, 0.9), { roughness: 0.7 }), { cast: false });
 
   const bench = mat({ map: T.benchTexture('#7d6f58', '#8f8a7c') });
-  const board = (c: P2, w: number, hgt: number, face: number) => {
-    const g = new THREE.Group(); g.position.copy(V(c[0], c[1], 0)); g.rotation.y = face;
+  const board = (c: P2, w: number, hgt: number, face: number, map: THREE.Texture, base = 0) => {
+    const g = new THREE.Group(); g.position.copy(V(c[0], c[1], base)); g.rotation.y = face;
+    if (base > 0) { const skirt = new THREE.Mesh(new THREE.BoxGeometry(w, base, 0.6), boards); skirt.position.set(0, -base / 2, -1.3); g.add(skirt); }
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 2.5), mat({ color: 0x1c3a2c, map: T.plankTexture('#e9ece8', 'board') })); body.position.set(0, hgt / 2, -1.3);
-    const fc = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), mat({ map: T.oldBoardTexture(o.home, o.vis) })); fc.position.set(0, hgt / 2, 0);
+    const fc = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), mat({ map })); fc.position.set(0, hgt / 2, 0);
     g.add(body, fc); g.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'oldScoreboard'; m.castShadow = true; } }); park.add(g);
   };
   const pole = (p: P2, h: number) => { const m = add('oldScoreboard', new THREE.CylinderGeometry(0.4, 0.6, h, 8), white); m.position.copy(V(p[0], p[1], h / 2)); const fl = add('oldScoreboard', new THREE.PlaneGeometry(14, 8), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.flagTexture(), side: THREE.DoubleSide, roughness: 0.9 })), { cast: false }); fl.position.copy(V(p[0] + 7, p[1], h - 5)); };
 
-  // board fence closing the left-field corner between the end of the stand and the outfield boundary (position estimated)
-  wall(line(y => [-FRONT - 0.4, y], 262, f[0][1] + 0.5, 4), [-1, 0], year === 1914 ? 9 : 12, boards, 'oldFence', 0.6);
+  // board fence closing the left-field corner between the end of the stand and the outfield boundary (position estimated;
+  // unpainted vertical boards in the opening-day panorama)
+  wall(line(y => [-FRONT - 0.4, y], WING3 - 8, f[0][1] + 0.5, 4), [-1, 0], year === 1914 ? 9 : 12, year === 1914 ? plankMat('#a99f88') : boards, 'oldFence', 0.6);
   if (year === 1914) {
     // board fence, 8-10 ft, running in front of Eliza Hall and the president's house to the Sheffield wall
     const fl = f.slice(0, 6);
-    for (let i = 0; i < fl.length - 1; i++) { const a = fl[i], b = fl[i + 1], L = dist(a, b), bg = new THREE.BoxGeometry(L, 9, 0.5); const bu = bg.attributes.uv as THREE.BufferAttribute; for (let k = 0; k < bu.count; k++) bu.setX(k, bu.getX(k) * L / 8); const m = add('oldFence', bg, boards); m.position.copy(V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 4.5)); m.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); }
+    for (let i = 0; i < fl.length - 1; i++) { if (i === 2) continue; const a = fl[i], b = fl[i + 1], L = dist(a, b), bg = new THREE.BoxGeometry(L, 10, 0.5); const bu = bg.attributes.uv as THREE.BufferAttribute; for (let k = 0; k < bu.count; k++) bu.setX(k, bu.getX(k) * L / 8); const m = add('oldFence', bg, boards); m.position.copy(V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 5)); m.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); }
     // "jury box" bleachers in right-centre against the Sheffield wall (removed before 1915)
-    bank(add, 'oldBleachers', line(y => [SHEFF - 36, y], 252, 132, 12), line(y => [SHEFF - 1, y], 252, 132, 12), 3, 15, bench, brick, 12, { year, crowd, color: '#8f7d60', seed: 47 });
+    bank(add, 'oldBleachers', line(y => [SHEFF - 36, y], 252, 112, 14), line(y => [SHEFF - 1, y], 252, 112, 14), 3, 15, bench, brick, 12, { year, crowd, color: '#8f7d60', seed: 47 });
     crowd.flush(park, 'oldBleachers');
-    board([62, 300], 40, 30, 0); // two-panel board at field level in front of Eliza Hall (after about May 1)
+    board([82, 300.4], 60, 25.5, 0, TE.board1914Texture()); // beside Eliza Hall on the fence line (from about 1 May; on opening day it stood ~25 ft further in)
     pole([288, 316], 78);
   } else {
     // wooden bleachers from the left-field corner to centre, on the site of the seminary buildings
     wall(line(x => [x, WAVE], -FRONT - 60, SHEFF), [0, 1], 12, brick);
     bank(add, 'oldBleachers', line(x => [x, 327], -FRONT, 244, 26), line(x => [x, WAVE - 1], -FRONT, 244, 26), 3, 17, bench, brick, 12, { year, crowd, color: '#8f7d60', seed: 47 });
     crowd.flush(park, 'oldBleachers');
-    board([277, 334], 42, 30, Math.atan2(-277, 334) + Math.PI); // set diagonally in the corner, facing the plate
-    pole([262, 300], 78); // flagpole in play in deep centre
+    board([268, 333], 66, 26, Math.atan2(-277, 334), TE.board1915Texture(o.home, o.vis), 7); // three panels set diagonally in the corner, facing the plate, above a board fence (c.1920 photograph)
+    pole([284, 298], 78); // flagpole in play in deep centre, just right of the board as seen from first base (c.1920 photograph)
   }
   // foul poles
   for (const p of [[-0.5, f[0][1]], [SHEFF - 0.5, -0.5]] as P2[]) { const m = add('foulPoles', new THREE.CylinderGeometry(0.3, 0.4, 30, 8), white); m.position.copy(V(p[0], p[1], 15)); }

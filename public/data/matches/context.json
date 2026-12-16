@@ -1,0 +1,110 @@
+[
+ {
+  "photo": "research/img/neighborhood/loc_1951_aerial_grogan_full.jpg",
+  "year": 1951,
+  "pos": [
+   -1556.0,
+   -1855.0,
+   1195.0
+  ],
+  "look": [
+   125.0,
+   104.0,
+   0.0
+  ],
+  "hfov": 19.2,
+  "roll": -1.4,
+  "quality": "fair",
+  "residual": "Park, silos, Clark corner store and Sheffield row register to about 15 px; far north-east corner drifts ~80 ft; roofs are snow-covered in the photo"
+ },
+ {
+  "photo": "research/img/1988-2025/Wrigley_Field_(USGS).png",
+  "year": 2002,
+  "pos": [
+   30.0,
+   60.0,
+   4000.0
+  ],
+  "look": [
+   30.0,
+   100.0,
+   0.0
+  ],
+  "hfov": 18.6,
+  "roll": -4.83,
+  "quality": "fair",
+  "residual": "Orthophoto, about 5% anisotropic and rotated ~1.5 deg; lots and building footprints agree to ~15 ft"
+ },
+ {
+  "photo": "public/photos/aerial-clark-addison-2022.jpg",
+  "year": 2022,
+  "pos": [
+   -345.0,
+   -325.0,
+   240.0
+  ],
+  "look": [
+   60.0,
+   60.0,
+   -15.0
+  ],
+  "hfov": 76.0,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "Drone wide-angle; camera placed by eye, park outline within ~40 px; skyline beyond the diorama is not modelled by design"
+ },
+ {
+  "photo": "research/img/1988-2025/Wrigley_Rooftops_beyond_left_field_at_Wrigley_Field.jpg",
+  "year": 2008,
+  "pos": [
+   22.0,
+   -95.0,
+   30.0
+  ],
+  "look": [
+   2.0,
+   355.0,
+   -6.0
+  ],
+  "hfov": 32.0,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "True camera is in the upper deck ~200 ft behind the plate, which the model's stand geometry blocks; rendered from nearer on the same sight line. Building order, widths and roof line agree; individual stand heights and glazing do not"
+ },
+ {
+  "photo": "research/img/1988-2025/Wrigley_Field_and_Wrigley_Rooftops.jpg",
+  "year": 2010,
+  "pos": [
+   -60.0,
+   240.0,
+   75.0
+  ],
+  "look": [
+   507.0,
+   186.0,
+   40.0
+  ],
+  "hfov": 15.0,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "Telephoto from the left-field upper deck; building order (frame house, hipped brick building, greystone, brick flat) and the 368 marker fall in the right places, but stand shapes, decks, awnings and the skyline behind do not match"
+ },
+ {
+  "photo": "research/img/1988-2025/Wrigley_Field_Police.jpg",
+  "year": 2010,
+  "pos": [
+   -900.0,
+   -1100.0,
+   900.0
+  ],
+  "look": [
+   100.0,
+   80.0,
+   0.0
+  ],
+  "hfov": 40.0,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "Direction right, photo is tighter; used to check the west lot (car wash, small shop, restaurant) and that the 1951 warehouse was gone; south side of Addison is billboards and low shops that the model only approximates"
+ }
+]

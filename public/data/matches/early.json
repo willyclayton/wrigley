@@ -1,0 +1,206 @@
+[
+ {
+  "photo": "public/photos/weeghman-left-field-1914.jpg",
+  "year": 1914,
+  "pos": [
+   40.9,
+   -40.0,
+   4
+  ],
+  "look": [
+   19.5,
+   301.0,
+   5
+  ],
+  "hfov": 55,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "3B-wing roof profile, columns, dugout, Eliza Hall and the two-part scoreboard line up; roof end lands ~60 px left of the photo, hall is drawn as a 4-storey arched block (context.ts) not the dormered hip-roof house, crowd tones differ"
+ },
+ {
+  "photo": "research/img/weeghman/wc_Weeghman_Park_Construction.jpg",
+  "year": 1914,
+  "pos": [
+   277.4,
+   241.1,
+   16
+  ],
+  "look": [
+   20.0,
+   140.4,
+   40
+  ],
+  "hfov": 66,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "3B-wing roof line, gable end, column rhythm and press-box position coincide within ~15 px; photo is the unfinished April park (no seats, graded dirt, box tier being built) and its foreground rail is not modelled"
+ },
+ {
+  "photo": "public/photos/federal-league-park-panorama-1914.jpg",
+  "year": 1914,
+  "pos": [
+   459.3,
+   -17.2,
+   45
+  ],
+  "look": [
+   86.3,
+   127.4,
+   45
+  ],
+  "hfov": 50,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "3B wing, press box and infield align; roof-top signage/lettering omitted, crowd tones differ",
+  "section": "cylindrical panorama slice centred at source px 1220 (20.8 px/deg)"
+ },
+ {
+  "photo": "public/photos/federal-league-park-panorama-1914.jpg",
+  "year": 1914,
+  "pos": [
+   459.3,
+   -17.2,
+   45
+  ],
+  "look": [
+   218.1,
+   301.9,
+   45
+  ],
+  "hfov": 50,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "LF fence, board and flagpole present but model shows the post-April-28 fence line (photo is opening day, fence ~25 ft closer); Eliza Hall sits 7-8 deg further right in the photo than context.ts places it",
+  "section": "cylindrical panorama slice centred at source px 1880 (20.8 px/deg)"
+ },
+ {
+  "photo": "public/photos/federal-league-park-panorama-1914.jpg",
+  "year": 1914,
+  "pos": [
+   459.3,
+   -17.2,
+   45
+  ],
+  "look": [
+   68.7,
+   -103.5,
+   45
+  ],
+  "hfov": 50,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "1B wing gable end is much closer/larger in the photo than in the model; camera position (rooftop east of Sheffield) is an estimate",
+  "section": "cylindrical panorama slice centred at source px 520 (20.8 px/deg)"
+ },
+ {
+  "photo": "public/photos/weeghman-opening-day-1914.jpg",
+  "year": 1914,
+  "pos": [
+   89.2,
+   270.0,
+   12
+  ],
+  "look": [
+   148.6,
+   -125.5,
+   12
+  ],
+  "hfov": 50,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "1B wing, roof and press box align across the infield; opening-day standing crowd and temporary ropes not modelled",
+  "section": "cylindrical panorama slice centred at source px 800 (11.0 px/deg)"
+ },
+ {
+  "photo": "public/photos/weeghman-opening-day-1914.jpg",
+  "year": 1914,
+  "pos": [
+   89.2,
+   270.0,
+   12
+  ],
+  "look": [
+   412.8,
+   34.9,
+   12
+  ],
+  "hfov": 50,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "RF jury box and Sheffield wall present at about the right bearing; Sheffield flats (context.ts) differ in form",
+  "section": "cylindrical panorama slice centred at source px 300 (11.0 px/deg)"
+ },
+ {
+  "photo": "public/photos/weeghman-opening-day-1914.jpg",
+  "year": 1914,
+  "pos": [
+   89.2,
+   270.0,
+   12
+  ],
+  "look": [
+   -151.1,
+   -49.8,
+   12
+  ],
+  "hfov": 50,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "3B-wing end is much closer in the photo; camera along the LF line is an estimate",
+  "section": "cylindrical panorama slice centred at source px 1300 (11.0 px/deg)"
+ },
+ {
+  "photo": "research/img/exterior/1914_opening_day_federal_league_postcard.jpg",
+  "year": 1914,
+  "pos": [
+   50.1,
+   283.4,
+   26
+  ],
+  "look": [
+   36.1,
+   -1.5,
+   -8
+  ],
+  "hfov": 70,
+  "roll": 0,
+  "quality": "rough",
+  "residual": "composition right (3B wing right, plate left, rooftop press box, box tier/cross-aisle/roofed stand) but the hand-tinted card shows the stand closer and lower and the plate further left; temporary field boxes and crowd on the grass not modelled"
+ },
+ {
+  "photo": "research/img/weeghman/wc_Max_Flack_Cubs_1920.jpg",
+  "year": 1920,
+  "pos": [
+   139.7,
+   -20.2,
+   3.5
+  ],
+  "look": [
+   368.9,
+   184.2,
+   -20
+  ],
+  "hfov": 38,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "three-panel CF board, flagpole, RF wall height and ad-panel band coincide within ~15 px; ad panels and board text are generic by rule, Sheffield buildings (context.ts) differ, 1B bag ~30 px off"
+ },
+ {
+  "photo": "research/img/weeghman/wc_Relocation_of_Cubs_Park_grandstand_1922-23.jpg",
+  "year": 1922,
+  "pos": [
+   -245.7,
+   -248.6,
+   6
+  ],
+  "look": [
+   10.3,
+   -69.5,
+   22
+  ],
+  "hfov": 72,
+  "roll": 0,
+  "quality": "fair",
+  "residual": "open steel frame, back-row columns, roof-edge sign boxes and white office block roughly placed; photo (Jan 1923) shows the 3B wing already cut and on rollers, which year 1922 does not"
+ }
+]
