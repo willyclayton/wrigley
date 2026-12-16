@@ -24,6 +24,7 @@ export class Engine {
   hold(key: string, on: boolean) { if (on) this.keys.add(key); else this.keys.delete(key); }
   /** Called when a tap on the model sends the camera somewhere. */
   onGo: () => void = () => {};
+  /** Photo-match tooling: when set, nothing drives the camera but the caller. */ free = false;
   private zoomK = 1; private touches = new Map<number, { x: number; y: number }>(); private pinch = 0;
   private tierMats = new Map<Tier, THREE.Material>();
   private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3; stand: boolean } | null = null;
@@ -266,7 +267,7 @@ export class Engine {
         const gy = this.groundAt(p.x, p.z) + 5.6; p.y += (gy - p.y) * Math.min(1, dt * 10); this.dirty = true; this.onCamera();
       }
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    } else { this.controls.update(); const t = this.controls.target; if (t.y !== 0) { this.camera.position.y -= t.y; t.y = 0; } if (this.camera.position.y < 12) this.camera.position.y = 12; }
+    } else if (this.free) { this.dirty = true; } else { this.controls.update(); const t = this.controls.target; if (t.y !== 0) { this.camera.position.y -= t.y; t.y = 0; } if (this.camera.position.y < 12) this.camera.position.y = 12; }
     if (!this.dirty) return; this.dirty = false;
 
     const size = this.renderer.getSize(new THREE.Vector2());
