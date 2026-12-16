@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import * as T from './textures';
+import { blockText, sheetTex } from './texturesExt';
+import { mat, sharedMat, steelMat } from './park';
+
+/** How the street side of the board is finished in a given year. */
+export function boardBackEra(year: number): 'plain' | 'drum' { return year >= 2006 ? 'drum' : 'plain'; }
+
+/** Depth of the curved cladding behind the board at its centre, feet. */
+const SAG = 12, W = 75, H = 27, D = 7;
+
+/** The pennant on the street side: navy field edged in red, white staff, CHICAGO over CUBS in white block capitals.
+ *  75 x 27 ft at 27.3 px per foot. Laid out from 2012 and 2018 photographs taken at Waveland and Sheffield. */
+function pennantTexture(year: number): THREE.CanvasTexture {
+  const pale = year >= 2015 ? '#d9d7cf' : '#b3b0a5';
+  return T.canvasTex('sbPennant' + pale, 2048, 738, (c, w, h) => {
+    const F = w / 75;
+    c.fillStyle = pale; c.fillRect(0, 0, w, h);
+    // standing-seam cladding
+    for (let x = 0; x < w; x += F * 1.33) { c.fillStyle = 'rgba(0,0,0,0.10)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + 2, 0, 2, h); }
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0.12)'); g.addColorStop(0.12, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,36,30,0.14)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    // pennant: hoist 19 ft tall at the left, swallow-tail fly at the right, about 44 ft long
+    const x0 = 16.5 * F, x1 = 60.5 * F, yT0 = 3.2 * F, yB0 = 22.6 * F, yT1 = 6.4 * F, yB1 = 20.2 * F, notch = 54.5 * F, ym = (yT1 + yB1) / 2 + 0.3 * F;
+    const shape = (grow: number) => { c.beginPath(); c.moveTo(x0 - grow, yT0 - grow); c.lineTo(x1 + grow * 2, yT1 - grow); c.lineTo(notch + grow, ym); c.lineTo(x1 + grow * 2, yB1 + grow); c.lineTo(x0 - grow, yB0 + grow); c.closePath(); };
+    shape(F * 0.55); c.fillStyle = '#f1efe8'; c.fill();
+    shape(F * 0.3); c.fillStyle = '#c3282f'; c.fill();
+    shape(0); c.fillStyle = '#1b2f6e'; c.fill();
+    c.save(); shape(-F * 0.55); c.strokeStyle = '#c3282f'; c.lineWidth = F * 0.16; c.stroke(); c.restore();
+    // staff with a ball finial
+    c.save(); c.translate(x0 - F * 1.1, (yT0 + yB0) / 2); c.rotate(-0.045); c.fillStyle = '#f4f2ea'; c.fillRect(-F * 0.33, -12.4 * F, F * 0.66, 25.2 * F); c.beginPath(); c.arc(0, -12.6 * F, F * 0.62, 0, 6.3); c.fill(); c.restore();
+    // lettering, following the slight taper
+    c.save(); c.translate(x0 + 18.2 * F, 7.6 * F); c.rotate(0.03); blockText(c, 'CHICAGO', 0, 0, 2.7 * F, { gap: 0.42, weight: 0.2, color: '#f4f2ea' }); c.restore();
+    c.save(); c.translate(x0 + 17.6 * F, 15.0 * F); blockText(c, 'CUBS', 0, 0, 8.4 * F, { gap: 0.13, weight: 0.24, slab: true, aspect: 0.82, color: '#f4f2ea', outline: '#c3282f', outlineW: F * 0.14 }); c.restore();
+    T.speckle(c, w, h, 9000, 0.03, 5);
+  }, false);
+}
+
+/** A strip bulging toward -z: from x = -w/2 to w/2, z = z0 - sag at the centre. u runs 0..1 as seen from behind. */
+function bowed(w: number, sag: number, z0: number, y0: number, y1: number, seg = 28): THREE.BufferGeometry {
+  const R = (w * w / 4 + sag * sag) / (2 * sag), half = Math.asin(w / 2 / R), pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= seg; i++) {
+    const a = -half + 2 * half * i / seg, x = -Math.sin(a) * R, z = z0 - sag + R - Math.cos(a) * R; // i = 0 is the viewer's left (+x)
+    pos.push(x, y0, z, x, y1, z); uv.push(i / seg, 0, i / seg, 1);
+    if (i < seg) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** Flat cap closing a bowed strip against the plane z = z0. */
+function bowCap(w: number, sag: number, z0: number, y: number, up: boolean, seg = 28): THREE.BufferGeometry {
+  const R = (w * w / 4 + sag * sag) / (2 * sag), half = Math.asin(w / 2 / R), sh = new THREE.Shape();
+  sh.moveTo(-w / 2, -z0); for (let i = 0; i <= seg; i++) { const a = half - 2 * half * i / seg; sh.lineTo(-Math.sin(a) * R, -(z0 - sag + R - Math.cos(a) * R)); }
+  sh.closePath(); const g = new THREE.ShapeGeometry(sh); g.rotateX(up ? -Math.PI / 2 : Math.PI / 2); if (!up) g.scale(1, 1, -1); g.translate(0, y, 0); return g;
+}
+
+/**
+ * The centre-field scoreboard of 1937: 27 x 75 ft of sheet steel on a frame behind the top row of the bleachers.
+ * Local frame: +z faces the plate, origin on the ground under the middle of the face.
+ */
+export function buildScoreboard(year: number, o: { home: string; vis: string }, steel: THREE.Material, chalk: THREE.Material): THREE.Group {
+  const sb = new THREE.Group();
+  const Y0 = 60.5, bodyCol = year >= 1944 ? 0x1d4a37 : 0x6a3b2b, TOP = Y0 + H, back = boardBackEra(year);
+  const plate = sharedMat('sbBody' + bodyCol, () => mat({ color: bodyCol, roughness: 0.6, metalness: 0.25, normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.2, 0.2) }));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), plate); body.position.set(0, Y0 + H / 2, -D / 2);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ map: T.scoreboardTexture(year, o.home, o.vis), roughness: 0.65, metalness: 0.15 })); face.position.set(0, Y0 + H / 2, 0.06);
+  sb.add(body, face);
+
+  if (back === 'drum') {
+    // Since the 2006 rebuild the street side is a bowed wall of pale standing-seam metal carrying the pennant sign.
+    const skin = sharedMat('sbDrum' + (year >= 2015), () => mat({ map: pennantTexture(year), roughness: 0.55, metalness: 0.25 }));
+    const capM = sharedMat('sbDrumCap', () => new THREE.MeshStandardMaterial({ color: 0x8f918b, roughness: 0.8, side: THREE.DoubleSide }));
+    sb.add(new THREE.Mesh(bowed(W, SAG, -D, Y0 - 1.5, TOP + 0.6), skin));
+    sb.add(new THREE.Mesh(bowCap(W, SAG, -D, TOP + 0.5, true), capM), new THREE.Mesh(bowCap(W, SAG, -D, Y0 - 1.4, false), capM));
+    // red obstruction beacon on the roof (2012 photograph)
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), sharedMat('sbBeacon', () => mat({ color: 0xb3261f, roughness: 0.4, emissive: 0x3a0806 }))); beacon.position.set(0, TOP + 0.6, -D - SAG * 0.45); sb.add(beacon);
+  } else {
+    // Before 2006: the bare back of the steel box, painted with the rest of the board; doors and a ladder up the middle
+    const sheet = sharedMat('sbBackSheet' + bodyCol, () => mat({ color: year >= 1944 ? 0x2f6a4e : 0x7a4a38, map: sheetTex('#e4e6e0', 5), roughness: 0.65, metalness: 0.3 }));
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(W, H), sheet); b.position.set(0, Y0 + H / 2, -D - 0.06); b.rotation.y = Math.PI;
+    const uv = b.geometry.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / 8, uv.getY(i) * H / 8);
+    sb.add(b);
+  }
+
+  // steel frame under the board: four bents of two legs, braced
+  const legH = Y0 - 44, yL = Y0 - legH / 2;
+  for (const x of [-32, -11, 11, 32]) for (const z of [-1, -6]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1.2, legH, 1.2), steel); leg.position.set(x, yL, z); sb.add(leg); }
+  for (const x of [-21.5, 0, 21.5]) for (const sg of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(21, legH), 0.5, 0.5), steel); br.position.set(x, yL, -1); br.rotation.z = sg * Math.atan2(legH, 21); sb.add(br); }
+
+  // mast and yardarm: the flag at the masthead, three halyards of pennants below the yard (the standings, from 1938)
+  const mz = -D / 2;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 44, 8), chalk); mast.position.set(0, TOP + 22, mz);
+  const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 26, 6), chalk); yard.rotation.z = Math.PI / 2; yard.position.set(0, TOP + 27, mz);
+  sb.add(mast, yard);
+  for (const sg of [-1, 1]) { const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 14.3, 4), chalk); stay.position.set(sg * 6.5, TOP + 30, mz); stay.rotation.z = sg * 1.137; sb.add(stay); }
+  const cloth = (col: number) => sharedMat('flag' + col, () => new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.9 }));
+  { const us = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.usFlagTexture(), side: THREE.DoubleSide, roughness: 0.9 }))); us.position.set(3.9, TOP + 41.4, mz); sb.add(us); }
+  if (year >= 1938) {
+    const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.9, 0), new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(4.4, 0, 0)]); tri.computeVertexNormals();
+    const cols = [[0x1d4f9f, 0x3a2a22, 0x1a1a1a, 0xc4422f, 0x3b2f7a], [0xd7a82a, 0x2f6fd0, 0xc8202f, 0xf2efe4, 0x1a1a1a], [0x6a1f2f, 0xe0562a, 0x17233f, 0x1b3f8f, 0xf2efe4]];
+    cols.forEach((list, k) => { const x = (k - 1) * 12.6; const line = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 17, 4), chalk); line.position.set(x, TOP + 18.5, mz); if (k !== 1) sb.add(line);
+      list.forEach((col, i) => { const f = new THREE.Mesh(tri, cloth(col)); f.position.set(x + 0.3, TOP + 25 - i * 3.3, mz); f.rotation.z = -0.12; sb.add(f); }); });
+  }
+  // floodlights along the top edge, for night games
+  if (year >= 1988) for (let i = 0; i < 8; i++) { const x = (i < 4 ? -34 + i * 7.5 : 11.5 + (i - 4) * 7.5); const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.6), steelMat(0x9aa0a0)); l.position.set(x, TOP + 0.9, 1.2); l.rotation.x = 0.5; sb.add(l); }
+  if (year >= 1982) { const msg = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 1.5), mat({ color: 0x14110d })); msg.position.set(0, Y0 - 2.9, -0.8); sb.add(msg); }
+  sb.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'scoreboard'; m.castShadow = true; } });
+
+  if (year >= 1941) {
+    // the clock: ten feet across, on a low rounded housing; white face until the board went green
+    const faceCol = year >= 1944 ? 0x1d4a37 : 0xf2efe4, markCol = year >= 1944 ? 0xf4f2ea : 0x1f4a36, CY = TOP + 4.4;
+    const hump = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 5, 28, 1, false, -0.62, 1.24), plate); hump.rotation.set(Math.PI / 2, 0, 0); hump.position.set(0, TOP - 6.6, -2.6);
+    const clock = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 1.4, 40), mat({ color: faceCol, roughness: 0.6 })); clock.rotation.x = Math.PI / 2; clock.position.set(0, CY, -1.0);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(5, 0.22, 8, 40), mat({ color: bodyCol })); rim.position.set(0, CY, -0.3);
+    const mk = mat({ color: markCol, roughness: 0.5 }); const parts: THREE.Mesh[] = [hump, clock, rim];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, d = new THREE.Mesh(new THREE.CircleGeometry(i % 3 === 0 ? 0.34 : 0.26, 12), mk); d.position.set(Math.sin(a) * 4.1, CY + Math.cos(a) * 4.1, -0.27); parts.push(d); }
+    const hand = (len: number, wid: number, ang: number) => { const h = new THREE.Mesh(new THREE.BoxGeometry(wid, len, 0.1), mk); h.position.set(Math.sin(ang) * len / 2, CY + Math.cos(ang) * len / 2, -0.26); h.rotation.z = -ang; parts.push(h); };
+    hand(3.7, 0.3, 0.78); hand(2.5, 0.42, 1.05);
+    for (const m of parts) { m.userData.feature = 'clock'; m.castShadow = true; sb.add(m); }
+  }
+  return sb;
+}

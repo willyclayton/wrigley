@@ -4,6 +4,10 @@ import { P2, Station, V, densify, dist, flatPoly, hash, lerp, lerp2, ribbon, smo
 import * as T from './textures';
 import { buildEarlyPark } from './parkEarly';
 import { Crowd, Span, buildSeating } from './seating';
+import { buildScoreboard } from './scoreboard';
+import { Path } from './exterior';
+import { buildFacade, facadeEra } from './facade';
+import { bleacherGateSpec, bleacherStreet } from './bleacherStreet';
 
 export interface ParkOpts { home: string; vis: string }
 
@@ -87,13 +91,21 @@ function bleacherOuter(year: number) {
 
 export function bleacherStations(year: number): Station[] {
   const wall = densify(wallLine(), 14), outer = bleacherOuter(year);
-  return wall.map((p, i) => {
+  const at = (p: P2): Station => {
     const ang = Math.atan2(p[1], p[0]);
     const k = THREE.MathUtils.smoothstep(ang, 0.62, 0.86); // 0 in right field, 1 in left
     const a = lerp(0.07, Math.PI / 2 + 0.084, k);
     const dir: P2 = [Math.cos(a), Math.sin(a)];
-    return { a: p, b: outer(p, dir), t: i / (wall.length - 1) };
-  });
+    return { a: p, b: outer(p, dir), t: 0 };
+  };
+  // the stations fan out round centre field: add more until the street side is drawn finely enough to follow the rounded corner
+  let st = wall.map(at);
+  for (let pass = 0; pass < 4; pass++) {
+    const next: Station[] = [];
+    for (let i = 0; i < st.length; i++) { next.push(st[i]); if (i < st.length - 1 && dist(st[i].b, st[i + 1].b) > 8 && dist(st[i].a, st[i + 1].a) > 0.8) next.push(at(lerp2(st[i].a, st[i + 1].a, 0.5))); }
+    st = next;
+  }
+  return st.map((s, i) => ({ ...s, t: i / (st.length - 1) }));
 }
 
 // ---- 1923-1936: steel bleachers against the street walls, scoreboard at field level in the corner ----
@@ -282,31 +294,57 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const outerMat = brickMat(year >= 2015 ? 'new' : 'old');
     const backSteel = sharedMat('blBack', () => new THREE.MeshStandardMaterial({ color: 0x2f4a3c, map: T.concreteDetail('#dfe6e0', 'sheet'), roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide }));
     const greenRail = alphaMat('rail-g', T.railTexture('#27503b'));
+    // The street line as a path: Waveland from the left-field corner, round the corner, down Sheffield to the right-field corner.
+    const op = new Path(bl.map(s => s.b), [700, 700]), blIdx = new Map(bl.map((s, i) => [s, i] as [Station, number]));
+    const sOf = (s: Station) => op.cum[blIdx.get(s)!];
+    const iMid = bl.reduce((b, s, i) => s.b[0] * 0.72 + s.b[1] * 0.69 > bl[b].b[0] * 0.72 + bl[b].b[1] * 0.69 ? i : b, 0), sGate = op.cum[iMid];
+    const gate = bleacherGateSpec(year);
+    const isGate = (s: Station) => gate.half > 0 && Math.abs(sOf(s) - sGate) < gate.half;
+    const walled = splitRuns(bl, s => !isGate(s)), gated = splitRuns(bl, isGate);
+    const seatTop = (D: number, s: Station) => { const t = tiers(D, s); return !seated(s) ? 8.5 : t.two ? t.hB : t.hM; };
+    const soffitM = sharedMat('blSoffit', () => new THREE.MeshStandardMaterial({ color: 0xcfc8b4, map: T.concreteDetail('#f1efe8', 'soffit'), roughness: 0.95, side: THREE.DoubleSide }));
     if (deckW) {
       add('bleachers', ribbon(bl, (D, s) => [[D - deckAt(s) + 0.2, topH(D, s) - 0.12], [D - 1, topH(D, s) - 0.12]], [10, 10]), concreteMat('#b4b0a5'));
       if (year >= 2015) {
-        add('bleachers', ribbon(bl, (D, s) => [[D - 1.2, topH(D, s) - 0.12], [D - 1.2, topH(D, s) + 1], [D, topH(D, s) + 1], [D, 0]], [8, 8]), outerMat);
+        for (const run of walled) add('bleachers', ribbon(run, (D, s) => [[D - 1.2, topH(D, s) - 0.12], [D - 1.2, topH(D, s) + 1], [D, topH(D, s) + 1], [D, 0]], [8, 8]), outerMat);
         add('bleachers', ribbon(bl, (D, s) => [[D - 0.6, topH(D, s) + 1], [D - 0.6, topH(D, s) + 4.2]], [6, 3.2]), greenRail, { cast: false });
       } else { // 2006-14 (2007 Sheffield photograph): brick to about 15 ft, the walkway carried out over the sidewalk on steel brackets, a fence along it
-        add('bleachers', ribbon(bl, (D, s) => { const b = Math.max(BRK, topH(D, s) - 5); return [[D - 1.2, b], [D, b], [D, 0]]; }, [8, 8]), outerMat);
+        for (const run of walled) add('bleachers', ribbon(run, (D, s) => { const b = Math.max(BRK, topH(D, s) - 5); return [[D - 1.2, b], [D, b], [D, 0]]; }, [8, 8]), outerMat);
         add('bleachers', ribbon(bl, (D, s) => { const t = topH(D, s), b = Math.max(BRK, t - 5); return [[D - 0.4, b], [D + 2.6, t - 0.6], [D + 2.6, t], [D - 1.2, t]]; }, [12, 12]), backSteel);
         add('bleachers', ribbon(bl, (D, s) => [[D + 2.4, topH(D, s)], [D + 2.4, topH(D, s) + 5]], [1.6, 1.6]), alphaMat('basket', T.chainLinkTexture('#2f5a45', 0.95), { roughness: 0.5, metalness: 0.4 }), { cast: false });
       }
-      // back of the centre-field upper tier: open steel standing on the concourse, a rail along its top walk
-      const seatTop = (D: number, s: Station) => { const t = tiers(D, s); return t.two ? t.hB : t.hM; };
+      // Behind the centre-field upper tier. 2015: stacked galleries hung off the back of the seats, each with a green fascia and rail
+      // (2018 photograph of the gate). 2006-14: the raked underside of the tier, open to the street (2012 photograph).
       for (const run of splitRuns(bl, s => seated(s) && seatTop(dist(s.a, s.b), s) > topH(dist(s.a, s.b), s) + 1)) {
-        add('bleachers', ribbon(run, (D, s) => { const t = tiers(D, s), y = seatTop(D, s); return [[t.Ds, y - 0.12], [t.Ds + 0.3, y - 0.12], [t.Ds + 0.3, topH(D, s)]]; }, [12, 12]), backSteel);
-        add('bleachers', ribbon(run, (D, s) => { const t = tiers(D, s), y = seatTop(D, s); return [[t.Ds, y], [t.Ds, y + 3.6]]; }, [6, 3.6]), greenRail, { cast: false });
+        const back = (D: number, s: Station) => tiers(D, s).Ds;
+        add('bleachers', ribbon(run, (D, s) => [[back(D, s), seatTop(D, s)], [back(D, s), seatTop(D, s) + 3.6]], [6, 3.6]), greenRail, { cast: false });
+        if (year >= 2015) {
+          const fasciaM = steelMat(0x1f4a36);
+          add('bleachers', ribbon(run, (D, s) => [[back(D, s), seatTop(D, s) - 0.12], [back(D, s) + 0.3, seatTop(D, s) - 0.12], [back(D, s) + 0.3, topH(D, s)]], [12, 12]), sharedMat('blGlass', () => new THREE.MeshStandardMaterial({ color: 0x1a2622, roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide })));
+          for (const [k, lvl] of [10.5, 21].entries()) {
+            const has = (s: Station) => seatTop(dist(s.a, s.b), s) > topH(dist(s.a, s.b), s) + lvl + 2.5;
+            for (const sub of splitRuns(run, has)) {
+              const y = (D: number, s: Station) => topH(D, s) + lvl, out = (D: number, s: Station) => D - 1.5 - k * 3.5 - Math.max(0, 6 - (seatTop(D, s) - y(D, s))) * 0.6;
+              add('bleachers', ribbon(sub, (D, s) => [[back(D, s), y(D, s)], [out(D, s), y(D, s)], [out(D, s), y(D, s) - 1.6], [out(D, s) - 0.3, y(D, s) - 1.6]], [10, 10]), fasciaM);
+              add('bleachers', ribbon(sub, (D, s) => [[back(D, s), y(D, s) - 0.5], [out(D, s) - 0.3, y(D, s) - 0.5]], [10, 10], true), soffitM, { cast: false });
+              add('bleachers', ribbon(sub, (D, s) => [[out(D, s) - 0.15, y(D, s)], [out(D, s) - 0.15, y(D, s) + 3.6]], [6, 3.6]), greenRail, { cast: false });
+            }
+          }
+        } else {
+          add('bleachers', ribbon(run, (D, s) => { const t = tiers(D, s); return [[t.dM + 4, t.hM - 1.4], [t.Ds, seatTop(D, s) - 1.4], [t.Ds, seatTop(D, s)]]; }, [10, 10], true), soffitM);
+        }
       }
     } else {
       // one-storey brick wall; above it the steel carrying the top rows, and a chain-link fence along the back
       const tall = (s: Station) => topH(dist(s.a, s.b), s) > BRK + 1;
-      add('bleachers', ribbon(bl, (D, s) => { const t = topH(D, s), bh = tall(s) ? BRK : Math.max(t + 3.5, BRK); return [[D - 1.2, Math.min(t, bh)], [D - 1.2, bh], [D, bh], [D, 0]]; }, [8, 8]), outerMat);
+      for (const run of walled) add('bleachers', ribbon(run, (D, s) => { const t = topH(D, s), bh = tall(s) ? BRK : Math.max(t + 3.5, BRK); return [[D - 1.2, Math.min(t, bh)], [D - 1.2, bh], [D, bh], [D, 0]]; }, [8, 8]), outerMat);
       for (const run of splitRuns(bl, tall)) {
         add('bleachers', ribbon(run, (D, s) => { const t = Math.max(BRK + 0.2, topH(D, s)); return [[D - 4, t - 0.12], [D - 0.6, t - 0.12], [D - 0.6, BRK]]; }, [12, 12]), backSteel);
         add('bleachers', ribbon(run, (D, s) => { const t = Math.max(BRK + 0.2, topH(D, s)); return [[D - 0.7, t], [D - 0.7, t + 6]]; }, [1.6, 1.6]), alphaMat('basket', T.chainLinkTexture('#2f5a45', 0.95), { roughness: 0.5, metalness: 0.4 }), { cast: false });
       }
     }
+    // what stands on the street line: the corner gate, wagon gates, piers, signs
+    bleacherStreet(park, { year, op, sGate, gate, gated, topH: (s: Station) => topH(dist(s.a, s.b), s), brick: outerMat, soffit: soffitM, steel, add, ribbon });
     for (const s of [bl[0], bl[bl.length - 1]]) {
       const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D], t = Math.max(topH(D, s), BRK - 3.5);
       const pts = ([[0, 0], [0, WALL], [D, t + 3.5], [D, 0]] as P2[]).map(p => V(s.a[0] + dir[0] * p[0], s.a[1] + dir[1] * p[0], p[1]));
@@ -318,51 +356,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // horizon method in photographs from the seats, higher still in the 2022 drone views) ----
     {
       const n: P2 = [-0.76, -0.65];
-      const sb = new THREE.Group(); sb.position.copy(V(board[0], board[1], 0)); sb.rotation.y = Math.atan2(n[0], -n[1]);
-      const Y0 = 60.5, bodyCol = year >= 1944 ? 0x1d4a37 : 0x6a3b2b;
-      const plate = sharedMat('sbBody' + bodyCol, () => mat({ color: bodyCol, roughness: 0.6, metalness: 0.25, normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.2, 0.2) }));
-      const body = new THREE.Mesh(new THREE.BoxGeometry(75, 27, 7), plate); body.position.set(0, Y0 + 13.5, -3.5);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(75, 27), mat({ map: T.scoreboardTexture(year, o.home, o.vis), roughness: 0.65, metalness: 0.15 })); face.position.set(0, Y0 + 13.5, 0.06);
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(75, 27), sharedMat('sbBack' + bodyCol + (year >= 2006), () => mat({ color: year >= 2006 ? 0xd4d8d0 : year >= 1944 ? 0x5f9a78 : 0x8a5a48, roughness: 0.6, metalness: 0.3, map: T.concreteDetail('#e6e8e4', 'sheet') }))); back.position.set(0, Y0 + 13.5, -7.06); back.rotation.y = Math.PI;
-      sb.add(body, face, back);
-      if (year >= 2006) { // since the 2006 rebuild: pale sheet-steel back with a big blue pennant edged in red (2012 photograph; lettering left off). Green before (pre-2005 Waveland photograph)
-        const pen = (w: number, h: number, col: number, z: number) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, -h / 2); sh.lineTo(w / 2, -h / 2); sh.lineTo(w / 2 - h * 0.45, 0); sh.lineTo(w / 2, h / 2); sh.lineTo(-w / 2, h * 0.36); sh.lineTo(-w / 2, -h * 0.36); sh.closePath();
-          const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), sharedMat('pennant' + col, () => mat({ color: col, roughness: 0.6 }))); m.position.set(0, Y0 + 13, z); m.rotation.y = Math.PI; sb.add(m); };
-        pen(47, 17, 0xb3262c, -7.1); pen(45, 15, 0x1c3f8a, -7.14);
-      }
-      for (const x of [-32, -11, 11, 32]) for (const z of [-1, -6]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1.2, 14, 1.2), steel); leg.position.set(x, Y0 - 7, z); sb.add(leg); }
-      // cross-bracing between the legs
-      for (const x of [-21.5, 0, 21.5]) for (const sg of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(24, 0.5, 0.5), steel); br.position.set(x, Y0 - 7, -1); br.rotation.z = sg * 0.52; sb.add(br); }
-      // mast and yardarm: the flag at the masthead, three halyards of pennants below the yard
-      const TOP = Y0 + 27;
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 44, 8), chalk); mast.position.set(0, TOP + 22, -3.5);
-      const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 26, 6), chalk); yard.rotation.z = Math.PI / 2; yard.position.set(0, TOP + 27, -3.5);
-      sb.add(mast, yard);
-      for (const sg of [-1, 1]) { const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 14.3, 4), chalk); stay.position.set(sg * 6.5, TOP + 30, -3.5); stay.rotation.z = sg * 1.137; sb.add(stay); }
-      const cloth = (col: number) => sharedMat('flag' + col, () => new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.9 }));
-      { const us = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.usFlagTexture(), side: THREE.DoubleSide, roughness: 0.9 }))); us.position.set(3.9, TOP + 41.4, -3.5); sb.add(us); }
-      if (year >= 1938) {
-        const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.9, 0), new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(4.4, 0, 0)]); tri.computeVertexNormals();
-        const cols = [[0x1d4f9f, 0x3a2a22, 0x1a1a1a, 0xc4422f, 0x3b2f7a], [0xd7a82a, 0x2f6fd0, 0xc8202f, 0xf2efe4, 0x1a1a1a], [0x6a1f2f, 0xe0562a, 0x17233f, 0x1b3f8f, 0xf2efe4]];
-        cols.forEach((list, k) => { const x = (k - 1) * 12.6; const line = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 17, 4), chalk); line.position.set(x, TOP + 18.5, -3.5); if (k !== 1) sb.add(line);
-          list.forEach((col, i) => { const f = new THREE.Mesh(tri, cloth(col)); f.position.set(x + 0.3, TOP + 25 - i * 3.3, -3.5); f.rotation.z = -0.12; sb.add(f); }); });
-      }
-      // floodlights along the top edge, for night games
-      if (year >= 1988) for (let i = 0; i < 8; i++) { const x = (i < 4 ? -34 + i * 7.5 : 11.5 + (i - 4) * 7.5); const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.6), steelMat(0x9aa0a0)); l.position.set(x, TOP + 0.9, 1.2); l.rotation.x = 0.5; sb.add(l); }
-      if (year >= 1982) { const msg = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 1.5), mat({ color: 0x14110d })); msg.position.set(0, Y0 - 2.9, -0.8); sb.add(msg); }
-      sb.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'scoreboard'; m.castShadow = true; } });
-      if (year >= 1941) {
-        // the clock: ten feet across, on a low rounded housing; white face until the board went green
-        const faceCol = year >= 1944 ? 0x1d4a37 : 0xf2efe4, markCol = year >= 1944 ? 0xf4f2ea : 0x1f4a36, CY = TOP + 4.4;
-        const hump = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 5, 28, 1, false, -0.62, 1.24), plate); hump.rotation.set(Math.PI / 2, 0, 0); hump.rotation.z = 0; hump.position.set(0, TOP - 6.6, -2.6);
-        const clock = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 1.4, 40), mat({ color: faceCol, roughness: 0.6 })); clock.rotation.x = Math.PI / 2; clock.position.set(0, CY, -1.0);
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(5, 0.22, 8, 40), mat({ color: bodyCol })); rim.position.set(0, CY, -0.3);
-        const mk = mat({ color: markCol, roughness: 0.5 }); const parts: THREE.Mesh[] = [hump, clock, rim];
-        for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, d = new THREE.Mesh(new THREE.CircleGeometry(i % 3 === 0 ? 0.34 : 0.26, 12), mk); d.position.set(Math.sin(a) * 4.1, CY + Math.cos(a) * 4.1, -0.27); parts.push(d); }
-        const hand = (len: number, wid: number, ang: number) => { const h = new THREE.Mesh(new THREE.BoxGeometry(wid, len, 0.1), mk); h.position.set(Math.sin(ang) * len / 2, CY + Math.cos(ang) * len / 2, -0.26); h.rotation.z = -ang; parts.push(h); };
-        hand(3.7, 0.3, 0.78); hand(2.5, 0.42, 1.05);
-        for (const m of parts) { m.userData.feature = 'clock'; m.castShadow = true; sb.add(m); }
-      }
+      const sb = buildScoreboard(year, o, steel, chalk); sb.position.copy(V(board[0], board[1], 0)); sb.rotation.y = Math.atan2(n[0], -n[1]);
       park.add(sb);
     }
   }
@@ -456,20 +450,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     run([sB, lerp2(sA, sB, 0.5), sA], [1, -0.07]); run([e1.b, lerp2(sB, e1.b, 0.5), sB], [0, -1]);
     if (year >= 2015) for (const poly of [[e0.a, wA, wB, e0.b], [e1.a, e1.b, sB, sA]] as P2[][]) add('streetWall', flatPoly(poly, hW - 1.2, 10), concreteMat('#b4b0a5'));
   }
-  const fac = add('facade', ribbon(st, D => [[D, CONC], [D, 0]], [19.5, 9999]), sharedMat('facade' + T.facadeEra(year), () => mat({ map: T.facadeTexture(year), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.88 }))); fixFacadeUV(fac);
+  // street wall of the stand, bay by bay; then the clay-tile pent roof over the sidewalk and the cornice
+  buildFacade({ year, st, add });
   {
-    // steel columns standing proud of the wall on the bay lines of the facade texture, and the pent roof over the sidewalk
-    const fe = T.facadeEra(year), al: number[] = [0];
-    for (let i = 1; i < st.length; i++) al.push(al[i - 1] + dist(lerp2(st[i - 1].a, st[i - 1].b, 0.4), lerp2(st[i].a, st[i].b, 0.4)));
-    const cg: THREE.BufferGeometry[] = [];
-    for (let k = 0, i = 0; k * 19.5 < al[al.length - 1]; k++) {
-      while (i < st.length - 2 && al[i + 1] < k * 19.5) i++;
-      const t = (k * 19.5 - al[i]) / (al[i + 1] - al[i]), p = lerp2(st[i].b, st[i + 1].b, t), d = sdir(st[i]).dir;
-      const c = new THREE.BoxGeometry(1.5, CONC, 1.1); c.rotateY(Math.atan2(-d[0], d[1])); c.translate(p[0] + d[0] * 0.45, CONC / 2, -(p[1] + d[1] * 0.45)); cg.push(c);
-    }
-    add('facade', mergeGeometries(cg)!, steelMat(fe === 'o' ? 0x2f4a3c : fe === 'g' ? 0x3a4a44 : fe === 'p' ? 0x1f3a2c : 0x1f4a36));
-    if (fe !== 'o' && fe !== 'p') add('facade', ribbon(st, D => [[D, 12.6], [D + 4.6, 9.9], [D + 4.6, 9.5], [D, 9.5]], [4, 4]), sharedMat('tile' + fe, () => mat({ map: T.tileTexture(fe === 'r' ? '#b4502f' : '#98482f'), roughness: 0.8 })));
+    const fe = facadeEra(year);
+    if (fe === 'r') add('facade', ribbon(st, D => [[D, 12.8], [D + 5, 10], [D + 5, 9.6], [D, 9.6]], [4, 4]), sharedMat('tile' + fe, () => mat({ map: T.tileTexture('#b4502f'), roughness: 0.8 })));
     if (fe === 'r' || fe === 'p') add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
+    // a plain backing a few feet inside, so nothing shows through the open levels
+    add('facade', ribbon(st, D => [[D - 9.2, CONC], [D - 9.2, 0]], [20, 20]), sharedMat('facadeBack', () => mat({ color: 0x141a19, roughness: 1 })), { cast: false });
   }
   for (const s of [st[0], st[st.length - 1]]) {
     const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];

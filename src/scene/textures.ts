@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { P2, hash } from './geom';
 
 const cache = new Map<string, THREE.Texture>();
-function canvasTex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
+export function canvasTex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit as THREE.CanvasTexture;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d')!; draw(c, w, h);
@@ -11,7 +11,7 @@ function canvasTex(key: string, w: number, h: number, draw: (c: CanvasRenderingC
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   cache.set(key, t); return t;
 }
-function speckle(c: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, seed = 1) {
+export function speckle(c: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, seed = 1) {
   for (let i = 0; i < n; i++) {
     const x = hash(i * 3 + seed) * w, y = hash(i * 7 + seed + 5) * h, d = hash(i * 13 + seed);
     c.fillStyle = d > 0.5 ? `rgba(255,255,255,${alpha * d})` : `rgba(0,0,0,${alpha * (1 - d)})`;
@@ -443,7 +443,7 @@ export function labelSprite(text: string, sub = ''): THREE.Sprite {
 // ---------------------------------------------------------------------------------------------
 
 /** Grey-scale height map -> tangent-space normal map (tiling). */
-function normalFrom(key: string, w: number, h: number, strength: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+export function normalFrom(key: string, w: number, h: number, strength: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit as THREE.CanvasTexture;
   const src = document.createElement('canvas'); src.width = w; src.height = h;
   const sc = src.getContext('2d')!; draw(sc, w, h);
@@ -461,7 +461,7 @@ function normalFrom(key: string, w: number, h: number, strength: number, draw: (
   cache.set(key, t); return t;
 }
 const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
-function blotches(c: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, seed: number, rMin = 10, rMax = 50) {
+export function blotches(c: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, seed: number, rMin = 10, rMax = 50) {
   for (let i = 0; i < n; i++) {
     const x = hash(i * 3.3 + seed) * w, y = hash(i * 7.1 + seed) * h, r = rMin + hash(i * 1.7 + seed) * (rMax - rMin);
     const g = c.createRadialGradient(x, y, 0, x, y, r), dark = hash(i * 5.3 + seed) > 0.5;

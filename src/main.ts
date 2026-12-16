@@ -285,40 +285,6 @@ function setWalk(on: boolean) { if (!on && engine.walking) goView('aerial'); }
 function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${Object.values(TIERS).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
 $('#q-compare').addEventListener('click', toggleCompare);
 
-// ---- photo match: the photograph laid over the model, seen from the photograph's own camera ----
-interface Match { photo: string; year: number; pos: number[]; look: number[]; hfov: number; roll?: number; quality?: string; title: string; credit: string; license: string; sourceUrl?: string; w: number; h: number }
-const matches: Match[] = [];
-{
-  const meta = new Map<string, { title: string; credit: string; license: string; sourceUrl?: string }>();
-  for (const p of await json<any[]>(BASE + 'data/photos.json', [])) meta.set('public/' + p.file, p);
-  for (const e of await json<any[]>(BASE + 'data/eras.json', [])) for (const s of e.sources) if (!meta.has(s.file)) meta.set(s.file, s);
-  const extra = await json<Record<string, any>>(BASE + 'data/matches/extra.json', {}); for (const k in extra) meta.set(k, extra[k]);
-  const sets = await Promise.all(['early', 'park', 'context'].map(n => json<any[]>(BASE + 'data/matches/' + n + '.json', [])));
-  // only photographs with a recorded public-domain / Creative Commons credit are shown
-  for (const m of sets.flat()) { const k = meta.get(m.photo); if (k && m.quality !== 'rough' && m.pos && m.look && m.hfov) matches.push({ ...m, photo: extra[m.photo]?.file ?? m.photo, title: k.title, credit: k.credit, license: k.license, sourceUrl: k.sourceUrl, w: 0, h: 0 }); }
-  matches.sort((a, b) => a.year - b.year);
-}
-let matchIdx = -1;
-function frameSize() { const m = matches[matchIdx], W = innerWidth, H = innerHeight, ar = m && m.w ? m.w / m.h : 1.5; return W / H > ar ? [H * ar, H] : [W, W / ar]; }
-function layoutMatch() { const f = $('#mt-frame') as HTMLElement, [w, h] = frameSize(); f.style.width = w + 'px'; f.style.height = h + 'px'; engine.resize(); }
-function showMatch(i: number) {
-  matchIdx = (i + matches.length) % matches.length; const m = matches[matchIdx], img = $('#mt-img') as HTMLImageElement;
-  if (state.compare !== null) setCompare(null); if (state.year !== m.year) setYear(m.year);
-  document.body.classList.add('matching'); $('#match').hidden = false; $('#lightbox').hidden = true;
-  $('#mt-year').textContent = String(m.year); $('#mt-title').textContent = m.title;
-  $('#mt-credit').innerHTML = `${esc(m.credit)} · ${m.sourceUrl ? `<a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">${esc(m.license)}</a>` : esc(m.license)}`;
-  img.onload = () => { m.w = img.naturalWidth; m.h = img.naturalHeight; layoutMatch(); }; img.src = m.photo;
-  engine.setPad(0, 0); engine.setMatch(m, () => frameSize()[0]); layoutMatch();
-}
-function closeMatch() { if (matchIdx < 0) return; matchIdx = -1; document.body.classList.remove('matching'); $('#match').hidden = true; engine.setMatch(null); fit(); goView('aerial'); }
-if (matches.length) {
-  $('#q-photo').hidden = false;
-  $('#q-photo').addEventListener('click', () => showMatch(matches.reduce((b, m, k) => Math.abs(m.year - state.year) < Math.abs(matches[b].year - state.year) ? k : b, 0)));
-  $('#mt-prev').addEventListener('click', () => showMatch(matchIdx - 1)); $('#mt-next').addEventListener('click', () => showMatch(matchIdx + 1)); $('#mt-x').addEventListener('click', closeMatch);
-  const mix = $('#mt-mix') as HTMLInputElement, setMix = () => { ($('#mt-img') as HTMLElement).style.opacity = String(+mix.value / 100); }; mix.addEventListener('input', setMix); setMix();
-  addEventListener('resize', () => { if (matchIdx >= 0) layoutMatch(); });
-}
-
 // ---- era pictures: one stitched photograph per structural era ----
 interface EraSrc { title: string; year: number | string; credit: string; license: string; sourceUrl?: string; rect: [number, number, number, number] }
 interface EraPic { id: string; from: number; to: number; label: string; image: string; width: number; height: number; note: string; gaps: string; license?: string; sources: EraSrc[] }
@@ -355,7 +321,7 @@ $('#prev').addEventListener('click', () => setYear(state.year - 1));
 $('#next').addEventListener('click', () => setYear(state.year + 1));
 window.addEventListener('keydown', e => {
   if ((e.target as HTMLElement).tagName === 'INPUT') return;
-  if (e.key === 'Escape') { if (matchIdx >= 0) closeMatch(); else if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
+  if (e.key === 'Escape') { if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
   if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1);
 });
 document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; const p = $('#panel'); if (PHONE() && p.classList.contains('open') && t === state.tab) { p.classList.remove('open'); return; } state.tab = t; p.classList.add('open'); renderPanel(); });
