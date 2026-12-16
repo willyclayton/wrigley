@@ -1,16 +1,20 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { P2, V, dist, flatPoly, hash, pointInPoly, wallsOf } from './geom';
-import * as T from './textures';
+import { P2, dist, hash, pointInPoly, smooth } from './geom';
 import { FEATURES } from '../data/features';
-import { smooth } from './geom';
+import * as CT from './contextTextures';
+import { GB, Place, CAR_LEN, carColors, carGeo, fleet, instances, lampGeo, poleGeo, treeGeo, wagonGeo } from './props';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
 const GE: P2 = [0.9964, -0.0842], GN: P2 = [0.0842, 0.9964];
+/** Field point to grid (feet east, feet north of home plate) and back. */
+const toGrid = (p: P2): P2 => [p[0] * GE[0] + p[1] * GE[1], p[0] * GN[0] + p[1] * GN[1]];
+const fromGrid = (e: number, n: number): P2 => [e * GE[0] + n * GN[0], e * GE[1] + n * GN[1]];
+const ANG_E = Math.atan2(GE[1], GE[0]), ANG_N = Math.atan2(GN[1], GN[0]);
 /** Rectangle on the street grid: (u,v) is its south-west corner, w runs east, d runs north. */
 const gridRect = (u: number, v: number, w: number, d: number): P2[] => [
   [u, v], [u + GE[0] * w, v + GE[1] * w], [u + GE[0] * w + GN[0] * d, v + GE[1] * w + GN[1] * d], [u + GN[0] * d, v + GN[1] * d],
 ];
+const gridBox = (e0: number, n0: number, e1: number, n1: number): P2[] => [fromGrid(e0, n0), fromGrid(e1, n0), fromGrid(e1, n1), fromGrid(e0, n1)];
 
 /** First year each present-day building is drawn, where research gave a date (research/neighborhood.md). */
 const BUILT: Record<number, number> = {
@@ -24,23 +28,24 @@ const SKIP = new Set([1161285297]); // mapped as building=no
 /** Storey counts read from photographs where the map has none. */
 const STOREYS: Record<number, number> = { 210329839: 3, 210329869: 3, 31136054: 2 };
 
-interface Lost { feature: string; from: number; to: number; p: P2[]; storeys: number; roof?: 'hip' | 'flat'; color: number; }
+type Style = 'flat' | 'shop' | 'frame' | 'plain' | 'ware' | 'inst' | 'glass' | 'nbrick' | 'panel' | 'mid';
+interface Lost { feature: string; from: number; to: number; p: P2[]; storeys: number; roof?: 'hip' | 'flat'; color: number; style?: Style }
 /** Buildings that stood near the park and are gone, or stood before today's replaced them. */
 const LOST: Lost[] = [
-  { feature: 'seminary', from: 1893, to: 1914, p: [[73, 342], [136, 336], [132, 294], [69, 300]], storeys: 3.5, roof: 'hip', color: 0x8a4a3a },
-  { feature: 'seminary', from: 1892, to: 1914, p: [[252, 339], [321, 333], [318, 303], [250, 309]], storeys: 2.2, roof: 'hip', color: 0x6e4638 },
+  { feature: 'seminary', from: 1893, to: 1914, p: [[73, 342], [136, 336], [132, 294], [69, 300]], storeys: 3.5, roof: 'hip', color: 0x8a4a3a, style: 'inst' },
+  { feature: 'seminary', from: 1892, to: 1914, p: [[252, 339], [321, 333], [318, 303], [250, 309]], storeys: 2.2, roof: 'hip', color: 0x6e4638, style: 'inst' },
   // 3627, 3631 and 3633 N Sheffield, three-flats demolished 2025-26
-  ...[8, 35, 62].map((v, i): Lost => ({ feature: 'sheffieldFlats', from: 1905, to: 2024, p: gridRect(453 + 0.0845 * v, v, 90, 25), storeys: 3, color: [0x9a5a44, 0xa56a4f, 0x8a4f3c][i] })),
+  ...[8, 35, 62].map((v, i): Lost => ({ feature: 'sheffieldFlats', from: 1905, to: 2024, p: gridRect(453 + 0.0845 * v, v, 90, 25), storeys: 3, color: [0x9a5a44, 0xa56a4f, 0x8a4f3c][i], style: 'flat' })),
   // south side of Addison before the 2016 clearance: low shops, a garage and flats
   ...[[40, 38, 70, 1], [78, 30, 90, 2], [108, 44, 64, 1], [152, 26, 100, 3], [178, 40, 80, 2], [218, 34, 60, 1], [252, 44, 96, 3]].map(([u, w, d, st], i): Lost =>
-    ({ feature: 'addisonRow', from: 1914, to: 2015, p: gridRect(u - GN[0] * d, -297 - 0.0845 * u - GN[1] * d, w, d), storeys: st, color: [0xa39480, 0x8f6b55, 0x9a5a44, 0xb08a68, 0x7d5544, 0xa56a4f, 0x8a4f3c][i] })),
-  { feature: 'addisonRow', from: 1923, to: 2015, p: gridRect(70, -478, 96, 70), storeys: 5.5, color: 0x8b5a46 }, // storage warehouse seen in 1951
+    ({ feature: 'addisonRow', from: 1914, to: 2015, p: gridRect(u - GN[0] * d, -297 - 0.0845 * u - GN[1] * d, w, d), storeys: st, color: [0xa39480, 0x8f6b55, 0x9a5a44, 0xb08a68, 0x7d5544, 0xa56a4f, 0x8a4f3c][i], style: 'shop' })),
+  { feature: 'addisonRow', from: 1923, to: 2015, p: gridRect(70, -478, 96, 70), storeys: 5.5, color: 0x8b5a46, style: 'ware' }, // storage warehouse seen in 1951
   { feature: 'gasStation', from: 1930, to: 1975, p: gridRect(305, -372, 46, 26), storeys: 1, color: 0xe4e0d6 }, // Addison/Sheffield, seen 1951
-  { feature: 'addisonRow', from: 1914, to: 1929, p: gridRect(300, -392, 40, 70), storeys: 2, color: 0x8f6b55 },
-  { feature: 'addisonRow', from: 1976, to: 2015, p: gridRect(300, -392, 40, 70), storeys: 1, color: 0xa39480 },
+  { feature: 'addisonRow', from: 1914, to: 1929, p: gridRect(300, -392, 40, 70), storeys: 2, color: 0x8f6b55, style: 'shop' },
+  { feature: 'addisonRow', from: 1976, to: 2015, p: gridRect(300, -392, 40, 70), storeys: 1, color: 0xa39480, style: 'shop' },
   { feature: 'gasStation', from: 1930, to: 1975, p: gridRect(500, 418, 64, 30), storeys: 1, color: 0xe8e4da }, // Waveland/Sheffield, seen 1951
   { feature: 'cornerStand', from: 1933, to: 1940, p: gridRect(470, 288, 26, 30), storeys: 0.8, color: 0xc9c2b0 },
-  { feature: 'frameHouse', from: 1890, to: 2004, p: [[-67, 505], [-50, 504], [-53, 468], [-70, 469]], storeys: 1.8, roof: 'hip', color: 0xc8c0ae },
+  { feature: 'frameHouse', from: 1890, to: 2004, p: [[-67, 505], [-50, 504], [-53, 468], [-70, 469]], storeys: 1.8, roof: 'hip', color: 0xc8c0ae, style: 'frame' },
   { feature: 'pipeYard', from: 1890, to: 1929, p: gridRect(-455, -160, 28, 110), storeys: 1, color: 0x77695a },
   { feature: 'pipeYard', from: 1890, to: 1929, p: gridRect(-410, -150, 26, 100), storeys: 1, color: 0x77695a },
   { feature: 'mcdonalds', from: 1980, to: 2015, p: gridRect(-440, -135, 52, 86), storeys: 1.2, color: 0xb9a88c },
@@ -60,20 +65,6 @@ const offsetLine = (p: P2[], o: number): P2[] => p.map((q, i) => {
   const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = dist(a, b) || 1;
   return [q[0] - (b[1] - a[1]) / L * o, q[1] + (b[0] - a[0]) / L * o] as P2;
 });
-const railsAlong = (line: P2[], gauge: number, out: THREE.BufferGeometry[], h = 0.35) => {
-  for (const o of [-gauge / 2, gauge / 2]) {
-    const l = offsetLine(line, o);
-    for (let i = 0; i < l.length - 1; i++) {
-      const a = l[i], b = l[i + 1], L = dist(a, b); if (L < 0.3) continue;
-      const r = new THREE.BoxGeometry(L + 0.2, h, 0.35); r.rotateY(Math.atan2(b[1] - a[1], b[0] - a[0])); r.translate((a[0] + b[0]) / 2, h / 2 - 0.2, -(a[1] + b[1]) / 2); out.push(r);
-    }
-  }
-};
-const strip = (line: P2[], w: number, y: number): THREE.BufferGeometry[] => {
-  const L = offsetLine(line, -w / 2), R = offsetLine(line, w / 2), out: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < line.length - 1; i++) out.push(flatPoly([L[i], L[i + 1], R[i + 1], R[i]], y));
-  return out;
-};
 
 export interface ContextData {
   buildings: { id: number; name: string | null; levels: number; kind: string; p: P2[] }[];
@@ -100,167 +91,622 @@ function classify(b: ContextData['buildings'][0]): string {
   return 'blockOld';
 }
 
-const PALETTE_OLD = [0x9a5a44, 0x8a4f3c, 0xa56a4f, 0xb08a68, 0x7d5544, 0xa39480, 0x8f6b55];
-const PALETTE_NEW = [0xb8b2a6, 0x8a8f94, 0xa89f90, 0x9aa3a8];
+// ------------------------------------------------------------------ street network, analysed once per data set
+
+/** The modelled blocks, in grid feet. Beyond this the city is a repeating block pattern out to the haze. */
+const NEAR = { e0: -1053.75, e1: 1049, n0: -907, n1: 1020 };
+const SHEFFIELD_E = 402, ADDISON_N = -251, BLOCK_E = 323.5, BLOCK_N = 656;
+const PARK: P2 = [150, 150];
+/** The ballpark's own block, between the property lines (1894 Sanborn: 588 ft by 593 ft, the south-west corner cut by Clark). */
+const PARK_BLOCK: P2[] = [[362, -218], [362, 365], [-226, 365], [-226, -142], [-183, -218]].map(q => fromGrid(q[0], q[1]));
+
+interface Road { name: string; kind: string; p: P2[]; hw: number; walk: number; main: boolean; service: boolean; green: boolean }
+interface Piece { r: Road; a: P2; b: P2; t: P2; n: P2; m: P2; L: number; s: number; clear: boolean; inNear: boolean; open: [boolean, boolean] }
+interface Net { roads: Road[]; segs: { a: P2; b: P2; r: Road }[]; pieces: Piece[]; nodes: { p: P2; r: Road; t: P2; other: number }[]; bld: Map<string, Ana> }
+interface Ana { p: P2[]; face: boolean[]; front: number; rear: number; shop: boolean; area: number; c: P2 }
+const nets = new WeakMap<ContextData, Net>();
+
+const segDist = (q: P2, a: P2, b: P2): [number, P2] => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2));
+  const c: P2 = [a[0] + dx * t, a[1] + dy * t]; return [dist(q, c), c];
+};
+function nearest(net: Net, q: P2, skip?: string, service = false): { d: number; r: Road | null; c: P2 } {
+  let d = 1e9, r: Road | null = null, c: P2 = q;
+  for (const s of net.segs) { if (s.r.service !== service || s.r.name === skip) continue; const [dd, cc] = segDist(q, s.a, s.b); if (dd < d) { d = dd; r = s.r; c = cc; } }
+  return { d, r, c };
+}
+/** True when q lies in another street's roadway (plus a margin). */
+const inOther = (net: Net, q: P2, self: string, margin: number) => { for (const s of net.segs) { if (s.r.service || s.r.name === self) continue; if (segDist(q, s.a, s.b)[0] < s.r.hw + margin) return true; } return false; };
+const inNear = (q: P2, pad = 0) => { const g = toGrid(q); return g[0] > NEAR.e0 - pad && g[0] < NEAR.e1 + pad && g[1] > NEAR.n0 - pad && g[1] < NEAR.n1 + pad; };
+
+function network(data: ContextData): Net {
+  const hit = nets.get(data); if (hit) return hit;
+  const roads: Road[] = data.roads.filter(r => r.p.length > 1).map(r => {
+    const name = r.name ?? 'alley' + r.id, service = r.kind === 'service';
+    const clark = /Clark/.test(name), add = /Addison/.test(name), wide = /Sheffield|Racine/.test(name), wav = /Waveland/.test(name);
+    return { name, kind: r.kind, p: r.p.map(q => [q[0], q[1]] as P2), service, main: clark || add || wide, green: !(clark || add), hw: service ? 7.5 : clark ? 23 : add ? 22 : wide ? 20 : wav ? 18 : 15, walk: clark || add ? 10.4 : wide ? 18 : wav ? 20 : 16 };
+  });
+  { // carry Clark Street on its bearing out to the haze at both ends
+    const cl = roads.filter(r => /Clark/.test(r.name)), ends = cl.flatMap(r => [r.p[0], r.p[r.p.length - 1]]);
+    const nw = ends.reduce((a, b) => (toGrid(b)[1] > toGrid(a)[1] ? b : a)), se = ends.reduce((a, b) => (toGrid(b)[1] < toGrid(a)[1] ? b : a)), L = dist(nw, se);
+    const dir: P2 = [(nw[0] - se[0]) / L, (nw[1] - se[1]) / L];
+    for (const [q, s] of [[nw, 1], [se, -1]] as [P2, number][]) roads.push({ ...cl[0], p: [q, [q[0] + dir[0] * 1500 * s, q[1] + dir[1] * 1500 * s], [q[0] + dir[0] * 3000 * s, q[1] + dir[1] * 3000 * s], [q[0] + dir[0] * 5200 * s, q[1] + dir[1] * 5200 * s]] });
+  }
+  const net: Net = { roads, segs: [], pieces: [], nodes: [], bld: new Map() };
+  for (const r of roads) for (let i = 0; i < r.p.length - 1; i++) if (dist(r.p[i], r.p[i + 1]) > 0.5) net.segs.push({ a: r.p[i], b: r.p[i + 1], r });
+  // short pieces of every street, each knowing whether it is clear of crossings
+  for (const r of roads) {
+    let s = 0; const step = r.service ? 40 : 16;
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const A = r.p[i], B = r.p[i + 1], L = dist(A, B); if (L < 0.5) continue;
+      const k = Math.max(1, Math.round(L / step)), t: P2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], n: P2 = [-t[1], t[0]];
+      for (let j = 0; j < k; j++) {
+        const a: P2 = [A[0] + (B[0] - A[0]) * j / k, A[1] + (B[1] - A[1]) * j / k], b: P2 = [A[0] + (B[0] - A[0]) * (j + 1) / k, A[1] + (B[1] - A[1]) * (j + 1) / k], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const near = inNear(m) || /Clark/.test(r.name);
+        const side = (sg: number): boolean => !r.service && !inOther(net, [m[0] + n[0] * sg * (r.hw + 5), m[1] + n[1] * sg * (r.hw + 5)], r.name, 0.5) && !inOther(net, [m[0] + n[0] * sg * (r.hw + r.walk * 0.7), m[1] + n[1] * sg * (r.hw + r.walk * 0.7)], r.name, 0.5);
+        net.pieces.push({ r, a, b, t, n, m, L: L / k, s: s + (j + 0.5) * L / k, clear: !r.service && !inOther(net, m, r.name, 9), inNear: near, open: [side(1), side(-1)] });
+      }
+      s += L;
+    }
+  }
+  // street corners: every leg of every named street that meets a different one
+  const at = new Map<string, { r: Road; i: number }[]>();
+  for (const r of roads) if (!r.service) r.p.forEach((q, i) => { const k = Math.round(q[0]) + ',' + Math.round(q[1]); if (!at.has(k)) at.set(k, []); at.get(k)!.push({ r, i }); });
+  for (const list of at.values()) {
+    if (new Set(list.map(x => x.r.name)).size < 2) continue;
+    for (const { r, i } of list) for (const dI of [-1, 1]) {
+      const q = r.p[i], o = r.p[i + dI]; if (!o) continue; const L = dist(q, o); if (L < 30) continue;
+      net.nodes.push({ p: q, r, t: [(o[0] - q[0]) / L, (o[1] - q[1]) / L], other: Math.max(...list.filter(x => x.r.name !== r.name).map(x => x.r.hw + (/Clark/.test(x.r.name) || /Clark/.test(r.name) ? 12 : 0))) });
+    }
+  }
+  nets.set(data, net); return net;
+}
+
+/** Which walls of a footprint face a street, which is the back, and whether it fronts a shopping street. */
+function analyse(net: Net, key: string, raw: P2[]): Ana {
+  const hit = net.bld.get(key); if (hit) return hit;
+  let p = raw.slice(); if (p.length > 3 && dist(p[0], p[p.length - 1]) < 0.05) p.pop();
+  if (THREE.ShapeUtils.isClockWise(p.map(q => new THREE.Vector2(q[0], q[1])))) p = p.reverse();
+  const face: boolean[] = [], c = cen(p); let front = -1, fl = 0, fn: P2 = [0, 0], shop = false;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], L = dist(a, b) || 1, n: P2 = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const q = nearest(net, m), dl = q.d || 1, f = L > 5 && q.d < 78 && (n[0] * (q.c[0] - m[0]) + n[1] * (q.c[1] - m[1])) / dl > 0.55;
+    face.push(f);
+    if (f && L > fl) { fl = L; front = i; fn = n; shop = !!q.r && !q.r.green && q.d < 64; }
+  }
+  let rear = -1, rs = 0;
+  if (front >= 0) for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], L = dist(a, b) || 1, n: P2 = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], k = -(n[0] * fn[0] + n[1] * fn[1]);
+    if (!face[i] && k > 0.7 && L * k > rs) { rs = L * k; rear = i; }
+  }
+  const out: Ana = { p, face, front, rear, shop, area: area(p), c }; net.bld.set(key, out); return out;
+}
+
+/** Oriented bounding box along the longest wall. */
+function obb(p: P2[]) {
+  let bi = 0, bl = 0; for (let i = 0; i < p.length; i++) { const L = dist(p[i], p[(i + 1) % p.length]); if (L > bl) { bl = L; bi = i; } }
+  const a = p[bi], b = p[(bi + 1) % p.length]; let ax: P2 = [(b[0] - a[0]) / bl, (b[1] - a[1]) / bl], bx: P2 = [-ax[1], ax[0]];
+  const pa = p.map(q => q[0] * ax[0] + q[1] * ax[1]), pb = p.map(q => q[0] * bx[0] + q[1] * bx[1]);
+  let hl = (Math.max(...pa) - Math.min(...pa)) / 2, hs = (Math.max(...pb) - Math.min(...pb)) / 2; const ca = (Math.max(...pa) + Math.min(...pa)) / 2, cb = (Math.max(...pb) + Math.min(...pb)) / 2;
+  const c: P2 = [ax[0] * ca + bx[0] * cb, ax[1] * ca + bx[1] * cb];
+  if (hs > hl) { [hl, hs] = [hs, hl];[ax, bx] = [bx, ax]; }
+  return { c, ax, bx, hl, hs, rect: hl * hs * 4 };
+}
+
+const K = (hex: number) => new THREE.Color(hex);
+const nearestEdge = (q: P2, p: P2[]) => Math.min(...p.map((a, i) => segDist(q, a, p[(i + 1) % p.length])[0]));
+const CHIM = { side: [0, 0.52, 0.12, 0.62], end: [0, 0.52, 0.12, 0.62], roof: [0, 0.52, 0.02, 0.54] };
+const WHITE = K(0xffffff);
+const signMats = new Map<string, THREE.Material>();
 
 export function buildContext(data: ContextData, year: number): THREE.Group {
   const g = new THREE.Group(); g.name = 'context-' + year;
-  const old = year < 1960;
+  const net = network(data);
+  const era = year < 1930 ? 'early' : year < 1970 ? 'mid' : 'late';
   const add = (feature: string, geo: THREE.BufferGeometry, m: THREE.Material, cast = true) => {
     const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = feature; mesh.castShadow = cast; mesh.receiveShadow = true; g.add(mesh); return mesh;
   };
+  /** Geometry buckets, one mesh per feature and material. */
+  const buckets = new Map<string, { gb: GB; feat: string; m: THREE.Material; cast: boolean }>();
+  const B = (feat: string, key: string, m?: THREE.Material, cast = true): GB => {
+    const k = feat + '|' + key; let b = buckets.get(k);
+    if (!b) { b = { gb: new GB(), feat, m: m ?? CT.mat(key as Parameters<typeof CT.mat>[0]), cast }; buckets.set(k, b); }
+    return b.gb;
+  };
+  const put = (o: THREE.Object3D | null) => { if (o) g.add(o); };
+  /** A flat or sloping four-cornered face given as three.js points in ring order, turned to face `want`. */
+  const ring = (gb: GB, q: number[][], k: THREE.Color, uvFt: number, want: number[] = [0, 1, 0], uv?: number[]) => {
+    const ax = q[1][0] - q[0][0], ay = q[1][1] - q[0][1], az = q[1][2] - q[0][2], bx = q[3][0] - q[0][0], by = q[3][1] - q[0][1], bz = q[3][2] - q[0][2];
+    const flip = (ay * bz - az * by) * want[0] + (az * bx - ax * bz) * want[1] + (ax * by - ay * bx) * want[2] < 0;
+    const o = flip ? [q[0], q[3], q[2], q[1]] : q, n = gb.pos.length / 3;
+    o.forEach((v, i) => { gb.pos.push(v[0], v[1], v[2]); if (uv) { const j = flip ? [0, 3, 2, 1][i] : i; gb.uv.push(uv[j * 2], uv[j * 2 + 1]); } else gb.uv.push(v[0] / uvFt, -v[2] / uvFt); gb.col.push(k.r, k.g, k.b); });
+    gb.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  const flatUV = (ft: number) => (q: P2): P2 => [q[0] / ft, q[1] / ft];
+  /** A band following a line, u across and v along (one tile every `vFt`). */
+  const ribbon = (gb: GB, line: P2[], halfW: number, y: number, vFt: number, k = WHITE) => {
+    const L = offsetLine(line, halfW), R = offsetLine(line, -halfW); let s = 0;
+    for (let i = 0; i < line.length - 1; i++) { const d = dist(line[i], line[i + 1]); ring(gb, [[L[i][0], y, -L[i][1]], [R[i][0], y, -R[i][1]], [R[i + 1][0], y, -R[i + 1][1]], [L[i + 1][0], y, -L[i + 1][1]]], k, 1, [0, 1, 0], [0, s / vFt, 1, s / vFt, 1, (s + d) / vFt, 0, (s + d) / vFt]); s += d; }
+  };
 
-  // ground
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200), new THREE.MeshStandardMaterial({ color: old ? 0x8d877a : 0x93928c, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.4; ground.receiveShadow = true; ground.userData.feature = 'streets'; g.add(ground);
-
-  // streets
-  const W: Record<string, number> = { secondary: 46, tertiary: 42, residential: 30, unclassified: 26, service: 14 };
-  const roadGeo: THREE.BufferGeometry[] = [];
-  for (const r of data.roads) {
-    const w = (W[r.kind] ?? 20) / 2;
-    for (let i = 0; i < r.p.length - 1; i++) {
-      const a = r.p[i], b = r.p[i + 1], L = dist(a, b); if (L < 0.5) continue;
-      const nx = -(b[1] - a[1]) / L * w, ny = (b[0] - a[0]) / L * w, ex = (b[0] - a[0]) / L * w * 0.5, ey = (b[1] - a[1]) / L * w * 0.5;
-      roadGeo.push(flatPoly([[a[0] + nx - ex, a[1] + ny - ey], [b[0] + nx + ex, b[1] + ny + ey], [b[0] - nx + ex, b[1] - ny + ey], [a[0] - nx - ex, a[1] - ny - ey]], r.kind === 'service' ? -0.3 : -0.25));
+  // ------------------------------------------------------------------ ground, near and far
+  const roadMain = year < 1930 ? 'brick' : year < 1960 ? 'old' : year < 1990 ? 'mid' : 'new';
+  const roadRes = year < 1930 ? 'macadam' : roadMain, alley = year < 1930 ? 'alleyDirt' : year < 1955 ? 'cinder' : 'alleyConc';
+  const gMain = CT.groundMat('rd' + roadMain, () => CT.paving(roadMain), 2, roadMain === 'brick' ? 1.6 : 0.7), gRes = CT.groundMat('rd' + roadRes, () => CT.paving(roadRes as 'old'), 1, 0.7);
+  const gAlley = CT.groundMat('al' + alley, () => CT.paving(alley), 1, 0.8), gWalk = CT.groundMat('walk' + (year < 1950), () => CT.sidewalkTex(year < 1950), 0, 0.5);
+  const gGrass = CT.groundMat('yard', () => CT.grassTex('yard'), 0, 0.6), gLot = CT.groundMat('lot' + era, () => CT.lotTex(era), 0, 0.6);
+  const Y_ROAD = -0.5, Y_BASE = -0.62, Y_FLAT = -0.46;
+  {
+    B('streets', 'lot', gLot, false).poly(gridBox(NEAR.e0, NEAR.n0, NEAR.e1, NEAR.n1), Y_BASE, WHITE, flatUV(96));
+    // the ballpark's own block is paved wherever the park does not cover it
+    B('streets', 'apron', CT.groundMat('apron' + (year < 1930), () => CT.paving(year < 1930 ? 'cinder' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : 0xd0cec8), flatUV(64));
+    // the distant city: one repeating block out to the haze, then the lakefront park and the lake
+    const farMat = CT.groundMat('far' + era, () => CT.farBlockTex(era), 0, 0, 1), far = B('streets', 'far', farMat, false), R = 9400, LAKE = 4250;
+    const tileUV = (q: P2): P2 => { const e = toGrid(q); return [(e[0] - SHEFFIELD_E) / BLOCK_E, (e[1] - ADDISON_N) / BLOCK_N]; };
+    for (const [e0, n0, e1, n1] of [[-R, -R, NEAR.e0, R], [NEAR.e1, -R, LAKE - 520, R], [NEAR.e0, -R, NEAR.e1, NEAR.n0], [NEAR.e0, NEAR.n1, NEAR.e1, R]]) far.poly(gridBox(e0, n0, e1, n1), Y_BASE, WHITE, tileUV);
+    B('streets', 'parkland', CT.groundMat('park', () => CT.grassTex('park'), 0, 0), false).poly(gridBox(LAKE - 520, -R, LAKE, R), Y_BASE, K(0xd8e0d0), flatUV(180));
+    B('streets', 'water').poly(gridBox(LAKE, -R, R, R), Y_BASE, K(0x5f7f95), flatUV(100));
+    // rows of flats standing on the block pattern, so the horizon has a roofline
+    const rows = B('blockOld', 'farWall', undefined, false), tops = B('blockOld', 'far', farMat, false);
+    for (let i = -14; i <= 12; i++) for (let j = -7; j <= 7; j++) for (const side of [0, 1]) for (const half of [0, 1]) {
+      const e0 = SHEFFIELD_E + i * BLOCK_E + (side ? 227.5 : 41), n0 = ADDISON_N + j * BLOCK_N + (half ? 332 : 42), e1 = e0 + 55, n1 = n0 + (half ? 282 : 284);
+      const c = fromGrid((e0 + e1) / 2, (n0 + n1) / 2), d = dist(c, PARK), h1 = hash(i * 71.3 + j * 13.7 + side * 5.1 + half * 2.3);
+      if (d > 4300 || e1 > LAKE - 540 || h1 < (era === 'early' ? 0.25 : 0.1)) continue;
+      if (e1 > NEAR.e0 - 6 && e0 < NEAR.e1 + 6 && n1 > NEAR.n0 - 6 && n0 < NEAR.n1 + 6) continue;
+      if (net.segs.some(s => /Clark/.test(s.r.name) && segDist(c, s.a, s.b)[0] < 175)) continue;
+      const h = 18 + h1 * 22, k = new THREE.Color().setScalar(0.74 + 0.3 * hash(i * 3.3 + j * 9.1 + side + half * 0.7)), cut = hash(i * 1.7 + j * 2.9 + side * 3 + half) * 110, p = half ? gridBox(e0, n0, e1, n1 - cut) : gridBox(e0, n0 + cut, e1, n1);
+      for (let w = 0; w < 4; w++) { const a = p[w], b = p[(w + 1) % 4], L = dist(a, b), u0 = h1 * 7; rows.wall(a, b, Y_BASE, h, u0, u0 + L / 100, 0, 1, k); }
+      tops.poly(p, h, k, tileUV);
+    }
+    // towers along the lakefront, few before the 1920s boom and many after the 1950s
+    const nTow = year < 1924 ? 0 : year < 1950 ? 9 : year < 1965 ? 18 : 34;
+    for (let i = 0; i < nTow; i++) {
+      const hh = hash(i * 17.7), e = 3300 + hash(i * 5.3) * 380, n = -4400 + (i + hash(i * 2.9)) * (8800 / nTow), w = 70 + hh * 70, dp = 60 + hash(i * 8.1) * 50, h = (i % 3 === 0 || year < 1950 ? 130 : 220) + hh * 150;
+      const p = gridBox(e, n, e + w, n + dp), k = K([0xc9c4b8, 0xa9a59c, 0x8f8a84, 0xb9b3a4, 0x9aa3a8][i % 5]);
+      for (let s = 0; s < 4; s++) { const a = p[s], b = p[(s + 1) % 4]; rows.wall(a, b, Y_BASE, h, 0, dist(a, b) / 45, 0, h / 36, k); }
+      B('blockOld', 'plain', undefined, false).poly(p, h, K(0x77736c), flatUV(40));
     }
   }
-  if (roadGeo.length) add('streets', mergeGeometries(roadGeo)!, new THREE.MeshStandardMaterial({ color: old ? 0x5f5a54 : 0x3f4245, roughness: 1 }), false);
 
-  // buildings, bucketed by feature so each bucket can be picked and tier-colored
-  const buckets = new Map<string, THREE.BufferGeometry[]>();
+  // ------------------------------------------------------------------ streets, sidewalks and markings
+  const paint = B('streets', 'paint', undefined, false);
+  {
+    const rd = (r: Road) => (r.service ? B('streets', 'alley', gAlley, false) : r.main ? B('streets', 'main', gMain, false) : B('streets', 'res', gRes, false));
+    for (const s of net.segs) {
+      const m: P2 = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], clark = /Clark/.test(s.r.name);
+      if (!clark && !inNear(s.a, 30) && !inNear(s.b, 30) && !inNear(m)) continue;
+      const L = dist(s.a, s.b), w = s.r.hw, tx = (s.b[0] - s.a[0]) / L, ty = (s.b[1] - s.a[1]) / L, x = w * 0.5, y = s.r.service ? Y_ROAD - 0.04 : Y_ROAD;
+      const a: P2 = [s.a[0] - tx * x, s.a[1] - ty * x], b: P2 = [s.b[0] + tx * x, s.b[1] + ty * x];
+      ring(rd(s.r), [[a[0] - ty * w, y, -(a[1] + tx * w)], [b[0] - ty * w, y, -(b[1] + tx * w)], [b[0] + ty * w, y, -(b[1] - tx * w)], [a[0] + ty * w, y, -(a[1] - tx * w)]], WHITE, 64);
+    }
+    // Seminary Avenue beside the park's west wall, a street until it was vacated in 2014
+    if (year <= 2014) B('streets', 'res', gRes, false).poly(gridBox(-306, -150, -226, 372), Y_ROAD, WHITE, flatUV(64));
+
+    const walk = B('streets', 'walk', gWalk, false), grass = B('streets', 'grass', gGrass, false), conc = K(0xcfcdc6), curbK = K(year < 1950 ? 0xb9b4a8 : 0xc4c2bc), green = K(year < 1930 ? 0xd8d0a8 : 0xffffff);
+    for (const pc of net.pieces) {
+      const r = pc.r; if (r.service || !pc.inNear || !inNear(pc.m, 60)) continue;
+      for (const sg of [1, -1]) {
+        if (!pc.open[sg > 0 ? 0 : 1]) continue;
+        const at = (q: P2, d: number, y: number) => [q[0] + pc.n[0] * sg * d, y, -(q[1] + pc.n[1] * sg * d)];
+        const band = (gb: GB, d0: number, y0: number, d1: number, y1: number, k: THREE.Color, want = [0, 1, 0]) => ring(gb, [at(pc.a, d0, y0), at(pc.b, d0, y0), at(pc.b, d1, y1), at(pc.a, d1, y1)], k, 20, want);
+        const pw = r.green ? Math.min(8, r.walk * 0.42) : 0, d0 = r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = d0 + r.walk;
+        band(walk, d0, Y_ROAD, d0, 0, curbK, [-pc.n[0] * sg, 0.2, pc.n[1] * sg]); band(walk, d0, 0, d1, 0, curbK);
+        if (pw) band(grass, d1, 0, d2, 0, green);
+        band(walk, d2, 0, d3, 0, conc);
+        band(r.green ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green ? green : conc);
+      }
+    }
+    // paint: centre lines, parking and bicycle lanes, crosswalks
+    const white = K(0xe6e4dc), yellow = K(0xd9a521), py = Y_ROAD + 0.03;
+    const line = (pc: Piece, off: number, wd: number, k: THREE.Color, f0 = 0, f1 = 1) => {
+      const a: P2 = [pc.a[0] + (pc.b[0] - pc.a[0]) * f0, pc.a[1] + (pc.b[1] - pc.a[1]) * f0], b: P2 = [pc.a[0] + (pc.b[0] - pc.a[0]) * f1, pc.a[1] + (pc.b[1] - pc.a[1]) * f1];
+      const o = (q: P2, d: number) => [q[0] + pc.n[0] * d, py, -(q[1] + pc.n[1] * d)]; ring(paint, [o(a, off - wd / 2), o(b, off - wd / 2), o(b, off + wd / 2), o(a, off + wd / 2)], k, 8);
+    };
+    if (year >= 1935) for (const pc of net.pieces) {
+      const r = pc.r; if (!r.main || !pc.clear || !pc.inNear) continue;
+      const tracks = /Clark/.test(r.name) && year <= FEATURES.streetcar.to!;
+      if (!tracks) { if (year < 1971) line(pc, 0, 0.45, white, 0.1, year < 1955 ? 0.9 : 0.6); else { line(pc, -0.45, 0.35, yellow); line(pc, 0.45, 0.35, yellow); } }
+      if (year >= 1985) for (const sg of [1, -1]) { line(pc, sg * (r.hw - 8), 0.35, white); if (year >= 2012 && !/Racine/.test(r.name)) line(pc, sg * (r.hw - 13), 0.35, white); }
+    }
+    if (year >= 1935) for (const nd of net.nodes) {
+      if (!inNear(nd.p, -40)) continue;
+      const r = nd.r, t = nd.t, n: P2 = [-t[1], t[0]], c0 = nd.other + 5, at = (d: number, o: number) => [nd.p[0] + t[0] * d + n[0] * o, py, -(nd.p[1] + t[1] * d + n[1] * o)];
+      const bar = (d0: number, d1: number, o0: number, o1: number) => ring(paint, [at(d0, o0), at(d1, o0), at(d1, o1), at(d0, o1)], white, 8);
+      if (year >= 1990 && r.main) { for (let o = -r.hw + 2; o < r.hw - 3; o += 4.2) bar(c0, c0 + 9, o, o + 2); }
+      else { bar(c0, c0 + 0.6, -r.hw + 1, r.hw - 1); bar(c0 + 8, c0 + 8.6, -r.hw + 1, r.hw - 1); }
+      if (year >= 1960) bar(c0 + 13, c0 + 14.2, year >= 1971 ? 0.8 : 0.3, r.hw - 1); // stop bar on the approach side
+    }
+  }
+
+  // ------------------------------------------------------------------ buildings
   const heights = new Map<number, number>();
+  const soot = year < 1920 ? 0.94 : year < 1962 ? 0.8 : year < 1985 ? 0.9 : 1;
+  const ROOFS = [0x3b3937, 0x45423f, 0x57544f, 0x6f6b63, 0x4d4a46].concat(year >= 1975 ? [0x8d8f8e, 0x9c9e9c] : [], year >= 2005 ? [0xc9cac6, 0xd6d7d2, 0xb7b9b6] : []);
+  const FRAME_PAINT = [0xe8e4d8, 0xd9d2bc, 0xc9ccc0, 0xb7a98c, 0xa7b0a4, 0xe0d8c4, 0x8f8676, 0xd8c9a0];
+  interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean }
+  const emit = (s: Spec) => {
+    const A = analyse(net, s.key, s.p), p = A.p, h0 = hash(s.id * 1.7), h1 = hash(s.id * 3.1 + 7), h2 = hash(s.id * 5.3 + 2);
+    const n = Math.max(1, Math.round(s.storeys)), modern = s.style === 'glass' || s.style === 'nbrick' || s.style === 'panel' || s.style === 'mid';
+    const base = s.style === 'flat' || s.style === 'inst' || s.style === 'frame' ? 3 : 0, h = s.storeys * 11.5 + 3, sh = (h - base) / n;
+    const par = s.style === 'frame' || s.hip ? 0 : s.style === 'plain' ? 1.2 : modern ? 3.4 : 2.6, top = h + par, y0 = -0.7;
+    const t = (0.88 + 0.2 * h0) * (modern ? 1 : soot), tint = new THREE.Color(t, t * (0.97 + 0.04 * h1), t * (0.94 + 0.06 * h2));
+    const wallK = s.style === 'frame' ? K(s.color && h0 < 0 ? s.color : FRAME_PAINT[Math.floor(h1 * FRAME_PAINT.length)]).multiplyScalar(soot) : s.style === 'plain' ? K(s.color ?? 0xb9b4a8).multiplyScalar(0.95 * (year < 1962 ? 0.92 : 1)) : tint;
+    const atlas = B(s.feat, modern ? 'atlasNew' : 'atlasOld'), rows = modern ? CT.NEW.rows : CT.OLD.rows, stripsRow = modern ? CT.NEW.strips : CT.OLD.strips;
+    const face = s.face ?? 'red', fi = ['red', 'brown', 'stone', 'buff'].indexOf(face);
+    let up: number, gr: number, strip: number, baseStrip = -1;
+    if (s.style === 'flat') { up = CT.OLD[face]; gr = up + 1; strip = fi; baseStrip = 4; }
+    else if (s.style === 'shop') { up = CT.OLD[face === 'stone' ? 'buff' : face]; gr = h0 < 0.5 ? CT.OLD.shopA : CT.OLD.shopB; strip = face === 'stone' ? 3 : fi; }
+    else if (s.style === 'ware') { up = gr = CT.OLD.ware; strip = 0; }
+    else if (s.style === 'inst') { up = gr = CT.OLD.inst; strip = 0; baseStrip = 4; }
+    else if (s.style === 'frame') { up = CT.OLD.frame; gr = up + 1; strip = -1; }
+    else if (s.style === 'mid') { up = gr = CT.NEW.mid; strip = 3; }
+    else if (modern) { up = CT.NEW[s.style as 'glass']; gr = up + 1; strip = s.style === 'panel' ? 1 : 0; }
+    else { up = gr = 0; strip = -1; }
+    let run = h0 * 3;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length], L = dist(a, b); if (L < 0.05) continue;
+      if (s.style === 'plain') { B(s.feat, 'plain').wall(a, b, y0, top, run, run + L / 14, 0, top / 14, wallK); run += L / 14; continue; }
+      const faced = A.face[i] || modern || s.style === 'frame' || s.style === 'inst' || s.style === 'ware';
+      if (!faced || L < 5) {
+        // party, side and rear walls in common brick, one window row per storey
+        const u1 = run + Math.max(0.25, Math.round(L / 6) / 4);
+        B(s.feat, 'common').wall(a, b, y0, top, run, u1, (y0 - base) / (2 * sh) + (s.id % 2) * 0.5, (top - base) / (2 * sh) + (s.id % 2) * 0.5, tint); run = u1; continue;
+      }
+      const reps = Math.max(0.5, Math.round(L / 12) / 2), k = s.style === 'frame' ? wallK : tint;
+      const street = A.face[i];
+      for (let f = 0; f < n; f++) {
+        const row = f === 0 && street ? gr : up, [v0, v1] = CT.rowV(row, rows);
+        const ya = f === 0 ? (baseStrip >= 0 ? base : y0) : base + f * sh, yb = base + (f + 1) * sh;
+        atlas.wall(a, b, ya, yb, 0, reps, f === 0 && baseStrip < 0 ? v0 : v0, v1, k);
+      }
+      if (baseStrip >= 0) { const [v0, v1] = CT.rowV(stripsRow, rows, baseStrip); atlas.wall(a, b, y0, base, 0, reps, v0, v1, k); }
+      if (par > 0 && strip >= 0) { const [v0, v1] = CT.rowV(stripsRow, rows, strip); atlas.wall(a, b, h, top, 0, reps, v0, v1, k); }
+    }
+    // roof
+    const o = obb(p);
+    if (s.style === 'frame' || s.hip) {
+      const rise = s.hip ? o.hs * 0.62 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]);
+      const P = (ka: number, kb: number, y: number) => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, y, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
+      const T3 = (q: number[]) => [q[0], q[1], -q[2]], ov = 1.2, sg = B(s.feat, 'shingle'), r1 = P(-(o.hl - inset), 0, h + rise), r2 = P(o.hl - inset, 0, h + rise), L2 = (o.hl * 2) / 12;
+      const c00 = P(-o.hl - ov, -o.hs - ov, h - 0.6), c01 = P(-o.hl - ov, o.hs + ov, h - 0.6), c10 = P(o.hl + ov, -o.hs - ov, h - 0.6), c11 = P(o.hl + ov, o.hs + ov, h - 0.6);
+      ring(sg, [T3(c00), T3(c10), T3(r2), T3(r1)], sk, 1, [0, 1, 0], [0, 0, L2, 0, L2, 2, 0, 2]); ring(sg, [T3(c11), T3(c01), T3(r1), T3(r2)], sk, 1, [0, 1, 0], [0, 0, L2, 0, L2, 2, 0, 2]);
+      if (inset) { sg.tri(c01, c00, r1, sk, [0, 0, 2, 0, 1, 2]); sg.tri(c10, c11, r2, sk, [0, 0, 2, 0, 1, 2]); }
+      else { const gk = wallK, pl = B(s.feat, 'plain'); pl.tri(P(-o.hl, o.hs, h), P(-o.hl, -o.hs, h), P(-o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); pl.tri(P(o.hl, -o.hs, h), P(o.hl, o.hs, h), P(o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); }
+      B(s.feat, 'plain').poly(p, h - 0.2, K(0x55504a), flatUV(20));
+      if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
+    } else {
+      const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(ROOFS[Math.floor(h2 * ROOFS.length)]);
+      B(s.feat, 'roof', undefined, false).poly(p, h, rk, flatUV(48));
+      const inside = (k: number, f: number): P2 => { const q = p[Math.floor(k * p.length) % p.length]; return [A.c[0] + (q[0] - A.c[0]) * f, A.c[1] + (q[1] - A.c[1]) * f]; };
+      const pl = B(s.feat, 'plain');
+      if (!modern && s.style !== 'plain' && A.area > 600) { // chimneys
+        for (let c = 0; c < (A.area > 2200 ? 2 : 1); c++) { const q = inside(h1 + c * 0.47, 0.74); if (pointInPoly(q, p)) B(s.feat, 'common').box(q[0], q[1], h, 2, 5.5, 2, ANG_E, tint, CHIM); }
+        if (A.area > 2600) { const q = inside(h2, 0.3); if (pointInPoly(q, p) && nearestEdge(q, p) > 8) pl.box(q[0], q[1], h, 8, 7, 6, ANG_E, K(0x8f8676).multiplyScalar(soot)); } // stair bulkhead
+        else if (h0 > 0.55) { const q = inside(h0, 0.25); pl.box(q[0], q[1], h, 5, 1.2, 3.5, ANG_E, K(0xaab4b8)); } // skylight
+      }
+      if ((modern || year >= 1972) && A.area > 1500 && (modern || h0 > 0.4)) for (let c = 0; c < (modern ? Math.min(6, Math.ceil(A.area / 4000)) : 1); c++) { const q = inside(h2 + c * 0.31, 0.2 + 0.45 * hash(s.id + c)); if (pointInPoly(q, p) && nearestEdge(q, p) > 6) pl.box(q[0], q[1], h, 7, 3.6, 5, ANG_E, K(0xa9aeb0)); }
+      // open timber back porches
+      if (s.style === 'flat' && A.rear >= 0 && n >= 2 && A.area > 900) {
+        const a = p[A.rear], b = p[(A.rear + 1) % p.length], L = dist(a, b);
+        if (L > 14) {
+          const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = ty, ny = -tx, w = Math.min(L * 0.8, 26), m0 = (L - w) / 2, dp = 7.5;
+          const q0: P2 = [a[0] + tx * m0, a[1] + ty * m0], q1: P2 = [a[0] + tx * (m0 + w), a[1] + ty * (m0 + w)], q2: P2 = [q1[0] + nx * dp, q1[1] + ny * dp], q3: P2 = [q0[0] + nx * dp, q0[1] + ny * dp];
+          const po = B(s.feat, 'porch'), ht = base + n * sh, wk = K(year < 1950 ? 0x9a958a : 0xb4b6b2), u = w / 12;
+          po.wall(q3, q2, y0 + 0.4, ht, 0, u, -(base - y0) / sh, n, wk); po.wall(q0, q3, y0 + 0.4, ht, 0, dp / 12, -(base - y0) / sh, n, wk); po.wall(q2, q1, y0 + 0.4, ht, 0, dp / 12, -(base - y0) / sh, n, wk);
+          for (let f = 0; f <= n; f++) pl.poly([q0, q1, q2, q3], base + f * sh - (f === n ? 0.6 : 0.2), K(f === n ? 0x55524e : 0x8a8a84), flatUV(12));
+        }
+      }
+    }
+    return h;
+  };
+
   for (const b of data.buildings) {
     const feat = classify(b);
     if (SKIP.has(b.id) || (BUILT[b.id] ?? FEATURES[feat].from) > year) continue;
     if (b.p.length < 3) continue;
-    const a = area(b.p);
+    const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
     const lv = b.levels || STOREYS[b.id] || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
-    const h = lv * 11.5 + 3; heights.set(b.id, h);
-    const pal = feat === 'blockOld' || feat === 'caretaker' ? PALETTE_OLD : PALETTE_NEW;
-    const col = new THREE.Color(pal[Math.floor(hash(b.id * 1.7) * pal.length)]);
-    if (old) col.lerp(new THREE.Color(0x6e5a4e), 0.25);
-    const walls = wallsOf(b.p, -0.4, h, [11, 11.5]);
-    const roof = flatPoly(b.p, h, 30);
-    const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => { const n = geo.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(arr, 3)); };
-    paint(walls, col);
-    // roofs sample a blank corner of the window tile so they stay plain
-    paint(roof, new THREE.Color(0x4a4744)); const ruv = roof.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < ruv.count; i++) ruv.setXY(i, 0.05, 0.9);
-    if (!buckets.has(feat)) buckets.set(feat, []);
-    buckets.get(feat)!.push(walls, roof);
+    const hh = hash(b.id * 2.3 + 1), o = obb(A.p), boxy = A.area > o.rect * 0.82;
+    let style: Style, face: Spec['face'] = hh < 0.34 ? 'red' : hh < 0.56 ? 'brown' : hh < 0.82 ? 'stone' : 'buff', hip = false, color: number | undefined;
+    if (feat === 'hotel') style = 'nbrick';
+    else if (feat === 'gallagher') style = 'glass';
+    else if (feat === 'newBuild') style = b.id % 2 ? 'panel' : 'glass';
+    else if ((BUILT[b.id] ?? 0) >= 1990) style = 'nbrick';
+    else if (feat === 'caretaker') { style = 'flat'; face = 'red'; hip = true; }
+    else if (b.id === 210328543) { style = 'inst'; hip = true; } // the firehouse
+    else if (b.id === 210331414) { style = 'ware'; } // the 'L' station house
+    else if (lv >= 5) style = 'ware';
+    else if (a < 520 || A.front < 0) { style = 'plain'; color = year < 1925 ? [0x6b5d4c, 0x7a6a56, 0x5a5046][b.id % 3] : [0x8f6a55, 0xa39a8a, 0x77695a, 0xb0a898, 0x96735c][b.id % 5]; }
+    else if (A.shop || /retail|commercial/.test(b.kind) || (b.name && lv <= 3 && A.front >= 0)) { style = 'shop'; if (face === 'stone') face = 'buff'; }
+    else if (a < 1500 && lv <= 2 && boxy && hash(b.id * 0.77) < 0.6) style = 'frame';
+    else style = 'flat';
+    heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, color }));
   }
-  const hips: THREE.BufferGeometry[] = [];
-  for (const l of LOST) {
-    if (year < l.from || year > l.to || year < FEATURES[l.feature].from) continue;
-    const h = l.storeys * 11.5 + 3, col = new THREE.Color(l.color); if (old) col.lerp(new THREE.Color(0x6e5a4e), 0.2);
-    const walls = wallsOf(l.p, -0.4, h, [11, 11.5]), roof = flatPoly(l.p, h, 30);
-    const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => { const n = geo.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(arr, 3)); };
-    paint(walls, col); paint(roof, new THREE.Color(0x4a4744)); const ruv = roof.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < ruv.count; i++) ruv.setXY(i, 0.05, 0.9);
-    if (!buckets.has(l.feature)) buckets.set(l.feature, []);
-    buckets.get(l.feature)!.push(walls, roof);
-    if (l.roof === 'hip') {
-      const c = cen(l.p), w = dist(l.p[0], l.p[1]), d = dist(l.p[1], l.p[2]), rise = Math.min(w, d) * 0.42;
-      const hip = new THREE.CylinderGeometry(0.1, Math.SQRT1_2 * 1.06, rise, 4, 1); hip.rotateY(Math.PI / 4); hip.scale(w, 1, d);
-      hip.rotateY(Math.atan2(l.p[1][1] - l.p[0][1], l.p[1][0] - l.p[0][0])); hip.translate(c[0], h + rise / 2, -c[1]); hips.push(hip);
+  // ground that later development was built on: open lots until then (cinders, then marked stalls)
+  if (year >= 1930) for (const b of data.buildings) {
+    const feat = classify(b); if ((feat !== 'newBuild' && feat !== 'hotel') || (BUILT[b.id] ?? FEATURES[feat].from) <= year || year > 2015 || b.p.length < 3) continue;
+    const A = analyse(net, 'b' + b.id, b.p); if (pointInPoly(A.c, PARK_BLOCK)) continue;
+    if (year >= 1960) B('parking', 'flatstalls3', CT.groundMat('stalls', CT.stallTex, 3, 0.6), false).poly(A.p, Y_FLAT, WHITE, (q: P2): P2 => { const e = toGrid(q); return [e[0] / 54, e[1] / 60]; });
+    else B('parking', 'flatcinder3', CT.groundMat('cinder', () => CT.paving('cinder'), 3, 0.6), false).poly(A.p, Y_FLAT, WHITE, flatUV(64));
+  }
+  LOST.forEach((l, i) => {
+    if (year < l.from || year > l.to || year < FEATURES[l.feature].from) return;
+    const feat = l.feature === 'seminary' && year > 1914 ? 'frameHouse' : l.feature;
+    emit({ key: 'L' + i, id: 9000 + i * 37, p: l.p, storeys: l.storeys, feat, style: l.style ?? 'plain', face: (['red', 'brown', 'stone', 'buff'] as const)[i % 4], hip: l.roof === 'hip', color: l.color });
+    const o = obb(l.p);
+    if (l.feature === 'gasStation') { // canopy over the pump island, toward the street
+      const q = nearest(net, o.c), dl = q.d || 1, dx = (q.c[0] - o.c[0]) / dl, dy = (q.c[1] - o.c[1]) / dl, c: P2 = [o.c[0] + dx * (o.hs + 14), o.c[1] + dy * (o.hs + 14)], ang = Math.atan2(o.ax[1], o.ax[0]);
+      const pl = B(feat, 'plain'); pl.box(c[0], c[1], 12, o.hl * 1.5, 1.2, 20, ang, K(0xe9e6dc)); pl.box(c[0], c[1], -0.5, 2.5, 12.5, 2.5, ang, K(0xd9d6cc));
+      for (const k of [-7, 7]) pl.box(c[0] + o.ax[0] * k, c[1] + o.ax[1] * k, -0.4, 1.6, 5.2, 1.6, ang, K(0xb33a2c));
+      B(feat, 'flatlot', CT.groundMat('rd' + roadRes, () => CT.paving(roadRes as 'old'), 3, 0.7), false).poly(gridRect(c[0] - GE[0] * 45 - GN[0] * 32, c[1] - GE[1] * 45 - GN[1] * 32, 90, 64), Y_FLAT, WHITE, flatUV(64));
     }
-  }
-  if (hips.length) add('seminary', mergeGeometries(hips)!, new THREE.MeshStandardMaterial({ color: 0x3f3a37, roughness: 1 })).userData.feature = year <= 1914 ? 'seminary' : 'frameHouse';
-  for (const [feat, geos] of buckets) {
-    const tex = T.windowTexture(/^(hotel|gallagher|newBuild)$/.test(feat) ? 'new' : 'old');
-    add(feat, mergeGeometries(geos)!, new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.92 }));
-  }
+    if (l.feature === 'mcdonalds') { const pl = B(feat, 'plain'); pl.box(o.c[0], o.c[1], 13, o.hl * 2 + 3, 4.5, o.hs * 2 + 3, Math.atan2(o.ax[1], o.ax[0]), K(0x5a3a2c)); }
+    if (l.style === 'ware') { // painted sign high on the blank side wall
+      const m = signMat('STORAGE', '#e9e2cc', '#2a2622'), a = l.p[0], b = l.p[3], sgb = B(feat, 'signSTORAGE', m);
+      const nx = (b[1] - a[1]), ny = -(b[0] - a[0]), L = Math.hypot(nx, ny), off = 0.25, A0: P2 = [a[0] - nx / L * off + (b[0] - a[0]) * 0.15, a[1] - ny / L * off + (b[1] - a[1]) * 0.15], B0: P2 = [a[0] - nx / L * off + (b[0] - a[0]) * 0.85, a[1] - ny / L * off + (b[1] - a[1]) * 0.85];
+      sgb.wall(A0, B0, 50, 60, 0, 1, 0, 1, WHITE); sgb.wall(B0, A0, 50, 60, 0, 1, 0, 1, WHITE);
+    }
+  });
 
-  // rooftop grandstands on Waveland and Sheffield
+  // ------------------------------------------------------------------ rooftop grandstands on Waveland and Sheffield
   if (year >= FEATURES.rooftops.from) {
-    const geos: THREE.BufferGeometry[] = [];
     const roofs = data.rooftops.filter(r => year >= (STAND_FROM[r.id] ?? 9999)).map(r => ({ p: r.p, base: -1 }));
     // the first two formal clubs, 3633 (1988) and 3627 N Sheffield (1993), on buildings since demolished
     for (const [v, from] of [[62, 1988], [8, 1993]]) if (year >= from && year <= 2024) roofs.push({ p: gridRect(463 + 0.0845 * v, v + 2, 60, 21), base: 37.5 });
-    for (const r of roofs) {
+    const al = B('rooftops', 'bleacher'), tr = B('rooftops', 'truss'), rl = B('rooftops', 'railing'), cr = B('rooftops', 'crowd'), pl = B('rooftops', 'plain');
+    const alu = K(0xc4c8ca), steel = K(year < 2004 ? 0x6a5a4a : 0x8d9396);
+    roofs.forEach((r, ri) => {
       const c = cen(r.p); const host = data.buildings.find(b => pointInPoly(c, b.p));
-      const base = r.base > 0 ? r.base : host ? heights.get(host.id) ?? 38 : 38;
-      // seating steps up away from the park
-      const away = Math.atan2(c[1] - 150, c[0] - 150), dir: P2 = [Math.cos(away), Math.sin(away)];
-      const prj = r.p.map(p => p[0] * dir[0] + p[1] * dir[1]), lo = Math.min(...prj), hi = Math.max(...prj);
-      const top = flatPoly(r.p, 0, 3); const pos = top.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < pos.count; i++) { const k = (r.p[i][0] * dir[0] + r.p[i][1] * dir[1] - lo) / Math.max(1, hi - lo); pos.setY(i, base + 3 + k * 13); }
-      top.computeVertexNormals(); geos.push(top, wallsOf(r.p, base, base + 3, [6, 6]));
-    }
-    if (geos.length) add('rooftops', mergeGeometries(geos)!, new THREE.MeshStandardMaterial({ map: T.benchTexture('#3d4a52', '#7d8388'), roughness: 0.8, side: THREE.DoubleSide }));
-  }
-
-  // elevated railway east of Sheffield
-  {
-    const geos: THREE.BufferGeometry[] = [];
-    for (const r of data.rails) {
-      if (!r.bridge) continue;
-      for (let i = 0; i < r.p.length - 1; i++) {
-        const a = r.p[i], b = r.p[i + 1], L = dist(a, b); if (L < 1) continue;
-        const deck = new THREE.BoxGeometry(L + 0.5, 2.2, 13); deck.rotateY(Math.atan2(b[1] - a[1], b[0] - a[0])); deck.translate((a[0] + b[0]) / 2, 21, -(a[1] + b[1]) / 2); geos.push(deck);
-        if (L > 12) { const col = new THREE.BoxGeometry(1.4, 20, 1.4); col.translate(a[0], 10, -a[1]); geos.push(col); }
+      const base = (r.base > 0 ? r.base : host ? heights.get(host.id) ?? 38 : 38) + 2.6;
+      // seating steps up away from the park, along whichever grid axis points away
+      const gc = toGrid(c), gp = toGrid(PARK), east = Math.abs(gc[0] - gp[0]) > Math.abs(gc[1] - gp[1]), sgn = Math.sign(east ? gc[0] - gp[0] : gc[1] - gp[1]) || 1;
+      const dir: P2 = east ? [GE[0] * sgn, GE[1] * sgn] : [GN[0] * sgn, GN[1] * sgn], per: P2 = [-dir[1], dir[0]];
+      const pd = r.p.map(q => q[0] * dir[0] + q[1] * dir[1]), pp = r.p.map(q => q[0] * per[0] + q[1] * per[1]);
+      const lo = Math.min(...pd), hi = Math.min(Math.max(...pd), lo + 34), q0 = Math.min(...pp), q1 = Math.max(...pp), wd = q1 - q0;
+      const N = Math.max(4, Math.min(11, Math.round((hi - lo - 4) / 2.7))), tread = (hi - lo - 4) / N, rise = 1.45, deck = base + 1.6;
+      const P = (d: number, q: number): P2 => [dir[0] * d + per[0] * q, dir[1] * d + per[1] * q], T = (d: number, q: number, y: number) => { const z = P(d, q); return [z[0], y, -z[1]]; };
+      ring(al, [T(lo, q0, deck), T(lo + 4, q0, deck), T(lo + 4, q1, deck), T(lo, q1, deck)], alu, 4);
+      for (let i = 0; i < N; i++) {
+        const d0 = lo + 4 + i * tread, d1 = d0 + tread, y = deck + (i + 1) * rise;
+        ring(al, [T(d0, q0, y), T(d1, q0, y), T(d1, q1, y), T(d0, q1, y)], alu, 4);
+        ring(al, [T(d0, q0, y - rise), T(d0, q1, y - rise), T(d0, q1, y), T(d0, q0, y)], K(0x8d9396), 4, [-dir[0], 0.01, dir[1]]);
+        if (hash(ri * 13 + i * 7) < 0.9) cr.wall(P(d0 + tread * 0.55, q0 + 1), P(d0 + tread * 0.55, q1 - 1), y, y + 3.7, ri + i * 0.37, ri + i * 0.37 + (wd - 2) / 17, 0, 1, WHITE);
       }
-    }
-    if (geos.length) add('elevated', mergeGeometries(geos)!, new THREE.MeshStandardMaterial({ color: old ? 0x3d3a36 : 0x4b4f52, roughness: 0.8, metalness: 0.2 }));
+      const topY = deck + N * rise;
+      // steel frame under the seats, open at the sides and back
+      tr.wall(P(hi, q0), P(hi, q1), base - 2.6, topY, 0, Math.max(1, Math.round(wd / 9)), 0, Math.max(1, Math.round((topY - base) / 8)), steel);
+      for (const q of [q0, q1]) ring(tr, [T(lo + 4, q, base - 2.6), T(hi, q, base - 2.6), T(hi, q, topY), T(lo + 4, q, deck)], steel, 1, [0, 0, 1], [0, 0, 3, 0, 3, 2, 0, 0.3]);
+      rl.wall(P(lo, q0), P(lo, q1), deck, deck + 3.6, 0, wd / 4, 0, 1, alu); rl.wall(P(hi, q0), P(hi, q1), topY, topY + 3.6, 0, wd / 4, 0, 1, alu);
+      for (const q of [q0, q1]) { rl.wall(P(lo, q), P(lo + 4, q), deck, deck + 3.6, 0, 1, 0, 1, alu); }
+      // roof-deck floor and a plain banner board across the back
+      ring(pl, [T(lo, q0, base - 2.4), T(hi, q0, base - 2.4), T(hi, q1, base - 2.4), T(lo, q1, base - 2.4)], K(0x6b6862), 12);
+      if (ri % 3 === 0) pl.wall(P(hi + 0.3, q0), P(hi + 0.3, q1), topY + 3.6, topY + 6.4, 0, 1, 0, 1, K([0x1f3f7a, 0x2f5a44][ri % 2]));
+    });
   }
 
-  // ---- west of the park: railroad, coal yard, parking, plaza ----
-  const flat = (feature: string, p: P2[], color: number, y = -0.22) => add(feature, flatPoly(p, y, 40), new THREE.MeshStandardMaterial({ color, roughness: 1 }), false);
+  // ------------------------------------------------------------------ elevated railway east of Sheffield
+  {
+    const steelK = K(year < 1962 ? 0x2f2c29 : year < 1990 ? 0x55585a : 0x7d8386), st = B('elevated', 'steel'), ties = B('elevated', 'ties');
+    const ways = data.rails.filter(r => r.bridge && r.p.length > 1).map(r => r.p.map(toGrid));
+    const RAIL = 23;
+    for (const r of data.rails) {
+      if (!r.bridge || r.p.length < 2) continue;
+      ribbon(ties, r.p, 4.7, RAIL, 12);
+      for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], L = dist(a, b); if (L < 1) continue; st.box((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, RAIL - 4.6, L + 0.4, 4.4, 5.6, Math.atan2(b[1] - a[1], b[0] - a[0]), steelK); }
+    }
+    const eAt = (w: P2[], n: number): number | null => { for (let i = 0; i < w.length - 1; i++) { const a = w[i], b = w[i + 1]; if ((a[1] - n) * (b[1] - n) <= 0 && Math.abs(b[1] - a[1]) > 1) return a[0] + (b[0] - a[0]) * (n - a[1]) / (b[1] - a[1]); } return null; };
+    const all = ways.flat(), nMin = Math.min(...all.map(q => q[1])), nMax = Math.max(...all.map(q => q[1]));
+    for (let n = nMin + 10; n < nMax; n += 50) {
+      const es = ways.map(w => eAt(w, n)).filter((e): e is number => e !== null); if (!es.length) continue;
+      const e0 = Math.min(...es) - 5, e1 = Math.max(...es) + 5, c = fromGrid((e0 + e1) / 2, n);
+      st.box(c[0], c[1], RAIL - 7.8, e1 - e0, 3.2, 2, ANG_E, steelK);
+      for (const e of e1 - e0 > 40 ? [e0 + 1.2, (e0 + e1) / 2, e1 - 1.2] : [e0 + 1.2, e1 - 1.2]) { const q = fromGrid(e, n); st.box(q[0], q[1], -0.6, 1.7, RAIL - 7.2, 1.7, ANG_E, steelK); }
+    }
+    // Addison station: side platforms until the 1994 rebuild, an island platform after
+    const island = year >= 1994, deckK = K(island ? 0xa9a8a2 : 0x6a5a48), canK = K(island ? 0x8d9396 : 0x3d4a42), pl = B('elevated', 'plain');
+    for (const [e, w] of island ? [[593.5, 17]] : [[559.5, 9], [628.5, 9]]) {
+      const c = fromGrid(e, -130), cc = fromGrid(e, island ? -120 : -150);
+      pl.box(c[0], c[1], RAIL + 2.9, w, 0.9, island ? 400 : 300, ANG_E, deckK);
+      pl.box(cc[0], cc[1], RAIL + 13.5, w + 3, 0.7, island ? 250 : 150, ANG_E, canK);
+      for (let n = -240; n <= 0; n += 30) { if (!island && (n < -225 || n > -75)) continue; const q = fromGrid(e, n); st.box(q[0], q[1], RAIL + 3.8, 0.6, 9.8, 0.6, ANG_E, steelK); }
+    }
+    // trains, in the colours of the day
+    const liv = year < 1950 ? 'lWood' : year < 1976 ? 'lGreen' : year < 1993 ? 'lBicent' : 'lSteel', tm = B('elevated', 'veh' + liv, CT.vehicleMat(liv)), carsN = year < 1950 ? 3 : year < 1976 ? 4 : 6;
+    const long = ways.slice().sort((a, b) => b.length - a.length);
+    for (const [w, nStart] of [[long[0], 190], [long[2] ?? long[0], -300]] as [P2[], number][]) for (let k = 0; k < carsN; k++) {
+      const n = nStart + k * 49.5, e = eAt(w, n), e2 = eAt(w, n + 10); if (e === null || e2 === null) continue;
+      const c = fromGrid(e, n), d = fromGrid(e2, n + 10);
+      tm.box(c[0], c[1], RAIL + 1.5, 47.5, 9.4, 9.3, Math.atan2(d[1] - c[1], d[0] - c[0]), WHITE, CT.VEH_UV);
+      st.box(c[0], c[1], RAIL + 0.3, 40, 1.3, 7, Math.atan2(d[1] - c[1], d[0] - c[0]), K(0x1c1c1c));
+    }
+  }
+
+  // ------------------------------------------------------------------ west of the park: railroad, coal yard, parking, plaza
+  const flatLayer = (feature: string, p: P2[], key: string, map: () => THREE.CanvasTexture, uv: (q: P2) => P2, k = WHITE, layer = 3, y = Y_FLAT) => B(feature, 'flat' + key + layer, CT.groundMat(key, map, layer, 0.6), false).poly(p, y, k, uv);
+  const gridUV = (fe: number, fn: number) => (q: P2): P2 => { const e = toGrid(q); return [e[0] / fe, e[1] / fn]; };
   const TRI: P2[] = [[-243, 24], [-212, 410], [-486, 434], [-312, 24]]; // between the tracks, Waveland and Clark
   const DEE: P2[] = [[-473, -58], [-322, -33], [-324, -192], [-483, -178]]; // west side of Clark at Addison
+  const lotCars: P2[][] = [];
 
   // Chicago & Evanston / Milwaukee Road double track in Seminary Avenue, 1885 to about 1973
   if (year <= FEATURES.railroad.to!) {
-    const line = smooth(TRACK.map(q => [q[0] - 14, q[1]] as P2), 6), rails: THREE.BufferGeometry[] = [], bed: THREE.BufferGeometry[] = [];
-    for (const o of [-6.5, 6.5]) { const l = offsetLine(line, o); railsAlong(l, 4.71, rails); bed.push(...strip(l, 9, -0.24)); }
-    add('railroad', mergeGeometries(bed)!, new THREE.MeshStandardMaterial({ color: 0x57504a, roughness: 1 }), false);
-    add('railroad', mergeGeometries(rails)!, new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 0.6, metalness: 0.4 }), false);
+    const line = smooth(TRACK.map(q => [q[0] - 14, q[1]] as P2), 6), bed = B('railroad', 'trackbed', CT.groundMat('track', CT.trackTex, 5, 1.5), false);
+    for (const o of [-6.5, 6.5]) ribbon(bed, offsetLine(line, o), 5.5, Y_FLAT + 0.05, 8);
   }
-  // streetcar tracks in Clark Street until September 1957
-  if (year <= FEATURES.streetcar.to!) {
-    const rails: THREE.BufferGeometry[] = [];
-    for (const r of data.roads) if (r.name && /Clark/.test(r.name)) for (const o of [-5.2, 5.2]) railsAlong(offsetLine(r.p, o), 4.71, rails, 0.12);
-    if (rails.length) add('streetcar', mergeGeometries(rails)!, new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.5, metalness: 0.5 }), false);
+  // streetcar tracks and trolley wire in Clark Street until September 1957
+  const streetcar = year <= FEATURES.streetcar.to!;
+  if (streetcar) {
+    const rails = B('streetcar', 'paint'), k = K(0x2a2826), wire: number[] = [];
+    for (const pc of net.pieces) if (/Clark/.test(pc.r.name) && pc.inNear) for (const o of [-7.55, -2.85, 2.85, 7.55]) {
+      const at = (q: P2) => [q[0] + pc.n[0] * o, Y_ROAD + 0.04, -(q[1] + pc.n[1] * o)], w = (q: P2, d: number) => [q[0] + pc.n[0] * (o + d), Y_ROAD + 0.04, -(q[1] + pc.n[1] * (o + d))];
+      ring(rails, [w(pc.a, -0.2), w(pc.b, -0.2), w(pc.b, 0.2), w(pc.a, 0.2)], k, 8); void at;
+      if (o === -7.55 || o === 2.85) wire.push(pc.a[0] + pc.n[0] * (o + 2.35), 21.4, -(pc.a[1] + pc.n[1] * (o + 2.35)), pc.b[0] + pc.n[0] * (o + 2.35), 21.4, -(pc.b[1] + pc.n[1] * (o + 2.35)));
+    }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
+    const wl = new THREE.LineSegments(wg, wireMat); wl.userData.feature = 'streetcar'; wl.raycast = () => {}; g.add(wl);
   }
 
   if (year <= 1961) {
     // coal yard: open yard with sheds before 1920, five concrete silos and a tipple 1920-1961
-    flat('coalYard', TRI.slice(0, 2).concat([[-395, 210], [-312, 24]]), 0x3b3733);
-    const geos: THREE.BufferGeometry[] = [], darkGeos: THREE.BufferGeometry[] = [], roofGeos: THREE.BufferGeometry[] = [];
+    flatLayer('coalYard', TRI.slice(0, 2).concat([[-395, 210], [-312, 24]]), 'cinder', () => CT.paving('cinder'), flatUV(64), K(0x9a948c));
+    const wood = B('coalYard', 'plank'), coal = B('coalYard', 'coal'), sh = B('coalYard', 'shingle');
     const sheds = year < 1920 ? [[-300, 150, 30, 60, 16], [-325, 205, 34, 50, 14], [-290, 60, 22, 40, 12]] : [[-345, 230, 26, 40, 12]];
     for (const [u, v, w, d, h] of sheds) {
-      const shed = new THREE.BoxGeometry(w, h, d); shed.translate(u, h / 2, -v); geos.push(shed);
-      const roof = new THREE.CylinderGeometry(0.1, w * 0.74, 8, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(1, 1, d / w); roof.translate(u, h + 4, -v); roofGeos.push(roof);
+      const p: P2[] = [[u - w / 2, v - d / 2], [u + w / 2, v - d / 2], [u + w / 2, v + d / 2], [u - w / 2, v + d / 2]], k = K(0x8a7c6a);
+      for (let i = 0; i < 4; i++) wood.wall(p[i], p[(i + 1) % 4], Y_BASE, h, 0, dist(p[i], p[(i + 1) % 4]) / 14, 0, h / 14, k);
+      const T3 = (x: number, y: number, z: number) => [x, y, -z], rk = K(0x4d443b), e = 1.5;
+      ring(sh, [T3(u - w / 2 - e, h - 0.5, v - d / 2 - e), T3(u - w / 2 - e, h - 0.5, v + d / 2 + e), T3(u, h + w * 0.3, v + d / 2 + e), T3(u, h + w * 0.3, v - d / 2 - e)], rk, 1, [0, 1, 0], [0, 0, 4, 0, 4, 2, 0, 2]);
+      ring(sh, [T3(u + w / 2 + e, h - 0.5, v - d / 2 - e), T3(u + w / 2 + e, h - 0.5, v + d / 2 + e), T3(u, h + w * 0.3, v + d / 2 + e), T3(u, h + w * 0.3, v - d / 2 - e)], rk, 1, [0, 1, 0], [0, 0, 4, 0, 4, 2, 0, 2]);
+      wood.tri([u - w / 2, h, v - d / 2], [u + w / 2, h, v - d / 2], [u, h + w * 0.3, v - d / 2], k); wood.tri([u + w / 2, h, v + d / 2], [u - w / 2, h, v + d / 2], [u, h + w * 0.3, v + d / 2], k);
     }
-    for (const [u, v, r] of year < 1920 ? [[-285, 105, 14], [-340, 150, 16], [-275, 225, 14], [-330, 255, 15]] : [[-282, 95, 12], [-275, 215, 13], [-318, 250, 12]]) {
-      const pile = new THREE.ConeGeometry(r, r * 0.55, 14); pile.translate(u, r * 0.27, -v); darkGeos.push(pile);
-    }
+    (year < 1920 ? [[-285, 105, 14], [-340, 150, 16], [-275, 225, 14], [-330, 255, 15], [-300, 280, 11]] : [[-282, 95, 12], [-275, 215, 13], [-318, 250, 12]]).forEach(([u, v, r], i) => {
+      const pile = new THREE.ConeGeometry(r, r * 0.5, 11, 2); const pp = pile.attributes.position as THREE.BufferAttribute;
+      for (let j = 0; j < pp.count; j++) { const kk = 0.85 + 0.35 * hash(j * 3.7 + i * 11); pp.setXYZ(j, pp.getX(j) * kk * 1.25, pp.getY(j) * (0.8 + 0.3 * hash(j + i)), pp.getZ(j) * kk); }
+      const uvA = pile.attributes.uv as THREE.BufferAttribute; for (let j = 0; j < uvA.count; j++) uvA.setXY(j, uvA.getX(j) * 4, uvA.getY(j) * 2);
+      pile.rotateY(i * 1.3); pile.translate(u, r * 0.25 - 0.5, -v); coal.add(pile, WHITE);
+    });
+    if (year < 1932) put(instances(wagonGeo(), CT.mat('props'), [{ u: -292, v: 118, ang: 1.9 }, { u: -318, v: 178, ang: -0.6 }, { u: -268, v: 250, ang: 1.5 }, { u: -340, v: 40, ang: 2.1 }], 'coalYard'));
     if (year >= 1920) {
-      const silos: THREE.BufferGeometry[] = [];
-      for (const [u, v] of [[-316, 132], [-327, 156], [-338, 180], [-296, 143], [-307, 167]]) { const silo = new THREE.CylinderGeometry(11.5, 11.5, 64, 18); silo.translate(u, 32, -v); silos.push(silo); }
-      const tip = new THREE.BoxGeometry(16, 76, 16); tip.translate(-300, 38, -116); silos.push(tip);
-      const head = new THREE.BoxGeometry(46, 9, 14); head.rotateY(Math.atan2(24, -11) ); head.translate(-316, 69, -158); silos.push(head);
-      add('coalYard', mergeGeometries(silos)!, new THREE.MeshStandardMaterial({ color: 0xcfc9bb, roughness: 0.95 }));
-      // siding between the silos and the park
-      const spur = smooth([[-262, 40], [-268, 110], [-266, 200], [-246, 290]] as P2[], 6), sr: THREE.BufferGeometry[] = []; railsAlong(spur, 4.71, sr); darkGeos.push(...sr);
-      for (const t of [0.3, 0.42, 0.54]) { const q = spur[Math.floor(t * spur.length)]; const car = new THREE.BoxGeometry(9.5, 10, 38); car.translate(q[0], 6.5, -q[1]); roofGeos.push(car); }
-      // board fence along Clark
-      const fence: THREE.BufferGeometry[] = [];
-      for (let v = 40; v < 250; v += 30) { const a: P2 = [clarkU(v) + 8, v], b: P2 = [clarkU(v + 30) + 8, v + 30], L = dist(a, b); const f = new THREE.BoxGeometry(L, 9, 0.5); f.rotateY(Math.atan2(b[1] - a[1], b[0] - a[0])); f.translate((a[0] + b[0]) / 2, 4.5, -(a[1] + b[1]) / 2); fence.push(f); }
-      add('coalYard', mergeGeometries(fence)!, new THREE.MeshStandardMaterial({ color: 0x2e3d33, roughness: 1 }));
+      const silo = B('coalYard', 'silo'), corr = B('coalYard', 'corr'), ck = K(0xf2eee4);
+      for (const [u, v] of [[-316, 132], [-327, 156], [-338, 180], [-296, 143], [-307, 167]]) {
+        const s = new THREE.CylinderGeometry(11.5, 11.5, 64, 20, 1, true); s.rotateY(u); s.translate(u, 32, -v); silo.add(s, ck);
+        const cap = new THREE.ConeGeometry(12, 3.2, 20); cap.translate(u, 65.6, -v); const cu = cap.attributes.uv as THREE.BufferAttribute; for (let j = 0; j < cu.count; j++) cu.setY(j, 0.9 + cu.getY(j) * 0.1); silo.add(cap, K(0xd9d5ca));
+      }
+      corr.box(-300, 116, 0, 16, 76, 16, 0, K(0x9a9c98)); corr.box(-316, 158, 66, 48, 9, 13, Math.atan2(24, -11), K(0x8f918d));
+      sh.box(-300, 116, 76, 18, 1, 18, 0, K(0x4d443b));
+      // siding between the silos and the park, with hoppers and a boxcar
+      const spur = smooth([[-262, 40], [-268, 110], [-266, 200], [-246, 290]] as P2[], 6);
+      ribbon(B('railroad', 'trackbed', CT.groundMat('track', CT.trackTex, 5, 1.5), false), spur, 5.5, Y_FLAT + 0.05, 8);
+      [0.3, 0.44, 0.58].forEach((t, i) => {
+        const j = Math.floor(t * spur.length), q = spur[j], q2 = spur[j + 1], ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]), kind = i === 2 ? 'boxcar' : 'hopper';
+        B('railroad', 'veh' + kind, CT.vehicleMat(kind)).box(q[0], q[1], 2.9, kind === 'boxcar' ? 40 : 34, kind === 'boxcar' ? 10 : 8.2, 9.4, ang, WHITE, CT.VEH_UV);
+        B('railroad', 'steel').box(q[0], q[1], 0.3, 30, 2.6, 6.5, ang, K(0x1a1918));
+      });
+      // board fence along Clark with a painted coal-dealer's sign
+      const fence = B('coalYard', 'signCOAL', signMat('COAL  ·  COKE  ·  WOOD', '#26372c', '#e6dfc6', 1024, 64)), N = 7;
+      for (let i = 0; i < N; i++) { const v = 40 + i * 30, a: P2 = [clarkU(v) + 8, v], b: P2 = [clarkU(v + 30) + 8, v + 30]; fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); fence.wall(a, b, Y_BASE, 9.5, i / N, (i + 1) / N, 0, 1, WHITE); }
     }
-    add('coalYard', mergeGeometries(geos)!, new THREE.MeshStandardMaterial({ color: 0x77695a, roughness: 1 }));
-    add('coalYard', mergeGeometries(roofGeos)!, new THREE.MeshStandardMaterial({ color: 0x4d443b, roughness: 1 }));
-    add('coalYard', mergeGeometries(darkGeos)!, new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 1 }));
   } else if (year <= 2014) {
-    flat('parking', TRI, 0x4a4b4c);
+    flatLayer('parking', TRI, 'stalls', CT.stallTex, gridUV(54, 60)); lotCars.push(TRI);
   } else if (year <= 2016) {
-    flat('gallagher', TRI, 0x7b6a55); // excavated for the clubhouse and plaza works
+    flatLayer('gallagher', TRI, 'dig', () => CT.paving('alleyDirt'), flatUV(64), K(0xd9c9b0)); // excavated for the clubhouse and plaza works
   } else {
-    flat('gallagher', [[-245, 95], [-245, 250], [-372, 250], [-318, 95]], 0x4f8a43, -0.2);
+    flatLayer('gallagher', TRI, 'plaza', CT.plazaTex, flatUV(24));
+    flatLayer('gallagher', [[-245, 95], [-245, 250], [-372, 250], [-318, 95]], 'lawn', () => CT.grassTex('lawn'), flatUV(40), K(0xb8c4b0), 4, Y_FLAT + 0.02);
   }
   // the Clark/Addison corner lot: pipe yard, then parking, then a restaurant and its lot, then the hotel
-  if (year <= 2015) flat(year < 1930 ? 'pipeYard' : 'parking', DEE, year < 1930 ? 0x6f675b : 0x4a4b4c);
-  else if (year <= 2017) flat('hotel', DEE, 0x7b6a55);
-  void V;
+  if (year < 1930) flatLayer('pipeYard', DEE, 'cinder', () => CT.paving('cinder'), flatUV(64), K(0xc9bfae));
+  else if (year <= 2015) { if (year >= 1960) flatLayer('parking', DEE, 'stalls', CT.stallTex, gridUV(54, 60)); else flatLayer('parking', DEE, 'cinder', () => CT.paving('cinder'), flatUV(64)); lotCars.push(DEE); }
+  else if (year <= 2017) flatLayer('hotel', DEE, 'dig', () => CT.paving('alleyDirt'), flatUV(64), K(0xd9c9b0));
+
+  // ------------------------------------------------------------------ vehicles, trees, lamps and poles
+  {
+    const inLots = (q: P2) => pointInPoly(q, TRI) || pointInPoly(q, DEE), inPark = (q: P2, pad = 0) => { const e = toGrid(q); return e[0] > -330 - pad && e[0] < SHEFFIELD_E + pad && e[1] > ADDISON_N - pad && e[1] < 405 + pad; };
+    // cars: parked at the curb, a few moving, and in the lots
+    const share = year < 1918 ? 0.02 : year < 1925 ? 0.07 : year < 1932 ? 0.16 : year < 1946 ? 0.32 : year < 1958 ? 0.5 : 0.72;
+    const fl = fleet(year), cols = carColors(year), cars = new Map<string, Place[]>();
+    const car = (u: number, v: number, ang: number, seed: number) => {
+      let pick = hash(seed * 1.31 + 4), style = fl[0][0]; for (const [s, w] of fl) { if (pick < w) { style = s; break; } pick -= w; }
+      if (!cars.has(style)) cars.set(style, []); cars.get(style)!.push({ u, v, ang, y: Y_ROAD, color: cols[Math.floor(hash(seed * 2.77 + 1) * cols.length)] });
+    };
+    let seed = 0;
+    for (const r of net.roads) {
+      if (r.service) continue; let next = [8, 19];
+      for (const pc of net.pieces) {
+        if (pc.r !== r || !pc.inNear) continue; const d = dist(pc.m, PARK); if (d > 980) continue;
+        const ang = Math.atan2(pc.t[1], pc.t[0]);
+        [1, -1].forEach((sg, si) => {
+          if (pc.s < next[si]) return; next[si] = pc.s + 21.5; seed++;
+          if (!pc.clear || !pc.open[si] || hash(seed * 7.7) > share * (d > 620 ? 0.5 : 1)) return;
+          if (streetcar && /Clark/.test(r.name) && hash(seed) < 0.5) return;
+          const o = r.hw - 3.7; car(pc.m[0] + pc.n[0] * sg * o, pc.m[1] + pc.n[1] * sg * o, ang + (sg > 0 ? Math.PI : 0), seed);
+        });
+        if (r.main && pc.clear && hash(pc.s * 0.37 + r.hw) < Math.min(0.09, share * 0.12)) { const sg = hash(pc.s) < 0.5 ? 1 : -1, o = streetcar && /Clark/.test(r.name) ? 13 : 6; car(pc.m[0] + pc.n[0] * sg * o, pc.m[1] + pc.n[1] * sg * o, ang + (sg > 0 ? Math.PI : 0), ++seed + 500); }
+      }
+    }
+    for (const lot of lotCars) {
+      const gp = lot.map(toGrid), e0 = Math.floor(Math.min(...gp.map(q => q[0])) / 9) * 9, e1 = Math.max(...gp.map(q => q[0])), n0 = Math.floor(Math.min(...gp.map(q => q[1])) / 60) * 60, n1 = Math.max(...gp.map(q => q[1]));
+      for (let n = n0; n < n1; n += 60) for (const [dn, flip] of [[9.5, 0], [50.5, 1]]) for (let e = e0 + 4.5; e < e1; e += 9) {
+        const c = fromGrid(e, n + dn); seed++;
+        if (hash(seed * 3.3) > share * 0.95 || ![[-3, -9], [3, -9], [3, 9], [-3, 9]].every(([de, dnn]) => pointInPoly(fromGrid(e + de, n + dn + dnn), lot))) continue;
+        car(c[0], c[1], ANG_N + (flip ? Math.PI : 0), seed);
+      }
+    }
+    for (const [style, places] of cars) put(instances(carGeo(style as 't'), CT.mat('car'), places.slice(0, 300), 'streets'));
+    void CAR_LEN;
+
+    // a streetcar on Clark, later a bus; a bus on Addison
+    const transit = (name: RegExp, near: P2, kind: string, len: number, off: number) => {
+      let best: Piece | null = null, bd = 1e9; for (const pc of net.pieces) if (name.test(pc.r.name) && pc.clear) { const d = dist(pc.m, near); if (d < bd) { bd = d; best = pc; } }
+      if (!best) return; const ang = Math.atan2(best.t[1], best.t[0]);
+      B(/car/.test(kind) ? 'streetcar' : 'streets', 'veh' + kind, CT.vehicleMat(kind)).box(best.m[0] + best.n[0] * off, best.m[1] + best.n[1] * off, Y_ROAD + 1, len, 9.6, 8.6, ang, WHITE, CT.VEH_UV);
+      B('streets', 'steel').box(best.m[0] + best.n[0] * off, best.m[1] + best.n[1] * off, Y_ROAD, len - 8, 1.6, 7.6, ang, K(0x151515));
+    };
+    const bus = year < 1976 ? 'busGreen' : year < 2000 ? 'busWhite' : 'busModern';
+    if (streetcar) { transit(/Clark/, [-330, 80], year < 1947 ? 'carRed' : 'carGreen', 46, 5.2); transit(/Clark/, [-470, 330], year < 1947 ? 'carRed' : 'carGreen', 46, -5.2); }
+    else transit(/Clark/, [-360, 150], bus, 40, 11);
+    if (year >= 1930) transit(/Addison/, [80, -250], year < 1958 ? 'busGreen' : bus, year < 1958 ? 33 : 40, -10);
+
+    // street trees: saplings in 1914, tall elms by mid-century, thinned by Dutch elm disease in the 1970s, replanted since
+    const tScale = year < 1920 ? 0.42 : year < 1932 ? 0.7 : year < 1968 ? 1.08 : year < 1992 ? 0.72 : year < 2008 ? 0.88 : 1;
+    const tDens = year < 1920 ? 0.55 : year < 1968 ? 0.85 : year < 1992 ? 0.45 : 0.8, vase = year < 1975;
+    const trees: Place[] = [], tk = [0xffffff, 0xe6f0d8, 0xd8e8c8, 0xf2f2e0, 0xcfe0c0];
+    const tree = (q: P2, sd: number, s = 1) => trees.push({ u: q[0], v: q[1], ang: sd * 2.4, s: tScale * s * (0.75 + 0.5 * hash(sd * 1.9)), y: -0.3, color: tk[Math.floor(hash(sd * 4.1) * tk.length)] });
+    let ts = 0;
+    for (const r of net.roads) {
+      if (r.service) continue; const next = [10, 24];
+      for (const pc of net.pieces) {
+        if (pc.r !== r || !pc.inNear || !inNear(pc.m, -10)) continue;
+        [1, -1].forEach((sg, si) => {
+          if (pc.s < next[si]) return; next[si] = pc.s + (r.green ? 33 : 48); ts++;
+          const q: P2 = [pc.m[0] + pc.n[0] * sg * (r.hw + 4.4), pc.m[1] + pc.n[1] * sg * (r.hw + 4.4)];
+          if (!pc.open[si] || hash(ts * 5.1) > tDens * (r.green ? 1 : year >= 1995 ? 0.6 : 0.12) || inPark(q) || inLots(q) || inOther(net, q, r.name, 16)) return;
+          tree(q, ts);
+        });
+      }
+    }
+    // back-yard trees
+    const cents = data.buildings.map(b => cen(b.p));
+    for (let i = 0; i < 260; i++) {
+      const q = fromGrid(NEAR.e0 + hash(i * 1.37) * (NEAR.e1 - NEAR.e0), NEAR.n0 + hash(i * 2.91 + 3) * (NEAR.n1 - NEAR.n0));
+      if (hash(i * 7.3) > tDens * 0.9 || inPark(q, 45) || inLots(q) || nearest(net, q).d < 46 || nearest(net, q, undefined, true).d < 14 || cents.some(c => dist(c, q) < 30)) continue;
+      const e = toGrid(q); if (e[0] > 545 && e[0] < 645) continue; // under the 'L'
+      if (data.buildings.some(b => pointInPoly(q, b.p))) continue;
+      tree(q, i + 900, 0.85);
+    }
+    if (year >= 2017) for (const [u, v] of [[-262, 80], [-268, 268], [-300, 280], [-340, 290], [-385, 270], [-250, 300], [-256, 180]]) tree([u, v], u + v, 0.55);
+    put(instances(treeGeo(vase), CT.mat('leaf'), trees, 'streets'));
+
+    // street lamps and line poles
+    const lamps = new Map<string, Place[]>(), poles: Place[] = [], trolley: Place[] = [];
+    for (const r of net.roads) {
+      const next = [20, r.service ? 1e9 : 75];
+      for (const pc of net.pieces) {
+        if (pc.r !== r || !pc.inNear || !inNear(pc.m, -10)) continue;
+        [1, -1].forEach((sg, si) => {
+          if (pc.s < next[si]) return;
+          const o = r.service ? 6.3 : r.hw + 2.3, q: P2 = [pc.m[0] + pc.n[0] * sg * o, pc.m[1] + pc.n[1] * sg * o], ang = Math.atan2(-pc.n[1] * sg, -pc.n[0] * sg);
+          if (r.service) { next[si] = pc.s + 115; if (!inOther(net, q, r.name, 20) && !inPark(q, 10) && !inLots(q)) poles.push({ u: q[0], v: q[1], ang, y: -0.6 }); return; }
+          next[si] = pc.s + (r.main ? 105 : 150);
+          if (!pc.open[si] || (inPark(q) && r.green)) return;
+          const kind = year < 1956 ? 'post' : year >= 2008 && r.main ? 'acorn' : 'cobra';
+          if (!lamps.has(kind)) lamps.set(kind, []); lamps.get(kind)!.push({ u: q[0], v: q[1], ang });
+          if (kind === 'acorn') { const q2: P2 = [q[0] + pc.t[0] * 52, q[1] + pc.t[1] * 52]; if (!inOther(net, q2, r.name, 6)) { if (!lamps.has('cobra')) lamps.set('cobra', []); lamps.get('cobra')!.push({ u: q2[0], v: q2[1], ang }); } }
+          if (year < 1936 && r.green) { const q3: P2 = [q[0] + pc.t[0] * 60, q[1] + pc.t[1] * 60]; if (!inOther(net, q3, r.name, 8)) poles.push({ u: q3[0], v: q3[1], ang, y: 0 }); }
+          if (streetcar && /Clark/.test(r.name)) { const q4: P2 = [q[0] + pc.t[0] * 30, q[1] + pc.t[1] * 30]; if (!inOther(net, q4, r.name, 4)) trolley.push({ u: q4[0], v: q4[1], ang }); }
+        });
+      }
+    }
+    for (const [kind, places] of lamps) put(instances(lampGeo(kind as 'post'), CT.mat('props'), places, 'streets'));
+    put(instances(poleGeo('utility'), CT.mat('props'), poles, 'streets')); put(instances(poleGeo('trolley'), CT.mat('props'), trolley, 'streetcar'));
+  }
+
+  for (const b of buckets.values()) if (!b.gb.empty) add(b.feat, b.gb.build(), b.m, b.cast);
   return g;
+}
+
+const wireMat = new THREE.LineBasicMaterial({ color: 0x1c1c1c, transparent: true, opacity: 0.7 });
+function signMat(text: string, bg: string, fg: string, w = 512, h = 64): THREE.Material {
+  let m = signMats.get(text); if (!m) { m = new THREE.MeshStandardMaterial({ map: CT.signTex(text, bg, fg, w, h), roughness: 0.9 }); signMats.set(text, m); }
+  return m;
 }

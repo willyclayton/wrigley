@@ -21,54 +21,75 @@ function speckle(c: CanvasRenderingContext2D, w: number, h: number, n: number, a
 
 export const FIELD_MIN = -100, FIELD_SPAN = 560;
 
-/** Top-down painting of the playing surface, drawn directly in field feet. */
+/** Dirt and grass colours by era (shared with the mound and bullpen geometry). */
+export function fieldColors(year: number) {
+  if (year < 1937) return { dirt: '#a78b68', grass: '#617f3d', grass2: '#57753a' };
+  if (year < 1970) return { dirt: '#b79a72', grass: '#55803a', grass2: '#4d7836' };
+  if (year < 2008) return { dirt: '#c2a57c', grass: '#4a7f36', grass2: '#427632' };
+  return { dirt: '#b3845c', grass: '#3f7c33', grass2: '#35702c' };
+}
+
+/** Top-down painting of the playing surface, drawn directly in field feet. Chalk lines are geometry (see `diamond`),
+ *  so the sheet can stay at 2048 px. Mowing by era: hand-kept and patchy before the war, plain with faint mower
+ *  passes to the 1960s, straight bands from the 1970s, and the crossed pattern of recent seasons. */
 export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
-  const modern = year >= 1990;
+  const era = year < 1937 ? 0 : year < 1970 ? 1 : year < 1990 ? 2 : year < 2008 ? 3 : 4;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
-  const pens = year >= 1937 && year < 2017;
-  return canvasTex('field' + (modern ? 'm' : 'o') + (pens ? 'b' : '') + sig, 4096, 4096, (c, w) => {
-    const s = w / FIELD_SPAN;
-    const dirt = modern ? '#a8744b' : '#9a7350', grass = modern ? '#3f7d34' : '#5b8140';
+  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1950 ? 7 : year < 1990 ? 11 : 15;
+  return canvasTex('field3' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + sig, 2048, 2048, (c, w) => {
+    const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
     const poly = () => { c.beginPath(); outline.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); };
+    const mow = (inner: boolean) => {
+      if (era === 0) { // patchy, hand-kept turf with worn ground where the fielders stand
+        for (let i = 0; i < 420; i++) {
+          c.fillStyle = hash(i) > 0.5 ? 'rgba(160,150,80,0.07)' : 'rgba(30,60,20,0.08)';
+          c.beginPath(); c.ellipse(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 8 + hash(i * 7) * 30, 6 + hash(i * 11) * 18, hash(i) * 3, 0, 7); c.fill();
+        }
+        if (!inner) for (const [x, y, r] of [[60, 290, 16], [215, 215, 18], [290, 60, 16], [118, 62, 9], [62, 118, 9]]) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(150,125,85,0.5)'); g.addColorStop(1, 'rgba(150,125,85,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      } else if (era === 1) { // reel-mower passes, barely visible
+        c.save(); c.rotate(Math.PI / 4);
+        for (let i = -60; i < 60; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.022)' : 'rgba(0,30,0,0.03)'; c.fillRect(-700, i * 9, 1400, 9); }
+        c.restore();
+        for (let i = 0; i < 200; i++) { c.fillStyle = hash(i) > 0.5 ? 'rgba(170,160,90,0.05)' : 'rgba(20,60,20,0.06)'; c.beginPath(); c.ellipse(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 10 + hash(i * 7) * 34, 8 + hash(i * 11) * 20, hash(i) * 3, 0, 7); c.fill(); }
+      } else if (era === 2 || era === 3) { // straight bands across the line from the plate to centre field
+        c.save(); c.rotate(Math.PI / 4);
+        const bw = inner ? 9 : 16;
+        for (let i = -50; i < 50; i++) { c.fillStyle = i % 2 ? `rgba(255,255,210,${era === 2 ? 0.035 : 0.06})` : `rgba(0,30,0,${era === 2 ? 0.04 : 0.07})`; c.fillRect(-700, i * bw, 1400, bw); }
+        c.restore();
+      } else { // crossed bands parallel to the two foul lines
+        const bw = inner ? 9 : 15;
+        for (const horiz of [true, false]) for (let i = -8; i < 40; i++) {
+          c.fillStyle = i % 2 ? 'rgba(235,255,190,0.06)' : 'rgba(0,28,0,0.06)';
+          if (horiz) c.fillRect(-120, i * bw, 700, bw); else c.fillRect(i * bw, -120, bw, 700);
+        }
+      }
+    };
     poly(); c.fillStyle = grass; c.fill();
     c.save(); poly(); c.clip();
-    if (modern) { // mowing pattern
-      for (const ang of [Math.PI / 4, -Math.PI / 4]) {
-        c.save(); c.rotate(ang);
-        for (let i = -40; i < 40; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,220,0.055)' : 'rgba(0,30,0,0.06)'; c.fillRect(i * 18, -700, 18, 1400); }
-        c.restore();
-      }
-    } else { // patchy, hand-kept turf
-      for (let i = 0; i < 260; i++) {
-        c.fillStyle = hash(i) > 0.5 ? 'rgba(150,150,70,0.08)' : 'rgba(30,70,20,0.08)';
-        c.beginPath(); c.ellipse(hash(i * 3) * 460 - 60, hash(i * 5) * 460 - 60, 12 + hash(i * 7) * 30, 8 + hash(i * 11) * 18, hash(i) * 3, 0, 7); c.fill();
-      }
-    }
+    // large-scale tone drift so the lawn is never one flat colour
+    for (let i = 0; i < 40; i++) { const x = hash(i * 3.3) * 480 - 70, y = hash(i * 7.7) * 480 - 70, r = 40 + hash(i * 1.3) * 90; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, grass2 + '66'); g.addColorStop(1, grass2 + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    mow(false);
     c.restore();
-    poly(); c.strokeStyle = dirt; c.lineWidth = modern ? 30 : 14; c.lineJoin = 'round'; c.stroke(); // warning track
+    poly(); c.strokeStyle = dirt; c.lineWidth = track * 2; c.lineJoin = 'round'; c.stroke(); // warning track / cinder path
     // infield skin
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
     c.fillStyle = dirt; c.beginPath(); c.arc(42.78, 42.78, 95, 0, 7); c.fill(); c.restore();
+    // foul-territory grass between the skin and the stands keeps its dirt cut-outs: plate circle and base cut-outs
     c.fillStyle = grass; c.fillRect(3, 3, 84, 84);
-    if (modern) { c.save(); c.beginPath(); c.rect(3, 3, 84, 84); c.clip(); c.rotate(Math.PI / 4); for (let i = -6; i < 12; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,220,0.06)' : 'rgba(0,30,0,0.06)'; c.fillRect(i * 10, -100, 10, 300); } c.restore(); }
+    c.save(); c.beginPath(); c.rect(3, 3, 84, 84); c.clip(); mow(true); c.restore();
     c.fillStyle = dirt;
     for (const [x, y, r] of [[0, 0, 13], [90, 0, 13], [0, 90, 13], [90, 90, 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-    if (!modern) { c.save(); c.rotate(Math.PI / 4); c.fillRect(8, -2, 45, 4); c.restore(); } // worn path from plate to mound
-    // bullpens along the foul lines until 2017
-    if (pens) { c.fillRect(-11, 190, 9, 70); c.fillRect(190, -11, 70, 9); }
-    for (const [x, y] of [[37, -22], [-22, 37]]) { c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); }
-    // chalk
-    c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 0.35; c.lineCap = 'butt';
-    c.save(); poly(); c.clip(); c.beginPath(); c.moveTo(0, 0); c.lineTo(470, 0); c.moveTo(0, 0); c.lineTo(0, 470); c.stroke(); c.restore();
-    c.save(); c.rotate(Math.PI / 4); c.lineWidth = 0.25;
-    c.strokeRect(-3.5, 1.2, 6, 4); c.strokeRect(-3.5, -5.2, 6, 4); // batter's boxes (plate centred near x≈0.7)
-    c.strokeRect(-9, -3.6, 5.5, 7.2); // catcher's box
+    if (keyhole) { c.save(); c.rotate(Math.PI / 4); c.fillRect(8, -2.2, 45, 4.4); c.restore(); } // worn path from plate to mound
+    if (pens) { c.fillRect(-12, 186, 10, 78); c.fillRect(186, -12, 78, 10); }                    // bullpens along the foul lines
+    for (const [x, y] of [[37, -22], [-22, 37]]) { c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); } // on-deck circles
+    // dirt is never one colour either: raked, damp near the plate, scuffed at the bases
+    c.save(); c.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 90; i++) { const x = hash(i * 2.9) * 300 - 60, y = hash(i * 6.1) * 300 - 60, r = 6 + hash(i * 1.1) * 22; const g = c.createRadialGradient(x, y, 0, x, y, r); const d = hash(i * 4.7) > 0.5; g.addColorStop(0, d ? 'rgba(60,40,20,0.10)' : 'rgba(255,240,210,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
     c.restore();
-    c.lineWidth = 0.3; c.strokeRect(75, -23, 20, 8); c.strokeRect(-23, 75, 8, 20); // coaches' boxes
     c.setTransform(1, 0, 0, 1, 0, 0);
-    speckle(c, w, w, 60000, 0.05, 3);
+    speckle(c, w, w, 70000, 0.045, 3);
   }, false);
 }
 
@@ -135,9 +156,11 @@ export function concreteTexture(key: string, base: string): THREE.CanvasTexture 
 /** One facade bay: used for the park exterior. */
 /** One 19.5-ft bay of the street wall, 45.5 ft tall: ground storey to 10 ft, mezzanine to 25, upper band to 42, fascia.
  *  Bands measured from a 2007 photograph; skins by era from Pathy's year-by-year notes and the 1923, 1951 and later photos. */
+export const facadeEra = (year: number) => (year >= 2016 ? 'r' : year >= 1959 ? 'p' : year >= 1938 ? 'g' : year >= 1927 ? 'c' : 'o');
 export function facadeTexture(year: number): THREE.CanvasTexture {
-  const era = year >= 2016 ? 'r' : year >= 1959 ? 'p' : year >= 1938 ? 'g' : year >= 1927 ? 'c' : 'o';
-  return canvasTex('facade2' + era, 256, 596, (c, w, h) => {
+  const era = facadeEra(year);
+  return canvasTex('facade3' + era, 512, 1192, (c, W, Hh) => {
+    c.scale(2, 2); const w = W / 2, h = Hh / 2;
     const Y = (ft: number) => h - ft / 45.5 * h; // feet above the sidewalk -> canvas y
     const band = (a: number, b: number, col: string) => { c.fillStyle = col; c.fillRect(0, Y(b), w, Y(a) - Y(b)); };
     const green = era === 'o' ? '#2f4a3c' : era === 'g' ? '#3a4a44' : '#1f3a2c';
@@ -172,14 +195,39 @@ export function facadeTexture(year: number): THREE.CanvasTexture {
       c.strokeStyle = '#2f5b43'; c.lineWidth = 2.5; for (let i = 0; i <= 10; i++) { c.beginPath(); c.moveTo(36 + i * (w - 72) / 10, Y(8.6)); c.lineTo(36 + i * (w - 72) / 10, Y(0)); c.stroke(); }
       c.fillStyle = '#b4502f'; c.fillRect(0, Y(12), w, Y(9) - Y(12));
     }
-    c.fillStyle = green; c.fillRect(0, 0, 7, h); // column line on the face of the wall
-    speckle(c, w, h, 3000, 0.05);
+    // the open level: steel bracing and the ramp behind it, catching a little light
+    if (era !== 'p') {
+      const y0 = Y(era === 'o' ? 38 : 42), y1 = Y(era === 'o' ? 14 : 25);
+      const g2 = c.createLinearGradient(0, y0, 0, y1); g2.addColorStop(0, 'rgba(0,0,0,0.45)'); g2.addColorStop(0.5, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(120,130,120,0.16)'); c.fillStyle = g2; c.fillRect(0, y0, w, y1 - y0);
+      c.strokeStyle = era === 'r' ? '#2c5a41' : '#56665e'; c.lineWidth = 2.2;
+      c.beginPath(); c.moveTo(0, y1); c.lineTo(w / 2, y0); c.lineTo(w, y1); c.stroke();
+      c.lineWidth = 1.2; c.strokeStyle = 'rgba(170,175,165,0.5)'; c.beginPath(); c.moveTo(0, y1 - 14); c.lineTo(w, y1 - 14); c.moveTo(0, y1 - 26); c.lineTo(w, y1 - 26); c.stroke(); // ramp rails
+    }
+    // windows: frames, sash bars and a sky reflection
+    if (era !== 'o') for (const x of era === 'r' ? [54, 156] : era === 'p' ? [58, 160] : [60, 150]) {
+      const ww = era === 'r' ? 40 : era === 'p' ? 30 : 34, yT = Y(era === 'r' ? 20 : 19), hh = Y(14) - yT;
+      const g3 = c.createLinearGradient(0, yT, 0, yT + hh); g3.addColorStop(0, 'rgba(150,180,200,0.35)'); g3.addColorStop(1, 'rgba(20,30,40,0.1)'); c.fillStyle = g3; c.fillRect(x, yT, ww, hh);
+      c.strokeStyle = era === 'r' ? '#22382e' : '#e6e2d6'; c.lineWidth = 2; c.strokeRect(x, yT, ww, hh); c.beginPath(); c.moveTo(x + ww / 2, yT); c.lineTo(x + ww / 2, yT + hh); c.moveTo(x, yT + hh / 2); c.lineTo(x + ww, yT + hh / 2); c.stroke();
+      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x - 2, yT + hh, ww + 4, 3);
+    }
+    if (era === 'r') { // brick base course under the stucco
+      for (let r = 0; r < 4; r++) for (let q = 0; q < 16; q++) { const k = hash(r * 7 + q * 3); c.fillStyle = `rgb(${(150 + k * 30) | 0},${(70 + k * 20) | 0},${(52 + k * 14) | 0})`; c.fillRect(q * 16 + (r % 2 ? 8 : 0) - 8, Y(3) + r * 10, 15, 9); }
+      c.fillStyle = '#14201a'; c.fillRect(36, Y(8.6), w - 72, Y(0) - Y(8.6));
+      c.strokeStyle = '#2f5b43'; c.lineWidth = 2; for (let i = 0; i <= 14; i++) { c.beginPath(); c.moveTo(36 + i * (w - 72) / 14, Y(8.6)); c.lineTo(36 + i * (w - 72) / 14, Y(0)); c.stroke(); }
+      c.lineWidth = 3; for (const f of [8.4, 4.4, 0.6]) { c.beginPath(); c.moveTo(36, Y(f)); c.lineTo(w - 36, Y(f)); c.stroke(); }
+    }
+    // weathering: streaks under the ledges, grime at the sidewalk, shade under the top
+    for (let i = 0; i < 26; i++) { const x = hash(i * 3.1) * w, y = [Y(42), Y(25), Y(10)][i % 3], l = 14 + hash(i * 5.3) * 46; const g4 = c.createLinearGradient(0, y, 0, y + l); g4.addColorStop(0, 'rgba(50,44,36,0.16)'); g4.addColorStop(1, 'rgba(50,44,36,0)'); c.fillStyle = g4; c.fillRect(x, y, 2 + hash(i) * 5, l); }
+    const g5 = c.createLinearGradient(0, Y(3.5), 0, h); g5.addColorStop(0, 'rgba(40,36,30,0)'); g5.addColorStop(1, 'rgba(40,36,30,0.28)'); c.fillStyle = g5; c.fillRect(0, Y(3.5), w, h);
+    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, w, 5);
+    speckle(c, w, h, 9000, 0.05);
   });
 }
 
 /** Rear wall of the upper deck: light, with a blind segmental arch in each bay. */
+export const archWallKey = (year: number) => (year >= 2016 ? '#d9d2bc' : year >= 1959 ? '#c4c1ba' : year >= 1938 ? '#d9d6cc' : '#e9dfc2');
 export function archWallTexture(year: number): THREE.CanvasTexture {
-  const wall = year >= 2016 ? '#d9d2bc' : year >= 1959 ? '#c4c1ba' : year >= 1938 ? '#d9d6cc' : '#e9dfc2';
+  const wall = archWallKey(year);
   return canvasTex('arch' + wall, 256, 256, (c, w, h) => {
     c.fillStyle = wall; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(40,48,46,0.82)'; c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 110); c.quadraticCurveTo(w / 2, 40, w - 48, 110); c.lineTo(w - 48, h - 30); c.closePath(); c.fill();
@@ -363,4 +411,292 @@ export function labelSprite(text: string, sub = ''): THREE.Sprite {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
   sp.scale.set(14, 3.5, 1); sp.renderOrder = 10;
   return sp;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Detail textures added for the realism pass. Everything is cached by key, like the rest.
+// ---------------------------------------------------------------------------------------------
+
+/** Grey-scale height map -> tangent-space normal map (tiling). */
+function normalFrom(key: string, w: number, h: number, strength: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  const hit = cache.get(key); if (hit) return hit as THREE.CanvasTexture;
+  const src = document.createElement('canvas'); src.width = w; src.height = h;
+  const sc = src.getContext('2d')!; draw(sc, w, h);
+  const d = sc.getImageData(0, 0, w, h).data;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const oc = out.getContext('2d')!; const img = oc.createImageData(w, h);
+  const H = (x: number, y: number) => d[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (H(x - 1, y) - H(x + 1, y)) * strength, dy = (H(x, y - 1) - H(x, y + 1)) * strength;
+    const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+    img.data[i] = (dx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (-dy / l * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  oc.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  cache.set(key, t); return t;
+}
+const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
+function blotches(c: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, seed: number, rMin = 10, rMax = 50) {
+  for (let i = 0; i < n; i++) {
+    const x = hash(i * 3.3 + seed) * w, y = hash(i * 7.1 + seed) * h, r = rMin + hash(i * 1.7 + seed) * (rMax - rMin);
+    const g = c.createRadialGradient(x, y, 0, x, y, r), dark = hash(i * 5.3 + seed) > 0.5;
+    g.addColorStop(0, dark ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { c.setTransform(1, 0, 0, 1, ox, oy); c.fillRect(x - r, y - r, r * 2, r * 2); }
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/** Common brick, 512 px = 8 ft x 8 ft (bricks 8 x 2.67 in. with joints). Use `rep(tex, feetAlong / 8, feetUp / 8)` or ribbon uvScale [8, 8]. */
+export function brickDetail(tone: 'wall' | 'red' | 'old' | 'new'): THREE.CanvasTexture {
+  return canvasTex('brickD' + tone, 512, 512, (c, w, h) => {
+    const mortar = tone === 'new' ? '#b9aea0' : tone === 'wall' ? '#8d8073' : '#9a8d80';
+    c.fillStyle = mortar; c.fillRect(0, 0, w, h);
+    const bw = 512 / 12, bh = 512 / 36;
+    for (let r = 0; r < 36; r++) for (let q = -1; q < 13; q++) {
+      const k = hash(r * 31.7 + ((q + 13) % 12) * 7.3 + (r % 2) * 3), k2 = hash(r * 11.1 + ((q + 13) % 12) * 3.7);
+      let col: number[];
+      if (tone === 'wall') col = [118 + k * 38, 62 + k * 22, 46 + k * 16];           // brownish-red common brick (Shea)
+      else if (tone === 'old') col = [132 + k * 34, 80 + k * 24, 60 + k * 18];
+      else if (tone === 'new') col = [150 + k * 30, 70 + k * 18, 52 + k * 14];
+      else col = [140 + k * 32, 64 + k * 20, 48 + k * 16];
+      if (k2 > 0.9) col = col.map(v => v * 0.72); else if (k2 < 0.06) col = col.map(v => v * 1.16 + 8);
+      c.fillStyle = rgb(col[0], col[1], col[2]);
+      c.fillRect(q * bw + (r % 2 ? bw / 2 : 0) + 1, r * bh + 1, bw - 2, bh - 2);
+    }
+    blotches(c, w, h, 26, 0.05, 4, 30, 110);
+    speckle(c, w, h, 9000, 0.07, 9);
+  });
+}
+export function brickNormal(): THREE.CanvasTexture {
+  return normalFrom('brickN', 512, 512, 2.2, (c, w, h) => {
+    c.fillStyle = '#404040'; c.fillRect(0, 0, w, h);
+    const bw = 512 / 12, bh = 512 / 36;
+    for (let r = 0; r < 36; r++) for (let q = -1; q < 13; q++) {
+      const k = hash(r * 31.7 + ((q + 13) % 12) * 7.3 + (r % 2) * 3);
+      const v = 170 + k * 60; c.fillStyle = rgb(v, v, v);
+      c.fillRect(q * bw + (r % 2 ? bw / 2 : 0) + 1.5, r * bh + 1.5, bw - 3, bh - 3);
+    }
+    speckle(c, w, h, 6000, 0.12, 2);
+  });
+}
+
+/** Boston ivy: overlapping three-lobed leaves, lit from above, dark gaps. 1024 px = 16 ft along, 512 px = 12 ft up. */
+export function ivyLeafTexture(): THREE.CanvasTexture {
+  return canvasTex('ivyLeaf', 1024, 512, (c, w, h) => {
+    c.fillStyle = '#0f2410'; c.fillRect(0, 0, w, h);
+    const leaf = (x: number, y: number, s: number, a: number, col: string, hi: string) => {
+      c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col;
+      c.beginPath(); c.moveTo(0, s); c.quadraticCurveTo(-s * 0.9, s * 0.5, -s, -s * 0.2); c.lineTo(-s * 0.45, -s * 0.25); c.lineTo(0, -s); c.lineTo(s * 0.45, -s * 0.25); c.lineTo(s, -s * 0.2); c.quadraticCurveTo(s * 0.9, s * 0.5, 0, s); c.fill();
+      c.strokeStyle = hi; c.lineWidth = 1; c.beginPath(); c.moveTo(0, s * 0.8); c.lineTo(0, -s * 0.8); c.stroke();
+      c.restore();
+    };
+    for (let i = 0; i < 5200; i++) {
+      const layer = i / 5200, x = hash(i * 3.17) * w, y = hash(i * 5.71) * h, g = hash(i * 9.3), s = 7 + hash(i * 2.3) * 7;
+      const lum = 0.5 + layer * 0.55 + (g - 0.5) * 0.25; // later leaves sit on top and catch more light
+      const col = rgb(30 * lum + g * 26, 92 * lum + g * 34, 20 * lum + g * 12), hi = `rgba(190,220,130,${0.10 + layer * 0.12})`;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -20 && x + ox < w + 20 && y + oy > -20 && y + oy < h + 20) leaf(x + ox, y + oy, s, Math.PI + (g - 0.5) * 1.6, col, hi);
+    }
+    blotches(c, w, h, 40, 0.16, 12, 30, 90);
+  });
+}
+export function ivyNormal(): THREE.CanvasTexture {
+  return normalFrom('ivyN', 512, 256, 3.2, (c, w, h) => {
+    c.fillStyle = '#202020'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      const x = hash(i * 3.17) * w, y = hash(i * 5.71) * h, s = 4 + hash(i * 2.3) * 4, v = 90 + (i / 2600) * 150;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, s); g.addColorStop(0, rgb(v, v, v)); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x + ox - s, y + oy - s, s * 2, s * 2); }
+    }
+  });
+}
+/** Young ivy on brick: alpha map of vines climbing from the base. `cover` 0..1. Tiles along; one wall tall. */
+export function ivyYoungTexture(cover: number): THREE.CanvasTexture {
+  return canvasTex('ivyYoung' + cover.toFixed(2), 1024, 512, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const n = Math.floor(5200 * cover);
+    for (let i = 0; i < n; i++) {
+      const col = Math.floor(hash(i * 1.3) * 46), cx = (col + 0.5) / 46 * w + (hash(i * 4.4) - 0.5) * 34;
+      const reach = h * Math.min(1, cover * (0.5 + 1.0 * hash(col * 7.7)));     // each strand climbs to its own height
+      const y = h - Math.pow(hash(i * 5.7), 1.25) * reach, g = hash(i * 9.3), s = 5 + g * 6;
+      c.fillStyle = rgb(34 + g * 40, 88 + g * 62, 24 + g * 24);
+      for (const ox of [-w, 0, w]) { c.beginPath(); c.ellipse(cx + ox, y, s, s * 0.8, g * 6, 0, 7); c.fill(); }
+    }
+    // bittersweet strung top to bottom (Sept 1937): thin stems
+    c.strokeStyle = 'rgba(70,58,40,0.8)'; c.lineWidth = 1.5;
+    for (let i = 0; i < 46; i++) { const x = (i + 0.5) / 46 * w; c.beginPath(); c.moveTo(x, h); c.bezierCurveTo(x + 8, h * 0.66, x - 8, h * 0.33, x + (hash(i) - 0.5) * 16, h * (1 - Math.min(1, cover * 1.6 + 0.3))); c.stroke(); }
+  });
+}
+
+/** Seat atlas, four seats wide. Bands top to bottom: tread, seat-back front (or bench top), seat-back rear (or bench front), riser. */
+export function seatAtlas(kind: 'chair' | 'bench', color: string, tread: string): THREE.CanvasTexture {
+  return canvasTex('seatAtlas' + kind + color + tread, 256, 256, (c, w) => {
+    const B = 64;
+    // tread
+    c.fillStyle = tread; c.fillRect(0, 0, w, B);
+    c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, 0, w, 10);                    // shade under the row behind
+    c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(0, B - 6, w, 6);
+    if (kind === 'chair') for (let i = 0; i < 4; i++) { // folded seat pans and arm standards seen from above
+      c.fillStyle = 'rgba(0,0,0,0.30)'; c.fillRect(i * 64 + 5, 2, 54, 22);
+      c.fillStyle = color; c.fillRect(i * 64 + 7, 0, 50, 16);
+      c.fillStyle = 'rgba(20,24,22,0.85)'; c.fillRect(i * 64, 0, 4, 30);
+    }
+    // seat-back front / bench top
+    c.fillStyle = kind === 'chair' ? '#1a1d1b' : color; c.fillRect(0, B, w, B);
+    if (kind === 'chair') for (let i = 0; i < 4; i++) {
+      c.fillStyle = color; c.fillRect(i * 64 + 6, B + 3, 52, 38);
+      c.fillStyle = 'rgba(0,0,0,0.22)'; for (let k = 1; k < 4; k++) c.fillRect(i * 64 + 6, B + 3 + k * 9.5, 52, 1.5); // slats
+      c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(i * 64 + 6, B + 3, 52, 3);
+      c.fillStyle = color; c.fillRect(i * 64 + 8, B + 44, 48, 12); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(i * 64 + 8, B + 44, 48, 12); // folded pan
+      c.fillStyle = '#23302a'; c.fillRect(i * 64, B + 22, 5, 42);                // standard
+    } else {
+      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, B + 30, w, 2); c.fillRect(0, B, w, 3);
+      c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(0, B + 58, w, 6);
+      for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(i) * 0.06})`; c.fillRect(0, B + hash(i * 3) * 64, w, 1); }
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(126, B, 2, B);                 // plank joint
+    }
+    // seat-back rear / bench front
+    if (kind === 'chair') {
+      c.fillStyle = '#161917'; c.fillRect(0, 2 * B, w, B);
+      for (let i = 0; i < 4; i++) { c.fillStyle = color; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.38)'; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) c.fillRect(i * 64 + 6, 2 * B + 2 + k * 11, 52, 1.5); }
+    } else {
+      c.fillStyle = '#15181a'; c.fillRect(0, 2 * B, w, B);
+      c.fillStyle = color; c.fillRect(0, 2 * B, w, 9); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 2 * B + 6, w, 3);
+      c.fillStyle = '#4c4f4c'; for (const x of [30, 158]) c.fillRect(x, 2 * B + 9, 6, B - 9); // supports
+    }
+    // riser
+    c.fillStyle = tread; c.fillRect(0, 3 * B, w, B);
+    c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(0, 3 * B, w, B);
+    c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(0, 3 * B, w, 5);
+    speckle(c, w, w, 2600, 0.06, 21);
+  });
+}
+
+/** Wire or netting: square mesh, transparent between the wires. */
+export function meshTexture(key: string, color: string, cells: number, wire: number, alpha = 1): THREE.CanvasTexture {
+  return canvasTex('mesh' + key + color + cells + wire + alpha, 128, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.globalAlpha = alpha; c.fillStyle = color; const s = w / cells;
+    for (let i = 0; i < cells; i++) { c.fillRect(i * s, 0, wire, h); c.fillRect(0, i * s, w, wire); }
+    c.globalAlpha = 1;
+  });
+}
+/** Diamond chain-link / expanded metal. */
+export function chainLinkTexture(color: string, alpha = 1): THREE.CanvasTexture {
+  return canvasTex('chain' + color + alpha, 128, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.globalAlpha = alpha; c.strokeStyle = color; c.lineWidth = 2.4;
+    for (let i = -8; i < 16; i++) { c.beginPath(); c.moveTo(i * 16, 0); c.lineTo(i * 16 + h, h); c.stroke(); c.beginPath(); c.moveTo(i * 16, 0); c.lineTo(i * 16 - h, h); c.stroke(); }
+    c.globalAlpha = 1;
+  });
+}
+/** Pipe rail: top rail, mid rail and a post per tile, transparent elsewhere. Tile = 6 ft x rail height. */
+export function railTexture(color: string): THREE.CanvasTexture {
+  return canvasTex('rail' + color, 128, 64, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.fillStyle = color;
+    c.fillRect(0, 0, w, 7); c.fillRect(0, 30, w, 5); c.fillRect(0, 0, 6, h);
+    c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(0, 0, w, 2);
+  });
+}
+/** Open steel truss seen from the side: chords, posts and diagonals on a transparent ground. One tile = one panel. */
+export function trussTexture(color: string): THREE.CanvasTexture {
+  return canvasTex('truss' + color, 128, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.strokeStyle = color; c.fillStyle = color;
+    c.fillRect(0, 0, w, 14); c.fillRect(0, h - 14, w, 14); c.fillRect(0, 0, 9, h);
+    c.lineWidth = 9; c.beginPath(); c.moveTo(4, h - 8); c.lineTo(w / 2, 8); c.lineTo(w, h - 8); c.stroke();
+  });
+}
+
+/** Painted or plywood distance numerals. */
+export function numeralTexture(text: string, color: string): THREE.CanvasTexture {
+  return canvasTex('num' + text + color, 256, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 112px "Arial Narrow", Arial, sans-serif'; c.fillText(text, w / 2, h / 2 + 6, w - 16);
+  }, false);
+}
+
+/** Vertical board fence / plank cladding. 256 px = 8 ft along. */
+export function plankTexture(base: string, key = ''): THREE.CanvasTexture {
+  return canvasTex('plank' + base + key, 256, 256, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 16; i++) {
+      const k = hash(i * 3.3 + 1); c.fillStyle = k > 0.5 ? `rgba(255,255,255,${(k - 0.5) * 0.14})` : `rgba(0,0,0,${(0.5 - k) * 0.3})`;
+      c.fillRect(i * 16, 0, 16, h); c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(i * 16, 0, 1.5, h);
+    }
+    for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(0,0,0,${hash(i) * 0.08})`; c.fillRect(hash(i * 3) * w, hash(i * 7) * h, 1, 8 + hash(i * 5) * 40); }
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.22)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  });
+}
+
+/** Concrete with form lines, stains and pores. 256 px = 10 ft. */
+export function concreteDetail(base: string, key = ''): THREE.CanvasTexture {
+  return canvasTex('concD' + base + key, 256, 256, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    blotches(c, w, h, 30, 0.07, 5, 20, 80);
+    for (let i = 0; i < 26; i++) { const x = hash(i * 3.1) * w, l = 30 + hash(i * 5.3) * 120; const g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, 'rgba(40,36,30,0.14)'); g.addColorStop(1, 'rgba(40,36,30,0)'); c.fillStyle = g; c.fillRect(x, 0, 3 + hash(i) * 5, l); }
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, 0, w, 1.5); c.fillRect(0, 0, 1.5, h);
+    speckle(c, w, h, 7000, 0.07, 6);
+  });
+}
+export function grainNormal(): THREE.CanvasTexture {
+  return normalFrom('grainN', 256, 256, 1.6, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); speckle(c, w, h, 16000, 0.5, 8); blotches(c, w, h, 60, 0.2, 3, 6, 26); });
+}
+/** Standing-seam / rolled roofing with patches and streaks. 256 px = one 28 x 40 ft bay as the roof ribbons map it. */
+export function roofDetail(base: string): THREE.CanvasTexture {
+  return canvasTex('roofD' + base, 512, 512, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    blotches(c, w, h, 50, 0.035, 8, 20, 120);
+    for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(0,0,0,0.20)'; c.fillRect(0, i * 32, w, 1.5); c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(0, i * 32 + 2, w, 1.5); }
+    for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(hash(i * 7) * w, 0, 2, h); }
+    for (let i = 0; i < 14; i++) { c.fillStyle = hash(i) > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)'; c.fillRect(hash(i * 3) * w, hash(i * 5) * h, 30 + hash(i * 9) * 60, 20 + hash(i * 11) * 40); }
+    speckle(c, w, h, 9000, 0.05, 4);
+  });
+}
+/** Juniper / shrub foliage. */
+export function shrubTexture(): THREE.CanvasTexture {
+  return canvasTex('shrub', 256, 256, (c, w, h) => {
+    c.fillStyle = '#16301c'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const g = hash(i * 9.3); c.strokeStyle = rgb(26 + g * 40, 60 + g * 60, 34 + g * 30); c.lineWidth = 1.5; const x = hash(i * 3.1) * w, y = hash(i * 5.7) * h, a = hash(i * 1.9) * 6.3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); c.stroke(); }
+  });
+}
+/** A bank of floodlights seen from the front: rows of round lamps in a steel rack. */
+export function lampBankTexture(cols: number, rows: number): THREE.CanvasTexture {
+  return canvasTex('lampBank' + cols + 'x' + rows, 1024, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const sx = w / cols, sy = h / rows, r = Math.min(sx, sy) * 0.42;
+    c.fillStyle = '#6f7572'; for (let j = 0; j <= rows; j++) c.fillRect(0, Math.min(h - 4, j * sy), w, 4);
+    for (let i = 0; i <= cols; i += 3) c.fillRect(Math.min(w - 4, i * sx), 0, 4, h);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const x = (i + 0.5) * sx, y = (j + 0.5) * sy;
+      c.fillStyle = '#2c3032'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      const g = c.createRadialGradient(x - r * 0.15, y - r * 0.15, 1, x, y, r * 0.86);
+      g.addColorStop(0, '#fbfaf2'); g.addColorStop(0.55, '#c9cfd0'); g.addColorStop(1, '#7c8588');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 0.86, 0, 7); c.fill();
+    }
+  }, false);
+}
+
+/** Dark tinted glazing in frames (batter's-eye lounge). */
+export function glassPanelTexture(): THREE.CanvasTexture {
+  return canvasTex('glassPanel', 128, 128, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#c8d6d0'); g.addColorStop(1, '#8a9a94'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#3a4a44'; c.fillRect(0, 0, 4, h); c.fillRect(0, 0, w, 4);
+  });
+}
+/** Stars and stripes, simplified. */
+export function flagTexture(): THREE.CanvasTexture {
+  return canvasTex('usflag', 128, 64, (c, w, h) => {
+    for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#f2efe4' : '#b3162c'; c.fillRect(0, i * h / 13, w, h / 13 + 1); }
+    c.fillStyle = '#1c2a5a'; c.fillRect(0, 0, w * 0.42, h * 7 / 13);
+    c.fillStyle = '#f2efe4'; for (let r = 0; r < 5; r++) for (let q = 0; q < 6; q++) c.fillRect(4 + q * 8.4, 3 + r * 6.4, 2, 2);
+  }, false);
+}
+
+/** Clay-tile pent roof: courses of barrel tiles. 128 px = 4 ft along. */
+export function tileTexture(base: string): THREE.CanvasTexture {
+  return canvasTex('tile' + base, 128, 128, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 4; r++) for (let q = 0; q < 8; q++) {
+      const k = hash(r * 9.1 + q * 3.3); c.fillStyle = k > 0.5 ? `rgba(255,220,180,${(k - 0.5) * 0.3})` : `rgba(40,10,0,${(0.5 - k) * 0.4})`; c.fillRect(q * 16, r * 32, 16, 32);
+      const g = c.createLinearGradient(q * 16, 0, q * 16 + 16, 0); g.addColorStop(0, 'rgba(0,0,0,0.3)'); g.addColorStop(0.5, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.3)'); c.fillStyle = g; c.fillRect(q * 16, r * 32, 16, 32);
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(q * 16, r * 32 + 29, 16, 3);
+    }
+  });
 }
