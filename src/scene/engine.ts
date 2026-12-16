@@ -189,13 +189,17 @@ export class Engine {
   private bind() {
     const cv = this.canvas; let down: { x: number; y: number; t: number; id: number } | null = null; let drag = false, lx = 0, ly = 0;
     const span = () => { const t = [...this.touches.values()]; return t.length === 2 ? Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) : 0; };
-    const zoom = (k: number) => { this.zoomK = THREE.MathUtils.clamp(this.zoomK * k, 0.6, 5); this.resize(); };
+    const zoom = (k: number) => { this.zoomK = THREE.MathUtils.clamp(this.zoomK * k, 0.6, 3.2); this.resize(); };
     cv.addEventListener('wheel', e => { if (this.walking) { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015)); } }, { passive: false });
-    cv.addEventListener('pointerdown', e => { this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.pinch = span(); if (this.touches.size > 1) drag = true; });
+    cv.addEventListener('pointerdown', e => { if (e.isPrimary || e.pointerType !== 'touch') this.touches.clear(); // a lost pointerup must never leave a phantom finger behind
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.pinch = span(); if (this.touches.size > 1) drag = true; });
+    for (const n of ['blur', 'visibilitychange']) addEventListener(n, () => { this.touches.clear(); this.pinch = 0; });
+    cv.addEventListener('lostpointercapture', e => { this.touches.delete(e.pointerId); this.pinch = 0; });
     for (const n of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(n, e => { this.touches.delete((e as PointerEvent).pointerId); this.pinch = 0; });
     cv.addEventListener('pointerdown', e => { if (this.touches.size > 1) return; down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; lx = e.clientX; ly = e.clientY; drag = false; });
     cv.addEventListener('pointermove', e => {
       if (this.touches.has(e.pointerId)) this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touches.size >= 2 && !this.touches.has(e.pointerId)) this.touches.clear();
       if (this.touches.size === 2) { const d = span(); if (this.walking && this.pinch > 0 && d > 0) zoom(d / this.pinch); this.pinch = d; return; }
       if (!down || e.pointerId !== down.id) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 10 : 5)) drag = true;

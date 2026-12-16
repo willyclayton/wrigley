@@ -284,6 +284,31 @@ engine.onMode = standing => { $('#pad').hidden = !standing; };
 function setWalk(on: boolean) { if (!on && engine.walking) goView('aerial'); }
 function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${Object.values(TIERS).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
 $('#q-compare').addEventListener('click', toggleCompare);
+
+// ---- era pictures: one stitched photograph per structural era ----
+interface EraSrc { title: string; year: number | string; credit: string; license: string; sourceUrl?: string; rect: [number, number, number, number] }
+interface EraPic { id: string; from: number; to: number; label: string; image: string; width: number; height: number; note: string; gaps: string; license?: string; sources: EraSrc[] }
+const eraPics = await json<EraPic[]>(BASE + 'data/eras.json', []);
+let eraIdx = 0;
+function showEra(i: number) {
+  eraIdx = (i + eraPics.length) % eraPics.length; const e = eraPics[eraIdx], img = $('#ep-img') as HTMLImageElement;
+  img.src = BASE + e.image; img.width = e.width; img.height = e.height; ($('#ep-wrap') as HTMLElement).style.setProperty('--ar', String(e.width / e.height));
+  $('#ep-years').textContent = e.from === e.to ? String(e.from) : e.from + '–' + e.to; $('#ep-label').textContent = e.label;
+  $('#ep-hot').innerHTML = e.sources.map((s, k) => `<i data-k="${k}" style="left:${s.rect[0] / e.width * 100}%;top:${s.rect[1] / e.height * 100}%;width:${s.rect[2] / e.width * 100}%;height:${s.rect[3] / e.height * 100}%"></i>`).join('');
+  $('#ep-cap').hidden = true; $('#erapic').hidden = false;
+  const sc = $('#ep-scroll'); requestAnimationFrame(() => { sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2; sc.scrollTop = 0; });
+}
+if (eraPics.length) {
+  $('#q-photo').hidden = false;
+  $('#q-photo').addEventListener('click', () => { const i = eraPics.findIndex(e => state.year >= e.from && state.year <= e.to); showEra(i < 0 ? eraPics.reduce((b, e, k) => Math.abs(e.from - state.year) < Math.abs(eraPics[b].from - state.year) ? k : b, 0) : i); });
+  $('#ep-prev').addEventListener('click', () => showEra(eraIdx - 1)); $('#ep-next').addEventListener('click', () => showEra(eraIdx + 1));
+  $('#ep-x').addEventListener('click', () => { $('#erapic').hidden = true; });
+  $('#ep-hot').addEventListener('click', ev => {
+    const k = (ev.target as HTMLElement).dataset.k, cap = $('#ep-cap'); if (k === undefined) { cap.hidden = true; return; }
+    const s = eraPics[eraIdx].sources[+k]; cap.hidden = false;
+    cap.innerHTML = `<b>${esc(String(s.title))}</b> · ${esc(String(s.year))}<br><span>${esc(s.credit)} · ${s.sourceUrl ? `<a href="${esc(s.sourceUrl)}" target="_blank" rel="noopener">${esc(s.license)}</a>` : esc(s.license)}</span>`;
+  });
+}
 const closeMenu = () => { $('#menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); };
 $('#more').addEventListener('click', () => { const m = $('#menu'); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', String(!m.hidden)); });
 $('#gl').addEventListener('pointerdown', () => { closeMenu(); if (PHONE()) $('#panel').classList.remove('open'); });
@@ -296,7 +321,7 @@ $('#prev').addEventListener('click', () => setYear(state.year - 1));
 $('#next').addEventListener('click', () => setYear(state.year + 1));
 window.addEventListener('keydown', e => {
   if ((e.target as HTMLElement).tagName === 'INPUT') return;
-  if (e.key === 'Escape') { if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
+  if (e.key === 'Escape') { if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
   if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1);
 });
 document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; const p = $('#panel'); if (PHONE() && p.classList.contains('open') && t === state.tab) { p.classList.remove('open'); return; } state.tab = t; p.classList.add('open'); renderPanel(); });
