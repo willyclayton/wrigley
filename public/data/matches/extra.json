@@ -1,0 +1,37 @@
+{
+ "research/img/weeghman/wc_Weeghman_Park_Construction.jpg": {
+  "file": "public/photos/match/wc_Weeghman_Park_Construction.jpg",
+  "title": "The finished grandstand, early April 1914",
+  "credit": "Chicago Daily News; via Wikimedia Commons",
+  "license": "Public domain",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Weeghman_Park_Construction.jpg"
+ },
+ "research/img/weeghman/wc_Max_Flack_Cubs_1920.jpg": {
+  "file": "public/photos/match/wc_Max_Flack_Cubs_1920.jpg",
+  "title": "Max Flack at Cubs Park, right-field wall behind",
+  "credit": "Photographer unknown; via Wikimedia Commons",
+  "license": "Public domain",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Max_Flack_Cubs_1920.jpg"
+ },
+ "research/img/1988-2025/Wrigley_Field_(USGS).png": {
+  "file": "public/photos/match/Wrigley_Field_USGS.jpg",
+  "title": "Orthophoto of the park block before the 2005-06 bleacher expansion",
+  "credit": "U.S. Geological Survey; via Wikimedia Commons",
+  "license": "Public domain",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_(USGS).png"
+ },
+ "research/img/1988-2025/Wrigley_Field_in_line_with_home_plate.jpg": {
+  "file": "public/photos/match/Wrigley_Field_in_line_with_home_plate.jpg",
+  "title": "Drone view in line with home plate, 2022",
+  "credit": "Sea Cow; via Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_in_line_with_home_plate.jpg"
+ },
+ "research/img/1988-2025/Wrigley_Field_S.jpg": {
+  "file": "public/photos/match/Wrigley_Field_S.jpg",
+  "title": "Drone view from the south, 2022",
+  "credit": "Sea Cow; via Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_S.jpg"
+ }
+}

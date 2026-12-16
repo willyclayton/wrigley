@@ -292,9 +292,10 @@ const matches: Match[] = [];
   const meta = new Map<string, { title: string; credit: string; license: string; sourceUrl?: string }>();
   for (const p of await json<any[]>(BASE + 'data/photos.json', [])) meta.set('public/' + p.file, p);
   for (const e of await json<any[]>(BASE + 'data/eras.json', [])) for (const s of e.sources) if (!meta.has(s.file)) meta.set(s.file, s);
+  const extra = await json<Record<string, any>>(BASE + 'data/matches/extra.json', {}); for (const k in extra) meta.set(k, extra[k]);
   const sets = await Promise.all(['early', 'park', 'context'].map(n => json<any[]>(BASE + 'data/matches/' + n + '.json', [])));
   // only photographs with a recorded public-domain / Creative Commons credit are shown
-  for (const m of sets.flat()) { const k = meta.get(m.photo); if (k && m.quality !== 'rough' && m.pos && m.look && m.hfov) matches.push({ ...m, title: k.title, credit: k.credit, license: k.license, sourceUrl: k.sourceUrl, w: 0, h: 0 }); }
+  for (const m of sets.flat()) { const k = meta.get(m.photo); if (k && m.quality !== 'rough' && m.pos && m.look && m.hfov) matches.push({ ...m, photo: extra[m.photo]?.file ?? m.photo, title: k.title, credit: k.credit, license: k.license, sourceUrl: k.sourceUrl, w: 0, h: 0 }); }
   matches.sort((a, b) => a.year - b.year);
 }
 let matchIdx = -1;
