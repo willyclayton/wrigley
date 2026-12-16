@@ -273,6 +273,14 @@ function setView(id: string) { state.view = id; document.querySelectorAll('#view
 function goView(id: string) { engine.setView(id); setView(id); }
 $('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) goView(v); });
 engine.onGo = () => setView('');
+engine.onMode = standing => { $('#pad').hidden = !standing; };
+{ // hold an arrow to walk; the model's own taps and drags are untouched
+  const pad = $('#pad'); let held = '';
+  const stop = () => { if (held) engine.hold(held, false); held = ''; };
+  pad.addEventListener('pointerdown', e => { const k = (e.target as HTMLElement).dataset.k; if (!k) return; stop(); held = k; engine.hold(k, true); try { pad.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } e.preventDefault(); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, stop);
+  pad.addEventListener('contextmenu', e => e.preventDefault());
+}
 function setWalk(on: boolean) { if (!on && engine.walking) goView('aerial'); }
 function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${Object.values(TIERS).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
 $('#q-compare').addEventListener('click', toggleCompare);

@@ -289,39 +289,64 @@ export function glassTexture(): THREE.CanvasTexture {
   });
 }
 
+/** A plain stars-and-stripes for the masthead. */
+export function usFlagTexture(): THREE.CanvasTexture {
+  return canvasTex('usflag', 190, 100, (c, w, h) => {
+    for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#f4f2ea' : '#b22234'; c.fillRect(0, (i * h) / 13, w, h / 13 + 1); }
+    c.fillStyle = '#2b3a6e'; c.fillRect(0, 0, w * 0.4, (h * 7) / 13);
+    c.fillStyle = '#f4f2ea'; for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) c.fillRect(6 + k * 12, 5 + r * 10, 3, 3);
+  }, false);
+}
+
+/** Face of the 1937 centre-field scoreboard, 75 x 27 ft, laid out from a 2025 photograph: league headings and UMPIRES
+ *  across the top, six games a side as pairs of rows with pitcher numbers and ten inning slots, the BATTER / BALL /
+ *  STRIKE / OUT lamps down the middle, and the inning numbers along the bottom. The home game is the last pair on the
+ *  National side, between red lines. Fewer games are shown for the years with fewer clubs (4 a side to 1960, 5 to 1968).
+ *  Reddish brown until it was painted green in 1944. */
 export function scoreboardTexture(year: number, home: string, vis: string): THREE.CanvasTexture {
-  const green = year >= 1944;
-  return canvasTex('sb' + year + home + vis, 1500, 540, (c, w, h) => {
-    c.fillStyle = green ? '#1f4a36' : '#6a3b2b'; c.fillRect(0, 0, w, h);
-    speckle(c, w, h, 5000, 0.05);
-    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 4; c.strokeRect(10, 10, w - 20, h - 20);
-    c.fillStyle = '#f2efe4'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '600 34px Georgia, serif';
-    c.fillText('NATIONAL', 330, 44); c.fillText('AMERICAN', w - 330, 44);
-    c.font = '600 20px Georgia, serif';
-    const nl = year < 1958 ? ['PITTSBURGH', 'CHICAGO', 'NEW YORK', 'BOSTON', 'ST. LOUIS', 'CINCINNATI', 'BROOKLYN', 'PHILADELPHIA'] : ['VISITOR', 'CHICAGO', 'ST. LOUIS', 'MILWAUKEE', 'CINCINNATI', 'PITTSBURGH', 'NEW YORK', 'ATLANTA'];
-    const al = year < 1954 ? ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'WASHINGTON', 'CHICAGO', 'ST. LOUIS', 'PHILADELPHIA'] : ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'MINNESOTA', 'CHICAGO', 'KANSAS CITY', 'BALTIMORE'];
-    nl[0] = vis.toUpperCase(); nl[1] = home.toUpperCase();
-    const col = (x0: number, names: string[], linescore: boolean) => {
-      c.font = '600 17px Georgia, serif'; c.fillStyle = '#f2efe4';
-      for (let i = 1; i <= 10; i++) c.fillText(String(i), x0 + 210 + i * 34, 82);
+  const green = year >= 1944, games = year < 1961 ? 4 : year < 1969 ? 5 : 6;
+  return canvasTex('sb2' + (green ? 'g' : 'b') + games + (year >= 2010) + home + vis, 2048, 738, (c, w, h) => {
+    const F = w / 75, X = (ft: number) => ft * F, Y = (ft: number) => ft * F, ink = '#f4f2ea', slot = '#0b130f';
+    c.fillStyle = green ? '#1d4a37' : '#6a3b2b'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, 0.04);
+    const sans = (px: number, wt = 800) => `${wt} ${px}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
+    const text = (t: string, x: number, y: number, px: number, align: CanvasTextAlign = 'center', col = ink, squeeze = 0.82) => { c.save(); c.translate(X(x), Y(y)); c.scale(squeeze, 1); c.font = sans(px); c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(t, 0, 0); c.restore(); };
+    const line = (x0: number, y0: number, x1: number, y1: number, col = ink, wd = 0.22) => { c.strokeStyle = col; c.lineWidth = wd * F; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
+    // headings
+    text('NATIONAL', 18.5, 2.1, 62, 'center', ink, 0.9); text('AMERICAN', 56.5, 2.1, 62, 'center', ink, 0.9); text('UMPIRES', 37.5, 2.4, 40);
+    const NL = year < 1953 ? ['BOSTON', 'BROOKLYN', 'NEW YORK', 'PHILADELPHIA', 'PITTSBURGH', 'CINCINNATI', 'ST. LOUIS', 'CHICAGO'] : year < 1958 ? ['MILWAUKEE', 'BROOKLYN', 'NEW YORK', 'PHILADELPHIA', 'PITTSBURGH', 'CINCINNATI', 'ST. LOUIS', 'CHICAGO']
+      : year < 1969 ? ['LOS ANGELES', 'SAN FRANCISCO', 'MILWAUKEE', 'CINCINNATI', 'NEW YORK', 'HOUSTON', 'PHILADELPHIA', 'PITTSBURGH', 'ST. LOUIS', 'CHICAGO'] : ['SAN DIEGO', 'ATLANTA', 'SAN FRANCISCO', 'ST. LOUIS', 'NEW YORK', 'CINCINNATI', 'LOS ANGELES', 'PITTSBURGH', 'PHILADELPHIA', 'HOUSTON', 'MONTREAL', 'CHICAGO'];
+    const AL = year < 1954 ? ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'WASHINGTON', 'CHICAGO', 'ST. LOUIS', 'PHILADELPHIA'] : year < 1961 ? ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'WASHINGTON', 'CHICAGO', 'KANSAS CITY', 'BALTIMORE']
+      : year < 1969 ? ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'MINNESOTA', 'CHICAGO', 'KANSAS CITY', 'BALTIMORE', 'LOS ANGELES', 'WASHINGTON'] : ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'MINNESOTA', 'CHICAGO', 'KANSAS CITY', 'BALTIMORE', 'CALIFORNIA', 'OAKLAND', 'MILWAUKEE', 'TEXAS'];
+    const nl = NL.slice(0, games * 2), al = AL.slice(0, games * 2);
+    nl[games * 2 - 2] = vis.toUpperCase(); nl[games * 2 - 1] = home.toUpperCase() === 'CHICAGO' ? (year >= 1969 ? 'CUBS' : 'CHICAGO') : home.toUpperCase();
+    const top = 3.9, bot = 24.6, rh = (bot - top) / (games * 2), px = Math.min(34, rh * F * 0.74);
+    const block = (x0: number, names: string[], live: boolean, seed: number) => {
+      const xi = (i: number) => x0 + 13.4 + i * 1.52; // centre of inning slot i (1..10)
       for (let r = 0; r < names.length; r++) {
-        const y = 112 + r * 40;
-        if (r % 2 === 0) { c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.5; c.strokeRect(x0, y - 18, 600, 80); }
-        c.fillStyle = '#f2efe4'; c.textAlign = 'left'; c.font = '600 19px Georgia, serif'; c.fillText(names[r], x0 + 12, y + 2); c.textAlign = 'center';
+        const y = top + (r + 0.5) * rh, played = live ? 8 : Math.floor(hash(seed + (r >> 1) * 7.7) * 9);
+        if (hash(seed + r * 3.1) > 0.25) text(String(1 + Math.floor(hash(seed + r * 5.3) * 58)), x0 + 1.3, y, px, 'center');
+        if (hash(seed + r * 9.7) > 0.7) text(String(1 + Math.floor(hash(seed + r * 2.9) * 58)), x0 + 3.7, y, px, 'center');
+        text(names[r], x0 + 5.4, y, px, 'left');
         for (let i = 1; i <= 10; i++) {
-          c.fillStyle = '#0d1512'; c.fillRect(x0 + 198 + i * 34, y - 14, 26, 30);
-          if (linescore && r < 2 && i <= 8) { c.fillStyle = '#f5f2e6'; c.font = '600 20px Georgia, serif'; c.fillText(String(Math.floor(hash(r * 17 + i * 3 + year) * 2.4)), x0 + 211 + i * 34, y + 2); }
+          if (i <= played) text(String([0, 0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 4][Math.floor(hash(seed + r * 13 + i * 3.7) * 12)]), xi(i), y, px);
+          else if (i > 8 && hash(seed + r * 1.7 + i) > 0.6) { c.fillStyle = slot; c.fillRect(X(xi(i) - 0.55), Y(y - rh * 0.36), X(1.1), Y(rh * 0.72)); }
         }
       }
+      for (let g = 0; g <= games; g++) { const y = top + g * 2 * rh, red = live && g >= games - 1; line(x0, y, x0 + 29.4, y, red ? '#d8352a' : ink, red ? 0.3 : 0.22); }
+      for (const i of [3.5, 6.5, 9.5, 10.5]) line(xi(i), top, xi(i), bot);
+      text('SP', x0 + 1.3, 25.7, 26); text('RP', x0 + 3.7, 25.7, 26); text('INNING', x0 + 5.4, 25.7, 26, 'left');
+      for (let i = 1; i <= 10; i++) text(String(i), xi(i), 25.7, 30);
     };
-    col(30, nl, true); col(w - 630, al, false);
-    // centre column: batter, ball/strike/out, umpires
-    c.fillStyle = '#0d1512'; c.fillRect(660, 26, 180, 60);
-    c.fillStyle = '#f2efe4'; c.font = '600 22px Georgia, serif'; c.fillText('BATTER', 750, 108);
-    for (const [i, lab] of ['BALL', 'STRIKE', 'OUT'].entries()) { c.fillText(lab, 750, 170 + i * 96); c.fillStyle = '#0d1512'; c.fillRect(715, 188 + i * 96, 70, 44); c.fillStyle = '#f2efe4'; }
-    c.font = '600 18px Georgia, serif'; c.fillText('UMPIRES', 750, h - 60);
-    c.fillStyle = '#0d1512'; c.fillRect(660, h - 46, 180, 28);
+    block(1.6, nl, true, 3.3 + year); block(44.0, al, false, 11.9 + year);
+    // centre column
+    for (const [i, lab] of ['PLATE', '1ST', '2ND', '3RD'].entries()) { text(lab, 33.2 + i * 2.9, 4.2, 17); text(String([10, 2, 15, 11][i]), 33.2 + i * 2.9, 5.6, 30); }
+    text('BATTER', 37.5, 7.6, 44);
+    const lamp = (x: number, y: number, wd: number, ht: number, on: string) => { c.fillStyle = slot; c.fillRect(X(x - wd / 2), Y(y - ht / 2), X(wd), Y(ht)); if (on) { c.fillStyle = '#e9e7df'; c.font = sans(ht * F * 0.9, 700); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(on, X(x), Y(y + 0.05)); } };
+    lamp(36.4, 10.1, 1.9, 2.6, ''); lamp(38.6, 10.1, 1.9, 2.6, '5');
+    text('BALL', 34.6, 12.9, 26); text('STRIKE', 40.4, 12.9, 26);
+    lamp(34.6, 15, 1.7, 2.4, ''); lamp(37.5, 15, 1.7, 2.4, ''); lamp(40.4, 15, 1.7, 2.4, '1');
+    text('OUT', 37.5, 17.6, 26); lamp(37.5, 19.7, 1.7, 2.4, '');
+    if (year >= 2010) { text('VIS', 34, 23.6, 28, 'center', '#f0c93a'); text('1', 35.9, 23.6, 28, 'center', '#f0c93a'); text('HITS', 37.6, 23.6, 26, 'center', '#f0c93a'); text('2', 39.3, 23.6, 28, 'center', '#f0c93a'); text('CUBS', 41.3, 23.6, 28, 'center', '#f0c93a'); }
   }, false);
 }
 

@@ -245,7 +245,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     // the ballpark's own block is paved wherever the park does not cover it
     B('streets', 'apron', CT.groundMat('apron' + (year < 1930), () => CT.paving(year < 1930 ? 'cinder' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : 0xd0cec8), flatUV(64));
     // the model stops at the edge of the surrounding blocks and stands on a plain base, like a site model
-    const base = B('streets', 'plain', undefined, false), bk = K(0x23272c), c4 = gridBox(NEAR.e0, NEAR.n0, NEAR.e1, NEAR.n1);
+    const base = B('streets', 'plain', undefined, false), bk = K(0x23272c), c4 = gridBox(NEAR.e0 + 0.75, NEAR.n0 + 0.75, NEAR.e1 - 0.75, NEAR.n1 - 0.75); // just inside the cut, so the cut never grazes these faces
     for (let w = 0; w < 4; w++) { const a = c4[w], b = c4[(w + 1) % 4]; base.wall(b, a, -22, Y_BASE, 0, 1, 0, 1, bk); }
   }
 

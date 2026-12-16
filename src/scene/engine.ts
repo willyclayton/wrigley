@@ -18,6 +18,10 @@ export class Engine {
   overlay = false; walking = false; pinsVisible = true;
   onPick: (p: Pick | null) => void = () => {};
   onCamera: () => void = () => {};
+  /** Called when the camera starts or stops standing at a viewpoint. */
+  onMode: (standing: boolean) => void = () => {};
+  /** Press or release a movement key from an on-screen control. */
+  hold(key: string, on: boolean) { if (on) this.keys.add(key); else this.keys.delete(key); }
   /** Called when a tap on the model sends the camera somewhere. */
   onGo: () => void = () => {};
   private zoomK = 1; private touches = new Map<number, { x: number; y: number }>(); private pinch = 0;
@@ -38,7 +42,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
     this.camera = new THREE.PerspectiveCamera(48, 1, 1, 9000);
     this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.497, minDistance: 6, maxDistance: 2600, maxTargetRadius: 900, zoomSpeed: 0.9, rotateSpeed: 0.55 });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.455, minDistance: 6, maxDistance: 2600, maxTargetRadius: 700, screenSpacePanning: false, zoomSpeed: 1.4, rotateSpeed: 0.55 });
     this.controls.addEventListener('change', () => { this.dirty = true; this.onCamera(); });
     this.light();
     for (const [t, d] of Object.entries(TIERS)) this.tierMats.set(t as Tier, new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.85, side: THREE.DoubleSide }));
@@ -139,6 +143,7 @@ export class Engine {
     const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
     const q0 = this.walking ? this.camera.position.clone().addScaledVector(dir, 80) : this.controls.target.clone();
     this.controls.enabled = false; this.walking = false; this.zoomK = 1; this.resize();
+    this.onMode(stand);
     this.tween = { t: instant ? 1 : 0, dur: 1.2, p0: this.camera.position.clone(), p1: pos.clone(), q0, q1: look.clone(), stand };
     this.dirty = true;
   }
@@ -184,7 +189,7 @@ export class Engine {
   private bind() {
     const cv = this.canvas; let down: { x: number; y: number; t: number; id: number } | null = null; let drag = false, lx = 0, ly = 0;
     const span = () => { const t = [...this.touches.values()]; return t.length === 2 ? Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) : 0; };
-    const zoom = (k: number) => { this.zoomK = THREE.MathUtils.clamp(this.zoomK * k, 1, 5); this.resize(); };
+    const zoom = (k: number) => { this.zoomK = THREE.MathUtils.clamp(this.zoomK * k, 0.6, 5); this.resize(); };
     cv.addEventListener('wheel', e => { if (this.walking) { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015)); } }, { passive: false });
     cv.addEventListener('pointerdown', e => { this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.pinch = span(); if (this.touches.size > 1) drag = true; });
     for (const n of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(n, e => { this.touches.delete((e as PointerEvent).pointerId); this.pinch = 0; });
@@ -195,7 +200,7 @@ export class Engine {
       if (!down || e.pointerId !== down.id) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 10 : 5)) drag = true;
       // touch pointers report no movementX in some browsers, so difference the positions
-      if (this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0055 : 0.004) / this.zoomK; this.yaw -= (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch - (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
+      if (this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
       lx = e.clientX; ly = e.clientY;
     });
     cv.addEventListener('pointerup', e => { if (down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
@@ -246,11 +251,18 @@ export class Engine {
       const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
       if (f || s) {
         const sp = (this.keys.has('shift') ? 60 : 26) * dt;
-        const p = this.camera.position; p.x += (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * sp; p.z += (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * sp;
+        const p = this.camera.position, mx = (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * sp, mz = (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * sp;
+        // walls stop you: nothing solid may lie within a few feet in the direction of travel, at chest height
+        const w = this.worlds.get(this.yearA), ml = Math.hypot(mx, mz);
+        if (w && ml > 0) {
+          this.ray.set(new THREE.Vector3(p.x, p.y - 2.2, p.z), new THREE.Vector3(mx / ml, 0, mz / ml)); this.ray.far = ml + 3.5;
+          const hit = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).some(h => { const m = (h.object as THREE.Mesh).material as THREE.Material; return !(m && (m.transparent || m.alphaTest > 0)); });
+          this.ray.far = Infinity; if (!hit) { p.x += mx; p.z += mz; }
+        }
         const gy = this.groundAt(p.x, p.z) + 5.6; p.y += (gy - p.y) * Math.min(1, dt * 10); this.dirty = true; this.onCamera();
       }
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    } else this.controls.update();
+    } else { this.controls.update(); const t = this.controls.target; if (t.y !== 0) { this.camera.position.y -= t.y; t.y = 0; } if (this.camera.position.y < 12) this.camera.position.y = 12; }
     if (!this.dirty) return; this.dirty = false;
 
     const size = this.renderer.getSize(new THREE.Vector2());

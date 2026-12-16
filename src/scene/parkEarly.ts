@@ -130,6 +130,8 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   };
   const pole = (p: P2, h: number) => { const m = add('oldScoreboard', new THREE.CylinderGeometry(0.4, 0.6, h, 8), white); m.position.copy(V(p[0], p[1], h / 2)); const fl = add('oldScoreboard', new THREE.PlaneGeometry(14, 8), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.flagTexture(), side: THREE.DoubleSide, roughness: 0.9 })), { cast: false }); fl.position.copy(V(p[0] + 7, p[1], h - 5)); };
 
+  // board fence closing the left-field corner between the end of the stand and the outfield boundary (position estimated)
+  wall(line(y => [-FRONT - 0.4, y], 262, f[0][1] + 0.5, 4), [-1, 0], year === 1914 ? 9 : 12, boards, 'oldFence', 0.6);
   if (year === 1914) {
     // board fence, 8-10 ft, running in front of Eliza Hall and the president's house to the Sheffield wall
     const fl = f.slice(0, 6);

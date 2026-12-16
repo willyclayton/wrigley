@@ -14,7 +14,7 @@ export interface ParkOpts { home: string; vis: string }
 
 /** Front (field-side) and back (street-side) edge of the grandstand, left-field corner round to right-field corner. */
 const STAND_AXES: [P2, P2][] = [
-  [[-4, 352], [-186, 352]],
+  [[-4, 364.6], [-186, 379.9]], // the left-field end stands against the Waveland wall (v = 366 - 0.084u)
   [[-6, 300], [-190, 300]],
   [[-9, 235], [-196, 235]],
   [[-24, 162], [-212, 165]],
@@ -30,7 +30,7 @@ const STAND_AXES: [P2, P2][] = [
   [[162, -24], [192, -194]],
   [[235, -9], [258, -177]],
   [[300, -6], [312, -163]],
-  [[353, -4], [362, -150]],
+  [[361.4, -4], [351.4, -150]], // the right-field end stands against the Sheffield wall (u = 363 + 0.07v)
 ];
 
 export function standStations(): Station[] {
@@ -254,31 +254,44 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     {
       const n: P2 = [-0.76, -0.65];
       const sb = new THREE.Group(); sb.position.copy(V(board[0], board[1], 0)); sb.rotation.y = Math.atan2(n[0], -n[1]);
-      const Y0 = 58, bodyCol = year >= 1944 ? 0x1f4a36 : 0x6a3b2b;
+      const Y0 = 58, bodyCol = year >= 1944 ? 0x1d4a37 : 0x6a3b2b;
       const plate = sharedMat('sbBody' + bodyCol, () => mat({ color: bodyCol, roughness: 0.6, metalness: 0.25, normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.2, 0.2) }));
       const body = new THREE.Mesh(new THREE.BoxGeometry(75, 27, 7), plate); body.position.set(0, Y0 + 13.5, -3.5);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(75, 27), mat({ map: T.scoreboardTexture(year, o.home, o.vis), roughness: 0.65, metalness: 0.15 })); face.position.set(0, Y0 + 13.5, 0.06);
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(75, 27), sharedMat('sbBack', () => mat({ color: 0xb9bcb8, roughness: 0.6, metalness: 0.3, map: T.concreteDetail('#e6e8e4', 'sheet') }))); back.position.set(0, Y0 + 13.5, -7.06); back.rotation.y = Math.PI;
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(75, 27), sharedMat('sbBack' + bodyCol, () => mat({ color: year >= 1944 ? 0x5f9a78 : 0x8a5a48, roughness: 0.6, metalness: 0.3, map: T.concreteDetail('#e6e8e4', 'sheet') }))); back.position.set(0, Y0 + 13.5, -7.06); back.rotation.y = Math.PI;
       sb.add(body, face, back);
       for (const x of [-32, -11, 11, 32]) for (const z of [-1, -6]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1.2, 14, 1.2), steel); leg.position.set(x, Y0 - 7, z); sb.add(leg); }
       // cross-bracing between the legs
       for (const x of [-21.5, 0, 21.5]) for (const sg of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(24, 0.5, 0.5), steel); br.position.set(x, Y0 - 7, -1); br.rotation.z = sg * 0.52; sb.add(br); }
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 36, 8), chalk); mast.position.set(0, Y0 + 45, -3.5);
-      const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 24, 6), chalk); yard.rotation.z = Math.PI / 2; yard.position.set(0, Y0 + 50, -3.5);
+      // mast and yardarm: the flag at the masthead, three halyards of pennants below the yard
+      const TOP = Y0 + 27;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 44, 8), chalk); mast.position.set(0, TOP + 22, -3.5);
+      const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 26, 6), chalk); yard.rotation.z = Math.PI / 2; yard.position.set(0, TOP + 27, -3.5);
       sb.add(mast, yard);
-      if (year >= 1938) [0x1d3f8f, 0xb3162c, 0xf2efe4, 0x1c2a4a, 0xb01224, 0x20242e].forEach((col, i) => {
-        const f = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.4), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide })); f.position.set(-10.5 + i * 4.2, Y0 + 47.5 - (i % 3) * 3, -3.5); sb.add(f);
-      });
-      if (year >= 1982) { const msg = new THREE.Mesh(new THREE.BoxGeometry(27, 6.5, 1.5), mat({ color: 0x14110d })); msg.position.set(-14, Y0 - 3.6, -0.8); sb.add(msg); }
+      for (const sg of [-1, 1]) { const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 14.3, 4), chalk); stay.position.set(sg * 6.5, TOP + 30, -3.5); stay.rotation.z = sg * 1.137; sb.add(stay); }
+      const cloth = (col: number) => sharedMat('flag' + col, () => new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.9 }));
+      { const us = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.usFlagTexture(), side: THREE.DoubleSide, roughness: 0.9 }))); us.position.set(3.9, TOP + 41.4, -3.5); sb.add(us); }
+      if (year >= 1938) {
+        const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.9, 0), new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(4.4, 0, 0)]); tri.computeVertexNormals();
+        const cols = [[0x1d4f9f, 0x3a2a22, 0x1a1a1a, 0xc4422f, 0x3b2f7a], [0xd7a82a, 0x2f6fd0, 0xc8202f, 0xf2efe4, 0x1a1a1a], [0x6a1f2f, 0xe0562a, 0x17233f, 0x1b3f8f, 0xf2efe4]];
+        cols.forEach((list, k) => { const x = (k - 1) * 12.6; const line = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 17, 4), chalk); line.position.set(x, TOP + 18.5, -3.5); if (k !== 1) sb.add(line);
+          list.forEach((col, i) => { const f = new THREE.Mesh(tri, cloth(col)); f.position.set(x + 0.3, TOP + 25 - i * 3.3, -3.5); f.rotation.z = -0.12; sb.add(f); }); });
+      }
+      // floodlights along the top edge, for night games
+      if (year >= 1988) for (let i = 0; i < 8; i++) { const x = (i < 4 ? -34 + i * 7.5 : 11.5 + (i - 4) * 7.5); const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.6), steelMat(0x9aa0a0)); l.position.set(x, TOP + 0.9, 1.2); l.rotation.x = 0.5; sb.add(l); }
+      if (year >= 1982) { const msg = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 1.5), mat({ color: 0x14110d })); msg.position.set(0, Y0 - 2.9, -0.8); sb.add(msg); }
       sb.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'scoreboard'; m.castShadow = true; } });
       if (year >= 1941) {
-        const faceCol = year >= 1944 ? 0x1f4a36 : 0xf2efe4, markCol = year >= 1944 ? 0xf4f2ea : 0x1f4a36;
-        const clock = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 1.2, 40), mat({ color: faceCol })); clock.rotation.x = Math.PI / 2; clock.position.set(0, Y0 + 32.2, -1.5);
-        const mk = mat({ color: markCol });
-        const dial = new THREE.Mesh(new THREE.RingGeometry(3.9, 4.4, 40), mk); dial.position.set(0, Y0 + 32.2, -0.85);
-        const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.4, 0.1), mk); h1.position.set(0.7, Y0 + 33.3, -0.84); h1.rotation.z = -0.55;
-        const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.3, 0.1), mk); h2.position.set(-0.6, Y0 + 31.5, -0.84); h2.rotation.z = -0.55 + Math.PI * 0.6;
-        for (const m of [clock, dial, h1, h2]) { m.userData.feature = 'clock'; sb.add(m); }
+        // the clock: ten feet across, on a low rounded housing; white face until the board went green
+        const faceCol = year >= 1944 ? 0x1d4a37 : 0xf2efe4, markCol = year >= 1944 ? 0xf4f2ea : 0x1f4a36, CY = TOP + 4.4;
+        const hump = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 5, 28, 1, false, -0.62, 1.24), plate); hump.rotation.set(Math.PI / 2, 0, 0); hump.rotation.z = 0; hump.position.set(0, TOP - 6.6, -2.6);
+        const clock = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 1.4, 40), mat({ color: faceCol, roughness: 0.6 })); clock.rotation.x = Math.PI / 2; clock.position.set(0, CY, -1.0);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(5, 0.22, 8, 40), mat({ color: bodyCol })); rim.position.set(0, CY, -0.3);
+        const mk = mat({ color: markCol, roughness: 0.5 }); const parts: THREE.Mesh[] = [hump, clock, rim];
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, d = new THREE.Mesh(new THREE.CircleGeometry(i % 3 === 0 ? 0.34 : 0.26, 12), mk); d.position.set(Math.sin(a) * 4.1, CY + Math.cos(a) * 4.1, -0.27); parts.push(d); }
+        const hand = (len: number, wid: number, ang: number) => { const h = new THREE.Mesh(new THREE.BoxGeometry(wid, len, 0.1), mk); h.position.set(Math.sin(ang) * len / 2, CY + Math.cos(ang) * len / 2, -0.26); h.rotation.z = -ang; parts.push(h); };
+        hand(3.7, 0.3, 0.78); hand(2.5, 0.42, 1.05);
+        for (const m of parts) { m.userData.feature = 'clock'; m.castShadow = true; sb.add(m); }
       }
       park.add(sb);
     }
@@ -352,6 +365,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   crowd.flush(park, 'lowerDeck');
   add('lowerDeck', ribbon(st, (D, s) => [[lowL(D, s), lowTop(D, s)], [lowL(D, s), lowTop(D, s) + 0.4], [D, lowTop(D, s) + 0.4]], [10, 10]), concreteMat('#9d988c'), { cast: false });
   // street wall
+  // the last few feet between each grandstand end and the bleacher end wall, so the corners are sealed at the foul poles
+  box('streetWall', 6.4, 16, 1.2, V(-1.6, 365.2, 8), 0, brickMat('wall'));
+  box('streetWall', 6.4, 16, 1.2, V(362.2, -1.6, 8), Math.PI / 2, brickMat('wall'));
   const fac = add('facade', ribbon(st, D => [[D, CONC], [D, 0]], [19.5, 9999]), sharedMat('facade' + T.facadeEra(year), () => mat({ map: T.facadeTexture(year), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.88 }))); fixFacadeUV(fac);
   {
     // steel columns standing proud of the wall on the bay lines of the facade texture, and the pent roof over the sidewalk
