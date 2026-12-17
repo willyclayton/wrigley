@@ -41,7 +41,7 @@ const BUILT: Record<number, number> = {
   210328639: 2005, // 1044 W Waveland, purpose-built rooftop building (1999-2010)
   210328617: 1999, // 1038 W Waveland: datestone "1999" (2006 photograph); a gabled frame house in 1978
   210329869: 2006, 210329839: 2006, // ~ 3617-3621 N Sheffield: a parking lot in the c.2002 orthophoto
-  210331426: 2014, // ~ corner of Addison and Sheffield: cream three-storey building in the 2021 photograph, an older one in 2002
+  210331426: 2010, // ~ corner of Addison and Sheffield: the cream three-storey building stands in June 2010 (research/img/p2/flickr/5023378415.jpg), an older one in 2002
   1079724658: 2020, 1019650755: 2020, // ~ large recent blocks west of Clark; the 2002 orthophoto and a c.2010 aerial show small older buildings there
   1002191518: 2012, // ~ stands in what the c.2002 orthophoto shows as an open parking lot
   424621447: 2018, 445947686: 2018, 445947685: 1914, 1265638381: 2023, 210331414: 1900,
@@ -50,9 +50,10 @@ const BUILT: Record<number, number> = {
 const W2_ID = 210329979;
 const SKIP = new Set([1161285297, 210328756]); // mapped as building=no; a surface parking lot mapped as a building
 /** Storey counts read from photographs where the map has none, or where the map's count is not what the photographs show. */
-const STOREYS: Record<number, number> = { 210329839: 3, 210329869: 3, 31136054: 2, 826048746: 3, 210328599: 3, 445947685: 1, 1058679140: 3, 1058679139: 3, 210329979: 2.4, 210331426: 3, 210329942: 1.7, 210329956: 2.3 };
+const STOREYS: Record<number, number> = { 210328663: 3 /* 1065 W Addison: three storeys in the 2010 and 2016 photographs (research/catalog/bars.md) */, 210329839: 3, 210329869: 3, 31136054: 2, 826048746: 3, 210328599: 3, 445947685: 1, 1058679140: 3, 1058679139: 3, 210329979: 2.4, 210331426: 3, 210329942: 1.7, 210329956: 2.3 };
 /** What individual buildings look like in the photographs: face material, roof form. */
 const LOOK: Record<number, { style?: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; hip?: boolean }> = {
+  210328663: { style: 'shop', face: 'brown' }, // 1065 W Addison, west of the Cubby Bear: dark brown brick over shops (2010, 2016 photographs)
   826048746: { style: 'flat', face: 'brown' }, // dark-brick double three-flat with twin pediments (1951, 1978, 2008 photographs)
   1058679140: { style: 'flat', face: 'buff' }, 1058679139: { style: 'flat', face: 'buff' }, // light three-storey block, north-west corner of Kenmore (1929, 1951, 1978)
   210329976: { style: 'flat', face: 'buff' }, 210330000: { style: 'flat', face: 'buff' }, // long buff-brick block at Sheffield and Waveland, limestone base (2022 photograph)
@@ -477,15 +478,16 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
     let lv = STOREYS[b.id] || b.levels || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
     if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
+    if (b.id === 31136054 && year >= 2007) lv = 3; // three storeys of buff brick on Waveland in the 2007 and 2018 photographs (research/catalog/bars.md)
     const hh = hash(b.id * 2.3 + 1), o = obb(A.p), boxy = A.area > o.rect * 0.82;
     let style: Style, face: Spec['face'] = hh < 0.34 ? 'red' : hh < 0.56 ? 'brown' : hh < 0.82 ? 'stone' : 'buff', hip = false, color: number | undefined, paint: number | undefined;
     if (feat === 'hotel') style = 'nbrick';
     else if (feat === 'gallagher') { style = 'nbrick'; face = 'red'; }
     else if (feat === 'newBuild') style = b.id === 445947686 ? 'nbrick' : b.id % 2 ? 'panel' : 'glass'; // Addison & Clark: brick-clad (2018 descriptions)
+    else if (b.id === 210331426) { style = 'mid'; } // Sports Corner: cream banded masonry (2010 and 2016 photographs)
     else if ((BUILT[b.id] ?? 0) >= 1990) style = 'nbrick';
     else if (feat === 'caretaker') { style = 'flat'; face = 'red'; hip = true; }
     else if (b.id === 210328543) { style = 'inst'; } // the firehouse: two storeys of red brick under a flat roof
-    else if (b.id === 210331426 || b.id === 210328639) { style = 'mid'; } // cream and tan masonry of the 2000s-2010s
     else if (b.id === 210328647) { style = 'panel'; } // cream three-storey corner building of the 2010s
     else if (LOOK[b.id]) { const k = LOOK[b.id]; style = k.style ?? 'flat'; face = k.face ?? face; hip = !!k.hip; }
     else if (b.id === 210331414) { style = 'ware'; } // the 'L' station house
@@ -495,6 +497,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     else if (a < 1500 && lv <= 2 && boxy && hash(b.id * 0.77) < 0.6) style = 'frame';
     else style = 'flat';
     if (b.id === W2_ID && year >= 2006) { style = 'frame'; hip = true; paint = 0xf0efe9; } // white-sided from 2006 (2006-08, 2022 photographs)
+    if (b.id === 31136054 && year >= 2007) face = 'buff'; // Murphy's: buff brick on Waveland (2007, 2018 photographs)
     heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, color, paint, glassSouth: feat === 'gallagher' }));
   }
   // ground that later development was built on: open lots until then (cinders, then marked stalls)
@@ -555,6 +558,183 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     for (let k = 0; k < 4; k++) { const o = (k / 3 - 0.5) * (w - 2), q: P2 = [c[0] + per[0] * o - nrm[0] * 1.2, c[1] + per[1] * o - nrm[1] * 1.2]; stl.box(q[0], q[1], yRoof, 0.8, y0 + hh - yRoof, 0.8, ang, sk); stl.box(q[0] - nrm[0] * 4, q[1] - nrm[1] * 4, yRoof, 0.6, (y0 + hh - yRoof) * 0.7, 0.6, ang, sk); }
     const b0: P2 = [c[0] - nrm[0] * 1.2, c[1] - nrm[1] * 1.2]; stl.box(b0[0], b0[1], y0 - 0.6, w, 0.6, 0.6, ang, sk); stl.box(b0[0], b0[1], y0 + hh * 0.5, w, 0.5, 0.5, ang, sk);
   };
+  // ---- storefronts photographed round the park --------------------------------------------------------------------------
+  // Only what a dated photograph shows, with its wording as read (research/catalog/bars.md and bars.json, clark.md); a
+  // building with no photographed front keeps the generic one, whose sign boards carry no words.
+  {
+    const bld = new Map(data.buildings.map(b => [b.id, b]));
+    /** The street face of a building whose outward normal is nearest `dir`; `at(k)` runs from the viewer's left end (0) to the right (1). */
+    const faceOf = (id: number, dir: P2) => {
+      const b = bld.get(id); if (!b || !heights.has(id)) return null;
+      const A = analyse(net, 'b' + id, b.p); let best = -1, bs = -Infinity;
+      for (let i = 0; i < A.p.length; i++) {
+        const a = A.p[i], c = A.p[(i + 1) % A.p.length], L = dist(a, c); if (L < 6) continue;
+        const sc = ((c[1] - a[1]) * dir[0] - (c[0] - a[0]) * dir[1]) / L * 1000 + L; if (sc > bs) { bs = sc; best = i; }
+      }
+      if (best < 0) return null;
+      const a = A.p[best], c = A.p[(best + 1) % A.p.length], L = dist(a, c), t: P2 = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: P2 = [t[1], -t[0]];
+      return { L, n, at: (k: number, out = 0): P2 => [a[0] + t[0] * L * k + n[0] * out, a[1] + t[1] * L * k + n[1] * out], h: heights.get(id)! };
+    };
+    type Face = NonNullable<ReturnType<typeof faceOf>>;
+    const flatMats = new Map<string, THREE.Material>();
+    const flat = (col: string) => { let m = flatMats.get(col); if (!m) flatMats.set(col, m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8, side: THREE.DoubleSide })); return m; };
+    const words = (key: string, w: number, h: number, bg: string, lines: [string, string, number][], glow = 0) => canvasMat('sf' + key, w, h, (c, W, H) => {
+      c.fillStyle = bg; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
+      lines.forEach(([t, col, size], i) => { c.fillStyle = col; c.font = `700 ${size}px Arial, Helvetica, sans-serif`; c.fillText(t, W / 2, H * (i + 0.5) / lines.length, W * 0.92); });
+    }, glow);
+    /** A canvas awning: sloped top and a lettered valance, `w` wide, centred at k, its top on the wall at yTop. */
+    const awning = (feat: string, f: Face, k: number, w: number, yTop: number, col: string, text = '', fg = '#ffffff', depth = 3.6) => {
+      const c = f.at(k), th = Math.atan2(f.n[0], -f.n[1]), beta = 0.5, drop = depth * Math.tan(beta);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(w, depth / Math.cos(beta)), flat(col));
+      top.position.set(c[0] + f.n[0] * depth / 2, yTop - drop / 2, -(c[1] + f.n[1] * depth / 2)); top.rotation.set(-(Math.PI / 2 - beta), th, 0, 'YXZ');
+      const val = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1), text ? words('awn' + col + text, 512, 40, col, [[text, fg, 26]]) : flat(col));
+      val.position.set(c[0] + f.n[0] * depth, yTop - drop - 0.55, -(c[1] + f.n[1] * depth)); val.rotation.y = th;
+      for (const m of [top, val]) { m.userData.feature = feat; m.castShadow = true; g.add(m); }
+    };
+    /** A blade sign standing out square from the wall at k, `w` deep and `hh` tall, bottom at y0; the canvas reads on both sides. */
+    const blade = (feat: string, f: Face, k: number, y0: number, w: number, hh: number, m: THREE.Material, edge = '#2a2a2a', thick = 0.45, endM?: THREE.Material) => {
+      const c = f.at(k, w / 2 + 0.6), e = flat(edge), b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, thick), [endM ?? e, e, e, e, m, m]);
+      b.position.set(c[0], y0 + hh / 2, -c[1]); b.rotation.y = Math.atan2(f.n[1], f.n[0]); b.userData.feature = feat; b.castShadow = true; g.add(b);
+    };
+    /** A panel across the whole face, bottom at y0, its texture repeated every tw by th feet. */
+    const tiled = (feat: string, f: Face, y0: number, hh: number, m: THREE.Material, tw: number, th: number) => {
+      const w = f.L * 0.98, c = f.at(0.5, 0.14), geo = new THREE.PlaneGeometry(w, hh), uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tw, uv.getY(i) * hh / th);
+      const t = (m as THREE.MeshStandardMaterial).map; if (t && t.wrapS !== THREE.RepeatWrapping) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
+      const mesh = new THREE.Mesh(geo, m); mesh.position.set(c[0], y0 + hh / 2, -c[1]); mesh.rotation.y = Math.atan2(f.n[0], -f.n[1]); mesh.userData.feature = feat; g.add(mesh);
+    };
+    /** Plain shop windows in frames of one colour, one 12 ft bay per repeat: hides the generic front's painted awnings where
+     *  a photograph shows the real ground floor without them. */
+    const glassFront = (frame: string) => canvasMat('glassFront' + frame, 128, 112, (c, w, h) => {
+      c.fillStyle = frame; c.fillRect(0, 0, w, h);
+      for (const x0 of [8, 68]) { const gr = c.createLinearGradient(x0, 18, x0 + 52, 96); gr.addColorStop(0, '#2c343b'); gr.addColorStop(0.55, '#161b20'); gr.addColorStop(1, '#232a30'); c.fillStyle = gr; c.fillRect(x0, 18, 52, 78); }
+      c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(8, 18, 52, 6); c.fillRect(68, 18, 52, 6);
+    });
+    const N: P2 = [GN[0], GN[1]], E: P2 = [GE[0], GE[1]], Wf: P2 = [-GE[0], -GE[1]], Sf: P2 = [-GN[0], -GN[1]];
+
+    // Murphy's Bleachers, the south-east corner of Waveland and Sheffield (2007 photograph research/img/p2/outfield/
+    // ov_957989232.jpg, 2010 research/img/p2/flickr/4515904168.jpg, 2018 research/img/p2/clark/42488111515.jpg): buff brick,
+    // three storeys on Waveland over a red-brick corner block; on the corner a bronze-green relief panel, raised letters
+    // MURPHY'S / BLEACHERS, over a green awning; a picket-fenced patio along Waveland. 2007: blue awnings along Waveland;
+    // 2018: a green fascia MURPHY'S BLEACHERS over the Waveland door, a green awning at the third floor's east end. Held to 2025.
+    if (year >= 2007) {
+      const sh = faceOf(31136054, Wf), wv = faceOf(31136054, N);
+      if (sh) {
+        plate('blockOld', sh.at(0.24), sh.n, 0, 13, 9.6, flat('#8a3f2e'), false); plate('blockOld', sh.at(0.24), sh.n, 9.6, 13, 13.4, flat('#94452f'), false); // the red corner block
+        plate('blockOld', sh.at(0.24, 0.1), sh.n, 12.4, 11, 4.4, canvasMat('murphyRelief', 512, 200, (c, w, h) => {
+          c.fillStyle = '#3d5442'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8fa486'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
+          c.fillStyle = '#6f8a6a'; c.beginPath(); c.arc(w * 0.82, h / 2, h * 0.32, 0, 7); c.fill(); c.strokeStyle = '#a9bb9c'; c.lineWidth = 4; c.stroke();
+          c.fillStyle = '#b8c6a8'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 62px Georgia, serif'; c.fillText("MURPHY'S", w * 0.4, h * 0.33, w * 0.62); c.fillText('BLEACHERS', w * 0.4, h * 0.7, w * 0.66);
+        }), false);
+        awning('blockOld', sh, 0.24, 14, 10.5, '#2c6a49');
+      }
+      if (wv) {
+        if (year < 2018) for (const k of [0.3, 0.5, 0.7]) awning('blockOld', wv, k, 15, 10.5, '#25508f');
+        else { plate('blockOld', wv.at(0.62), wv.n, 9.2, 12, 1.4, words('murphyFascia', 512, 60, '#2c6a49', [["MURPHY'S BLEACHERS", '#ffffff', 38]]), false); awning('blockOld', wv, 0.07, 12, 30.5, '#2c6a49'); }
+        const fence = canvasMat('patioPickets', 128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#4a3527'; c.fillRect(0, h * 0.2, w, 5); c.fillRect(0, h * 0.75, w, 5); for (let x = 2; x < w; x += 16) c.fillRect(x, 4, 9, h - 4); }, 0, true);
+        const pm = new THREE.Mesh(new THREE.PlaneGeometry(wv.L * 0.72, 3.6), fence); (pm.material as THREE.Material).side = THREE.DoubleSide;
+        const pc = wv.at(0.5, 8); pm.position.set(pc[0], 1.8, -pc[1]); pm.rotation.y = Math.atan2(wv.n[0], -wv.n[1]); pm.userData.feature = 'blockOld';
+        const tex = (fence as THREE.MeshStandardMaterial).map!; tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(wv.L * 0.72 / 4, 1); g.add(pm);
+      }
+    }
+    // The Cubby Bear, Clark and Addison (2010 research/img/p2/gallagher/4515957620.jpg, 2016 research/img/p2/clark/
+    // 29521809218.jpg): a dark sign band between the floors carrying an orange LED scroller, WELCOME TO THE WORLD FAMOUS CUBBY
+    // BEAR, on Clark; one diamond logo on each face up between the second-floor windows, toward the far end of the face: a green
+    // diamond with a white border and yellow points, a blue ribbon with red edges, white letters THE / CUBBY BEAR / CHICAGO
+    // (a small EST. line under it is not legible, so it is left off); a white panel PRIVATE PARTY ROOMS / 773-327-1662 under
+    // each diamond in 2010, gone by 2016 (2015 is the assumed last year). Stone tablets by the coping either side of the
+    // corner: GUS G LOUKAS on Clark, SOPHIA LOUKAS on Addison. Held to 2025.
+    if (year >= 2010) {
+      const diamond = canvasMat('cubbyDiamond2', 320, 256, (c, w, h) => {
+        c.clearRect(0, 0, w, h); const cx = w / 2, cy = h / 2;
+        const d = (r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(cx, cy - r); c.lineTo(cx + r, cy); c.lineTo(cx, cy + r); c.lineTo(cx - r, cy); c.fill(); };
+        d(126, '#f4f1e6'); d(114, '#1d5a3a');
+        c.fillStyle = '#e8c23a'; for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(cx, cy + sg * 112); c.lineTo(cx + 22, cy + sg * 90); c.lineTo(cx - 22, cy + sg * 90); c.fill(); }
+        c.fillStyle = '#c8202e'; c.beginPath(); c.moveTo(4, cy - 30); c.lineTo(w - 4, cy - 30); c.lineTo(w - 16, cy); c.lineTo(w - 4, cy + 30); c.lineTo(4, cy + 30); c.lineTo(16, cy); c.fill();
+        c.fillStyle = '#21408f'; c.fillRect(14, cy - 24, w - 28, 48);
+        c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '800 38px Georgia, serif'; c.fillText('CUBBY BEAR', cx, cy + 1, w - 44);
+        c.font = '700 22px Georgia, serif'; c.fillStyle = '#f2e7c4'; c.fillText('THE', cx, cy - 52); c.fillStyle = '#ffffff'; c.fillText('CHICAGO', cx, cy + 52, 120);
+      }, 0.25, true);
+      for (const dir of [E, N]) {
+        const f = faceOf(210328542, dir); if (!f) continue;
+        plate('blockOld', f.at(0.5), f.n, 11.6, f.L * 0.96, 2.6, flat('#1c1d20'), false);
+        tiled('blockOld', f, 0.2, 11.4, glassFront('#1e3529'), 12, 11.4); // dark-framed windows, no awnings, in both photographs
+        const kd = dir === E ? 0.3 : 0.62; // Clark: south of the corner; Addison: west of it (viewer's left to right)
+        plate('blockOld', f.at(kd, 0.15), f.n, 17.6, 7, 5.6, diamond, false);
+        if (year < 2016) plate('blockOld', f.at(kd, 0.15), f.n, 15.2, 5.2, 1.6, canvasMat('cubbyParty', 256, 80, (c, w, h) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 26px Arial, sans-serif'; c.fillStyle = '#1a1a1a'; c.fillText('PRIVATE PARTY ROOMS', w / 2, h * 0.3, w * 0.92); c.fillStyle = '#c8202e'; c.fillText('773-327-1662', w / 2, h * 0.72, w * 0.8); }), false);
+        if (dir === E) plate('blockOld', f.at(0.5, 0.15), f.n, 12.0, 16, 1.8, words('cubbyLED', 1024, 64, '#060606', [['WELCOME TO THE WORLD FAMOUS CUBBY BEAR', '#ff6a2a', 40]], 1.2), false);
+        const tab = dir === E ? 'GUS G LOUKAS' : 'SOPHIA LOUKAS';
+        plate('blockOld', f.at(dir === E ? 0.86 : 0.14, 0.1), f.n, 25.5, 8, 1.4, words('loukas' + tab, 512, 80, '#cfc6b0', [[tab, '#5a5247', 44]]), false);
+      }
+      // 1065 W Addison, the dark-brick building west of the corner (same photographs): three storeys, a projecting box sign
+      // with the Cubby Bear diamond (here a yellow diamond, red ribbon) over a white changeable-letter board, blank in 2010.
+      const fa = faceOf(210328663, N);
+      if (fa) blade('blockOld', fa, 0.15, 14, 4.2, 7, canvasMat('cubbyBlade', 160, 256, (c, w, h) => {
+        c.fillStyle = '#1f4a33'; c.fillRect(0, 0, w, h); c.fillStyle = '#f4f2ea'; c.fillRect(10, h * 0.62, w - 20, h * 0.34);
+        const cx = w / 2, cy = h * 0.31; c.fillStyle = '#e3b62e'; c.beginPath(); c.moveTo(cx, cy - 66); c.lineTo(cx + 66, cy); c.lineTo(cx, cy + 66); c.lineTo(cx - 66, cy); c.fill();
+        c.fillStyle = '#c8202e'; c.fillRect(8, cy - 16, w - 16, 32); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 22px Georgia, serif'; c.fillText('CUBBY BEAR', cx, cy + 1, w - 24);
+      }), '#1f4a33');
+    }
+    // Sports World, 3555 N Clark at Addison (2007 research/img/p2/flickr/957941254.jpg, 2010 research/img/p2/clark/
+    // 4515963344.jpg, 2018 research/img/p2/clark/42488204465.jpg): a windowless upper wall of brown split-face block, awnings
+    // on Clark and Addison; bright blue in 2007-10 (SPORTS WORLD, SOUVENIRS & GIFT SHOP), navy by 2018 (FAN APPAREL / SOUVENIRS,
+    // SPORTS WORLD, SHIRTS HATS / JERSEYS on Clark). Blue held to 2017 and navy to 2025: assumptions.
+    if (year >= 2007) {
+      // 16 x 8 in blocks: the 256 px tile is four blocks by eight courses, 5.33 ft square
+      const block = canvasMat('splitFace2', 256, 256, (c, w, h) => { c.fillStyle = '#5a4a42'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = (y / 32) % 2 * 32; x < w + 64; x += 64) { const v = 0.9 + 0.18 * (((x * 37 + y * 101) % 97) / 97); c.fillStyle = `rgb(${Math.round(118 * v)},${Math.round(99 * v)},${Math.round(88 * v)})`; c.fillRect(x - 31, y + 1, 62, 30); } });
+      for (const dir of [Wf, N]) {
+        const f = faceOf(210329811, dir); if (!f) continue;
+        tiled('blockOld', f, 11.5, f.h - 11.5, block, 5.33, 5.33);
+        tiled('blockOld', f, 0.2, 10.6, glassFront('#1b2436'), 12, 10.6);
+        if (dir === Wf) {
+          if (year < 2018) { awning('blockOld', f, 0.27, f.L * 0.44, 11, '#1478c8', 'SPORTS WORLD'); awning('blockOld', f, 0.73, f.L * 0.44, 11, '#1478c8', 'SOUVENIRS & GIFT SHOP'); }
+          else { awning('blockOld', f, 0.18, f.L * 0.3, 11, '#14254a', 'FAN APPAREL · SOUVENIRS'); awning('blockOld', f, 0.5, f.L * 0.3, 11, '#14254a', 'SPORTS WORLD'); awning('blockOld', f, 0.82, f.L * 0.3, 11, '#14254a', 'SHIRTS HATS · JERSEYS'); }
+        } else awning('blockOld', f, 0.5, f.L * 0.8, 11, year < 2018 ? '#1478c8' : '#14254a'); // Addison: no photograph reads its valance, so it is left plain
+      }
+    }
+    // 3700 N Clark, the north-west corner of Waveland: rockit BURGER BAR with a red awning lettered 3700 N. CLARK in 2018
+    // (research/img/p2/clark/42488124325.jpg; sign colours not recorded, so dark with white letters is an assumption); Raising
+    // Cane's from March 2021, red awnings lettered Cane's and ONE LOVE, 3700 N. Clark St. on the valance, a red oval sign
+    // (2022 research/img/p2/flickr/51816013980.jpg). Held to 2025.
+    if (year >= 2018) for (const dir of [E, Sf]) {
+      const f = faceOf(210329969, dir); if (!f) continue;
+      if (year <= 2020) {
+        if (dir === E) { plate('blockOld', f.at(0.4, 0.1), f.n, 11.8, 14, 2, words('rockit', 512, 72, '#1a1a1a', [['rockit BURGER BAR', '#ffffff', 44]]), false); awning('blockOld', f, 0.4, 16, 11, '#b3242a', '3700 N. CLARK'); }
+      } else {
+        awning('blockOld', f, 0.35, Math.min(18, f.L * 0.4), 11, '#c1272d', "Cane's"); awning('blockOld', f, 0.75, Math.min(18, f.L * 0.4), 11, '#c1272d', dir === E ? '3700 N. Clark St.' : 'ONE LOVE');
+        if (dir === E) plate('blockOld', f.at(0.1, 2.5), f.n, 13, 4.2, 2.8, canvasMat('canesOval', 256, 170, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#c1272d'; c.beginPath(); c.ellipse(w / 2, h / 2, w / 2 - 3, h / 2 - 3, 0, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 700 70px Georgia, serif'; c.fillText("Cane's", w / 2, h / 2, w * 0.8); }, 0.4, true), false);
+      }
+    }
+    // Sports Corner, the north-east corner of Addison and Sheffield, its cream banded building standing by June 2010
+    // (research/img/p2/flickr/5023378415.jpg): navy awnings lettered SPORTS CORNER (2016 research/img/p2/flickr/
+    // 23967798635.jpg, 2021 research/img/p2/streetwalls/2021_addison_sheffield_street.jpg), held to 2025; a tall navy pylon at
+    // the corner, bronze-framed, SPORTS CORNER stacked in cream letters on its broad faces and turned sideways on its end, under a
+    // cream cap whose wording is not legible (left plain). The pylon is in the April 2012 photograph (research/img/p2/flickr/
+    // 7096630231.jpg) and in 2016 and 2021; held to 2025.
+    if (year >= 2016) for (const dir of [Wf, Sf]) { const f = faceOf(210331426, dir); if (f) awning('blockOld', f, 0.5, Math.min(24, f.L * 0.6), 11, '#16264d', 'SPORTS CORNER'); }
+    if (year >= 2012) {
+      const f = faceOf(210331426, Sf);
+      if (f) {
+        const navy = '#1c2a6b', cream = '#eadfbd', bronze = '#7a5a3c';
+        const stack = canvasMat('scStack', 96, 768, (c, w, h) => {
+          c.fillStyle = bronze; c.fillRect(0, 0, w, h); c.fillStyle = navy; c.fillRect(8, 8, w - 16, h - 16);
+          c.fillStyle = cream; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 52px Georgia, serif';
+          'SPORTS CORNER'.split('').forEach((ch, i) => { if (ch !== ' ') c.fillText(ch, w / 2, 40 + i * 53.5); });
+        }, 0.15);
+        const side = canvasMat('scSide', 64, 768, (c, w, h) => {
+          c.fillStyle = bronze; c.fillRect(0, 0, w, h); c.fillStyle = navy; c.fillRect(6, 6, w - 12, h - 12);
+          c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI / 2); c.fillStyle = cream; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 40px Georgia, serif'; c.fillText('SPORTS CORNER', 0, 0, h - 40); c.restore();
+        }, 0.15);
+        blade('blockOld', f, 0.03, 12, 2.4, 23, stack, bronze, 2.0, side);
+        const q = f.at(0.03, 1.8), cap = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 3.0), flat(cream));
+        cap.position.set(q[0], 36.1, -q[1]); cap.rotation.y = Math.atan2(f.n[1], f.n[0]); cap.userData.feature = 'blockOld'; g.add(cap);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 12, 0.7), flat('#2a2622')); post.position.set(q[0], 6, -q[1]); post.userData.feature = 'blockOld'; g.add(post);
+      }
+    }
+    // Sluggers, 3540 N Clark: green awnings (2010 research/img/p2/clark/4515963344.jpg); its blade sign is not legible there.
+    if (year >= 2010) { const f = faceOf(210329767, E); if (f) for (const k of [0.25, 0.75]) awning('blockOld', f, k, f.L * 0.4, 11, '#2b6145'); }
+  }
   const W: P2 = [-GE[0], -GE[1]], S: P2 = [-GN[0], -GN[1]]; // facing west (Sheffield fronts) and south (Waveland fronts)
 
   // the roof billboard on 3631 N Sheffield, one face after another (photographs of 1914, 1929, c.1954, 1970, 1988, 1994,

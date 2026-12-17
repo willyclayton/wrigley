@@ -6,10 +6,11 @@ import { buildContext, ContextData, modelEdge } from './context';
 import { buildFar, FOG_DENSITY, HAZE_LIN } from './far';
 import { DAY, dayLight, MOON, untone } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
+import { crowdClock } from './seating';
 import { V } from './geom';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
-export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[] }
+export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void }
 export interface Pick { feature: string; year: number; point: THREE.Vector3; player?: { who: string; role: string; team: string }; photoId?: string }
 export interface PinSpec { id: string; pos: [number, number, number] }
 
@@ -33,6 +34,7 @@ export class Engine {
   private keys = new Set<string>(); private yaw = 0; private pitch = 0; private pressed = 0; private ghostUntil = 0;
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true; private coarse = false;
+  animOn = true; animFreeze: number | null = null; private lastAnim = 0;
   pad = { right: 0, bottom: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
 
@@ -152,7 +154,7 @@ export class Engine {
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
       const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
-      w = { year, root, pins, banks }; this.worlds.set(year, w); this.scene.add(root);
+      w = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined }; this.worlds.set(year, w); this.scene.add(root);
       if (this.worlds.size > 5) { // drop the oldest world that is not on screen
         for (const [y, old] of this.worlds) if (y !== this.yearA && y !== this.yearB && y !== year) { this.scene.remove(old.root); disposeTree(old.root); this.worlds.delete(y); break; }
       }
@@ -348,6 +350,13 @@ export class Engine {
       } else this.pressed = 0;
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     } else if (this.free) { this.dirty = true; } else { this.controls.update(); const t = this.controls.target; if (t.y !== 0) { this.camera.position.y -= t.y; t.y = 0; } if (this.camera.position.y < 12) this.camera.position.y = 12; }
+    // the game loop: one pitch every ten seconds, players and crowd moving with it; drawn at most 30 times a second, and not
+    // at all in a hidden tab. `animFreeze` holds it at one moment (renders and the g= link parameter).
+    if (this.animOn && !document.hidden && now - this.lastAnim > 33) {
+      this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t;
+      this.worlds.get(this.yearA)?.tick?.(t); if (this.yearB !== null) this.worlds.get(this.yearB)?.tick?.(t);
+      this.dirty = true;
+    }
     if (!this.dirty) return; this.dirty = false;
 
     const size = this.renderer.getSize(new THREE.Vector2());

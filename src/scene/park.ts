@@ -8,7 +8,7 @@ import { Crowd, Span, buildSeating } from './seating';
 import { buildScoreboard } from './scoreboard';
 import { Path } from './exterior';
 import { BAYS, bayOf, buildFacade, facadeEra } from './facade';
-import { bleacherGateSpec, bleacherStreet } from './bleacherStreet';
+import { bleacherGateSpec, bleacherStreet, statue } from './bleacherStreet';
 import { brickBond, brickBondNormal } from './texturesExt';
 
 /** Board hitter: the season's best hitter, shown on the right-field video board (2015 on). */
@@ -344,9 +344,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           add('battersEye', ribbon(run, () => [[1.3, 20.8], [1.3, 27.2]], [9, 6.4]), darkGlass);
           add('battersEye', ribbon(run, () => [[1.1, 27.2], [1.1, TOPB]], [L, 2.8]), ledM, { cast: false });
           add('battersEye', ribbon(run, (D, s) => [[1.1, TOPB], [dTop(D, s) + 0.3, TOPB]], [10, 10]), concreteMat('#8f8b82', 0.95));
-          for (const s of [run[0], run[run.length - 1]]) { // the side walls
-            const { D, dir } = sdir(s), { dM, hM } = tiers(D, s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
-            const g = new THREE.BufferGeometry().setFromPoints([P(1.0, h0 - 0.5), P(1.0, TOPB + 3.5), P(dM, hM + 3.5), P(1.0, h0 - 0.5), P(dM, hM + 3.5), P(dM, hM)]); g.computeVertexNormals();
+          // the sides: the box's own end, a triangle between the rake and its flat top, and beyond it only a rail about 4.5 ft
+          // above the benches climbing to the scoreboard (2024 photograph, research/img/p2/interior/2024_field_mcw026.jpg: stepped
+          // green parapets about head-high on a standing fan). A full-height wall here hid centre field from the left-field seats.
+          for (const s of [run[0], run[run.length - 1]]) {
+            const { D, dir } = sdir(s), { dM, hM } = tiers(D, s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), dt = dTop(D, s) + 0.3;
+            const g = new THREE.BufferGeometry().setFromPoints([P(1.0, h0 - 0.5), P(1.0, TOPB), P(dt, TOPB), P(dt, TOPB), P(dt, TOPB + 4.5), P(dM, hM + 4.5), P(dt, TOPB), P(dM, hM + 4.5), P(dM, hM)]); g.computeVertexNormals();
             add('battersEye', g, sharedMat('eyeSide', () => mat({ color: 0x1f3f2f, roughness: 0.75, side: THREE.DoubleSide })));
           }
         }
@@ -387,8 +390,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const gate = bleacherGateSpec(year);
     const isGate = (s: Station) => gate.half > 0 && Math.abs(sOf(s) - sGate) < gate.half;
     // 2015: the Left Field Gate on Waveland, a steel portal between two brick pavilions (2018 photographs)
-    const lfGate: [number, number] | null = year >= 2015 ? [18, 88] : null, isLF = (s: Station) => !!lfGate && sOf(s) > lfGate[0] && sOf(s) < lfGate[1];
-    const walled = splitRuns(bl, s => !isGate(s) && !isLF(s)), gated = splitRuns(bl, isGate);
+    // Since 2015 the LEFT FIELD GATE is on Waveland west of the bleachers, under the end of the grandstand (2018
+    // photographs, see bleacherStreet.ts); this is the street face of the wall line there, running west.
+    const lf = year >= 2015 ? (() => { const { W0 } = streetLines(year), w = (u: number): P2 => [u + 0.1, W0 - 0.084 * u + 1.2]; return new Path([w(-2), w(-166)], [-80, 600]); })() : null;
+    const walled = splitRuns(bl, s => !isGate(s)), gated = splitRuns(bl, isGate);
     // to 2005 the half of each wall nearer the grandstand was concrete, the half nearer the scoreboard brick (2003 photograph from the L)
     const isBrick = (s: Station) => wallEra > 0 || Math.abs(sOf(s) - sGate) < 175;
     const seatTop = (D: number, s: Station) => { const t = tiers(D, s); return !seated(s) ? 8.5 : t.two ? t.hB : t.hM; };
@@ -453,7 +458,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       }
     }
     // what stands on the street line: the corner gate, wagon gates, piers, signs
-    bleacherStreet(park, { year, op, sGate, gate, gated, lfGate, brickHalf: 175, lfBoardS: year >= 2015 ? op.nearest([150, 372]) : -1, topH: (s: Station) => topH(dist(s.a, s.b), s), brick: outerMat, soffit: soffitM, steel, add, ribbon });
+    bleacherStreet(park, { year, op, sGate, gate, gated, lf, brickHalf: 175, lfBoardS: year >= 2015 ? op.nearest([150, 372]) : -1, topH: (s: Station) => topH(dist(s.a, s.b), s), brick: outerMat, soffit: soffitM, steel, add, ribbon });
     for (const s of [bl[0], bl[bl.length - 1]]) {
       const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D], t = Math.max(topH(D, s), BRK - 3.5);
       const pts = ([[0, 0], [0, WALL], [D, t + 3.5], [D, 0]] as P2[]).map(p => V(s.a[0] + dir[0] * p[0], s.a[1] + dir[1] * p[0], p[1]));
@@ -620,7 +625,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const run = (pts: P2[], out: P2) => add('streetWall', ribbon(pts.map((a, i) => ({ a, b: [a[0] + out[0] * 1.2, a[1] + out[1] * 1.2] as P2, t: i / (pts.length - 1) })), () => [[0, 0], [0, hW], [1.2, hW], [1.2, 0]], [8, 8]), wallM);
     const e0 = st[0], e1 = st[st.length - 1], wv = (u: number) => W0 - 0.084 * u, su = (v: number) => S0 + 0.07 * v;
     const k0 = old ? -6 : 1, wA: P2 = [k0, wv(k0)], wB: P2 = [e0.b[0] - 2, wv(e0.b[0] - 2)], sA: P2 = [su(k0), k0], sB: P2 = [su(e1.b[1] - 2), e1.b[1] - 2];
-    run([wA, lerp2(wA, wB, 0.5), wB], [0.084, 1]); run([wB, lerp2(wB, e0.b, 0.5), e0.b], [-1, 0]);
+    // Since 2015 the Waveland brick stops at the LEFT FIELD GATE: east of it a picket fence and the open end of the stand
+    // (bleacherStreet.ts); the wall runs on only from the gate's west pavilion to the corner of the stand.
+    const LF_T = 16, LF_B = 113, wA0 = year >= 2015 ? lerp2(wA, wB, LF_B / dist(e0.a, e0.b)) : wA;
+    run([wA0, lerp2(wA0, wB, 0.5), wB], [0.084, 1]); run([wB, lerp2(wB, e0.b, 0.5), e0.b], [-1, 0]);
     run([sB, lerp2(sA, sB, 0.5), sA], [1, -0.07]); run([e1.b, lerp2(sB, e1.b, 0.5), sB], [0, -1]);
     // the wedge between the end of the stand and the street: paved, so no sidewalk or grass shows inside the park
     for (const poly of [[e0.a, wA, wB, e0.b], [e1.a, e1.b, sB, sA]] as P2[][]) add('streetWall', flatPoly(poly, 0.25, 10), concreteMat('#9d998f'));
@@ -638,8 +646,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return add('streetWall', g, m);
       };
       const TER = 20, HI = CONC - 6;
-      for (const [s, fA2, bA2, rev] of [[e0, wA, wB, false], [e1, sA, sB, true]] as [Station, P2, P2, boolean][]) {
-        const D = dist(s.a, s.b), dT = 70, t1 = dT / D, out: P2 = [(fA2[0] - s.a[0]) / dist(fA2, s.a), (fA2[1] - s.a[1]) / dist(fA2, s.a)];
+      // At the left-field corner the terrace is only about 16 ft wide and the block behind starts west of the LEFT FIELD GATE:
+      // between them the gate, the stair up to the terrace and the open end of the stand face Waveland (2018 photographs).
+      for (const [s, fA2, bA2, rev, dT, dB] of [[e0, wA, wB, false, LF_T, LF_B], [e1, sA, sB, true, 70, 70]] as [Station, P2, P2, boolean, number, number][]) {
+        const D = dist(s.a, s.b), t1 = dT / D, out: P2 = [(fA2[0] - s.a[0]) / dist(fA2, s.a), (fA2[1] - s.a[1]) / dist(fA2, s.a)];
         const off = (p: P2, k = 0.3): P2 => [p[0] + out[0] * k, p[1] + out[1] * k];
         const A = off(s.a), Pt = off(lerp2(s.a, s.b, t1)), Dd = off(s.b), Qt = lerp2(fA2, bA2, t1);
         // the field face: dark walkway below, the GRAINGER panel, the terrace rail on top
@@ -659,16 +669,32 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const fenceT = T.canvasTex('cornerFence2', 320, 250, (c, w, h) => { c.fillStyle = '#223f30'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2f5641'; c.lineWidth = 3; for (let x = 0; x < w; x += 20) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (const y of [h * 0.25, h * 0.75]) c.fillRect(0, y, w, 4);
           c.fillStyle = '#1d4a35'; c.fillRect(12, 160, w - 24, 34); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 22px Arial, sans-serif'; c.fillText('WRIGLEYROOFTOPS.COM', w / 2, 178, w - 40); }, false);
         const fenceM = sharedMat('cornerFenceM', () => mat({ map: fenceT, roughness: 0.75, side: THREE.DoubleSide }));
-        if (rev) quad(Qt, Pt, TER, TER, HI, HI, fenceM, [dist(Pt, Qt), HI - TER]); else quad(Pt, Qt, TER, TER, HI, HI, fenceM, [dist(Pt, Qt), HI - TER]);
-        quad(Pt, Dd, Math.min(TER, yLow(dT)), lowTop(D, s), HI, HI, green);
-        add('streetWall', flatPoly([Pt, Qt, bA2, Dd], HI, 10), concreteMat('#8f8b82'));
-        // the street sides above the brick wall
-        quad(fA2, Qt, hW, hW, TER, TER, green); quad(Qt, bA2, hW, hW, HI, HI, green); quad(bA2, s.b, hW, hW, HI, HI, green);
+        if (dB === dT) {
+          if (rev) quad(Qt, Pt, TER, TER, HI, HI, fenceM, [dist(Pt, Qt), HI - TER]); else quad(Pt, Qt, TER, TER, HI, HI, fenceM, [dist(Pt, Qt), HI - TER]);
+          quad(Pt, Dd, Math.min(TER, yLow(dT)), lowTop(D, s), HI, HI, green);
+          add('streetWall', flatPoly([Pt, Qt, bA2, Dd], HI, 10), concreteMat('#8f8b82'));
+          // the street sides above the brick wall
+          quad(fA2, Qt, hW, hW, TER, TER, green); quad(Qt, bA2, hW, hW, HI, HI, green); quad(bA2, s.b, hW, hW, HI, HI, green);
+        } else {
+          // left field: the terrace is closed under its floor on the west and street sides (the deck over the end of the
+          // bleachers in the 2018 corner photograph), railed on top except where the stair lands at its street corner
+          const underM = sharedMat('cornerUnder', () => mat({ color: 0x18201c, roughness: 0.9, side: THREE.DoubleSide }));
+          quad(Pt, Qt, 0, 0, TER, TER, underM); quad(fA2, Qt, 0, 0, TER - 3, TER - 3, underM); quad(fA2, Qt, TER - 3, TER - 3, TER + 0.2, TER + 0.2, green, [6, 3]);
+          quad(fA2, Qt, TER, TER, TER + 3.5, TER + 3.5, railG, [6, 3.5]); { const k = Math.max(0, 1 - 9 / dist(Pt, Qt)); quad(Pt, lerp2(Pt, Qt, k), TER, TER, TER + 3.5, TER + 3.5, railG, [6, 3.5]); }
+          // the block west of the gate: its face to the gate, its top, green above the brick on the street
+          const t2 = dB / D, P2b = off(lerp2(s.a, s.b, t2)), Q2 = lerp2(fA2, bA2, t2);
+          quad(Q2, P2b, 0, 0, HI, HI, green); add('streetWall', flatPoly([P2b, Q2, bA2, Dd], HI, 10), concreteMat('#8f8b82'));
+          quad(Q2, bA2, hW, hW, HI, HI, green); quad(bA2, s.b, hW, hW, HI, HI, green);
+        }
       }
     }
   }
   // street wall of the stand, bay by bay; then the clay-tile pent roof over the sidewalk and the cornice
-  buildFacade({ year, st, add });
+  const fPath = buildFacade({ year, st, add });
+  // Harry Caray's statue stood on the Addison sidewalk in front of Gate D, near Sheffield, from its dedication on April 12,
+  // 1999 until it moved to the bleacher gate in 2010 (2005 photograph research/img/exterior/2005_harry_caray_statue.jpg,
+  // ribbed precast panels of the right-field end behind it; research/exterior.md). Distance out from the wall: assumption.
+  if (year >= 1999 && year < 2010) { const k = fPath.len * 54 / BAYS, c = statue('caller'); c.position.copy(fPath.pos(k, 10, 0)); c.rotation.y = fPath.yaw(k); park.add(c); }
   {
     const fe = facadeEra(year);
     if (fe === 'r' || fe === 'p') add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
@@ -681,8 +707,33 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   for (const s of [st[0], st[st.length - 1]]) {
     const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
     const P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
-    const L = lowL(D, s), g = new THREE.BufferGeometry().setFromPoints([P(0, 0), P(0, 3.6), P(L, lowTop(D, s)), P(0, 0), P(L, lowTop(D, s)), P(L, 0), P(L, 0), P(L, CONC - 6), P(D, CONC - 6), P(L, 0), P(D, CONC - 6), P(D, 0)]);
+    const L = lowL(D, s), openEnd = year >= 2015 && s === st[0];
+    const g = new THREE.BufferGeometry().setFromPoints([P(0, 0), P(0, 3.6), P(L, lowTop(D, s)), P(0, 0), P(L, lowTop(D, s)), P(L, 0), ...(openEnd ? [] : [P(L, 0), P(L, CONC - 6), P(D, CONC - 6), P(L, 0), P(D, CONC - 6), P(D, 0)])]);
     g.computeVertexNormals(); add('lowerDeck', g, new THREE.MeshStandardMaterial({ color: 0xb5b0a3, side: THREE.DoubleSide, roughness: 1 }));
+    if (openEnd) {
+      // The Waveland end since 2015, over the LEFT FIELD GATE (2018 photograph research/img/p2/facade-new/
+      // 2018_leftfield-gate-waveland_43344228102.jpg): no wall, the structure open to the street. Cream-painted steel
+      // columns and beams, the raw concrete of a ramp climbing toward Clark and of the deck slab above it, and the dark
+      // depths of the concourse and ramps behind.
+      const nb = st[1].a, inN: P2 = [-dir[1], dir[0]], sgn = inN[0] * (nb[0] - s.a[0]) + inN[1] * (nb[1] - s.a[1]) > 0 ? 1 : -1;
+      const Q = (d: number, o: number, y: number) => V(s.a[0] + dir[0] * d + inN[0] * o * sgn, s.a[1] + dir[1] * d + inN[1] * o * sgn, y);
+      const beam = (d0: number, y0: number, d1: number, y1: number, h: number, w: number, o: number, m: THREE.Material) => {
+        const a = Q(d0, o, y0), b = Q(d1, o, y1), len = a.distanceTo(b), bx = new THREE.BoxGeometry(len, h, w);
+        const m4 = new THREE.Matrix4().lookAt(a, b, new THREE.Vector3(0, 1, 0)); bx.rotateY(Math.PI / 2); bx.applyMatrix4(m4); bx.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); return bx;
+      };
+      const cream = sharedMat('endCream', () => mat({ color: 0xdcd5c2, roughness: 0.6, metalness: 0.2 })), raw = concreteMat('#b9ad98');
+      const top = CONC - 6, n = 5, geo: THREE.BufferGeometry[] = [], con: THREE.BufferGeometry[] = [];
+      for (let i = 0; i <= n; i++) { const d = L + 1 + (D - L - 2) * i / n; geo.push(beam(d, 0, d, top, 1.1, 1.1, 1.5, cream)); }
+      geo.push(beam(L, 16, D, 16, 1.2, 1, 1.5, cream), beam(L, 9.5, D, 9.5, 0.8, 0.8, 2.5, cream));
+      for (let i = 0; i < n; i++) { const d0 = L + 1 + (D - L - 2) * i / n, d1 = L + 1 + (D - L - 2) * (i + 1) / n; geo.push(beam(d0, 16.5, (d0 + d1) / 2, top - 3, 0.6, 0.6, 1.5, cream), beam(d1, 16.5, (d0 + d1) / 2, top - 3, 0.6, 0.6, 1.5, cream)); }
+      con.push(beam(L, lowTop(D, s) - 1.5, D, top - 9, 3, 6, 4, raw), beam(L, top - 1.5, D, top - 1.5, 3, 4, 2.5, raw));
+      add('lowerDeck', mergeGeometries(geo), cream); add('lowerDeck', mergeGeometries(con), raw);
+      const back = new THREE.BufferGeometry().setFromPoints([Q(L, 12, 0), Q(D, 12, 0), Q(D, 12, top), Q(L, 12, 0), Q(D, 12, top), Q(L, 12, top)]); back.computeVertexNormals();
+      add('lowerDeck', back, sharedMat('endDepths', () => mat({ color: 0x15191a, roughness: 1, side: THREE.DoubleSide })), { cast: false });
+      // the passage into the concourse behind the gate's portal, dark under the seats (the same photograph)
+      const pass = new THREE.BufferGeometry().setFromPoints([Q(55, -0.4, 0), Q(98, -0.4, 0), Q(98, -0.4, 10.5), Q(55, -0.4, 0), Q(98, -0.4, 10.5), Q(55, -0.4, 10.5)]); pass.computeVertexNormals();
+      add('lowerDeck', pass, sharedMat('endDepths', () => mat({ color: 0x15191a, roughness: 1, side: THREE.DoubleSide })), { cast: false });
+    }
   }
   // ---- the concourse under the stand -------------------------------------------------------------
   // At street level under the grandstand seats. From the field side: the tunnels that climb to the cross-aisle, with the

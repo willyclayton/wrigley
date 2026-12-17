@@ -54,8 +54,8 @@ function mirror(p: Pose): Pose {
 
 /** Whether the figure in this role bats or throws left-handed; the scene needs it to stand a batter on the right side of the plate. */
 export function isLefty(pose: string, seed: number): boolean {
-  const r = rnd(seed, 9);
-  return pose === 'batter' || pose === 'ondeck' ? r < 0.34 : pose === 'pitcher' ? r < 0.27 : pose === 'outfield' ? r < 0.2 : false;
+  const r = rnd(seed, 9), k = pose.startsWith('pitch') ? 'pitcher' : pose === 'batterStride' ? 'batter' : pose;
+  return k === 'batter' || k === 'ondeck' ? r < 0.34 : k === 'pitcher' ? r < 0.27 : k === 'outfield' ? r < 0.2 : false;
 }
 /** Pitchers worked from a full overhead wind-up with the bases empty until the modern game moved to a compact set. */
 export const pitcherSet = (year: number) => year >= 1980;
@@ -103,6 +103,32 @@ function basePose(name: string, year: number, seed: number, gear: GearEra): Pose
         glove: 'glove', gloveDir: [-0.2, 1, 0], gloveFace: [0, 0, 1],
       };
     }
+    // The delivery, for the game loop: a right-hander side-on with the plate to his left (+x), as in the set. Read from
+    // ordinary broadcast footage of the motion: knee lifted to the belt, then a long stride with the arm over the top,
+    // then the back leg swinging through as the body bends over the front knee.
+    case 'pitchKick': return {
+      pel: [-0.05, 3.1, 0], pelRot: [-4 * D, -14 * D, 0], spine: [-4 * D, -10 * D, 0], head: [0, 84 * D, 0],
+      fL: [0.2, 0.55, 10 * D, 2.1], fR: [-0.2, 0, -6 * D], kL: [0.2, 0.6, 1],
+      hL: [0.0, 4.45, 0.62], hR: [-0.1, 4.4, 0.55], eL: [0.8, -0.8, 0], eR: [-0.8, -0.8, 0],
+      glove: 'glove', gloveDir: [-0.3, 0.9, 0.1], gloveFace: [-0.5, 0, -1],
+    };
+    case 'pitchRelease': return {
+      pel: [1.35, 2.62, 0.05], pelRot: [6 * D, 62 * D, 0], spine: [30 * D, 24 * D, -6 * D], head: [-24 * D, 4 * D, 0],
+      fL: [3.0, 0.1, 84 * D], fR: [-0.45, -0.05, 60 * D, 0.3], kL: [1, 0.2, 0.3], kR: [0.2, 0, -1],
+      hR: [3.05, 5.35, -0.35], eR: [0.1, -0.3, -1], hL: [2.1, 3.85, 1.0], eL: [0.4, -1, 0.6],
+      glove: 'glove', gloveDir: [0.3, -0.4, 0.8], gloveFace: [0.4, 0, 1],
+    };
+    case 'pitchFollow': return {
+      pel: [2.15, 2.45, -0.05], pelRot: [10 * D, 88 * D, 0], spine: [40 * D, 8 * D, 0], head: [-36 * D, 0, 0],
+      fL: [3.0, 0.1, 84 * D], fR: [1.4, -1.05, 70 * D, 1.1], kL: [1, 0.2, 0.2], kR: [1, 0.3, 0],
+      hR: [3.1, 2.55, -1.05], eR: [0.2, 0.4, -1], hL: [2.6, 3.8, -0.9], eL: [0.6, -1, -0.4],
+      glove: 'glove', gloveDir: [0.4, 0.6, -0.6], gloveFace: [1, 0, 0],
+    };
+    case 'batterStride': {
+      // the batter's stride as the pitch comes in, taking it: front foot out toward the pitcher, weight a little forward
+      const p = basePose('batter', year, seed, gear), h = (v: V3 | 'knee', dx: number, dy: number): V3 => v === 'knee' ? [dx, 3 + dy, 0] : [v[0] + dx, v[1] + dy, v[2]];
+      return { ...p, pel: [p.pel[0] + 0.32, p.pel[1] - 0.14, p.pel[2]], fL: [p.fL[0] + 0.8, p.fL[1] - 0.05, p.fL[2], 0], hL: h(p.hL, -0.18, 0.08), hR: h(p.hR, -0.18, 0.08) };
+    }
     case 'catcher': {
       const y = gear.squat, deep = y < 1.5, lift = deep ? 0.2 : y < 1.7 ? 0.1 : 0.03, pitch = deep ? 8 : y < 1.7 ? 16 : 26;
       return {
@@ -125,8 +151,8 @@ function basePose(name: string, year: number, seed: number, gear: GearEra): Pose
         hL: 'knee', hR: 'knee', eL: [1, 0.2, -0.2], eR: [-1, 0.2, -0.2],
       };
     }
-    case 'ready': {
-      if (a < 0.45) return {   // set for the pitch: wide base, glove low and open
+    case 'readySet': case 'ready': {
+      if (name === 'readySet' || a < 0.45) return {   // set for the pitch: wide base, glove low and open
         pel: [j(11, 0.05), 2.5 + j(12, 0.08), -0.5], pelRot: [36 * D, j(13, 5) * D, 0], spine: [20 * D, 0, 0], head: [-46 * D, 0, 0],
         fL: [0.98, 0.12, 22 * D], fR: [-0.94, -0.06, -24 * D], kL: [0.35, 0, 1], kR: [-0.35, 0, 1],
         hL: [0.36, 1.85 + b * 0.3, 1.3], hR: [-0.34, 2.0 + b * 0.3, 1.22], eL: [1, -0.3, -0.2], eR: [-1, -0.3, -0.2],
@@ -424,7 +450,7 @@ export function figure(kit: Kit, poseName: string, seed = 1): THREE.Group {
   const name = poseName === 'stand' ? 'idle' : poseName;
   let p = basePose(name, year, seed, gear);
   if (isLefty(name, seed)) p = mirror(p);
-  const hitter = name === 'batter' || name === 'ondeck', coach = name === 'hands' || name === 'coach';
+  const hitter = name === 'batter' || name === 'batterStride' || name === 'ondeck', coach = name === 'hands' || name === 'coach';
   const jacket = isUmp && s.cuff >= 1;
   const heavy = isUmp ? 1.1 + rnd(seed, 51) * 0.12 : coach ? 1.04 + rnd(seed, 51) * 0.12 : isCatcher ? 1.05 : 1 + rnd(seed, 51) * 0.05;
   const b = q(s.baggy), hv = q(heavy);
@@ -538,38 +564,94 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   const g = new THREE.Group(); g.name = 'players';
   const homeTeam = lu?.home ?? 'CHN', visTeam = lu?.vis ?? 'PIT';
   let n = 0;
+  const face = (f: THREE.Object3D, u: number, v: number, faceU: number, faceV: number) => { f.rotation.y = Math.atan2(faceU - u, -(faceV - v)); };
   const place = (u: number, v: number, pose: string, homeSide: boolean, faceU: number, faceV: number, who: string, role: string, y = 0) => {
     n++;
     const f = figure(kitFor(year, homeSide ? homeTeam : visTeam, homeSide, n + year), pose, n + year);
-    f.position.copy(V(u, v, y)); f.rotation.y = Math.atan2(faceU - u, -(faceV - v));
+    f.position.copy(V(u, v, y)); face(f, u, v, faceU, faceV);
     f.userData.player = { who, role, team: homeSide ? homeTeam : visTeam };
     f.traverse(m => { m.userData.feature = 'players'; });
     g.add(f); return f;
   };
+  /** The same player (same kit and build) in other poses, hidden until the game loop shows them. */
+  const alt = (base: THREE.Group, poses: string[], homeSide: boolean) => [base, ...poses.map(pose => {
+    const f = figure(kitFor(year, homeSide ? homeTeam : visTeam, homeSide, n + year), pose, n + year);
+    f.position.copy(base.position); f.rotation.copy(base.rotation); f.userData.player = base.userData.player; f.visible = false;
+    f.traverse(m => { m.userData.feature = 'players'; }); g.add(f); return f;
+  })];
   const lefty = (pose: string) => isLefty(pose, n + 1 + year);
+  const fielders: { f: THREE.Group[]; u: number; v: number; out: boolean }[] = [];
+  let pitcher: THREE.Group[] = [], pU = 0, pV = 0, pitchSide = 1;
   // defense: the home side, at its starting positions
   for (let pos = 1; pos <= 9; pos++) {
     const [u, v, pose] = SPOTS[pos];
     const who = lu?.hlu.find(x => x[1] === pos)?.[0] ?? '';
     let fu = pos === 2 ? 60 : 0.6, fv = pos === 2 ? 60 : 0.6;
     // from the set a pitcher stands side-on: a right-hander faces third base, a left-hander first
-    if (pos === 1 && pitcherSet(year)) { const s = lefty(pose) ? 1 : -1; fu = u + s; fv = v - s; }
-    place(u, v, pose, true, fu, fv, who, POS_NAME[pos], pos === 1 ? 0.75 : 0);
+    const side = lefty(pose) ? 1 : -1;
+    if (pos === 1 && pitcherSet(year)) { fu = u + side; fv = v - side; }
+    const f = place(u, v, pose, true, fu, fv, who, POS_NAME[pos], pos === 1 ? 0.75 : 0);
+    if (pos === 1) {
+      // the delivery is drawn side-on whatever the era: before 1980 the wind-up faced the plate, so the later poses turn
+      pitcher = alt(f, ['pitchKick', 'pitchRelease', 'pitchFollow'], true); pU = u; pV = v; pitchSide = side;
+      for (const k of pitcher.slice(1)) face(k, u, v, u + side, v - side);
+    } else if (pos >= 3) fielders.push({ f: alt(f, ['readySet'], true), u, v, out: pos >= 7 });
   }
   // offense: visiting leadoff man at the plate, next man on deck, coaches in their boxes
   const south = lefty('batter') ? -1 : 1;   // right-handed hitters stand on the third-base side
-  place(0.7 - 2.75 * south, 0.7 + 2.75 * south, 'batter', false, 0.7, 0.7, lu?.vlu[0]?.[0] ?? '', 'Batting, leading off');
-  place(37, -22, 'ondeck', false, 0, 0, lu?.vlu[1]?.[0] ?? '', 'On deck');
-  place(85, -19, 'coach', false, 20, 20, '', 'First-base coach');
-  place(-19, 85, 'coach', false, 20, 20, '', 'Third-base coach');
+  const batter = alt(place(0.7 - 2.75 * south, 0.7 + 2.75 * south, 'batter', false, 0.7, 0.7, lu?.vlu[0]?.[0] ?? '', 'Batting, leading off'), ['batterStride'], false);
+  const ondeck = place(37, -22, 'ondeck', false, 0, 0, lu?.vlu[1]?.[0] ?? '', 'On deck');
+  const coaches = [place(85, -19, 'coach', false, 20, 20, '', 'First-base coach'), place(-19, 85, 'coach', false, 20, 20, '', 'Third-base coach')];
   // umpires: two-man crews into the early 1930s, three until 1952, four since
-  place(-6.1, year < 1921 ? -6.1 : -6.1 + 0.9 * south, 'umpire', true, 60, 60, '', 'Home-plate umpire');
+  const ump = alt(place(-6.1, year < 1921 ? -6.1 : -6.1 + 0.9 * south, 'umpire', true, 60, 60, '', 'Home-plate umpire'), ['umpStand'], true);
   place(99, -7, 'umpStand', true, 40, 40, '', year < 1933 ? 'Base umpire' : 'First-base umpire').userData.ump = true;
   if (year >= 1933) place(-7, 99, 'umpStand', true, 40, 40, '', 'Third-base umpire').userData.ump = true;
   if (year >= 1952) place(99, 110, 'umpStand', true, 40, 40, '', 'Second-base umpire').userData.ump = true;
   // relievers warming up in the bullpens (1937-2016)
-  for (const p of pens) place(p.u, p.v, p.pose, p.home, p.fu, p.fv, '', p.pose === 'catcher' ? 'Bullpen catcher' : p.home ? 'Cubs reliever' : 'Visiting reliever', p.pose === 'pitcher' ? 0.8 : 0);
+  const penArms: THREE.Group[][] = [];
+  for (const p of pens) {
+    const f = place(p.u, p.v, p.pose, p.home, p.fu, p.fv, '', p.pose === 'catcher' ? 'Bullpen catcher' : p.home ? 'Cubs reliever' : 'Visiting reliever', p.pose === 'pitcher' ? 0.8 : 0);
+    if (p.pose === 'pitcher') penArms.push(alt(f, ['pitchKick', 'pitchRelease', 'pitchFollow'], p.home));
+  }
   // the rest of both teams along the dugout rails, watching
   for (const [u, v, home, k, y] of bench) if (hash(k * 3.1 + home + year) < 0.8) place(u, v, 'hands', home === 1, 60 + (k - 3) * 12, 60 - (k - 3) * 12, '', home === 1 ? 'In the home dugout' : 'In the visitors\' dugout', y ?? -1);
+
+  // ---- the game loop: one pitch every ten seconds, taken for a strike, and the ball thrown back --------------------------
+  // Timing from an ordinary big-league pitch: about 0.45 s from the hand to the mitt at 90 mph over 55 ft.
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.6 }));
+  ball.userData.feature = 'players'; ball.visible = false; ball.castShadow = false; g.add(ball);
+  const show = (set: THREE.Group[], i: number) => set.forEach((f, k) => { f.visible = k === i; });
+  const base = new Map<THREE.Object3D, THREE.Vector3>(), at = (o: THREE.Object3D) => { let b = base.get(o); if (!b) base.set(o, b = o.position.clone()); return b; };
+  const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  const lerpV = (a: THREE.Vector3, b: THREE.Vector3, k: number, arc = 0) => new THREE.Vector3().lerpVectors(a, b, k).add(new THREE.Vector3(0, arc * 4 * k * (1 - k), 0));
+  const delivery = (t: number) => (t < 4.0 ? 0 : t < 4.45 ? 1 : t < 4.62 ? 2 : t < 6.2 ? 3 : 0);
+  const T_REL = 4.6, T_MITT = 5.05, T_BACK = 7.2, T_GLOVE = 8.25;
+  g.userData.tick = (t: number) => {
+    for (const o of [...pitcher, ...batter, ...ump, ondeck, ...coaches, ...fielders.flatMap(f => f.f)]) at(o);
+    // the pitcher: set, kick, release, follow through; then back to the rubber
+    show(pitcher, delivery(t));
+    if (pitcher.length) { const k = delivery(t) === 3 ? ease((t - 4.62) / 0.4) * (1 - ease((t - 5.6) / 0.6)) : 0; for (const f of pitcher) f.position.copy(at(f)).add(V(-1.2 * k, -1.2 * k, 0)); }
+    // the ball: out of the hand to the mitt; held; lobbed back to the pitcher's glove
+    const p0 = at(pitcher[0] ?? ball), rel = V(pU - 2.6, pV - 2.6, 6.2 + 0.75), mitt = V(-2.6, -2.6, 2.3), glove = V(pU - 0.6, pV - 0.6, 4.8 + 0.75); void p0;
+    if (t >= T_REL && t < T_MITT) { ball.visible = true; ball.position.copy(lerpV(rel, mitt, (t - T_REL) / (T_MITT - T_REL), -0.6)); }
+    else if (t >= T_BACK && t < T_GLOVE) { ball.visible = true; ball.position.copy(lerpV(V(-3, -3, 5), glove, (t - T_BACK) / (T_GLOVE - T_BACK), 7)); }
+    else ball.visible = false;
+    // the batter strides and takes it; the umpire rises to call it and settles again
+    show(batter, t >= 4.35 && t < 6.6 ? 1 : 0);
+    show(ump, t >= 5.35 && t < 7.0 ? 1 : 0);
+    // fielders: upright between pitches, down in the set as the pitcher comes set, a step in with the pitch, then back
+    for (const fl of fielders) {
+      const set = t >= 3.2 && t < 6.0; show(fl.f, set ? 1 : 0);
+      const toPlate = new THREE.Vector3(-fl.u, 0, fl.v).normalize(), step = (fl.out ? 3 : 1.6) * (ease((t - 4.3) / 0.5) - ease((t - 6.2) / 2.5));
+      const drift = (fl.out ? 1.2 : 0.4) * Math.sin(2 * Math.PI * t / 10 + fl.u * 0.1);
+      for (const f of fl.f) f.position.copy(at(f)).addScaledVector(toPlate, step).add(new THREE.Vector3(drift, 0, 0));
+    }
+    // the man on deck takes practice swings; the coaches shift their weight
+    ondeck.rotation.y = (ondeck.userData.y0 ??= ondeck.rotation.y) + 0.35 * Math.sin(2 * Math.PI * t * 3 / 10);
+    coaches.forEach((c, i) => { c.rotation.y = (c.userData.y0 ??= c.rotation.y) + 0.12 * Math.sin(2 * Math.PI * (t + i * 3) / 10); });
+    // relievers in the bullpen throw on their own count, half a cycle off the game
+    penArms.forEach((set, i) => show(set, delivery((t + 5 + i * 2.3) % 10)));
+  };
+  void pitchSide;
   return g;
 }

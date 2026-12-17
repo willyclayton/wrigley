@@ -1,0 +1,3974 @@
+[
+ {
+  "id": 31136054,
+  "osm": "way/31136054",
+  "address": "3653 N Sheffield Ave (3655 in Yelp and the Ron Cogswell 2012 photo title)",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Ernie's Bleachers",
+  "from": "1930s",
+  "to": "UNKNOWN",
+  "fromEvidence": "Murphy's Bleachers own history page (murphysbleachers.com/history, via web search): 'Ernie's Bleachers' sold hot dogs and beer by the pail after Prohibition",
+  "toEvidence": "Renamed Ray's Bleachers in 1965 (same source)",
+  "storefront": {
+   "storeys": "1 (1951 aerial: 1-storey building with a dark sloped roof, outfield.md B17)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "SE corner of Sheffield and Waveland; Waveland face ~119 ft (u 466-585, v 318-329), Sheffield face ~57 ft",
+  "notes": "No photo of the Ernie's frontage found. Sign wording UNKNOWN. research/neighborhood.md: tavern building put up during WWII (assumption carried from neighborhood.md).",
+  "group": "Sheffield Ave, east side, Waveland to Addison (bleacher side)"
+ },
+ {
+  "id": 31136054,
+  "osm": "way/31136054",
+  "address": "3653 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Ray's Bleachers",
+  "from": "1965",
+  "to": "1980",
+  "fromEvidence": "murphysbleachers.com/history (via web search): Ray Meyers renamed it Ray's Bleachers in 1965; Bleacher Bums era 1969",
+  "toEvidence": "Bought by Jim Murphy in 1980 (same source)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "No photo viewed. Storeys, facade and sign wording UNKNOWN (the model's 1-storey-before-1985 rule in outfield.md B17 is an assumption, not evidence).",
+  "group": "Sheffield Ave, east side, Waveland to Addison (bleacher side)"
+ },
+ {
+  "id": 31136054,
+  "osm": "way/31136054",
+  "address": "3653 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Murphy's Bleachers",
+  "from": "1980",
+  "to": "2025",
+  "fromEvidence": "murphysbleachers.com/history: bought 1980 by ex-CPD officer Jim Murphy (d. 2003); Beth Murphy d. 2023",
+  "toEvidence": "OSM way 31136054 'Murphy's Bleachers' (pub), current; Ken Lund photo 2018-07-13",
+  "storefront": {
+   "storeys": "2007: red-brick 2-storey corner block with a buff-brick 2nd/3rd storey along Waveland; 2018: 3 storeys of buff brick with a corner bay on the 3rd floor over the red-brick corner block",
+   "wall": "Corner block red brick with a chamfered corner; Waveland wing buff brick",
+   "awning": "2007: solid green awning wrapping the corner; blue awnings along Waveland ground floor and 2nd floor; blue awning over the roof deck. 2010: pale green scalloped valance on the corner. 2018: green scalloped awning on the corner, green awning at the 3rd floor W end, green fascia over the Waveland door",
+   "windows": "2nd-floor iron balcony on Waveland (2007); red projecting entrance surround with green neon script (2007); wooden picket fence patio with planters along Waveland (2007, 2018)"
+  },
+  "signs": [
+   {
+    "text": "MURPHY'S / BLEACHERS (raised letters on a bronze-green relief panel with ballplayers and a baseball medallion)",
+    "where": "wall",
+    "colours": "bronze-green relief on red brick",
+    "from": "<=2007",
+    "to": "2018+",
+    "photo": "research/img/p2/outfield/ov_957989232.jpg",
+    "photoDate": "2007 (Flickr upload year; taken on or before; game board shows a Padres 1:20 game)"
+   },
+   {
+    "text": "...ieve (medallion lettering, read as part of 'Believe' only by inference; visible letters 'ieve')",
+    "where": "wall",
+    "colours": "bronze-green",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515904168.jpg",
+    "photoDate": "2010 (Flickr upload; opening-week 2010 set)"
+   },
+   {
+    "text": "WELCOME CUBS FANS (banner with Cubs logo)",
+    "where": "wall",
+    "colours": "UNKNOWN beyond white field with Cubs roundel",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/outfield/ov_957989232.jpg",
+    "photoDate": "2007 (Flickr upload year; taken on or before; game board shows a Padres 1:20 game)"
+   },
+   {
+    "text": "WHO S YOUR PADRE / 1 20 PM / PARTY ROOMS AVAILABLE (changeable-letter marquee with Budweiser and Bud Light logos)",
+    "where": "wall",
+    "colours": "white board, black letters",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/outfield/ov_957989232.jpg",
+    "photoDate": "2007 (Flickr upload year; taken on or before; game board shows a Padres 1:20 game)"
+   },
+   {
+    "text": "MURPHY'S / BLEACHERS / Lunch Specials Daily / Party & Event Spaces / [facebook logo] / murphysbleachers.com / 773 281 5356 (vinyl banner, 3rd floor Waveland face)",
+    "where": "wall",
+    "colours": "white field, blue and green lettering",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488111515.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "OPEN / FOR / LUNCH / BAR / TRIVIA / @8 (marquee, Budweiser and Bud Light logos)",
+    "where": "wall",
+    "colours": "white board, black letters",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488111515.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "MURPHY'S BLEACHERS (fascia over the Waveland door)",
+    "where": "fascia",
+    "colours": "green field, white letters",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488111515.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "Blackhawks logo sign on the Sheffield face (no lettering read)",
+    "where": "wall",
+    "colours": "UNKNOWN",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515904168.jpg",
+    "photoDate": "2010 (Flickr upload; opening-week 2010 set)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/outfield/ov_957989232.jpg",
+    "date": "2007 (Flickr upload year; taken on or before; game board shows a Padres 1:20 game)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/957989232",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/flickr/4515904168.jpg",
+    "date": "2010 (Flickr upload; opening-week 2010 set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515904168",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/clark/42488111515.jpg",
+    "date": "2018-07-13",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42488111515",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2008-07-12",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Murphy's_Bleachers_in_July_2008.jpg",
+    "license": "CC BY 2.0",
+    "author": "bryce_edwards",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2009-01-01 (EXIF; likely New Year's Eve 2008)",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Murphys'_Bleachers_(3157219469).jpg",
+    "license": "CC BY 2.0",
+    "author": "Jay Clark",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2009-01-01 (EXIF)",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Murphys'_Bleachers_(3158048084).jpg",
+    "license": "CC BY 2.0",
+    "author": "Jay Clark",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2009-05-01",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stands_at_Wrigley_Field_(3519269873).jpg",
+    "license": "CC BY 2.0",
+    "author": "Alex Ford",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2010-12-04",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_on_a_snowy_December_day_(5515201428).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Bethany Chambers",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2012-04-13",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:'believe'_--_Murphy's_3655_North_Sheffield_Avenue_Chicago_(IL)_2012_(7150603371).jpg",
+    "license": "CC BY 2.0",
+    "author": "Ron Cogswell",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2016-10-30",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cubs_058_(30629755311).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "GabboT",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2016-10-31",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cubs_060_(30601356772).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "GabboT",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2016-10-29",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2016-WS-G4_IMG_6059_Fox_World_Series_post-show_broadcast_set_adjacent_Murphy's_Bleachers.jpg",
+    "license": "CC BY-SA 4.0",
+    "author": "SecretName101",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "UNKNOWN",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Murphy's_Bleachers.jpg",
+    "license": "CC BY 2.0",
+    "author": "UNKNOWN",
+    "viewed": false
+   }
+  ],
+  "confidence": "documented",
+  "position": "SE corner of Sheffield and Waveland; Waveland face ~119 ft, Sheffield face ~57 ft",
+  "notes": "Best-documented bar in the area. The year the buff upper storeys and corner bay were added is UNKNOWN; the 1951 aerial shows 1 storey and the 2007 photo already shows the buff upper floors over the red corner block. Grey Lakeview / wrigleyvillechicago.org lamp banners and black lamp posts in 2018. Hot Doug's 'Wrigley Field' (OSM node/6297198431, 1049 W Waveland) maps 90 ft away inside the ballpark, not in Murphy's.",
+  "group": "Sheffield Ave, east side, Waveland to Addison (bleacher side)"
+ },
+ {
+  "id": 210329826,
+  "osm": "node/9657684102",
+  "address": "3609-11 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Wrigley Rooftops (3609)",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/9657684102 'Wrigley Rooftops' (bar)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2008-07-12",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:3609_North_Sheffield_July_2008.jpg",
+    "license": "CC BY 2.0",
+    "author": "bryce_edwards",
+    "viewed": false
+   }
+  ],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Rooftop club, not a street bar. Wikipedia 'Wrigley Rooftops' lists 3609 N Sheffield as 'formerly Sports Corner'; this is ambiguous (the Sports Corner bar is at 956 W Addison) and is not used for dating. Street-level storefront UNKNOWN.",
+  "group": "Sheffield Ave, east side, Waveland to Addison (bleacher side)"
+ },
+ {
+  "id": 210329839,
+  "osm": "node/9657690140",
+  "address": "3617 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Wrigley Rooftops (3617)",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/9657690140",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Rooftop club; storefront UNKNOWN.",
+  "group": "Sheffield Ave, east side, Waveland to Addison (bleacher side)"
+ },
+ {
+  "id": 210329869,
+  "osm": "node/9657626208",
+  "address": "3619 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Wrigley Rooftops (3619)",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/9657626208",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Rooftop club; storefront UNKNOWN.",
+  "group": "Sheffield Ave, east side, Waveland to Addison (bleacher side)"
+ },
+ {
+  "id": 210329803,
+  "osm": null,
+  "address": "3551 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Hi-Tops",
+  "from": "UNKNOWN",
+  "to": "2008",
+  "fromEvidence": "chibarproject / DNAinfo 2016-03-22 ('new Wrigleyville Starbucks open old Hi-Tops / Harry Caray's location')",
+  "toEvidence": "Replaced by Harry Caray's Tavern about June 2008",
+  "storefront": {
+   "storeys": "2",
+   "wall": "red brick former warehouse (chibarproject text, not a photo)",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "east side of Sheffield, first building south of the SE corner block; u 400-523",
+  "notes": "Opening year UNKNOWN. No photo viewed.",
+  "group": "Sheffield Ave, south of Addison"
+ },
+ {
+  "id": 210329803,
+  "osm": null,
+  "address": "3551 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Harry Caray's Tavern",
+  "from": "2008-06",
+  "to": "2010-11",
+  "fromEvidence": "web search summaries (chibarproject, DNAinfo)",
+  "toEvidence": "same",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2010-11-20",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Check_out_the_Harry_Caray_signs..._(5196845926).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "subbu arumugam",
+    "viewed": false
+   }
+  ],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Commons 'Check out the Harry Caray signs...' (2010-11-20) is the candidate photo; not viewed. Sign wording UNKNOWN.",
+  "group": "Sheffield Ave, south of Addison"
+ },
+ {
+  "id": 210329803,
+  "osm": null,
+  "address": "3551 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Club 162 / Benchwarmers / O'Malley's Liquor Kitchen",
+  "from": "2010-11",
+  "to": "2014",
+  "fromEvidence": "web search summaries: sequence after Harry Caray's; O'Malley's Liquor Kitchen 2012-14",
+  "toEvidence": "same",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "Exact years for Club 162 and Benchwarmers UNKNOWN.",
+  "group": "Sheffield Ave, south of Addison"
+ },
+ {
+  "id": 210329803,
+  "osm": null,
+  "address": "3551 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Starbucks (ground floor)",
+  "from": "2016-03",
+  "to": "UNKNOWN",
+  "fromEvidence": "DNAinfo 2016-03-22: new Starbucks open in the old Hi-Tops / Harry Caray's location",
+  "toEvidence": "OSM 2025 has no Starbucks here (it lists one at 1027 W Addison)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Whether this Starbucks is the one now listed at 1027 W Addison (i.e. it moved) is UNKNOWN.",
+  "group": "Sheffield Ave, south of Addison"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3554 N Sheffield Ave (SW corner of Addison and Sheffield)",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "7-Eleven (old)",
+  "from": "1980",
+  "to": "2016-03-31",
+  "fromEvidence": "Bleed Cubbie Blue 2017: corner building built in 1980",
+  "toEvidence": "closed 31 Mar 2016 for the Addison & Clark development (news via web search)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Building demolished 2016; the site is now part of / beside Addison & Clark [445947686] (which polygon is UNKNOWN). 1951 aerial (neighborhood.md): a filling station on this corner. No storefront photo viewed.",
+  "group": "Sheffield Ave, south of Addison"
+ },
+ {
+  "id": 210329648,
+  "osm": "way/210329648",
+  "address": "3514 N Sheffield Ave",
+  "street": "N Sheffield Ave",
+  "frontage": "Sheffield",
+  "name": "Wrigley Hostel",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM way/210329648",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Not a bar; listed for completeness.",
+  "group": "Sheffield Ave, south of Addison"
+ },
+ {
+  "id": 210331426,
+  "osm": "node/14026986239",
+  "address": "956 W Addison St (NE corner of Addison and Sheffield)",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Sports Corner",
+  "from": "1976",
+  "to": "2025",
+  "fromEvidence": "OpenTable listing 'since 1976'",
+  "toEvidence": "OSM node/14026986239; photo 2021-06-12",
+  "storefront": {
+   "storeys": "3 + roof deck (Enjoy Illinois listing: three floors, outdoor roof deck); photos 2016 and 2021 show 3 storeys",
+   "wall": "buff/cream banded brick (cream cast-stone look), rounded corner",
+   "awning": "navy awnings with white 'SPORTS CORNER' lettering on the ground floor",
+   "windows": "recessed balconies with black rails on 2nd and 3rd floors; Blackhawks and Cubs banners hung on the 2nd-floor rails (2016)"
+  },
+  "signs": [
+   {
+    "text": "SPOR[TS CORNER] (vertical blade; lower letters hidden by a lamp post; cap lettering illegible)",
+    "where": "blade",
+    "colours": "UNKNOWN (photo is colour-filtered)",
+    "from": "2012",
+    "to": "2012",
+    "photo": "research/img/p2/flickr/7096630231.jpg",
+    "photoDate": "2012-04 (title: April 2012; image is edge-filtered, colours unreliable)"
+   },
+   {
+    "text": "SPORTS CORNER (tall vertical blade at the corner, letters stacked, on both faces)",
+    "where": "blade",
+    "colours": "navy field, cream/gold letters, bronze edge",
+    "from": "<=2016",
+    "to": "2021+",
+    "photo": "research/img/p2/flickr/23967798635.jpg",
+    "photoDate": "2016 (Flickr upload; bare trees, so winter 2015-16 or earlier)"
+   },
+   {
+    "text": "?? WRIGLEYVILLE? (cream cap on top of the blade sign; first word illegible)",
+    "where": "blade",
+    "colours": "cream field, dark letters",
+    "from": "<=2016",
+    "to": "2021",
+    "photo": "research/img/p2/streetwalls/2021_addison_sheffield_street.jpg",
+    "photoDate": "2021-06-12"
+   },
+   {
+    "text": "SPORTS CORNER (awning)",
+    "where": "awning",
+    "colours": "navy, white letters",
+    "from": "2021",
+    "to": "2021",
+    "photo": "research/img/p2/streetwalls/2021_addison_sheffield_street.jpg",
+    "photoDate": "2021-06-12"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/5023378415.jpg",
+    "date": "2010 (Flickr upload; Eagles/Dixie Chicks/Keith Urban concert ad on the platform)",
+    "sourceUrl": "https://www.flickr.com/photos/69754957@N00/5023378415",
+    "license": "CC BY-NC-ND 2.0",
+    "author": "The West End"
+   },
+   {
+    "path": "research/img/p2/flickr/7096630231.jpg",
+    "date": "2012-04 (title: April 2012; image is edge-filtered, colours unreliable)",
+    "sourceUrl": "https://www.flickr.com/photos/22711505@N05/7096630231",
+    "license": "CC BY 2.0",
+    "author": "Ron Cogswell"
+   },
+   {
+    "path": "research/img/p2/flickr/23967798635.jpg",
+    "date": "2016 (Flickr upload; bare trees, so winter 2015-16 or earlier)",
+    "sourceUrl": "https://www.flickr.com/photos/26329029@N06/23967798635",
+    "license": "CC BY-SA 2.0",
+    "author": "artistmac"
+   },
+   {
+    "path": "research/img/p2/streetwalls/2021_addison_sheffield_street.jpg",
+    "date": "2021-06-12",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_-_Addison_and_Sheffield_(51484052613).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Joe Passe"
+   }
+  ],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2016-10-30",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sports_Corner_032_(30681269756).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "GabboT",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2016-10-30",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cubs_051_(30601373002).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "GabboT",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2017-06-08",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sports_Corner_20170608_215630.jpg",
+    "license": "CC BY-SA 4.0",
+    "author": "SecretName101",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2024-09-28",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cincinnati_Reds_at_Chicago_Cubs_(September_28,_2024),_Wrigley_Field_in_Chicago_IMG077_(54300316680).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Nairn McWilliams",
+    "viewed": false
+   }
+  ],
+  "confidence": "documented",
+  "position": "NE corner of Addison and Sheffield",
+  "notes": "Chicago Magazine (undated, via search): reopened after a 'ground-up overhaul', the new space triple the old. The 2010 platform photo (5023378415) already shows the same cream banded building, so the rebuild is before mid-2010; exact year UNKNOWN. The pre-rebuild building is UNKNOWN. A Fifth Third Bank 'ATM' pylon stood in front on Addison in 2016 (sc16).",
+  "group": "Addison St, north side, Sheffield to the L"
+ },
+ {
+  "id": 210331425,
+  "osm": "node/6322972542",
+  "address": "950 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "The Dugout Bar",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/6322972542",
+  "storefront": {
+   "storeys": "3",
+   "wall": "brown sandstone, front gable with steep roof (2016 photo)",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "...CCI / ...RIA (red channel letters on the ground floor, two lines, left part hidden; a prior tenant, probably a pizzeria, name UNKNOWN)",
+    "where": "fascia",
+    "colours": "red letters",
+    "from": "<=2016",
+    "to": "<=2016",
+    "photo": "research/img/p2/flickr/23967798635.jpg",
+    "photoDate": "2016 (Flickr upload; bare trees, so winter 2015-16 or earlier)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/23967798635.jpg",
+    "date": "2016 (Flickr upload; bare trees, so winter 2015-16 or earlier)",
+    "sourceUrl": "https://www.flickr.com/photos/26329029@N06/23967798635",
+    "license": "CC BY-SA 2.0",
+    "author": "artistmac"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "east of Sports Corner",
+  "notes": "The 2016 photo predates or omits the Dugout; its opening year is UNKNOWN.",
+  "group": "Addison St, north side, Sheffield to the L"
+ },
+ {
+  "id": 210331420,
+  "osm": "node/9969724833",
+  "address": "959 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Wrigleyville Sports",
+  "from": "1990",
+  "to": "2025",
+  "fromEvidence": "web search: founded 1990 by the Carlstrom family",
+  "toEvidence": "OSM node/9969724833",
+  "storefront": {
+   "storeys": "1",
+   "wall": "UNKNOWN",
+   "awning": "dark barrel awning (2012)",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "Wrigleyville Spo[rts] (awning; rest out of frame)",
+    "where": "awning",
+    "colours": "UNKNOWN (photo is colour-filtered); white letters on dark",
+    "from": "2012",
+    "to": "2012",
+    "photo": "research/img/p2/flickr/7096630231.jpg",
+    "photoDate": "2012-04 (title: April 2012; image is edge-filtered, colours unreliable)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/7096630231.jpg",
+    "date": "2012-04 (title: April 2012; image is edge-filtered, colours unreliable)",
+    "sourceUrl": "https://www.flickr.com/photos/22711505@N05/7096630231",
+    "license": "CC BY 2.0",
+    "author": "Ron Cogswell"
+   }
+  ],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2016-10-22",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:A_Cubs_mural_-_by_artist_Tony_Passero_-_outside_Wrigleyville_Sports,_across_from_Wrigley_Field._(30406885831).jpg",
+    "license": "CC BY 2.0",
+    "author": "Arturo Pardavila III",
+    "viewed": false
+   }
+  ],
+  "confidence": "derived",
+  "position": "SE corner of Addison and Sheffield, west end of the 1-storey row",
+  "notes": "Commons 2016-10-22 photo of a Tony Passero Cubs mural outside the store is a candidate; not viewed. A 'Wrigleyville Sports' sign was also on 3700 N Clark in 2018 (clark.md).",
+  "group": "Addison St, south side, Sheffield to the L"
+ },
+ {
+  "id": 210331420,
+  "osm": "node/9969724832",
+  "address": "951 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Subway",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "1",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Addison St, south side, Sheffield to the L"
+ },
+ {
+  "id": 210331420,
+  "osm": "node/9969724831",
+  "address": "947 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Dunkin' / Uncle John's BBQ",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/9969724831, node/14465669124 (same address)",
+  "storefront": {
+   "storeys": "1",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Addison St, south side, Sheffield to the L"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "1023 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Starbucks (old)",
+  "from": "c.1995",
+  "to": "2016-01",
+  "fromEvidence": "news via search: 21 years at 1023 W Addison",
+  "toEvidence": "closed Dec 2015 or end of Jan 2016 for Addison & Clark",
+  "storefront": {
+   "storeys": "3 (building behind the sign)",
+   "wall": "dark brown brick with an angled bay window and stone trim",
+   "awning": "UNKNOWN",
+   "windows": "Chicago Bulls neon logo in a 2nd-floor window (2009)"
+  },
+  "signs": [
+   {
+    "text": "STARBUCKS / COFFEE (round logo with the siren, on a curved black bracket on a pole)",
+    "where": "blade",
+    "colours": "green ring, white letters, black-and-white siren",
+    "from": "2009",
+    "to": "2009",
+    "photo": "research/img/p2/gallagher/3163896166.jpg",
+    "photoDate": "c. 2008-12-31 to 2009-01-01 (snow; 2009 Winter Classic banner for New Year's Day)"
+   },
+   {
+    "text": "2009 Winter Classic / WRIGLEY FIELD / RED WINGS / -VS- / BLACKHAWKS / NEW YEAR'S DAY / 12PM CT (NBC peacock; banner on the side wall)",
+    "where": "wall",
+    "colours": "grey photo field, blue letters",
+    "from": "2009",
+    "to": "2009",
+    "photo": "research/img/p2/gallagher/3163896166.jpg",
+    "photoDate": "c. 2008-12-31 to 2009-01-01 (snow; 2009 Winter Classic banner for New Year's Day)"
+   },
+   {
+    "text": "Parking (arrow pointing left)",
+    "where": "wall",
+    "colours": "white board, black letters",
+    "from": "2009",
+    "to": "2009",
+    "photo": "research/img/p2/gallagher/3163896166.jpg",
+    "photoDate": "c. 2008-12-31 to 2009-01-01 (snow; 2009 Winter Classic banner for New Year's Day)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/gallagher/3163896166.jpg",
+    "date": "c. 2008-12-31 to 2009-01-01 (snow; 2009 Winter Classic banner for New Year's Day)",
+    "sourceUrl": "https://www.flickr.com/photos/19627189@N06/3163896166",
+    "license": "CC BY-NC 2.0",
+    "author": "bourgeoisbee"
+   }
+  ],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2012-04-13",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Starbucks_Across_from_Wrigley_Field_--_Chicago_(IL)_April_2012_(7228645450).jpg",
+    "license": "CC BY 2.0",
+    "author": "Ron Cogswell",
+    "viewed": false
+   }
+  ],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Building demolished 2016. The 2009 photo shows the Starbucks sign in front of this building; that it is the 1023 W Addison store is probable (no address visible). Candidate 'The Starbucks Across from Wrigley Field' 2012-04-13 (Ron Cogswell) not viewed.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "S side of Addison east of 1031-35 (address UNKNOWN)",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Box Office tickets (ticket broker)",
+  "from": "<=2008",
+  "to": "<=2016",
+  "fromEvidence": "photo 2008-07-13",
+  "toEvidence": "row demolished 2016",
+  "storefront": {
+   "storeys": "2",
+   "wall": "dark red brick, glass-block ground floor",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "BOX OFFICE / TICKETS / BUY / SELL / 773 404 9999 (lightbox)",
+    "where": "wall",
+    "colours": "red, white and blue",
+    "from": "2008",
+    "to": "2008",
+    "photo": "research/img/p2/flickr/36298981171.jpg",
+    "photoDate": "2008-07-13 (date in title)"
+   },
+   {
+    "text": "BOX OFFICE / tickets ... (773) 40.. (blue panel, partly hidden)",
+    "where": "wall",
+    "colours": "blue field, white letters",
+    "from": "2008",
+    "to": "2008",
+    "photo": "research/img/p2/flickr/36298981171.jpg",
+    "photoDate": "2008-07-13 (date in title)"
+   },
+   {
+    "text": "FIRST PLACE FEVER ... EFFEN IS A FIVE-... (rooftop billboard, CBS plate)",
+    "where": "roof",
+    "colours": "white board",
+    "from": "2008",
+    "to": "2008",
+    "photo": "research/img/p2/flickr/36298981171.jpg",
+    "photoDate": "2008-07-13 (date in title)"
+   },
+   {
+    "text": "Jim Beam bottle (vertical rooftop board, no other words read)",
+    "where": "roof",
+    "colours": "UNKNOWN",
+    "from": "2008",
+    "to": "2008",
+    "photo": "research/img/p2/flickr/36298981171.jpg",
+    "photoDate": "2008-07-13 (date in title)"
+   },
+   {
+    "text": "BUBBA burger / Official Burger of the ... [Cubs logo] (banner on chain-link of a 2-storey building beyond)",
+    "where": "wall",
+    "colours": "UNKNOWN",
+    "from": "2008",
+    "to": "2008",
+    "photo": "research/img/p2/flickr/36298981171.jpg",
+    "photoDate": "2008-07-13 (date in title)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/36298981171.jpg",
+    "date": "2008-07-13 (date in title)",
+    "sourceUrl": "https://www.flickr.com/photos/32693718@N07/36298981171",
+    "license": "CC BY 2.0",
+    "author": "David Wilson"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Same phone number as the 2018 'BOX OFFICE' ticket building on Clark (see Clark east side); whether the business moved is UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/9969716316",
+  "address": "1027 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "7-Eleven (Addison & Clark)",
+  "from": "2016-04 or later",
+  "to": "2025",
+  "fromEvidence": "moved here when 3554 N Sheffield closed 31 Mar 2016 (news); building opened 2018-19",
+  "toEvidence": "OSM node/9969716316",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Frozen Confines (Jan 2025) Commons set shows it; not fetched. Storefront UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/9969724822",
+  "address": "1027 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Starbucks (Addison & Clark)",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/9969724822",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Ground-floor tenant of Addison & Clark; storefront UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/9969724817",
+  "address": "1027 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Chipotle",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/9969724817",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Ground-floor tenant of Addison & Clark; storefront UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/6284585245",
+  "address": "1027 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Do-Rite Donuts & Chicken",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/6284585245",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Ground-floor tenant of Addison & Clark; storefront UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/5834753193",
+  "address": "1027 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Baseballism",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/5834753193",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Ground-floor tenant of Addison & Clark; storefront UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/14026986237",
+  "address": "W Addison St (no number in OSM)",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Panda Express",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/14026986237",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Ground-floor tenant of Addison & Clark; storefront UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/14026986238",
+  "address": "W Addison St (no number in OSM)",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Rally House",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/14026986238",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Ground-floor tenant of Addison & Clark; storefront UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 445947686,
+  "osm": null,
+  "address": "1025 W Addison St (2nd floor)",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Lucky Strike",
+  "from": "2019",
+  "to": "UNKNOWN",
+  "fromEvidence": "liquor licence 2019 (web search)",
+  "toEvidence": "CBS: permanently closed (date UNKNOWN)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Whole 2nd floor. No photo.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 210328599,
+  "osm": "node/9652747537",
+  "address": "1031-35 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "1031-35 W Addison (tenant UNKNOWN)",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM lists an office (Drupe Designs)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "buff brick, arched upper windows; rooftop billboard frame (2018)",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/42488204465.jpg",
+    "date": "2018-07-13",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42488204465",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Survived the 2016 demolition. Ground-floor business UNKNOWN.",
+  "group": "Addison St, south side, Clark to Sheffield (Addison & Clark block)"
+ },
+ {
+  "id": 210328542,
+  "osm": "way/210328542",
+  "address": "1059 W Addison St (SW corner of Clark and Addison)",
+  "street": "W Addison St",
+  "frontage": "Clark",
+  "name": "Cubs Tap / Cubs Pub / Cubs Grill / Cubby Bear Lounge / The Cubby Bear",
+  "from": "1953",
+  "to": "2025",
+  "fromEvidence": "Wikipedia 'The Cubby Bear' (established 1953, name sequence)",
+  "toEvidence": "OSM way/210328542; Commons photo 2022 (unviewed)",
+  "storefront": {
+   "storeys": "2 (~30 ft to coping)",
+   "wall": "buff brick (#c4a069 in clark.md), green sheet-metal coping, chamfered corner entrance",
+   "awning": "UNKNOWN on the corner building; a green awning on the 3-storey building to the south (2010, 2016)",
+   "windows": "dark sign band between floors; 2nd-floor windows in groups; neon in shop windows"
+  },
+  "signs": [
+   {
+    "text": "THE / CUBBY BEAR / CHICAGO / EST. 19?? (diamond logo, one on each face)",
+    "where": "wall",
+    "colours": "green diamond with white border and yellow base corners; blue ribbon with red edges, white letters",
+    "from": "2010",
+    "to": "2016",
+    "photo": "research/img/p2/clark/29521809218.jpg",
+    "photoDate": "2016"
+   },
+   {
+    "text": "PRIVATE PARTY ROOMS / 773-327-1662 (small white panel under each diamond; digits low-resolution)",
+    "where": "wall",
+    "colours": "white panel, black and red letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "...ME IN THE MORNING... ...WELCOME TO THE WORLD [F]AMOUS CUBBY BEAR !!!... (LED scroller in the sign band; text scrolls)",
+    "where": "fascia",
+    "colours": "orange LED on black band",
+    "from": "2010",
+    "to": "2016",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "GUS G LOUKAS (stone tablet, Clark face)",
+    "where": "wall",
+    "colours": "pale stone, dark letters",
+    "from": "2010",
+    "to": "2016",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "SOPHIA LOUKAS (stone tablet, Addison face)",
+    "where": "wall",
+    "colours": "pale stone, dark letters",
+    "from": "2010",
+    "to": "2016",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "WE HAVE REFRESHMENT DOWN COLD. (Coors Light billboard with can and mountains)",
+    "where": "roof",
+    "colours": "white/blue sky photo, black letters; silver can",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "M?MOUTDOOR (operator plate under the billboard, faint)",
+    "where": "roof",
+    "colours": "black plate, white letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "Behind the Mac (black-and-white Apple billboard)",
+    "where": "roof",
+    "colours": "black and white",
+    "from": "2016",
+    "to": "2016",
+    "photo": "research/img/p2/clark/29521809218.jpg",
+    "photoDate": "2016"
+   },
+   {
+    "text": "M[...]OUTDOOR (operator plate, middle hidden by a lamp)",
+    "where": "roof",
+    "colours": "black plate, white letters",
+    "from": "2016",
+    "to": "2016",
+    "photo": "research/img/p2/clark/29521809218.jpg",
+    "photoDate": "2016"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/gallagher/4515957620.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515957620",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/clark/29521809218.jpg",
+    "date": "2016",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/29521809218",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2004-01-31",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:20040131_07_Wrigley_Field_from_the_Cubby_Bear_(6842245096).jpg",
+    "license": "CC BY 2.0",
+    "author": "David Wilson",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2011-08-07",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:20110807_02_Cubby_Bear_(6518864065).jpg",
+    "license": "CC BY 2.0",
+    "author": "David Wilson",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2022-06-17",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cubby_Bear_Wrigleyville.jpg",
+    "license": "CC BY-SA 4.0",
+    "author": "Sea Cow",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2009-09-29",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Clark_&_Addison,_game_day_(3968026704).jpg",
+    "license": "CC BY 2.0",
+    "author": "Payton Chung",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2009-08-16",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:20090816_14_Clark_St._@_Addison_St._(41127998755).jpg",
+    "license": "CC BY 2.0",
+    "author": "David Wilson",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2016-10-29",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Crowd_at_Clark_and_Addison_before_2016_World_Series_Game_4_IMG_4453.jpg",
+    "license": "CC BY-SA 4.0",
+    "author": "SecretName101",
+    "viewed": false
+   }
+  ],
+  "confidence": "documented",
+  "position": "SW corner; 63 ft on Clark (s -31..-94) plus the Addison front",
+  "notes": "Both photos re-read for this file (crops). Two different stone tablets: 'GUS G LOUKAS' on the Clark face and 'SOPHIA LOUKAS' on the Addison face (clark.md gives only 'GUS G. LOUKAS' on both; chibarproject text mentions 'Sophia Loukas'). Ground floor: dark storefront frames, beer neon in the windows, gooseneck lamps along the sign band, maroon door near the corner (2016). The roof carries a steel billboard frame in 2010 and 2016. Signs before 2010 UNKNOWN.",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": 32934855,
+  "osm": "node/9969724824",
+  "address": "1111 W Addison St (old building)",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Taco Bell (old)",
+  "from": "UNKNOWN",
+  "to": "2018-11",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "closure announced Aug 2017; closed around Halloween 2018; demolition Dec 2018 (Patch)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Old 1-storey restaurant; storefront UNKNOWN. Replaced by the 4-storey building [32934855].",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": 32934855,
+  "osm": "node/9969724824",
+  "address": "1109 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Taco Bell Cantina",
+  "from": "2019 or later",
+  "to": "2025",
+  "fromEvidence": "building replaced the old Taco Bell after Dec 2018",
+  "toEvidence": "OSM node/9969724824",
+  "storefront": {
+   "storeys": "4 (building)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": 32934855,
+  "osm": "node/9969724825",
+  "address": "1103 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Chase",
+  "from": "2019 or later",
+  "to": "2025",
+  "fromEvidence": "building replaced the old Taco Bell after Dec 2018",
+  "toEvidence": "OSM node/9969724825",
+  "storefront": {
+   "storeys": "4 (building)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": 32934855,
+  "osm": "node/11661789177",
+  "address": "1111 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Culver's",
+  "from": "2019 or later",
+  "to": "2025",
+  "fromEvidence": "building replaced the old Taco Bell after Dec 2018",
+  "toEvidence": "OSM node/11661789177",
+  "storefront": {
+   "storeys": "4 (building)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": 32934855,
+  "osm": "node/11966801784",
+  "address": "1115 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Movement Wrigleyville",
+  "from": "2019 or later",
+  "to": "2025",
+  "fromEvidence": "building replaced the old Taco Bell after Dec 2018",
+  "toEvidence": "OSM node/11966801784",
+  "storefront": {
+   "storeys": "4 (building)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": 32934855,
+  "osm": "node/12288520202",
+  "address": "UNKNOWN number W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Crumbl Cookies",
+  "from": "2019 or later",
+  "to": "2025",
+  "fromEvidence": "building replaced the old Taco Bell after Dec 2018",
+  "toEvidence": "OSM node/12288520202",
+  "storefront": {
+   "storeys": "4 (building)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": 210328663,
+  "osm": null,
+  "address": "1065 W Addison St",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Cubby Bear annex (3-storey building west of the corner)",
+  "from": "<=2010",
+  "to": "2016+",
+  "fromEvidence": "photo 2010",
+  "toEvidence": "photo 2016",
+  "storefront": {
+   "storeys": "3 in both photos (context.json/OSM says 2)",
+   "wall": "dark brown brick, stepped/rounded parapet, row of round medallions in the top band",
+   "awning": "dark green awning over the door",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "CUBBY BEAR / ??? ???? (diamond logo on a projecting box sign, white changeable-letter board below, blank in 2010)",
+    "where": "blade",
+    "colours": "yellow diamond, red ribbon; green frame",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "CUBBY BEAR diamond / ?OOK YOUR / ????? ? PARTY / 773 327???? (same projecting sign, board filled in)",
+    "where": "blade",
+    "colours": "white board, black letters; green frame",
+    "from": "2016",
+    "to": "2016",
+    "photo": "research/img/p2/clark/29521809218.jpg",
+    "photoDate": "2016"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/gallagher/4515957620.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515957620",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/clark/29521809218.jpg",
+    "date": "2016",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/29521809218",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Correction to clark.md W9: in both photos (taken from the NE corner looking SW) this building is to the RIGHT of the Cubby Bear corner, i.e. on Addison west of it, matching context building 210328663, not on Clark south of it. The buildings directly south of the Cubby Bear on Clark are 'Vines on Clark' and the Old Style building (see Clark west side).",
+  "group": "Addison St, south side, west of Clark"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "Addison/Sheffield corner of the ballpark",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Friendly Confines Cafe",
+  "from": "UNKNOWN",
+  "to": "2009",
+  "fromEvidence": "era-1988-2025.md",
+  "toEvidence": "renamed 2009",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Part of the ballpark; see research/catalog/facade-new.md.",
+  "group": "Addison St, north side (ballpark)"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "Addison/Sheffield corner of the ballpark",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "Captain Morgan Club",
+  "from": "2009",
+  "to": "c.2017",
+  "fromEvidence": "era-1988-2025.md",
+  "toEvidence": "became DraftKings Sports Zone, demolished 2018",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "green scalloped awnings with a white emblem (2016)",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/23967798635.jpg",
+    "date": "2016 (Flickr upload; bare trees, so winter 2015-16 or earlier)",
+    "sourceUrl": "https://www.flickr.com/photos/26329029@N06/23967798635",
+    "license": "CC BY-SA 2.0",
+    "author": "artistmac"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Emblem not legible at this resolution. See facade-new.md.",
+  "group": "Addison St, north side (ballpark)"
+ },
+ {
+  "id": 1265638381,
+  "osm": "way/1265638381",
+  "address": "Addison/Sheffield corner of the ballpark",
+  "street": "W Addison St",
+  "frontage": "Addison",
+  "name": "DraftKings Sportsbook at Wrigley Field",
+  "from": "2023-06-27",
+  "to": "2025",
+  "fromEvidence": "opening reported 27 Jun 2023",
+  "toEvidence": "OSM way/1265638381",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Covered in facade-new.md.",
+  "group": "Addison St, north side (ballpark)"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3620 N Clark St (old McDonald's)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "McDonald's (old, freestanding)",
+  "from": "1980",
+  "to": "2016-03-01",
+  "fromEvidence": "Bleed Cubbie Blue 2017: built 1980",
+  "toEvidence": "closed 1 Mar 2016; razed from 21 Mar 2016 (news)",
+  "storefront": {
+   "storeys": "1",
+   "wall": "white piers with red bands, white/yellow trim",
+   "awning": "red-and-white striped awnings; red mansard roof",
+   "windows": "drive-thru and parking lot"
+  },
+  "signs": [
+   {
+    "text": "McDonald's golden arches pole sign",
+    "where": "roof",
+    "colours": "red and yellow",
+    "from": "2006",
+    "to": "2015",
+    "photo": "research/img/p2/clark/169916610.jpg",
+    "photoDate": "2006"
+   },
+   {
+    "text": "DRIVE-THRU",
+    "where": "wall",
+    "colours": "UNKNOWN",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957966722.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   },
+   {
+    "text": "TRY NEW SNACK WRAP",
+    "where": "window",
+    "colours": "UNKNOWN",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957966722.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/169916610.jpg",
+    "date": "2006",
+    "sourceUrl": "https://www.flickr.com/photos/70323761@N00/169916610",
+    "license": "CC BY-NC-ND 2.0",
+    "author": "wallyg"
+   },
+   {
+    "path": "research/img/p2/flickr/957966722.jpg",
+    "date": "2007 (Flickr upload; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/957966722",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/gallagher/3703236272.jpg",
+    "date": "2009",
+    "sourceUrl": "https://www.flickr.com/photos/20026607@N07/3703236272",
+    "license": "CC BY 2.0",
+    "author": "ttarasiuk"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "NW corner of Clark and Addison, set back behind its lot; site now inside Hotel Zachary [424621447]",
+  "notes": "Fabric per clark.md #12 (3703236272, 2009). A McDonald's coffee billboard and a red Bank of America sign are also in the 2007 view. The model has no own footprint for this building in context.json.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3600 block N Clark St (beside the old McDonald's)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Cubs Store (old) and cottage former gas station (souvenirs)",
+  "from": "UNKNOWN",
+  "to": "2016-02",
+  "fromEvidence": "clark.md W7",
+  "toEvidence": "Cubs Store razed Feb 2016 (news via clark.md)",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [
+   {
+    "path": "research/img/p2/gallagher/16746931027.jpg",
+    "date": "2015 (Flickr upload)",
+    "sourceUrl": "https://www.flickr.com/photos/7173677@N05/16746931027",
+    "license": "CC BY-ND 2.0",
+    "author": "rchdj10"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "English-cottage former gas station used as a souvenir shop (16746931027, 2015). Sign wording not recorded here; see gallagher.md.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 424621447,
+  "osm": "node/5834769443",
+  "address": "3610 N Clark St (Hotel Zachary)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "McDonald's (Hotel Zachary)",
+  "from": "2018",
+  "to": "2025",
+  "fromEvidence": "Hotel Zachary opened 28 Mar 2018; sign in 2018 photo",
+  "toEvidence": "OSM node/5834769443",
+  "storefront": {
+   "storeys": "2-storey base of a 6-storey hotel",
+   "wall": "red-orange brick base, black storefronts",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "McDonald's (fascia at the Addison corner)",
+    "where": "fascia",
+    "colours": "white on black",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42675599654.jpg",
+    "photoDate": "2018"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/42675599654.jpg",
+    "date": "2018",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42675599654",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "Addison corner of Hotel Zachary",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 424621447,
+  "osm": "node/9969724830",
+  "address": "3620 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Wintrust Bank",
+  "from": "2018",
+  "to": "2025",
+  "fromEvidence": "2018 photo",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "WINTRUST BANK",
+    "where": "fascia",
+    "colours": "white on black",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42675599654.jpg",
+    "photoDate": "2018"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/42675599654.jpg",
+    "date": "2018",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42675599654",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 424621447,
+  "osm": "node/6221650880",
+  "address": "3600 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Swift Tavern",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/6221650880",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "No photo or date found.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 424621447,
+  "osm": "node/6305246040",
+  "address": "3630 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "The Bar at Hotel Zachary",
+  "from": "2018",
+  "to": "2025",
+  "fromEvidence": "hotel opening Apr 2018 (Marriott release)",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 424621447,
+  "osm": "node/5834769442",
+  "address": "3632 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Mordecai",
+  "from": "2018",
+  "to": "2025",
+  "fromEvidence": "Marriott Apr 2018 release: bi-level bar off the lobby",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 424621447,
+  "osm": "node/5834769444",
+  "address": "3636 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Smoke Daddy BBQ",
+  "from": "<=2018",
+  "to": "2025",
+  "fromEvidence": "Marriott Apr 2018 release names it 'just outside the hotel doors'",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 424621447,
+  "osm": "node/5834769445",
+  "address": "3640 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Big Star",
+  "from": "2018",
+  "to": "2025",
+  "fromEvidence": "Bisnow 2018 (One Off Hospitality in the hotel)",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 1019650755,
+  "osm": "node/10926445002",
+  "address": "3650 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Clark Street Sports",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building 2020 per the model)",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "set back 48 ft",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622318,
+  "osm": "node/6301035834",
+  "address": "3658 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Rizzo's Bar & Inn",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "owners claim the family business dates from 1946 (not this site necessarily)",
+  "toEvidence": "OSM node/6301035834",
+  "storefront": {
+   "storeys": "4",
+   "wall": "buff brick (2007)",
+   "awning": "UNKNOWN",
+   "windows": "large painted/billboard north side wall in 2007"
+  },
+  "signs": [
+   {
+    "text": "Woo isn't you. (side-wall billboard on the north wall, white field, yellow sports car; second line illegible)",
+    "where": "wall",
+    "colours": "white, grey letters, yellow car",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957966722.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/957966722.jpg",
+    "date": "2007 (Flickr upload; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/957966722",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Earlier tenants of 3658 UNKNOWN.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622308,
+  "osm": null,
+  "address": "3660 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Campeche Cantina",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "clark.md / chibarproject",
+  "toEvidence": "before Brother Joey's",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN; no photo viewed.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622308,
+  "osm": null,
+  "address": "3660 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Brother Joey's",
+  "from": "UNKNOWN",
+  "to": "2004",
+  "fromEvidence": "clark.md / chibarproject",
+  "toEvidence": "Casey Moran's opened June 2004",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN; no photo viewed.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622308,
+  "osm": null,
+  "address": "3660 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Casey Moran's",
+  "from": "2004-06",
+  "to": "2022",
+  "fromEvidence": "chibarproject: opened June 2004",
+  "toEvidence": "Lost Never Found opened in the space 27 Oct 2022",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2015-09-28",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Morans_bar_where_Cardinal_fans_go..._(22014522971).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Jon Gudorf Photography",
+    "viewed": false
+   }
+  ],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Commons 'Morans bar where Cardinal fans go...' (2015-09-28) is the candidate photo; not viewed. Storefront UNKNOWN; no photo viewed.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622308,
+  "osm": null,
+  "address": "3660 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Lost Never Found",
+  "from": "2022-10-27",
+  "to": "UNKNOWN",
+  "fromEvidence": "grand opening 27 Oct 2022 (web search)",
+  "toEvidence": "replaced by Kincade's Wrigley by 2025",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN; no photo viewed.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622308,
+  "osm": "node/14465669165",
+  "address": "3660 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Kincade's Wrigley",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/14465669165",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN; no photo viewed.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622322,
+  "osm": null,
+  "address": "3662 N Clark St (probable)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Quizno's",
+  "from": "<=2007",
+  "to": "UNKNOWN",
+  "fromEvidence": "photo 2007",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "3",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "Quizno's / SUBS (projecting sign)",
+    "where": "blade",
+    "colours": "Quizno's white on blue; SUBS white on red",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957966722.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/957966722.jpg",
+    "date": "2007 (Flickr upload; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/957966722",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "The blade hangs on a building just north of the 4-storey 3658; 3660 was Casey Moran's from 2004, so 3662 is the likely address. Later tenants of 3662 UNKNOWN.",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 158622286,
+  "osm": "way/158622286",
+  "address": "3664 N Clark St (SW corner of Clark and Waveland)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Bernie's Tavern / Bernie's Tap & Grill",
+  "from": "1954",
+  "to": "2025",
+  "fromEvidence": "listings: 'family owned since 1954'",
+  "toEvidence": "OSM way/158622286",
+  "storefront": {
+   "storeys": "2 (OSM/context)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "sidewalk patio and beer garden (listing text)"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2016-10-29",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cubs_004_(30717889155).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "GabboT",
+    "viewed": false
+   }
+  ],
+  "confidence": "derived",
+  "position": "SW corner of Clark and Waveland, 20 ft on Clark",
+  "notes": "Renamed from Bernie's Tavern to Bernie's Tap & Grill with a remodelled facade; date UNKNOWN. No photo viewed; candidate Commons 'Cubs_004' (2016-10-29).",
+  "group": "Clark St, west side, Addison to Waveland"
+ },
+ {
+  "id": 210329969,
+  "osm": null,
+  "address": "3700 N Clark St (NW corner of Clark and Waveland)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "rockit (Rockit Wrigley / Rockit Burger Bar)",
+  "from": "2009",
+  "to": "<=2021",
+  "fromEvidence": "web search: established 2009 as Rockit Wrigley",
+  "toEvidence": "licence suspended Apr 2015 (rodents); Raising Cane's due 9 Mar 2021 (Block Club)",
+  "storefront": {
+   "storeys": "2 + corner tower",
+   "wall": "cream/buff brick, square corner tower with pyramid roof, arched upper windows, corbelled cornice",
+   "awning": "red awning",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "rockit BURGER BAR",
+    "where": "fascia",
+    "colours": "UNKNOWN",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488124325.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "3700 N. CLARK (awning valance)",
+    "where": "awning",
+    "colours": "red, white letters",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488124325.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "Wrigleyville Sports",
+    "where": "wall",
+    "colours": "UNKNOWN",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488124325.jpg",
+    "photoDate": "2018-07-13"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/42488124325.jpg",
+    "date": "2018-07-13",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42488124325",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Sign text from clark.md W1. Pre-2009 tenants UNKNOWN.",
+  "group": "Clark St, west side, Waveland to Grace"
+ },
+ {
+  "id": 210329969,
+  "osm": "node/1720016522",
+  "address": "3700 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Raising Cane's",
+  "from": "2021-03",
+  "to": "2025",
+  "fromEvidence": "Block Club: due to open 9 Mar 2021",
+  "toEvidence": "OSM node/1720016522",
+  "storefront": {
+   "storeys": "2 + corner tower with pyramid roof",
+   "wall": "cream/buff brick, corbelled cornice, arched windows",
+   "awning": "red awnings on both faces",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "Cane's / ONE LOVE (awnings, Clark and Waveland faces)",
+    "where": "awning",
+    "colours": "red, white letters",
+    "from": "2022",
+    "to": "2022",
+    "photo": "research/img/p2/flickr/51816013980.jpg",
+    "photoDate": "2022 (Flickr upload; trees in leaf; taken on or before)"
+   },
+   {
+    "text": "3700 N. Clark St. (awning valance)",
+    "where": "awning",
+    "colours": "red, white letters",
+    "from": "2022",
+    "to": "2022",
+    "photo": "research/img/p2/flickr/51816013980.jpg",
+    "photoDate": "2022 (Flickr upload; trees in leaf; taken on or before)"
+   },
+   {
+    "text": "Cane's (oval projecting sign; small second line illegible)",
+    "where": "blade",
+    "colours": "red oval, white script",
+    "from": "2022",
+    "to": "2022",
+    "photo": "research/img/p2/flickr/51816013980.jpg",
+    "photoDate": "2022 (Flickr upload; trees in leaf; taken on or before)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/51816013980.jpg",
+    "date": "2022 (Flickr upload; trees in leaf; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/59081381@N03/51816013980",
+    "license": "CC BY-SA 2.0",
+    "author": "Warren LeMay (w_lemay)"
+   },
+   {
+    "path": "research/img/p2/gallagher/51815296556.jpg",
+    "date": "2022 (Flickr upload)",
+    "sourceUrl": "https://www.flickr.com/photos/59081381@N03/51815296556",
+    "license": "CC BY-SA 2.0",
+    "author": "Warren LeMay (w_lemay)"
+   }
+  ],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2021-11-05",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:North_Clark_Street_and_Waveland_Avenue,_Wrigleyville,_Lakeview,_Chicago,_IL_-_Raising_Canes,_November_2021_-_1.jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Warren LeMay",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2021-11-05",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:North_Clark_Street_and_Waveland_Avenue,_Wrigleyville,_Lakeview,_Chicago,_IL_-_Raising_Canes,_November_2021_-_2.jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Warren LeMay",
+    "viewed": false
+   }
+  ],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Waveland to Grace"
+ },
+ {
+  "id": 210330011,
+  "osm": "node/4726187690",
+  "address": "3710 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Yak-Zies",
+  "from": "1990",
+  "to": "2025",
+  "fromEvidence": "chibarproject via search: since 1990",
+  "toEvidence": "OSM node/4726187690; photo 2022",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "dark navy canopy with a round logo on its face",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "YA???IE? (cream letters on the awning; middle hidden by a pole)",
+    "where": "awning",
+    "colours": "navy, cream letters",
+    "from": "2022",
+    "to": "2022",
+    "photo": "research/img/p2/flickr/51816013980.jpg",
+    "photoDate": "2022 (Flickr upload; trees in leaf; taken on or before)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/51816013980.jpg",
+    "date": "2022 (Flickr upload; trees in leaf; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/59081381@N03/51816013980",
+    "license": "CC BY-SA 2.0",
+    "author": "Warren LeMay (w_lemay)"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Read in the far distance at low resolution. A yellow board above reads '...PE...' (illegible).",
+  "group": "Clark St, west side, Waveland to Grace"
+ },
+ {
+  "id": 210330026,
+  "osm": null,
+  "address": "3714 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Trace",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "Time Out listing gives 3714",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "3 (photo, probable match)",
+   "wall": "dark red brick (2022, probable)",
+   "awning": "navy awnings with lavender oval logos (illegible) (2022, probable)",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/51816013980.jpg",
+    "date": "2022 (Flickr upload; trees in leaf; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/59081381@N03/51816013980",
+    "license": "CC BY-SA 2.0",
+    "author": "Warren LeMay (w_lemay)"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "Which of 3714/3718 carries the oval-logo awnings in 2022 is not certain.",
+  "group": "Clark St, west side, Waveland to Grace"
+ },
+ {
+  "id": 210330038,
+  "osm": "node/9760024285",
+  "address": "3716-20 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Raw Bar",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "1920s bar room; revamp reopened Feb 2016 (web search)",
+  "toEvidence": "Time Out lists it CLOSED (date UNKNOWN); OSM still lists",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "R?? (script on a navy awning; read as the start of a word only)",
+    "where": "awning",
+    "colours": "navy, white script",
+    "from": "2022",
+    "to": "2022",
+    "photo": "research/img/p2/flickr/51816013980.jpg",
+    "photoDate": "2022 (Flickr upload; trees in leaf; taken on or before)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/51816013980.jpg",
+    "date": "2022 (Flickr upload; trees in leaf; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/59081381@N03/51816013980",
+    "license": "CC BY-SA 2.0",
+    "author": "Warren LeMay (w_lemay)"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Waveland to Grace"
+ },
+ {
+  "id": 150640081,
+  "osm": "way/150640081",
+  "address": "3728-30 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Metro / Smart Bar (Stages Music Hall 1979-82; Cabaret Metro 1982-92)",
+  "from": "1979",
+  "to": "2025",
+  "fromEvidence": "Wikipedia 'Metro Chicago': building 1927 (Swedish lodge, Northside Auditorium); Stages 1979-82; Cabaret Metro 1982",
+  "toEvidence": "OSM way/150640081, node/368069209, node/6298884587",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Smart Bar opened July 1982 on the 4th floor, later moved to the basement. Marquee wording not photographed in this pass.",
+  "group": "Clark St, west side, Waveland to Grace"
+ },
+ {
+  "id": null,
+  "osm": "node/370884874",
+  "address": "3740 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Grand Slam Tavern / Gingerman Tavern / GMan",
+  "from": "1977",
+  "to": "2025",
+  "fromEvidence": "chibarproject/clark.md: Gingerman since 1977 (formerly Grand Slam Tavern)",
+  "toEvidence": "OSM node/370884874 'The Ginger Man Tavern'",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Bought by Joe Shanahan Sept 2012, renamed GMan. Building OSM way 210330168 is not in context.json.",
+  "group": "Clark St, west side, Waveland to Grace"
+ },
+ {
+  "id": 210330144,
+  "osm": "way/210330144",
+  "address": "3737 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Wrigleyville Dogs",
+  "from": "1992",
+  "to": "2025",
+  "fromEvidence": "single web source: since 1992",
+  "toEvidence": "OSM way/210330144",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Waveland to Grace"
+ },
+ {
+  "id": 210329998,
+  "osm": "node/14141280901",
+  "address": "3707-11 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Marquee Sports Network studio",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Not a bar.",
+  "group": "Clark St, east side, Waveland to Grace"
+ },
+ {
+  "id": 210330063,
+  "osm": null,
+  "address": "3721 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "3721 (tenant UNKNOWN)",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Waveland to Grace"
+ },
+ {
+  "id": 210330095,
+  "osm": null,
+  "address": "3727 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "3727 (tenant UNKNOWN)",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Waveland to Grace"
+ },
+ {
+  "id": 210330113,
+  "osm": null,
+  "address": "3729-33 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "3729-33 (tenant UNKNOWN)",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Waveland to Grace"
+ },
+ {
+  "id": 445947684,
+  "osm": "node/5834769449",
+  "address": "3647 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Brickhouse Tavern / Budweiser Brickhouse Tavern",
+  "from": "2017-06-27",
+  "to": "2025",
+  "fromEvidence": "opening reported 27 Jun 2017",
+  "toEvidence": "OSM node/5834769449",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "No photo viewed in this pass.",
+  "group": "Clark St, east side, Addison to Waveland (Gallagher Way)"
+ },
+ {
+  "id": 445947684,
+  "osm": "node/6421453605",
+  "address": "3637 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Cubs Team Store",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building 2017)",
+  "toEvidence": "OSM node/6421453605",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Clark St, east side, Addison to Waveland (Gallagher Way)"
+ },
+ {
+  "id": 445947684,
+  "osm": "node/5834769448",
+  "address": "3657 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Jeni's Splendid Ice Creams",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building 2017)",
+  "toEvidence": "OSM node/5834769448",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Clark St, east side, Addison to Waveland (Gallagher Way)"
+ },
+ {
+  "id": 445947684,
+  "osm": "node/13905388538",
+  "address": "UNKNOWN number",
+  "street": "W Waveland Ave",
+  "frontage": "Waveland",
+  "name": "Hattie B's Hot Chicken",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building 2017)",
+  "toEvidence": "OSM node/13905388538",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Clark St, east side, Addison to Waveland (Gallagher Way)"
+ },
+ {
+  "id": 445947684,
+  "osm": "node/5834769447",
+  "address": "1101 W Waveland Ave",
+  "street": "W Waveland Ave",
+  "frontage": "Waveland",
+  "name": "Lucky Dorr",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building 2017)",
+  "toEvidence": "OSM node/5834769447",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Clark St, east side, Addison to Waveland (Gallagher Way)"
+ },
+ {
+  "id": 445947684,
+  "osm": "node/12140809310",
+  "address": "1119 W Waveland Ave",
+  "street": "W Waveland Ave",
+  "frontage": "Waveland",
+  "name": "Small Cheval",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building 2017)",
+  "toEvidence": "OSM node/12140809310",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Storefront UNKNOWN.",
+  "group": "Clark St, east side, Addison to Waveland (Gallagher Way)"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3554 N Clark St (listed address; first building south of the Cubby Bear)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Vines on Clark",
+  "from": "<=2010",
+  "to": "UNKNOWN",
+  "fromEvidence": "photo 2010",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "2",
+   "wall": "cream cast-stone front with a dentil cornice; grey upper storey",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "V???s on Clark (dark script with a vine tendril; small 'on Clark'; middle letters low-resolution)",
+    "where": "fascia",
+    "colours": "dark letters on cream stone",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/gallagher/4515957620.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/gallagher/4515957620.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515957620",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Not in context.json (2025 aerial shows lawn here per clark.md). Closing year UNKNOWN.",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "about 3550 N Clark St (s -140..-194)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Old Style building (business UNKNOWN)",
+  "from": "<=2010",
+  "to": "UNKNOWN",
+  "fromEvidence": "photo 2010",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "2",
+   "wall": "dark-painted brick with a red-brick sign band",
+   "awning": "UNKNOWN",
+   "windows": "fenced patio with flowering pear trees; beer-bottle mural panel"
+  },
+  "signs": [
+   {
+    "text": "Old Style [cans] | Authentically WRIGLEY | [Old Style roundel] (painted band)",
+    "where": "fascia",
+    "colours": "red band, white script",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/clark/4515963344.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/4515963344.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515963344",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/gallagher/4515957620.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515957620",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "South of Vines on Clark in 4515957620. Whether the patio belongs to Vines is UNKNOWN. Not in context.json.",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": 210329767,
+  "osm": "way/210329767",
+  "address": "3540 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Sluggers World Class Sports Bar",
+  "from": "1984",
+  "to": "2025",
+  "fromEvidence": "web search: since 1984-85",
+  "toEvidence": "OSM way/210329767",
+  "storefront": {
+   "storeys": "2",
+   "wall": "tan brick",
+   "awning": "green awnings",
+   "windows": "red-white-blue pennant bunting along the parapet (2010)"
+  },
+  "signs": [
+   {
+    "text": "green vertical blade sign (letters not legible); red vertical banners",
+    "where": "blade",
+    "colours": "green; red",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/clark/4515963344.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/4515963344.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515963344",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "s -194..-267, 74 ft",
+  "notes": "Batting cages upstairs. Earlier tenants UNKNOWN.",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": 210329700,
+  "osm": null,
+  "address": "3524 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "John Barleycorn Wrigleyville",
+  "from": "2000",
+  "to": "UNKNOWN",
+  "fromEvidence": "clark.md W12",
+  "toEvidence": "closing year UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": 210329669,
+  "osm": "way/210329669",
+  "address": "3518 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Moe's Cantina Wrigleyville",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM; Commons photos 2021 and 2023 (unviewed)",
+  "storefront": {
+   "storeys": "1",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2021-04-22",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moe's_Cantina_Wrigleyville_(53104757742).jpg",
+    "license": "CC BY 2.0",
+    "author": "Kurman Communications LLC",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2021-04-22",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moe's_Cantina_Wrigleyville_(53105737480).jpg",
+    "license": "CC BY 2.0",
+    "author": "Kurman Communications LLC",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2023-05-26",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moe's_Cantina_Wrigleyville_(53105529614).jpg",
+    "license": "CC BY 2.0",
+    "author": "Kurman Communications LLC",
+    "viewed": false
+   }
+  ],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": 210329663,
+  "osm": null,
+  "address": "3516 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Merkle's Bar & Grill",
+  "from": "2004",
+  "to": "2025",
+  "fromEvidence": "one promotional listing: opened 2004",
+  "toEvidence": "Time Out / OpenTable listings",
+  "storefront": {
+   "storeys": "3 (building)",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "Named for Fred Merkle. No photo.",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": 310616049,
+  "osm": "node/5252276977",
+  "address": "3506 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Old Crow Smokehouse",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM node/5252276977",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Opening year UNKNOWN; no photo.",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": 1002191522,
+  "osm": "way/1002191522",
+  "address": "3500 N Clark St (NW corner of Cornelia)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Chick-fil-A",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "OSM",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, west side, Addison to Cornelia"
+ },
+ {
+  "id": 210329811,
+  "osm": "way/210329811",
+  "address": "3555 N Clark St (SE corner of Clark and Addison)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Sports World (Cub World)",
+  "from": "c.1978",
+  "to": "2025",
+  "fromEvidence": "Medill 2018: about 40 years (another account says 30)",
+  "toEvidence": "OSM way/210329811; photo 2018",
+  "storefront": {
+   "storeys": "2 (~24 ft)",
+   "wall": "brown split-face concrete block, windowless upper wall",
+   "awning": "2007/2010: blue awnings on Clark and Addison; 2018: navy awning",
+   "windows": "rooftop billboard on a pipe frame (top ~60 ft)"
+  },
+  "signs": [
+   {
+    "text": "www.CUBWORLD.com",
+    "where": "awning",
+    "colours": "blue, white letters",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957941254.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   },
+   {
+    "text": "SPORT[S WORLD] (letters after SPORT hidden)",
+    "where": "awning",
+    "colours": "blue, white letters",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957941254.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   },
+   {
+    "text": "SOUVENIRS & GIFT SHOP",
+    "where": "awning",
+    "colours": "white strip, blue letters",
+    "from": "2007",
+    "to": "2010",
+    "photo": "research/img/p2/clark/4515963344.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "[SHIR]TS ... JERSEYS",
+    "where": "awning",
+    "colours": "white strip, blue letters",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957941254.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   },
+   {
+    "text": "OLD No 7 BRAND / DRINKING RESPONSIBLY IS A BLACK AND WHITE ISSUE. (Jack Daniel's board, CBS plate)",
+    "where": "roof",
+    "colours": "black board, white letters",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957941254.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   },
+   {
+    "text": "GO! CUBS GO!",
+    "where": "window",
+    "colours": "UNKNOWN",
+    "from": "2007",
+    "to": "2007",
+    "photo": "research/img/p2/flickr/957941254.jpg",
+    "photoDate": "2007 (Flickr upload; taken on or before)"
+   },
+   {
+    "text": "FAN APPAREL / SOUVENIRS | SPORTS WORLD (logo) | SHIRTS HATS / JERSEYS",
+    "where": "awning",
+    "colours": "navy; white letters, red swoosh in logo",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488204465.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "3555 N Clark (valance)",
+    "where": "awning",
+    "colours": "navy, white",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488204465.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "Go Cubs (xfinity board, hand with remote)",
+    "where": "roof",
+    "colours": "black board on rust pipe frame",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488204465.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "SHOP / 24/7 / @ / SPORTS / WORLD / CHICAGO.COM / WRIGLEY / FIELD / APPAREL / & / GIFTS / [W logo] / FLAGS / & / GEAR (vertical banner)",
+    "where": "wall",
+    "colours": "navy, white letters",
+    "from": "2016",
+    "to": "2016",
+    "photo": "research/img/p2/clark/29521809218.jpg",
+    "photoDate": "2016"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/957941254.jpg",
+    "date": "2007 (Flickr upload; taken on or before)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/957941254",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/clark/4515963344.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515963344",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/clark/29521809218.jpg",
+    "date": "2016",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/29521809218",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   },
+   {
+    "path": "research/img/p2/clark/42488204465.jpg",
+    "date": "2018-07-13",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42488204465",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2007-04 (upload 2007-04-24)",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:CubWorld.jpg",
+    "license": "Public domain",
+    "author": "en.wikipedia user Cubworld",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2011-08-07",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:20110807_03_Wrigley_Field_(6518864275).jpg",
+    "license": "CC BY 2.0",
+    "author": "David Wilson",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2024-09-28",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cincinnati_Reds_at_Chicago_Cubs_(September_28,_2024),_Wrigley_Field_in_Chicago_IMG073_(54300316405).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Nairn McWilliams",
+    "viewed": false
+   },
+   {
+    "path": null,
+    "date": "2024-09-28",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cincinnati_Reds_at_Chicago_Cubs_(September_28,_2024),_Wrigley_Field_in_Chicago_IMG074_(54299014912).jpg",
+    "license": "CC BY-SA 2.0",
+    "author": "Nairn McWilliams",
+    "viewed": false
+   }
+  ],
+  "confidence": "documented",
+  "position": "s -61..-111, 50 ft on Clark",
+  "notes": "Co-owner Steve Shaevitz. 1914-c.1951 the corner held a 2-storey brick store with a 'Coca-Cola' blade (clark.md E1).",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": 445947685,
+  "osm": null,
+  "address": "about 3549 N Clark St (s -111..-135)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Tickets trailer / mural building",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "1-1.5",
+   "wall": "2010 tan brick; 2018 brown brick",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "CUB[S] TICK[ETS] (yellow trailer in front)",
+    "where": "wall",
+    "colours": "yellow, blue letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "FREEDOM (vinyl mural with a Cubs player, xfinity)",
+    "where": "wall",
+    "colours": "UNKNOWN",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488204465.jpg",
+    "photoDate": "2018-07-13"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/4515947878.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515947878",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/clark/42488204465.jpg",
+    "date": "2018-07-13",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42488204465",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "about 3545 N Clark St (south of the ticket building; address UNKNOWN)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Bar Louie",
+  "from": "UNKNOWN",
+  "to": "<=2016",
+  "fromEvidence": "photo 2010",
+  "toEvidence": "row demolished Jun-Aug 2016; already closed before the 2016 closures (news)",
+  "storefront": {
+   "storeys": "2",
+   "wall": "black square-tile grid front",
+   "awning": "dark awning under a dark sign band",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "Bar Louie (round projecting disc)",
+    "where": "blade",
+    "colours": "black, white script",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "Bar Louie / WE DELIVER / 773-296-2500",
+    "where": "wall",
+    "colours": "white panel",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "Bar Louie (sign band)",
+    "where": "fascia",
+    "colours": "dark, light letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "MAY 7 (rooftop billboard, rest dark)",
+    "where": "roof",
+    "colours": "dark board",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "CUBS / TICKETS / HERE (with down arrows)",
+    "where": "wall",
+    "colours": "blue, white letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/4515947878.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515947878",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Opening year UNKNOWN.",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "Clark St, first 2-storey building south of Sports World (address UNKNOWN)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Box Office tickets (ticket broker, Clark)",
+  "from": "<=2010",
+  "to": "2018+",
+  "fromEvidence": "photo 2010",
+  "toEvidence": "photo 2018",
+  "storefront": {
+   "storeys": "2",
+   "wall": "dark red brick with a rounded/stepped parapet and white-framed upper windows (2010); glass-block ground floor (2018)",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "TICKETS HERE! (panel on the parapet)",
+    "where": "wall",
+    "colours": "white panel; TICKETS blue, HERE! red",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/clark/4515284823.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "BOX OFFICE TICKETS / (773) 404-9999 (banner) and a second BOX OFFICE TICKETS lightbox",
+    "where": "wall",
+    "colours": "blue banner, white letters; red/white/blue lightbox",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/clark/4515284823.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "THROW THE MAYO BACK! ARE YOU [Miracle Whip jar]? (rooftop billboard)",
+    "where": "roof",
+    "colours": "black board, white letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/clark/4515284823.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "R.U. BOT?NOT (second rooftop billboard, pink letters; robot image)",
+    "where": "roof",
+    "colours": "black board, pink letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/clark/4515284823.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   },
+   {
+    "text": "TICKETS HERE (TICKETS blue with red down-arrow, HERE red with blue arrow)",
+    "where": "wall",
+    "colours": "white panel",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488204465.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "BOX OFFICE TICKETS BUY/SELL 773 404 9999 (lightbox)",
+    "where": "wall",
+    "colours": "red, white, blue",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488204465.jpg",
+    "photoDate": "2018-07-13"
+   },
+   {
+    "text": "BOX OFFICE TICKETS / ticketsAlways.com / (773) 404-9999 (banner)",
+    "where": "wall",
+    "colours": "blue",
+    "from": "2018",
+    "to": "2018",
+    "photo": "research/img/p2/clark/42488204465.jpg",
+    "photoDate": "2018-07-13"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/clark/4515284823.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515284823",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   },
+   {
+    "path": "research/img/p2/clark/42488204465.jpg",
+    "date": "2018-07-13",
+    "sourceUrl": "https://www.flickr.com/photos/75683070@N00/42488204465",
+    "license": "CC BY-SA 2.0",
+    "author": "Ken Lund"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Correction to clark.md E3: the ticket broker already occupied this red-brick building in 2010, the same year Bar Louie (black tile front) was open further south, so the 2018 ticket building is not Bar Louie re-fronted. Which roof carries the 2010 billboards is UNKNOWN.",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3541 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "iO Theater",
+  "from": "1995",
+  "to": "2014-07",
+  "fromEvidence": "clark.md E4",
+  "toEvidence": "moved Jul 2014",
+  "storefront": {
+   "storeys": "3-4",
+   "wall": "red brick",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "red vertical blade sign (only an 'E' legible)",
+    "where": "blade",
+    "colours": "red, white letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/4515947878.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515947878",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "Identification of the red blade with iO is probable, not confirmed.",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3537 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Salt & Pepper Diner",
+  "from": "1996",
+  "to": "2016-05",
+  "fromEvidence": "clark.md E4",
+  "toEvidence": "closed May 2016 for demolition",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [
+   {
+    "path": null,
+    "date": "2008-12-31",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lakeview's_Salt_and_Pepper_Diner.jpg",
+    "license": "CC BY 2.0",
+    "author": "Ingrid (ingorrr)",
+    "viewed": false
+   }
+  ],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3535 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Goose Island Wrigleyville",
+  "from": "1999",
+  "to": "2015-12",
+  "fromEvidence": "Wikipedia 'Goose Island Brewery': 1999-2015",
+  "toEvidence": "DNAinfo 2015-12-08: closed for good; brewing kit removed 17 Nov 2015",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [
+   {
+    "text": "GOOSE (white vertical sign, blue letters, round emblem on top)",
+    "where": "blade",
+    "colours": "white, blue letters",
+    "from": "2010",
+    "to": "2010",
+    "photo": "research/img/p2/flickr/4515947878.jpg",
+    "photoDate": "2010 (Flickr upload, April set)"
+   }
+  ],
+  "photos": [
+   {
+    "path": "research/img/p2/flickr/4515947878.jpg",
+    "date": "2010 (Flickr upload, April set)",
+    "sourceUrl": "https://www.flickr.com/photos/74373690@N00/4515947878",
+    "license": "CC BY-NC 2.0",
+    "author": "Chicago Man"
+   }
+  ],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "Facade otherwise UNKNOWN. Building demolished 2016.",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3527 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Mullen's on Clark",
+  "from": "UNKNOWN",
+  "to": "<=2016",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "Time Out: CLOSED; block demolished 2016",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3525 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Red Ivy",
+  "from": "c.2006",
+  "to": "2016-04-17",
+  "fromEvidence": "DNAinfo 2016-04-15: closing after 10 years",
+  "toEvidence": "DNAinfo 2016-03-30: closes after 17 Apr 2016 for Addison & Clark",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "documented",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/8863371294",
+  "address": "3519 N Clark St (Addison & Clark)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Shake Shack",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/8863371294",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/12078727760",
+  "address": "3519 N Clark St (Addison & Clark)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Alamo Drafthouse Cinema",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/12078727760",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/11294382443",
+  "address": "3519 N Clark St (Addison & Clark)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "UFC Gym",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/11294382443",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": 445947686,
+  "osm": "node/11294382442",
+  "address": "3519 N Clark St (Addison & Clark)",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Insomnia Cookies",
+  "from": "UNKNOWN",
+  "to": "2025",
+  "fromEvidence": "UNKNOWN (building opened 2018-19)",
+  "toEvidence": "OSM node/11294382442",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": 210329640,
+  "osm": null,
+  "address": "3511 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "The Irish Oak",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "2",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "derived",
+  "position": "UNKNOWN",
+  "notes": "No date or photo found.",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3505 N Clark St",
+  "street": "N Clark St",
+  "frontage": "Clark",
+  "name": "Deuces & the Diamond Club",
+  "from": "Aug 1, year UNKNOWN (2015 per one aggregator)",
+  "to": "UNKNOWN",
+  "fromEvidence": "built new on a former parking lot (web search)",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "Context id UNKNOWN; nearest lots are 310616048 and the E7 row. OSM 2025 has 'Stolen Saddle' (node/14026986240) 13 ft from 310616048; whether it took the Deuces space is UNKNOWN.",
+  "group": "Clark St, east side, Addison to Cornelia"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3443 N Sheffield Ave",
+  "street": "UNKNOWN",
+  "frontage": "UNKNOWN",
+  "name": "The Dark Horse Tap & Grille",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "South of Cornelia. OSM 2025 has The Graystone Tavern at 3441 (node/5364425025); relation UNKNOWN.",
+  "group": "Outside the area (south of Cornelia or elsewhere)"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3438 N Clark St",
+  "street": "UNKNOWN",
+  "frontage": "UNKNOWN",
+  "name": "Houndstooth Saloon (earlier Fuel?)",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "South of Cornelia; NBC/Fox 32 report its closure (date not checked). 'Fuel' not found.",
+  "group": "Outside the area (south of Cornelia or elsewhere)"
+ },
+ {
+  "id": null,
+  "osm": "node/5364425029",
+  "address": "3472 N Clark St",
+  "street": "UNKNOWN",
+  "frontage": "UNKNOWN",
+  "name": "Lucky's Sandwich Co.",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "South of Cornelia; nearest context building 210329594 is 99 ft away.",
+  "group": "Outside the area (south of Cornelia or elsewhere)"
+ },
+ {
+  "id": null,
+  "osm": "node/5908462022",
+  "address": "3485 N Clark St",
+  "street": "UNKNOWN",
+  "frontage": "UNKNOWN",
+  "name": "Stretch Bar & Grill",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "South of Cornelia (OSM maps it into 210329601).",
+  "group": "Outside the area (south of Cornelia or elsewhere)"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "3216 N Sheffield Ave",
+  "street": "UNKNOWN",
+  "frontage": "UNKNOWN",
+  "name": "Trader Todd's",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "Far south of the area.",
+  "group": "Outside the area (south of Cornelia or elsewhere)"
+ },
+ {
+  "id": null,
+  "osm": null,
+  "address": "UNKNOWN",
+  "street": "UNKNOWN",
+  "frontage": "UNKNOWN",
+  "name": "Lion Head / Sheffield Pub / Fuel",
+  "from": "UNKNOWN",
+  "to": "UNKNOWN",
+  "fromEvidence": "UNKNOWN",
+  "toEvidence": "UNKNOWN",
+  "storefront": {
+   "storeys": "UNKNOWN",
+   "wall": "UNKNOWN",
+   "awning": "UNKNOWN",
+   "windows": "UNKNOWN"
+  },
+  "signs": [],
+  "photos": [],
+  "candidatePhotos": [],
+  "confidence": "inferred",
+  "position": "UNKNOWN",
+  "notes": "No location in the area found.",
+  "group": "Outside the area (south of Cornelia or elsewhere)"
+ }
+]

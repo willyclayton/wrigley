@@ -48,6 +48,9 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **Field markings:** coaches' boxes closed in 1970, three-sided by 2009; Cubs roundel on the on-deck circles from 2004; no logo on the grass behind the plate (2016), only the dirt track.
 - **Bleacher gate sign:** nothing to 2005; "BUD LIGHT" 2006-c.2011; small Budweiser bow-tie 2012-14; large neon bow-tie from 2015 (last seen Nov 2024).
 - **Club logos** under the year come from `public/data/logos.json` (Commons files, public domain, ranges from their descriptions).
+- **Left Field Gate (2015+)** is not in the bleacher wall. It stands west of it on Waveland, under the open steel end of the grandstand. Going west: the end of the bleacher brick, a black picket fence with a green stair behind it climbing east to the corner deck, the east pavilion (plaque, flush door), the green portal, the west pavilion (TICKETS). The streetwalls catalog had the pavilions swapped; the 2018 photo looking east from the gate settles it.
+- **CF bleachers (2015+):** beside the box only head-high green parapets climb to the scoreboard (2024 photo), so the LF and RF seats see across. A full-height side wall there was wrong. The box itself sits a little left of dead centre in the photo; the model still centres it.
+- **Harry Caray statue** (Lou Cella, dedicated April 12, 1999): Addison sidewalk in front of Gate D 1999-2009, bleacher gate from 2010. Leaning forward out of a mass of fans' faces between two little grandstands, microphone in the right hand, left arm wide; black granite plinth set corner-on with the call and the dedication cut in its two front faces (2005, 2010 photos).
 - **Scoreboard:** the flag mast is 40 ft. Message board 1982-2014. Floods 1988-2014; small LED fixtures from 2015; a gallery deck from 1988.
 
 ### West of the park (Gallagher Way, the lot, Clark)
@@ -60,6 +63,11 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - planters and columnar trees on the Clark edge
   - Banks statue on the plaza from 2018
 - **Clark's east side south of Addison** was a row of 2-4 storey shops and bars on narrow lots until the 2016 clearance. Truss billboards stood on the Cubby Bear and Sports World roofs about 1995-2018.
+
+- **Storefronts:** `context.ts` draws a photographed front (signs, awnings, panels) only where `research/catalog/bars.json` has the wording read from a dated photo: Murphy's, Cubby Bear, Sports World, 3700 N Clark (rockit to 2020, Raising Cane's from 2021), Sports Corner, Sluggers' awnings. Generic shopfronts have blank sign boards: they used to read GROCERY / TAVERN / BAKERY / HARDWARE in every year, which was invented wording.
+  - **Cubby Bear:** one diamond per face, up between the 2nd-floor windows (green diamond, blue ribbon with red edges), not in the sign band. The coping tablets differ: GUS G LOUKAS on Clark, SOPHIA LOUKAS on Addison. The 3-storey dark-brick building with the projecting CUBBY BEAR box sign is 1065 W Addison, west of the corner, not on Clark (clark.md W9 has it wrong).
+  - **Sports World** is 2 storeys. Its 2018 awning lettering is on Clark only; the address valance is on Clark too.
+  - **Sports Corner:** the cream banded building already stands in June 2010, and the navy SPORTS CORNER pylon at the corner is in April 2012. It used to draw as red brick because the `BUILT >= 1990` rule in the style chain came before its own line: put a building's own style line above that rule.
 
 ### Waveland and Sheffield (outfield.md has the evidence per building)
 - **1932-67 street trees** on the kerbs facing the park were thin and reached only the 2nd storey. A closed canopy is wrong for those years.
@@ -99,6 +107,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **context.ts:** a `//` comment inside a one-line block swallows the closing brace, so use `/* */`. TypeScript refuses `a ?? b && c` without parentheses.
 - **Hip roofs** in `emit()`: `rise = hs*0.62`, eaves `ov=1.2`. A sign painted on a slope has to use the same numbers; see the Kenmore roof code.
 - **Station ribbons:** every station must return the same number of profile points.
+- **Game loop:** `players.ts` builds each animated figure once per pose (`alt()`), and `tick(t)` shows one. The crowd moves in the vertex shader (`CROWD_MOTION` in `seating.ts`) on `crowdClock`, using whole multiples of 0.1 Hz so the 10 s loop closes. `engine.animOn` / `animFreeze`; the `g=` link parameter or `G=` env for `shot.cjs` freezes a moment for renders.
 - **Night:** materials that glow use `nightGlow(mat, day, night, key, 'flood'|'street')`; light banks carry `userData.lamp`.
 
 ## 5. Render and deploy workflow
@@ -129,4 +138,5 @@ npm run deploy                                # builds, copies to index.html + a
 - Whether 3627-3633 Sheffield stood through the 2025 season (the model removes them after 2024).
 - The CF scoreboard face 1923-36; ivy 1938-53; the foul-pole screen 1979-98.
 - No exterior street photo for 1924-38 or 1960-96; no photo of the back of the scoreboard before 2003.
+- Bars with dates but no viewed photo (bars.json): Bernie's, Casey Moran's, Merkle's, Wrigleyville Dogs, Old Crow, Deuces. 45 Commons candidates are listed there with metadata only (upload.wikimedia.org refused this client).
 - The firehouse brick is tan-brown (#9b8362 sunlit) in 2017, but the model still uses red.

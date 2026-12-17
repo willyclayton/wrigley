@@ -338,6 +338,7 @@ $('#gl').addEventListener('pointerdown', () => { closeMenu(); closeTime(); if (P
 function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('film-a', 'film-b', 'film-c', 'film-d'); if (state.film) c.add(y < 1936 ? 'film-a' : y < 1958 ? 'film-b' : y < 1996 ? 'film-c' : 'film-d'); }
 $('#t-film').addEventListener('click', () => { state.film = !state.film; $('#t-film').classList.toggle('on', state.film); applyFilm(); closeMenu(); });
 $('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); if (state.overlay) legend(); else { $('#hint').hidden = true; showCard(null); } closeMenu(); });
+$('#t-game').addEventListener('click', () => { engine.animOn = !engine.animOn; $('#t-game').classList.toggle('on', engine.animOn); engine.requestRender(); closeMenu(); });
 $('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); closeMenu(); });
 // ---- year picker: the big year opens a grid of every season ----
 function renderYearPick() {
@@ -416,6 +417,7 @@ if (hash.get('v')) { engine.setView(hash.get('v')!, true); setView(hash.get('v')
 if (hash.get('c')) setCompare(+hash.get('c')!);
 if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); }
 if (hash.get('t')) engine.setTime(+hash.get('t')!);
+if (hash.get('g') !== null) engine.animFreeze = Math.max(0, Math.min(9.99, +hash.get('g')!)); // hold the game loop at one moment
 renderTime();
 if (hash.get('acc')) $('#t-accuracy').click();
 if (hash.get('film')) $('#t-film').click();

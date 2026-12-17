@@ -196,16 +196,31 @@ function pants(year: number): [string, number][] {
   return [['#2f4a6e', 34], ['#3b5679', 14], ['#1f2a3c', 12], ['#24262b', 12], ['#8f8064', 10], ['#5d6066', 8], ['#b9ad90', 6], ['#6f7d8e', 4]];
 }
 
+/** Seconds into the ten-second game loop (engine.ts sets it each frame); the crowd moves on it. */
+export const crowdClock = { value: 0 };
+/** Each spectator, told apart by instance number, sways and shifts on whole-number multiples of the loop's 0.1 Hz so the
+ *  loop closes without a jump; everyone leans in as the pitch comes, and about one in seven rises a little after the catch.
+ *  Hips are at the origin of the figure, so the upper body moves and the feet stay put. */
+const CROWD_MOTION = `
+  float cPh = fract(sin(float(gl_InstanceID) * 12.9898 + 4.1) * 43758.5453), cPh2 = fract(cPh * 7.31 + 0.27);
+  float cK = clamp(transformed.y / 2.7, 0.0, 1.0), cW = 0.62831853;
+  transformed.x += cK * 0.08 * sin(cW * (1.0 + floor(cPh * 4.0)) * uT + cPh * 6.2831853);
+  transformed.z += cK * 0.06 * sin(cW * (2.0 + floor(cPh2 * 4.0)) * uT + cPh2 * 6.2831853);
+  transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uT) * (1.0 - smoothstep(5.3, 6.6, uT));
+  transformed.y += step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uT) * (1.0 - smoothstep(6.4, 7.6, uT));
+`;
 let crowdMat: THREE.MeshStandardMaterial | null = null;
 function crowdMaterial(): THREE.MeshStandardMaterial {
   if (crowdMat) return crowdMat;
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   m.onBeforeCompile = sh => {
+    sh.uniforms.uT = crowdClock;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
       .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
   };
-  m.customProgramCacheKey = () => 'crowd-v2';
+  m.customProgramCacheKey = () => 'crowd-v3';
   crowdMat = m; return m;
 }
 

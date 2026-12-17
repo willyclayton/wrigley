@@ -321,7 +321,9 @@ function oldAtlas(): Duo {
       const x0 = s * 256, [txt, bg, fg, trim] = signs[s];
       D.set('#55504a', 0.8, 0.8).r(x0, y0, 9, ROW).r(x0 + 247, y0, 9, ROW); // cast-iron piers
       D.set(bg, 0.85, 0.6).r(x0 + 9, y0 + 2, 238, 22);
-      D.c.fillStyle = fg; D.c.font = '700 15px Georgia, serif'; D.c.textAlign = 'center'; D.c.textBaseline = 'middle'; D.c.fillText(txt, x0 + 128, y0 + 13.5, 210);
+      // generic shops carry a sign board but no wording: words are only drawn where a photograph shows them (context.ts)
+      if (txt) { D.c.fillStyle = fg; D.c.font = '700 15px Georgia, serif'; D.c.textAlign = 'center'; D.c.textBaseline = 'middle'; D.c.fillText(txt, x0 + 128, y0 + 13.5, 210); }
+      else { D.set(fg, 0.5, 0.4).r(x0 + 24, y0 + 12.5, 208, 2); }
       D.set('#6f8478', 0.6, 0.35).r(x0 + 9, y0 + 24, 238, 15); // prism-glass transom
       D.c.strokeStyle = 'rgba(30,40,36,0.5)'; D.c.lineWidth = 1; for (let i = 0; i < 12; i++) D.c.strokeRect(x0 + 9 + i * 19.8, y0 + 24, 19.8, 15);
       D.set(trim, 0.7, 0.6).r(x0 + 9, Y(1.6), 238, 1.6 * FTY); // bulkhead
@@ -334,8 +336,8 @@ function oldAtlas(): Duo {
       }
     }
   };
-  shopRow(OLD.shopA, [['GROCERY', '#23382c', '#e9dfc0', '#2b4034'], ['TAVERN', '#3a1d18', '#e8d9a8', '#3a2a22']], ['#2e5a3c', '']);
-  shopRow(OLD.shopB, [['BAKERY', '#e6dfcc', '#3a2a22', '#5a3a2a'], ['HARDWARE', '#1f2d3f', '#e8e2d0', '#27323d']], ['', '#8c3328']);
+  shopRow(OLD.shopA, [['', '#23382c', '#e9dfc0', '#2b4034'], ['', '#3a1d18', '#e8d9a8', '#3a2a22']], ['#2e5a3c', '']);
+  shopRow(OLD.shopB, [['', '#e6dfcc', '#3a2a22', '#5a3a2a'], ['', '#1f2d3f', '#e8e2d0', '#27323d']], ['', '#8c3328']);
 
   { // loft / warehouse / exchange: brick piers and steel sash
     const y0 = OLD.ware * ROW; bricks(D, 0, y0, 512, ROW, PAL.red.b, PAL.red.m, r);
