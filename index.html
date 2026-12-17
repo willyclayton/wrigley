@@ -19,7 +19,9 @@
 </header>
 
 <nav id="top">
+  <button id="q-time" aria-label="Time of day" aria-expanded="false"><span id="q-time-icon"></span><span id="q-time-label"></span></button>
   <button id="q-compare">Compare</button>
+  <button id="q-info" aria-label="History, season, photos and sources" aria-expanded="false">History</button>
   <button id="more" aria-label="More options" aria-expanded="false">&#8943;</button>
   <div id="menu" hidden>
     <button id="t-accuracy">How we know</button>
@@ -32,17 +34,23 @@
 <nav id="views" aria-label="Viewpoints"></nav>
 <div id="pad" hidden aria-label="Move"><button data-k="w" aria-label="Forward">&#9650;</button><button data-k="a" aria-label="Left">&#9664;</button><button data-k="s" aria-label="Back">&#9660;</button><button data-k="d" aria-label="Right">&#9654;</button></div>
 
+<div id="timebox" hidden>
+  <div class="tb-row"><b id="tb-clock"></b><span id="tb-note"></span></div>
+  <input id="tb-range" type="range" min="300" max="1410" step="10" value="930" aria-label="Time of day" />
+  <div class="tb-presets"><button data-t="570">Morning</button><button data-t="800">Day game</button><button data-t="1160">Dusk</button><button data-t="1290">Night</button></div>
+</div>
 <div id="comparebar" hidden></div>
 <div id="hint" hidden></div>
 <aside id="card" hidden></aside>
 
-<aside id="panel">
-  <button id="panel-toggle" aria-label="Show or hide the panel"></button>
+<aside id="panel" hidden>
+  <button id="panel-toggle" aria-label="Hide the panel"></button>
   <div class="tabs" role="tablist">
     <button data-tab="history" class="on">History</button>
     <button data-tab="season">Season</button>
     <button data-tab="photos">Photos</button>
     <button data-tab="about">Sources</button>
+    <button id="panel-x" aria-label="Close">&times;</button>
   </div>
   <div id="panel-body"></div>
 </aside>

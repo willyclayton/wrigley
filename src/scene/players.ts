@@ -567,6 +567,6 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   if (year >= 1933) place(-7, 99, 'umpStand', true, 40, 40, '', 'Third-base umpire').userData.ump = true;
   if (year >= 1952) place(99, 110, 'umpStand', true, 40, 40, '', 'Second-base umpire').userData.ump = true;
   // the rest of both teams along the dugout rails, watching
-  for (const [u, v, home, k] of bench) if (hash(k * 3.1 + home + year) < 0.8) place(u, v, 'hands', home === 1, 60 + (k - 3) * 12, 60 - (k - 3) * 12, '', home === 1 ? 'In the home dugout' : 'In the visitors\' dugout', -2.6);
+  for (const [u, v, home, k, y] of bench) if (hash(k * 3.1 + home + year) < 0.8) place(u, v, 'hands', home === 1, 60 + (k - 3) * 12, 60 - (k - 3) * 12, '', home === 1 ? 'In the home dugout' : 'In the visitors\' dugout', y ?? -1);
   return g;
 }

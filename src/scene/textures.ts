@@ -289,6 +289,32 @@ export function glassTexture(): THREE.CanvasTexture {
   });
 }
 
+/** Suite and press-box glazing: dark tinted glass in dark mullions, with the warm lights of the rooms behind (2021, 2024
+ *  photographs; lit at night in 2016). One tile is one bay, 10 ft wide by 8 ft. */
+export function suiteGlassTexture(): THREE.CanvasTexture {
+  return canvasTex('suiteglass', 128, 96, (c, w, h) => {
+    c.fillStyle = '#1b2124'; c.fillRect(0, 0, w, h);
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3a3832'); g.addColorStop(0.35, '#1f2a30'); g.addColorStop(1, '#16202a');
+    c.fillStyle = g; c.fillRect(4, 4, w - 8, h - 8);
+    c.fillStyle = 'rgba(255,214,150,0.85)'; for (const x of [0.25, 0.7]) { c.beginPath(); c.ellipse(x * w, 13, 7, 3, 0, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = 'rgba(255,200,140,0.18)'; c.fillRect(8, 18, w - 16, 26);
+    c.fillStyle = 'rgba(160,190,205,0.10)'; c.beginPath(); c.moveTo(10, h - 6); c.lineTo(50, 6); c.lineTo(66, 6); c.lineTo(26, h - 6); c.fill();
+    c.fillStyle = '#121618'; c.fillRect(0, 0, 4, h); c.fillRect(w / 2 - 1, 0, 3, h); c.fillRect(0, h * 0.62, w, 3);
+  });
+}
+
+/** A roof flag: a pennant or championship year since 2016 (light blue, red with white figures, white with blue figures,
+ *  blue with white), plain colours before. */
+export function roofFlagTexture(key: string): THREE.CanvasTexture {
+  return canvasTex('roofflag' + key, 160, 112, (c, w, h) => {
+    const yr = key.length === 4, k = yr ? +key % 4 : +key;
+    const sch = yr ? [['#8fb8de', '#0e3386'], ['#c62a2f', '#ffffff'], ['#f6f5ef', '#0e3386'], ['#0e3386', '#ffffff']][k] : [['#c62a2f', ''], ['#f6f5ef', '#c62a2f'], ['#2f6a4c', ''], ['#0e3386', ''], ['#e3b93a', ''], ['#f6f5ef', '#0e3386']][k];
+    c.fillStyle = sch[0]; c.fillRect(0, 0, w, h);
+    if (yr) { c.fillStyle = sch[1]; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 66px Arial, Helvetica, sans-serif'; c.fillText(key, w / 2, h / 2 + 4, w - 16); }
+    else if (sch[1]) { c.fillStyle = sch[1]; c.fillRect(0, h / 3, w, h / 3); }
+  }, false);
+}
+
 /** A plain stars-and-stripes for the masthead. */
 export function usFlagTexture(): THREE.CanvasTexture {
   return canvasTex('usflag', 190, 100, (c, w, h) => {
@@ -803,37 +829,68 @@ export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M 
  *  (research/catalog/interior.md 3.3: green with a white edge by 2005, "WELCOME TO THE FRIENDLY CONFINES" 2005-11,
  *  navy-teal with "CHICAGO CUBS" 2012-15, green with "CHICAGO CUBS" since 2016). Drawn mirrored: the roof's u runs away
  *  from the viewer's left. */
-export function dugoutRoofTexture(year: number): THREE.CanvasTexture {
+export function dugoutRoofTexture(year: number, homeAt = 0): THREE.CanvasTexture {
+  // 2016-25 green, "CHICAGO CUBS" and one roundel at the home-plate end; 2005-11 "CHICAGO" and a roundel (2008
+  // photograph); 2012-15 blue with both; 1978-2004 plain green; before, grey concrete. `homeAt` 0 or 1: which end of the
+  // tile is nearer home plate.
   const era = year >= 2016 ? 'g16' : year >= 2012 ? 't12' : year >= 2005 ? 'w05' : year >= 1978 ? 'g78' : 'o';
-  return canvasTex('dugRoof2' + era, 1024, 96, (c, w, h) => {
+  return canvasTex('dugRoof4' + era + homeAt, 1024, 96, (c, w, h) => {
     c.fillStyle = era === 't12' ? '#3a596b' : era === 'o' ? '#9a9c97' : '#2f6b3f'; c.fillRect(0, 0, w, h);
     speckle(c, w, h, 3000, 0.08, 7);
-    c.translate(w, 0); c.scale(-1, 1);
     if (era !== 'o') { c.strokeStyle = '#f1f1ea'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); }
-    const text = era === 'w05' ? 'WELCOME TO THE FRIENDLY CONFINES OF WRIGLEY FIELD' : era === 'g16' || era === 't12' ? 'CHICAGO  CUBS' : '';
+    const text = era === 'w05' ? 'CHICAGO' : era === 'g16' || era === 't12' ? 'CHICAGO  CUBS' : '';
     if (text) {
+      const one = era !== 't12', hx = homeAt ? 0.9 : 0.1;
       c.fillStyle = '#f4f2ea'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = `bold ${era === 'w05' ? 34 : 52}px "Arial Black", Arial, sans-serif`;
-      c.fillText(text, w / 2, h / 2 + 2, w - 60);
-      if (era !== 'w05') for (const x of [0.16, 0.84]) { c.beginPath(); c.arc(w * x, h / 2, 30, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 24, 0, 7); c.fillStyle = '#1d3f8f'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 17, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.fillStyle = '#c62a2f'; c.font = 'bold 22px Arial'; c.fillText('C', w * x, h / 2 + 1); }
+      c.font = `bold ${era === 'w05' ? 60 : 52}px "Arial Black", Arial, sans-serif`;
+      c.fillText(text, one ? w * (homeAt ? 0.42 : 0.58) : w / 2, h / 2 + 2, w * 0.62);
+      for (const x of one ? [hx] : [0.16, 0.84]) { c.beginPath(); c.arc(w * x, h / 2, 33, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 27, 0, 7); c.fillStyle = '#1d3f8f'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 19, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.fillStyle = '#c62a2f'; c.font = 'bold 26px Arial'; c.fillText('C', w * x, h / 2 + 1); }
     }
-  }, false);
+  });
 }
 
 /** A retired-number flag: white with blue pinstripes, the number in Cubs blue edged in red. */
-export function retiredFlagTexture(num: string): THREE.CanvasTexture {
-  return canvasTex('retired' + num, 384, 256, (c, w, h) => {
+export function retiredFlagTexture(num: string, name = ''): THREE.CanvasTexture {
+  // white with thin blue pinstripes, the player's name in blue block capitals over the big blue number (2008 photograph)
+  return canvasTex('retired' + num + name, 384, 256, (c, w, h) => {
     c.fillStyle = '#f6f5ef'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#1b3a8a'; for (let x = 10; x < w; x += 22) c.fillRect(x, 0, 2.2, h);
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 190px "Arial Black", Arial, sans-serif';
-    c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = '#c62a2f'; c.strokeText(num, w / 2, h / 2 + 10);
-    c.fillStyle = '#0e3386'; c.fillText(num, w / 2, h / 2 + 10);
+    c.fillStyle = '#7f95c4'; for (let x = 10; x < w; x += 22) c.fillRect(x, 0, 1.6, h);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#0e3386';
+    if (name) { c.font = '800 50px Arial, Helvetica, sans-serif'; c.fillText(name, w / 2, 44, w - 30); }
+    c.font = '900 168px "Arial Black", Arial, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = '#c62a2f';
+    const y = name ? h / 2 + 40 : h / 2 + 10; c.strokeText(num, w / 2, y); c.fillText(num, w / 2, y);
   }, false);
 }
-/** "HEY HEY" in red letters one above another, for the foul-pole screens (in memory of Jack Brickhouse, 1999 on). */
-export function heyHeyTexture(): THREE.CanvasTexture {
-  return canvasTex('heyhey', 64, 1024, (c, w, h) => {
-    c.clearRect(0, 0, w, h); c.fillStyle = '#c8202a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 92px "Arial Black", Arial, sans-serif';
-    'HEY HEY'.split('').forEach((ch, i) => { if (ch !== ' ') c.fillText(ch, w / 2, 70 + i * 128); });
+/** The foul-pole screen: a welded mesh in a steel frame with "Hey Hey" (1999 on, for Jack Brickhouse) and the distance in
+ *  red letters one above another (2006, 2008 photographs). Tall and narrow: 2.2 x 37 ft. */
+export function poleScreenTexture(dist: string, hey: boolean): THREE.CanvasTexture {
+  return canvasTex('polescr' + dist + hey, 128, 2048, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.fillStyle = '#e7bd3a';
+    const s = w / 6; for (let i = 0; i <= 6; i++) c.fillRect(i * s - 1, 0, 2.5, h); for (let y = 0; y < h; y += s) c.fillRect(0, y, w, 2.5);
+    c.fillRect(0, 0, 7, h); c.fillRect(w - 7, 0, 7, h); c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
+    for (let y = 0; y < h; y += 330) c.fillRect(0, y, w, 6);
+    c.fillStyle = '#b3232d'; c.textAlign = 'center'; c.textBaseline = 'middle'; const L = 112; // about 2.1 ft a letter
+    if (hey) { c.font = `700 ${L}px Georgia, "Times New Roman", serif`; ['H', 'e', 'y', '', 'H', 'e', 'y'].forEach((ch, k) => { if (ch) c.fillText(ch, w / 2, 90 + k * (L * 0.92), w - 8); }); }
+    c.font = `700 ${L + 10}px Georgia, "Times New Roman", serif`; dist.split('').forEach((ch, k) => c.fillText(ch, w / 2, h * 0.6 + k * (L + 22), w - 8));
+  }, false);
+}
+
+/** A concession sign over a stand in the concourse: lettering on a dark green board with a thin border. */
+export function concessionSignTexture(text: string, old: boolean): THREE.CanvasTexture {
+  return canvasTex('conc' + text + old, 512, 96, (c, w, h) => {
+    c.fillStyle = old ? '#1f2b25' : '#173a2a'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = old ? '#d9cfa8' : '#e8e4d6'; c.lineWidth = 3; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = old ? '#efe4bd' : '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `700 ${old ? 48 : 52}px ${old ? 'Georgia, serif' : 'Arial, sans-serif'}`; c.fillText(text, w / 2, h / 2 + 3, w - 40);
+  });
+}
+/** The back of a concession stand: shelves, a menu board and the light of the stand. */
+export function concessionBackTexture(): THREE.CanvasTexture {
+  return canvasTex('concBack', 256, 128, (c, w, h) => {
+    c.fillStyle = '#d8d2c2'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#20262a'; c.fillRect(16, 10, w - 32, 46);
+    c.fillStyle = '#f0e6c4'; for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) c.fillRect(26 + k * 112, 16 + r * 10, 60 + hash(r * 3 + k) * 30, 4);
+    c.fillStyle = '#9a9384'; for (const y of [70, 96]) c.fillRect(8, y, w - 16, 4);
+    for (let i = 0; i < 22; i++) { c.fillStyle = ['#c62a2f', '#e8c33a', '#2a5ea8', '#f2f2ee', '#3f7c33'][i % 5]; c.fillRect(12 + i * 11, 74 - 10 - (i % 3) * 3, 8, 10 + (i % 3) * 3); }
   }, false);
 }

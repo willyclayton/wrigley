@@ -31,6 +31,8 @@ export interface SeatSpec {
   year: number;
   /** Share of seats taken, 0..1 (0 = empty). May vary by station. */
   fill?: number | ((s: Station, i: number) => number);
+  /** Leave out the rows of the segment from station i to i+1 that start nearer the field than this (a vomitory). */
+  hole?: (i: number) => number;
   seed?: number;
 }
 
@@ -98,6 +100,7 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
     for (let r = 0; r < n; r++) {
       const yA0 = A.y0 + r * pitch * rakeA, yA = yA0 + pitch * rakeA, yB0 = Bs.y0 + r * pitch * rakeB, yB = yB0 + pitch * rakeB;
       const dA = A.d0 + r * pitch, dB = Bs.d0 + r * pitch;
+      if (spec.hole && dA < spec.hole(i)) continue;
       // row line (front edge) between the two stations, trimmed for the aisles
       const len = Math.hypot(P(i, dA, 0)[0] - P(i + 1, dB, 0)[0], P(i, dA, 0)[2] - P(i + 1, dB, 0)[2]);
       if (len < 2.5) continue;

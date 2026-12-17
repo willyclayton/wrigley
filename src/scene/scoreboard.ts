@@ -93,12 +93,12 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
 
   // mast and yardarm: the flag at the masthead, three halyards of pennants below the yard (the standings, from 1938)
   const mz = -D / 2;
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 44, 8), chalk); mast.position.set(0, TOP + 22, mz);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 40, 8), chalk); mast.position.set(0, TOP + 20, mz); // about 40 ft (2024, 2025)
   const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 26, 6), chalk); yard.rotation.z = Math.PI / 2; yard.position.set(0, TOP + 27, mz);
   sb.add(mast, yard);
   for (const sg of [-1, 1]) { const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 14.3, 4), chalk); stay.position.set(sg * 6.5, TOP + 30, mz); stay.rotation.z = sg * 1.137; sb.add(stay); }
   const cloth = (col: number) => sharedMat('flag' + col, () => new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.9 }));
-  { const us = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.usFlagTexture(), side: THREE.DoubleSide, roughness: 0.9 }))); us.position.set(3.9, TOP + 41.4, mz); sb.add(us); }
+  { const us = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.usFlagTexture(), side: THREE.DoubleSide, roughness: 0.9 }))); us.position.set(3.9, TOP + 37.6, mz); sb.add(us); }
   if (year >= 1938) {
     const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.9, 0), new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(4.4, 0, 0)]); tri.computeVertexNormals();
     const cols = [[0x1d4f9f, 0x3a2a22, 0x1a1a1a, 0xc4422f, 0x3b2f7a], [0xd7a82a, 0x2f6fd0, 0xc8202f, 0xf2efe4, 0x1a1a1a], [0x6a1f2f, 0xe0562a, 0x17233f, 0x1b3f8f, 0xf2efe4]];
@@ -106,8 +106,16 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
       list.forEach((col, i) => { const f = new THREE.Mesh(tri, cloth(col)); f.position.set(x + 0.3, TOP + 25 - i * 3.3, mz); f.rotation.z = -0.12; sb.add(f); }); });
   }
   // floodlights along the top edge, for night games
-  if (year >= 1988) for (let i = 0; i < 8; i++) { const x = (i < 4 ? -34 + i * 7.5 : 11.5 + (i - 4) * 7.5); const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.6), steelMat(0x9aa0a0)); l.position.set(x, TOP + 0.9, 1.2); l.rotation.x = 0.5; sb.add(l); }
-  if (year >= 1982) { const msg = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 1.5), mat({ color: 0x14110d })); msg.position.set(0, Y0 - 2.9, -0.8); sb.add(msg); }
+  if (year >= 2015) for (let i = 0; i < 14; i++) { const x = -35 + i * 70 / 13, l = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.9), mat({ color: 0xe9ebe8, roughness: 0.5 })); l.position.set(x, TOP + 1.6, 1.0); l.rotation.x = 0.35; sb.add(l); } // small LED floods and cameras on a light frame
+  if (year >= 2015) { const fr = new THREE.Mesh(new THREE.BoxGeometry(72, 0.35, 0.35), mat({ color: 0xd8dbd8 })); fr.position.set(0, TOP + 1.0, 1.0); sb.add(fr); }
+  if (year >= 1988 && year < 2015) for (let i = 0; i < 8; i++) { const x = (i < 4 ? -34 + i * 7.5 : 11.5 + (i - 4) * 7.5); const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.6), steelMat(0x9aa0a0)); l.position.set(x, TOP + 0.9, 1.2); l.rotation.x = 0.5; sb.add(l); }
+  if (year >= 1988) { // a gallery along the foot of the face with a pipe rail (2024 photograph)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(W + 2, 0.4, 4.5), steel); deck.position.set(0, Y0 - 0.6, 1.6); sb.add(deck);
+    const railM = sharedMat('sbRail', () => mat({ color: 0x2c4a3a, roughness: 0.6, metalness: 0.3 }));
+    for (const y of [Y0 + 1.6, Y0 + 3.0]) { const r = new THREE.Mesh(new THREE.BoxGeometry(W + 2, 0.2, 0.2), railM); r.position.set(0, y, 3.8); sb.add(r); }
+    for (let x = -W / 2 - 1; x <= W / 2 + 1.01; x += (W + 2) / 12) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 0.2), railM); p.position.set(x, Y0 + 1.3, 3.8); sb.add(p); }
+  }
+  if (year >= 1982 && year <= 2014) { const msg = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 1.5), mat({ color: 0x14110d })); msg.position.set(0, Y0 - 2.9, -0.8); sb.add(msg); }
   sb.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'scoreboard'; m.castShadow = true; } });
 
   if (year >= 1941) {
