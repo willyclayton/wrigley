@@ -259,6 +259,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const deckM = concreteMat('#a9a497');
     for (const run of splitRuns(bl, seated)) add('bleachers', ribbon(run, (D, s) => lower(prof(D, s)), [10, 10]), deckM);
     for (const run of splitRuns(bl, s => !seated(s))) add('bleachers', ribbon(run, prof, [10, 10]), concreteMat('#b8b3a7'));
+    // Under the stands (seen when walking the old sidewalk line in a later year): the underside of the rake, a dark inner face
+    // behind the street wall and a concrete floor over the grass, so the space under the seats reads as a closed concourse.
+    {
+      const underM = sharedMat('blUnder', () => new THREE.MeshStandardMaterial({ color: 0x5d5c57, map: T.concreteDetail('#d8d6cf', 'soffit'), roughness: 0.95 }));
+      add('bleachers', ribbon(bl, (D, s) => prof(D, s).map(q => [q[0], q[1] - 0.9] as P2).reverse(), [10, 10]), underM, { cast: false });
+      add('bleachers', ribbon(bl, (D, s) => [[D - 1.3, 0], [D - 1.3, Math.max(topH(D, s), prof(D, s).at(-1)![1]) - 0.5]], [10, 10]), underM, { cast: false });
+      add('bleachers', ribbon(bl, D => [[1.2, 0.5], [D - 1.3, 0.5]], [10, 10]), concreteMat('#8f8b82', 0.95), { cast: false });
+    }
     // centre-field background for the hitters: the lower centre sections, closed from the early 1950s.
     // Bare benches to 1966 and 1982-96, green artificial turf 1967-81, junipers 1997-2005, the lounge's dark glass since 2006.
     const isEye = (s: Station) => year >= 1952 && s.a[0] > 262 && s.a[0] < 322 && s.a[1] > 240;
