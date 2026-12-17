@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { P2, dist, hash, pointInPoly, smooth } from './geom';
 import { FEATURES } from '../data/features';
 import * as CT from './contextTextures';
-import { GB, Place, CAR_LEN, carColors, carGeo, fleet, instances, lampGeo, poleGeo, treeGeo, wagonGeo } from './props';
+import { GB, Place, CAR_LEN, carColors, carGeo, carMaterial, fleet, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
 const GE: P2 = [0.9964, -0.0842], GN: P2 = [0.0842, 0.9964];
@@ -10,6 +10,7 @@ const GE: P2 = [0.9964, -0.0842], GN: P2 = [0.0842, 0.9964];
 const toGrid = (p: P2): P2 => [p[0] * GE[0] + p[1] * GE[1], p[0] * GN[0] + p[1] * GN[1]];
 const fromGrid = (e: number, n: number): P2 => [e * GE[0] + n * GN[0], e * GE[1] + n * GN[1]];
 const ANG_E = Math.atan2(GE[1], GE[0]), ANG_N = Math.atan2(GN[1], GN[0]);
+const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** Rectangle on the street grid: (u,v) is its south-west corner, w runs east, d runs north. */
 const gridRect = (u: number, v: number, w: number, d: number): P2[] => [
   [u, v], [u + GE[0] * w, v + GE[1] * w], [u + GE[0] * w + GN[0] * d, v + GE[1] * w + GN[1] * d], [u + GN[0] * d, v + GN[1] * d],
@@ -707,7 +708,8 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         car(c[0], c[1], ANG_N + (flip ? Math.PI : 0), seed);
       }
     }
-    for (const [style, places] of cars) put(instances(carGeo(style as 't'), CT.mat('car'), places.slice(0, 300), 'streets'));
+    const near = (q: Place) => dist([q.u, q.v], PARK);
+    for (const [style, places] of cars) put(instances(carGeo(style as 't'), carMaterial(), places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 180 : 420), 'streets'));
     void CAR_LEN;
 
     // a streetcar on Clark, later a bus; a bus on Addison
@@ -751,7 +753,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       tree(q, i + 900, 0.85);
     }
     if (year >= 2017) for (const [e, n] of [[-278, 216], [-312, 216], [-346, 216], [-380, 216], [-368, 150], [-340, 96], [-250, 40]]) tree(fromGrid(e, n), e + n, 0.55); // young trees round the plaza lawn
-    put(instances(treeGeo(vase), CT.mat('leaf'), trees, 'streets'));
+    for (const m of treeMeshes(vase, trees, 'streets')) put(m);
 
     // street lamps and line poles
     const lamps = new Map<string, Place[]>(), poles: Place[] = [], trolley: Place[] = [];

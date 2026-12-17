@@ -737,3 +737,64 @@ export function dormerTexture(wall: string, trim: string): THREE.CanvasTexture {
     speckle(c, w, h, 1500, 0.05);
   }, false);
 }
+
+/** Close-up grain for the playing surface: red channel grass blades, green channel dirt grain; tiles seamlessly. */
+function detailTexture(): THREE.CanvasTexture {
+  const hit = cache.get('fieldDetail'); if (hit) return hit as THREE.CanvasTexture;
+  const S = 256, layer = (draw: (c: CanvasRenderingContext2D) => void) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!;
+    c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, S, S); draw(c); return c.getImageData(0, 0, S, S).data;
+  };
+  const wrap = (c: CanvasRenderingContext2D, f: (dx: number, dy: number) => void) => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) f(dx, dy); };
+  const blades = layer(c => {
+    c.lineCap = 'round';
+    for (let i = 0; i < 1600; i++) { // tufts
+      const x = hash(i * 9.1 + 4) * S, y = hash(i * 8.3 + 2) * S, r = 2 + hash(i * 7.3) * 7, v = (50 + hash(i * 6.9) * 160) | 0;
+      c.fillStyle = `rgba(${v},${v},${v},0.55)`; wrap(c, (dx, dy) => { c.beginPath(); c.ellipse(x + dx, y + dy, r, r * (0.5 + hash(i) * 0.5), hash(i * 2) * 3, 0, 7); c.fill(); });
+    }
+    for (let i = 0; i < 5000; i++) {
+      const x = hash(i * 1.7) * S, y = hash(i * 2.3 + 1) * S, a = hash(i * 3.1) * Math.PI, L = 4 + hash(i * 4.7) * 8, v = (30 + hash(i * 5.3) * 210) | 0;
+      c.strokeStyle = `rgb(${v},${v},${v})`; c.lineWidth = 1 + hash(i * 6.1) * 1.4;
+      wrap(c, (dx, dy) => { c.beginPath(); c.moveTo(x + dx, y + dy); c.lineTo(x + dx + Math.cos(a) * L, y + dy + Math.sin(a) * L); c.stroke(); });
+    }
+  });
+  const grain = layer(c => {
+    for (let i = 0; i < 9000; i++) {
+      const x = hash(i * 1.3 + 7) * S, y = hash(i * 2.9 + 3) * S, r = 0.7 + Math.pow(hash(i * 3.7), 3) * 3.5, v = (50 + hash(i * 4.1) * 160) | 0;
+      c.fillStyle = `rgb(${v},${v},${v})`; wrap(c, (dx, dy) => { c.beginPath(); c.arc(x + dx, y + dy, r, 0, 7); c.fill(); });
+    }
+  });
+  // blue: soft clumps, a tileable value noise
+  const clumps = layer(c => {
+    for (let i = 0; i < 700; i++) {
+      const x = hash(i * 5.3 + 2) * S, y = hash(i * 6.7 + 9) * S, r = 4 + hash(i * 7.9) * 14, v = hash(i * 8.3) > 0.5 ? 255 : 0;
+      wrap(c, (dx, dy) => { const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); g.addColorStop(0, `rgba(${v},${v},${v},0.22)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); c.fillStyle = g; c.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); });
+    }
+  });
+  const cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!, img = c.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) { img.data[i * 4] = blades[i * 4]; img.data[i * 4 + 1] = grain[i * 4]; img.data[i * 4 + 2] = clumps[i * 4]; img.data[i * 4 + 3] = 255; }
+  c.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
+  cache.set('fieldDetail', t); return t;
+}
+/** Adds the close-up grain to a ground material: grass blades where the painted colour is green, grit where it is dirt,
+ *  in world feet, fading out with distance so it never shimmers. */
+export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M {
+  const tex = detailTexture();
+  m.onBeforeCompile = sh => {
+    sh.uniforms.detailMap = { value: tex };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetailP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvDetailP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetailP;\nuniform sampler2D detailMap;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec4 d1 = texture2D(detailMap, vDetailP.xz / 4.0), d2 = texture2D(detailMap, vDetailP.xz / 13.0 + 0.37), d3 = texture2D(detailMap, vDetailP.xz / 37.0 + 0.71);
+          float grassy = clamp((diffuseColor.g - diffuseColor.r) * 7.0, 0.0, 1.0);
+          float dd = mix(d1.g, d1.r, grassy) * 0.55 + mix(d2.g, d2.r, grassy) * 0.25 + d2.b * 0.1 + d3.b * 0.1;
+          float fade = 1.0 - smoothstep(60.0, 300.0, length(vDetailP - cameraPosition));
+          diffuseColor.rgb *= mix(1.0, 0.55 + 0.9 * dd, fade * mix(0.7, 1.0, grassy));
+        }`);
+  };
+  m.customProgramCacheKey = () => 'groundDetail-v3';
+  return m;
+}

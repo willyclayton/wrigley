@@ -18,7 +18,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
     }
     await p.evaluate(([n]) => { const e = engine, cam = e.camera; e.setPad(0, 0); e.free = true; e.walking = false; e.controls.enabled = false;
       cam.position.set(n[0], n[2], -n[1]); cam.up.set(0, 1, 0); cam.lookAt(n[3], n[5], -n[4]); cam.fov = n[6] || 50; cam.near = 0.5; cam.updateProjectionMatrix(); }, [n]);
-    await p.waitForTimeout(1500); await p.locator('#gl').screenshot({ path: path.join(out, year + '-' + name + '.png') }); console.log('wrote', year + '-' + name);
+    await p.waitForTimeout(1500); await p.locator('#gl').screenshot({ path: path.join(out, year + '-' + name + '.png'), timeout: 180000 }); console.log('wrote', year + '-' + name);
   }
   await b.close();
 })();

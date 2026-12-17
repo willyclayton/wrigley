@@ -72,7 +72,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
 
   // ---- field ----
   const outline: P2[] = [...st.map(s => s.a), [SHEFF, -FRONT], ...f.slice().reverse()];
-  add('field', flatPoly(outline, 0, T.FIELD_SPAN, [T.FIELD_MIN, T.FIELD_MIN]), mat({ map: T.fieldTexture(year, outline), roughness: 1 }), { cast: false });
+  add('field', flatPoly(outline, 0, T.FIELD_SPAN, [T.FIELD_MIN, T.FIELD_MIN]), T.withGroundDetail(mat({ map: T.fieldTexture(year, outline), roughness: 1 })), { cast: false });
   diamond(park, false, { year, lf: f[0][1], rf: SHEFF });
 
   // ---- grandstand: one deck, steel and concrete, roofed for its whole length ----

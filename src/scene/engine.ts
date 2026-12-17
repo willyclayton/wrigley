@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, VIEWS } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge } from './context';
+import { buildFar, FOG_DENSITY, HAZE_LIN } from './far';
 import { buildPlayers, Lineup } from './players';
 import { V } from './geom';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
@@ -41,7 +42,7 @@ export class Engine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
-    this.camera = new THREE.PerspectiveCamera(48, 1, 1, 9000);
+    this.camera = new THREE.PerspectiveCamera(48, 1, 1, 12000);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.455, minDistance: 6, maxDistance: 2600, maxTargetRadius: 700, screenSpacePanning: false, zoomSpeed: 1.4, rotateSpeed: 0.55 });
     this.controls.addEventListener('change', () => { this.dirty = true; this.onCamera(); });
@@ -78,28 +79,17 @@ export class Engine {
           c = mix(c, vec3(0.50, 0.58, 0.67), smoothstep(0.0, -0.45, n.y));
           gl_FragColor = vec4(c, 1.0); }`,
     }));
-    sky.frustumCulled = false; this.scene.add(sky);
+    sky.frustumCulled = false; sky.renderOrder = -2; this.scene.add(sky);
+    // the dome travels with the camera, so its horizon stays level with the eye wherever the camera is
+    sky.onBeforeRender = (_r, _s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
     { // the same sky, blurred, lights every surface from all directions and gives glass and steel something to reflect
       const pm = new THREE.PMREMGenerator(this.renderer), env = new THREE.Scene(); env.add(sky);
       this.scene.environment = pm.fromScene(env, 0.04, 10, 8000).texture; this.scene.environmentIntensity = 0.55; pm.dispose(); this.scene.add(sky);
     }
     this.renderer.clippingPlanes = modelEdge();
-    { // land beyond the modelled blocks, so the edge of the map is not a cliff: flat ground fading into the haze at the horizon.
-      // A ShaderMaterial is not clipped by the model edge.
-      const g = new THREE.CircleGeometry(6800, 96); g.rotateX(-Math.PI / 2);
-      const land = new THREE.Mesh(g, new THREE.ShaderMaterial({
-        depthWrite: true,
-        vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-        fragmentShader: `varying vec3 w;
-          float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-          void main(){ vec2 q = w.xz - vec2(150.0, -150.0); float r = length(q);
-            float n = h2(floor(w.xz / 23.0)) * 0.03;
-            vec3 c = mix(vec3(0.43, 0.45, 0.41), vec3(0.46, 0.50, 0.43), 0.3 * h2(floor(w.xz / 260.0))) * (0.97 + n);
-            c = mix(c, vec3(0.80, 0.87, 0.93), smoothstep(1400.0, 6200.0, r));
-            gl_FragColor = vec4(c, 1.0); }`,
-      }));
-      land.position.set(150, -1.5, -150); land.renderOrder = -1; this.scene.add(land);
-    }
+    // the land beyond the modelled blocks is part of each year's far city (far.ts); a light haze over everything, the same
+    // haze the far city and the sky's horizon fade into
+    this.scene.fog = new THREE.FogExp2(HAZE_LIN.getHex(), FOG_DENSITY); (this.scene.fog as THREE.FogExp2).color.copy(HAZE_LIN);
     this.scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2));
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); d.position.copy(sun).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150)); d.target.position.set(150, 0, -150);
     d.castShadow = true; d.shadow.mapSize.set(this.coarse ? 2048 : 4096, this.coarse ? 2048 : 4096);
@@ -113,7 +103,7 @@ export class Engine {
       const root = new THREE.Group();
       const names = this.namesFor(year);
       const players = buildPlayers(year, this.lineupFor(year)); if (year < 1923) placeEarly(players);
-      root.add(buildPark(year, names), buildContext(this.ctxData, year), players);
+      root.add(buildPark(year, names), buildContext(this.ctxData, year), players, buildFar(year));
       const pins = new THREE.Group(); pins.name = 'pins';
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);

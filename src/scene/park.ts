@@ -171,7 +171,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
 
   // ---- field ----------------------------------------------------------------------------------
   const outline = fieldOutline(year);
-  add('field', flatPoly(outline, 0, T.FIELD_SPAN, [T.FIELD_MIN, T.FIELD_MIN]), mat({ map: T.fieldTexture(year, outline), roughness: 1 }), { cast: false });
+  add('field', flatPoly(outline, 0, T.FIELD_SPAN, [T.FIELD_MIN, T.FIELD_MIN]), T.withGroundDetail(mat({ map: T.fieldTexture(year, outline), roughness: 1 })), { cast: false });
   {
     const f = old ? fenceLine(year) : null;
     diamond(park, modern, { year, lf: f ? f[0][1] : 355, rf: f ? f[f.length - 1][0] : 353, pens: year >= 1937 && year < 2017 });

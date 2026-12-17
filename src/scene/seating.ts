@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { P2, Station, dist, hash, lerp } from './geom';
 import * as T from './textures';
+import { Head, POSES, Pose, personGeometry } from './people';
 
 // ---------------------------------------------------------------------------------------------
 // Stepped seating and the people in it.
@@ -176,83 +177,73 @@ const HAIR = ['#2a2018', '#3c2c1c', '#151312', '#5a4630', '#8a6a3e', '#b9a98a', 
 const SKIN = ['#e6b99a', '#dca887', '#c98f6c', '#f0c8ac', '#a8714e', '#7a5238', '#e2b08e', '#d49a78'];
 function pick(list: [string, number][], h: number): string { let tot = 0; for (const [, w] of list) tot += w; let x = h * tot; for (const [c, w] of list) { x -= w; if (x <= 0) return c; } return list[0][0]; }
 
-/** Phones get a lighter figure (12 triangles instead of 18). */
+/** Phones get a lighter figure (about 60 triangles instead of 200). */
 const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const personCache = new Map<string, THREE.BufferGeometry>();
-/** A seated figure, about 2.6 ft from seat to crown. Vertex colour picks which per-person colour a face takes:
- *  red = clothing, green = skin, blue = hat or hair. */
-function personGeometry(brim: boolean): THREE.BufferGeometry {
-  const key = brim ? 'brim' : 'plain'; const hit = personCache.get(key); if (hit) return hit;
-  const pos: number[] = [], col: number[] = [];
-  const tri = (a: number[], b: number[], c: number[], k: number[]) => { pos.push(...a, ...b, ...c); col.push(...k, ...k, ...k); };
-  const quad = (a: number[], b: number[], c: number[], d: number[], k: number[]) => { tri(a, b, c, k); tri(a, c, d, k); };
-  // torso: tapered box, no bottom. x = across the shoulders, z = toward the field
-  const w0 = 0.5, w1 = 0.64, d0 = 0.4, d1 = 0.3, h = 1.62, C = [1, 0, 0];
-  const b = [[-w0, 0, d0], [w0, 0, d0], [w0, 0, -d0], [-w0, 0, -d0]], t = [[-w1, h, d1], [w1, h, d1], [w1, h, -d1], [-w1, h, -d1]];
-  for (let i = 0; i < 4; i++) quad(b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i], C);
-  if (!LITE) quad(t[0], t[1], t[2], t[3], C);
-  const r = 0.34, hy = h + 0.4, top = [0, hy + r * 0.95, 0], bot = [0, hy - r * 1.15, 0];
-  if (LITE) { // head: a four-sided spike, skin at the base, hat or hair at the tip (colours blend down the faces)
-    const eq = [[r, hy - r, 0], [0, hy - r, r], [-r, hy - r, 0], [0, hy - r, -r]];
-    for (let i = 0; i < 4; i++) { const p = eq[i], q = eq[(i + 1) % 4]; pos.push(...q, ...p, ...top); col.push(0, 1, 0, 0, 1, 0, 0, 0, 1); }
-  } else { // head: octahedron, skin below, hair or hat above
-    const eq = [[r, hy, 0], [0, hy, r], [-r, hy, 0], [0, hy, -r]];
-    for (let i = 0; i < 4; i++) { const p = eq[i], q = eq[(i + 1) % 4]; tri(q, p, top, [0, 0, 1]); tri(p, q, bot, p[2] + q[2] < 0 ? [0, 0.35, 0.65] : [0, 1, 0]); }
-  }
-  if (brim) { // hat brim, both faces
-    const s = 0.56, y = hy + 0.08, k = [0, 0, 1];
-    quad([-s, y, s], [s, y, s], [s, y, -s], [-s, y, -s], k);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  personCache.set(key, g); return g;
+/** Trousers by era: suit greys and browns before the war, then khaki and grey, then denim. */
+function pants(year: number): [string, number][] {
+  if (year < 1946) return [['#2a2b2f', 30], ['#3a3631', 20], ['#4d4b47', 20], ['#5c5446', 12], ['#6e6a60', 10], ['#c9c2ae', 8]];
+  if (year < 1970) return [['#3c3d40', 26], ['#5a564c', 18], ['#8a7d62', 18], ['#2b2d33', 16], ['#6c6f73', 12], ['#b8ab8a', 10]];
+  return [['#2f4a6e', 34], ['#3b5679', 14], ['#1f2a3c', 12], ['#24262b', 12], ['#8f8064', 10], ['#5d6066', 8], ['#b9ad90', 6], ['#6f7d8e', 4]];
 }
 
 let crowdMat: THREE.MeshStandardMaterial | null = null;
 function crowdMaterial(): THREE.MeshStandardMaterial {
   if (crowdMat) return crowdMat;
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, vertexColors: true });
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = color.r * iCloth + color.g * iSkin + color.b * iHat;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
   };
-  m.customProgramCacheKey = () => 'crowd-v1';
+  m.customProgramCacheKey = () => 'crowd-v2';
   crowdMat = m; return m;
 }
 
-/** Collects spectators and turns them into one instanced mesh per flush. */
+interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; pants: number[]; hair: number[] }
+/** Collects spectators and turns them into instanced meshes (one per pose and headwear) per flush. */
 export class Crowd {
-  private m: number[] = []; private cloth: number[] = []; private skin: number[] = []; private hat: number[] = [];
-  private pal: Palette; private tmp = new THREE.Color(); total = 0;
+  private groups = new Map<string, Group>();
+  private pal: Palette; private pantsPal: [string, number][]; private tmp = new THREE.Color(); private mtx = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); total = 0;
   /** Keep-clear points (three.js coordinates): nobody is seated within `clear` ft, so a preset camera is not inside a head. */
   avoid: THREE.Vector3[] = []; clear = 17;
-  constructor(public year: number) { this.pal = palette(year); }
+  constructor(public year: number) { this.pal = palette(year); this.pantsPal = pants(year); }
   add(x: number, y: number, z: number, rot: number, h: number) {
     for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < this.clear * this.clear) return;
-    const s = 0.9 + hash(h * 51.3) * 0.2, sy = s * (0.88 + hash(h * 77.7) * 0.22), c = Math.cos(rot) * s, sn = Math.sin(rot) * s;
-    this.m.push(c, 0, -sn, 0, 0, sy, 0, 0, sn, 0, c, 0, x, y, z, 1);
-    const push = (into: number[], hex: string, vary: number) => { this.tmp.set(hex); const k = 1 - vary / 2 + hash(h * 33.3 + into.length) * vary; into.push(this.tmp.r * k, this.tmp.g * k, this.tmp.b * k); };
-    push(this.cloth, pick(this.pal.cloth, hash(h * 19.9)), 0.25);
-    push(this.skin, SKIN[Math.floor(hash(h * 29.3) * SKIN.length)], 0.15);
-    const hatted = hash(h * 43.1) < this.pal.hatShare;
-    push(this.hat, hatted ? pick(this.pal.hat, hash(h * 61.7)) : HAIR[Math.floor(hash(h * 67.3) * HAIR.length)], 0.2);
+    const hatted = hash(h * 43.1) < this.pal.hatShare, longHair = hash(h * 87.9) < (this.year < 1946 ? 0.08 : this.year < 1970 ? 0.2 : 0.36);
+    const head: Head = hatted ? (this.pal.brim ? 'brim' : 'cap') : longHair ? 'long' : 'hair';
+    const pose = POSES[Math.floor(hash(h * 23.7) * POSES.length)];
+    const key = pose + '|' + head;
+    let g = this.groups.get(key); if (!g) this.groups.set(key, g = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
+    const s = 0.88 + hash(h * 51.3) * 0.2, sy = s * (0.9 + hash(h * 77.7) * 0.18);
+    this.e.set((hash(h * 13.9) - 0.4) * 0.12, rot, (hash(h * 15.1) - 0.5) * 0.08, 'YXZ'); this.q.setFromEuler(this.e);
+    this.mtx.compose(this.tmpV.set(x, y, z), this.q, this.tmpS.set(s, sy, s)); g.m.push(...this.mtx.elements);
+    const push = (into: number[], hex: string, vary: number, salt: number) => { this.tmp.set(hex); const k = 1 - vary / 2 + hash(h * 33.3 + salt) * vary; into.push(this.tmp.r * k, this.tmp.g * k, this.tmp.b * k); };
+    push(g.cloth, pick(this.pal.cloth, hash(h * 19.9)), 0.25, 1);
+    push(g.skin, SKIN[Math.floor(hash(h * 29.3) * SKIN.length)], 0.12, 2);
+    push(g.hat, hatted ? pick(this.pal.hat, hash(h * 61.7)) : '#000000', 0.2, 3);
+    push(g.pants, pick(this.pantsPal, hash(h * 71.3)), 0.2, 4);
+    push(g.hair, HAIR[Math.floor(hash(h * 67.3) * HAIR.length)], 0.2, 5);
   }
+  private tmpV = new THREE.Vector3(); private tmpS = new THREE.Vector3();
   flush(parent: THREE.Object3D, feature: string) {
-    const n = this.m.length / 16; if (!n) return;
-    const g = personGeometry(this.pal.brim).clone();
-    g.setAttribute('iCloth', new THREE.InstancedBufferAttribute(new Float32Array(this.cloth), 3));
-    g.setAttribute('iSkin', new THREE.InstancedBufferAttribute(new Float32Array(this.skin), 3));
-    g.setAttribute('iHat', new THREE.InstancedBufferAttribute(new Float32Array(this.hat), 3));
-    const mesh = new THREE.InstancedMesh(g, crowdMaterial(), n);
-    mesh.instanceMatrix.array.set(this.m); mesh.instanceMatrix.needsUpdate = true;
-    mesh.userData.feature = feature; mesh.name = 'crowd';
-    mesh.castShadow = false; mesh.receiveShadow = true;
-    mesh.raycast = () => {}; // the stand underneath answers clicks; testing 20,000 instances per tap is too slow for a phone
-    mesh.computeBoundingSphere(); mesh.frustumCulled = true;
-    parent.add(mesh);
-    this.total += n; this.m = []; this.cloth = []; this.skin = []; this.hat = [];
+    for (const [key, gr] of this.groups) {
+      const n = gr.m.length / 16; if (!n) continue;
+      const [pose, head] = key.split('|') as [Pose, Head];
+      const g = personGeometry(pose, head, this.year < 1950, LITE).clone();
+      g.setAttribute('iCloth', new THREE.InstancedBufferAttribute(new Float32Array(gr.cloth), 3));
+      g.setAttribute('iSkin', new THREE.InstancedBufferAttribute(new Float32Array(gr.skin), 3));
+      g.setAttribute('iHat', new THREE.InstancedBufferAttribute(new Float32Array(gr.hat), 3));
+      g.setAttribute('iPants', new THREE.InstancedBufferAttribute(new Float32Array(gr.pants), 3));
+      g.setAttribute('iHair', new THREE.InstancedBufferAttribute(new Float32Array(gr.hair), 3));
+      const mesh = new THREE.InstancedMesh(g, crowdMaterial(), n);
+      mesh.instanceMatrix.array.set(gr.m); mesh.instanceMatrix.needsUpdate = true;
+      mesh.userData.feature = feature; mesh.name = 'crowd';
+      mesh.castShadow = false; mesh.receiveShadow = true;
+      mesh.raycast = () => {}; // the stand underneath answers clicks; testing 20,000 instances per tap is too slow for a phone
+      mesh.computeBoundingSphere(); mesh.frustumCulled = true;
+      parent.add(mesh);
+      this.total += n;
+    }
+    this.groups.clear();
   }
 }
