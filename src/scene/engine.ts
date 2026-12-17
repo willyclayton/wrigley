@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildPark, VIEWS } from './park';
+import { buildPark, ParkOpts, VIEWS } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge } from './context';
 import { buildFar, FOG_DENSITY, HAZE_LIN } from './far';
 import { DAY, dayLight, MOON, untone } from './daylight';
-import { buildPlayers, Lineup } from './players';
+import { buildPlayers, Lineup, PenSpot } from './players';
 import { V } from './geom';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
@@ -30,14 +30,14 @@ export class Engine {
   private zoomK = 1; private touches = new Map<number, { x: number; y: number }>(); private pinch = 0;
   private tierMats = new Map<Tier, THREE.Material>();
   private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3; stand: boolean } | null = null;
-  private keys = new Set<string>(); private yaw = 0; private pitch = 0;
+  private keys = new Set<string>(); private yaw = 0; private pitch = 0; private pressed = 0; private ghostUntil = 0;
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true; private coarse = false;
   pad = { right: 0, bottom: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
 
   constructor(private canvas: HTMLCanvasElement, private ctxData: ContextData,
-    private lineupFor: (y: number) => Lineup | null, private namesFor: (y: number) => { home: string; vis: string }, private pinsFor: (y: number) => PinSpec[]) {
+    private lineupFor: (y: number) => Lineup | null, private namesFor: (y: number) => ParkOpts, private pinsFor: (y: number) => PinSpec[]) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const coarse = matchMedia('(pointer: coarse)').matches; this.coarse = coarse;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
@@ -59,8 +59,12 @@ export class Engine {
   private sunLight!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private sky!: THREE.Mesh;
   /** Floodlights for the banks on the grandstand roof (1988 on); the same rig serves each year drawn, set before each draw. */
   private rig: THREE.SpotLight[] = []; private flood = 0; private envTimer = 0;
+  /** At a night game the seats are lit too: the banks spill across onto the far stands, and lamps under the upper deck light
+   *  the rows beneath it. Three wide, soft lamps high over the infield stand in for both, aimed at the lower deck behind the
+   *  plate and down each line; no shadows, so the upper deck does not hide the rows under it. */
+  private bowl: THREE.SpotLight[] = [];
   /** Minutes after midnight, Central Daylight Time. */
-  time = 900;
+  time = 800; // 1:20 pm, the usual first pitch of a Wrigley day game
   private light() {
     const sky = new THREE.Mesh(new THREE.SphereGeometry(7000, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
@@ -104,6 +108,10 @@ export class Engine {
     const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6;
     this.scene.add(d, d.target);
     for (let i = 0; i < 6; i++) { const s = new THREE.SpotLight(0xfff4e2, 0, 1100, 0.62, 0.75, 0); s.castShadow = false; this.rig.push(s); this.scene.add(s, s.target); }
+    for (const [from, to, ang] of [[[70, 70, 120], [-80, -80, 18], 0.5], [[150, 20, 120], [-70, 150, 18], 0.62], [[20, 150, 120], [150, -70, 18], 0.62]] as [number[], number[], number][]) {
+      const s = new THREE.SpotLight(0xfff1dc, 0, 0, ang, 1, 0); s.castShadow = false; s.position.copy(V(from[0], from[1], from[2])); s.target.position.copy(V(to[0], to[1], to[2])); s.target.updateMatrixWorld();
+      this.bowl.push(s); this.scene.add(s, s.target);
+    }
     this.setTime(this.time, true);
   }
   /** Set the time of day: the sun, sky, haze and light; after dark the floodlights of years that have them. */
@@ -129,6 +137,7 @@ export class Engine {
   /** Point the rig at a year's light banks, or switch it off for years without them. */
   private aimRig(w: World) {
     this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 1.35 * this.flood; });
+    const lit = w.banks.length > 0 && this.flood >= 0.01; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 0.75 : 0.55) * this.flood : 0; });
   }
 
   private world(year: number): World {
@@ -137,7 +146,7 @@ export class Engine {
       const root = new THREE.Group();
       const names = this.namesFor(year);
       const park = buildPark(year, names);
-      const players = buildPlayers(year, this.lineupFor(year), year >= 1923 ? (park.userData.bench as number[][] | undefined) : []); if (year < 1923) placeEarly(players);
+      const players = buildPlayers(year, this.lineupFor(year), year >= 1923 ? (park.userData.bench as number[][] | undefined) : [], (park.userData.pens as PenSpot[] | undefined) ?? []); if (year < 1923) placeEarly(players);
       root.add(park, buildContext(this.ctxData, year), players, buildFar(year));
       const pins = new THREE.Group(); pins.name = 'pins';
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
@@ -168,7 +177,7 @@ export class Engine {
   }
 
   setView(id: string, instant = false) {
-    const v = VIEWS[id]; if (!v) return;
+    const v = VIEWS[id]; if (!v || (v.from && this.viewYear < v.from)) return;
     // field-relative views follow the diamond, which sat about 60 ft east and square to the streets before 1923
     const early = this.viewYear < 1923 && !v.street && !v.orbit;
     const tf = (p: [number, number, number]) => { const q = V(...p); if (early) { q.applyAxisAngle(new THREE.Vector3(0, 1, 0), EARLY_FRAME.rot); q.x += EARLY_FRAME.o[0]; q.z -= EARLY_FRAME.o[1]; } return q; };
@@ -210,6 +219,8 @@ export class Engine {
     const feat = (h: THREE.Intersection) => { let o: THREE.Object3D | null = h.object; while (o) { if (o.userData.feature) return o.userData.feature as string; o = o.parent; } return ''; };
     // a tap that lands on a deck, terrace or walkway above seats means the seats: stand among them
     let pick = hits[0];
+    // when walking, a tap on a wall close by means the far side of it: the nearest floor behind the wall
+    if (this.walking && !up(pick) && pick.distance < 40) pick = hits.find(h => h.distance > pick.distance + 1 && up(h)) ?? pick;
     const seat = (h: THREE.Intersection) => !!FEATURES[feat(h)]?.seating;
     if (up(pick) ? !seat(pick) && feat(pick) !== 'field' && feat(pick) !== 'streets' : seat(pick)) pick = hits.slice(1, 10).find(h => FEATURES[feat(h)]?.seating && up(h)) ?? pick;
     const best = this.standPos(pick, toward);
@@ -319,12 +330,22 @@ export class Engine {
         // walls stop you: nothing solid may lie within a few feet in the direction of travel, at chest height
         const w = this.worlds.get(this.yearA), ml = Math.hypot(mx, mz);
         if (w && ml > 0) {
-          this.ray.set(new THREE.Vector3(p.x, p.y - 2.2, p.z), new THREE.Vector3(mx / ml, 0, mz / ml)); this.ray.far = ml + 3.5;
-          const hit = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).some(h => { const m = (h.object as THREE.Mesh).material as THREE.Material; return !(m && (m.transparent || m.alphaTest > 0)); });
-          this.ray.far = Infinity; if (!hit && (this.groundHit(p.x + mx * 12, p.z + mz * 12) !== null || this.groundHit(p.x, p.z) === null)) { p.x += mx; p.z += mz; } // and the edge of the map stops you
+          const wall = (dx: number, dz: number) => {
+            const l = Math.hypot(dx, dz); this.ray.set(new THREE.Vector3(p.x, p.y - 2.2, p.z), new THREE.Vector3(dx / l, 0, dz / l)); this.ray.far = l + 3.5;
+            const h = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).find(h => { const m = (h.object as THREE.Mesh).material as THREE.Material; return !(m && (m.transparent || m.alphaTest > 0)); });
+            this.ray.far = Infinity; return h;
+          };
+          let dx = mx, dz = mz, h = now < this.ghostUntil ? undefined : wall(dx, dz);
+          if (h?.face) { // glance off a wall instead of stopping dead: keep the part of the step that runs along it
+            const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); n.y = 0;
+            if (n.lengthSq() > 1e-6) { n.normalize(); const k = dx * n.x + dz * n.z; const sx = dx - k * n.x, sz = dz - k * n.z; if (Math.hypot(sx, sz) > ml * 0.25 && !wall(sx, sz)) { dx = sx; dz = sz; h = undefined; } }
+          }
+          // leaning into a wall for a moment lets you through it, so no pair of walls can shut anyone in
+          if (h) { this.pressed += dt; if (this.pressed > 0.8) { this.ghostUntil = now + 700; this.pressed = 0; h = undefined; } } else this.pressed = 0;
+          if (!h && (this.groundHit(p.x + dx * 12, p.z + dz * 12) !== null || this.groundHit(p.x, p.z) === null)) { p.x += dx; p.z += dz; } // and the edge of the map stops you
         }
         const gy = this.groundAt(p.x, p.z) + 5.6; p.y += (gy - p.y) * Math.min(1, dt * 10); this.dirty = true; this.onCamera();
-      }
+      } else this.pressed = 0;
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     } else if (this.free) { this.dirty = true; } else { this.controls.update(); const t = this.controls.target; if (t.y !== 0) { this.camera.position.y -= t.y; t.y = 0; } if (this.camera.position.y < 12) this.camera.position.y = 12; }
     if (!this.dirty) return; this.dirty = false;

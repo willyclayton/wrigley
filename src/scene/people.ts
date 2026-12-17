@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // that the crowd shader mixes with five per-person colours.
 // ---------------------------------------------------------------------------------------------
 
-export type Pose = 'lap' | 'drink' | 'crossed' | 'lean';
+export type Pose = 'lap' | 'drink' | 'crossed' | 'lean' | 'stand' | 'standDrink';
 export type Head = 'hair' | 'long' | 'cap' | 'brim';
 export const POSES: Pose[] = ['lap', 'lap', 'drink', 'crossed', 'lean'];
 /** Shirt, skin, hat, trousers, hair. */
@@ -107,14 +107,17 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     if (pose === 'drink' && sx === 1) { el = [0.68, 0.98, 0.32]; wr = [0.42, 1.72, 0.52 + lean]; }
     if (pose === 'crossed') { el = [sx * 0.64, 0.98, 0.28 + lean * 0.6]; wr = [-sx * 0.34, 1.12, 0.5 + lean * 0.6]; }
     if (pose === 'lean') { el = [sx * 0.62, 0.42, 0.88]; wr = [sx * 0.2, 0.62, 1.18]; }
+    if (pose === 'stand' || (pose === 'standDrink' && sx === -1)) { el = [sx * 0.7, 0.62, 0.04]; wr = [sx * 0.66, -0.2, 0.14]; } // arms at the sides
+    if (pose === 'standDrink' && sx === 1) { el = [0.7, 0.66, 0.16]; wr = [0.44, 1.3, 0.52]; } // a cup or a hot dog in hand
     if (lite) { parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }, { c: wr, ru: 0.1, rv: 0.1 }], 3, (p: V3) => p[1] < el[1] + 0.05 && !sleeves && (p[2] > el[2] - 0.05) ? SKIN : SHIRT, { capA: false })); continue; }
     parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }], 4, SHIRT, { capA: false }));
     parts.push(tube([{ c: el, ru: 0.13, rv: 0.13 }, { c: wr, ru: 0.11, rv: 0.11 }], 3, fore, { capA: false }));
-    if (pose === 'drink' && sx === 1) parts.push(tube([{ c: [wr[0], wr[1] - 0.1, wr[2] + 0.05], ru: 0.11, rv: 0.11 }, { c: [wr[0], wr[1] + 0.3, wr[2] + 0.05], ru: 0.13, rv: 0.13 }], 5, SHIRT));
+    if ((pose === 'drink' || pose === 'standDrink') && sx === 1) parts.push(tube([{ c: [wr[0], wr[1] - 0.1, wr[2] + 0.05], ru: 0.11, rv: 0.11 }, { c: [wr[0], wr[1] + 0.3, wr[2] + 0.05], ru: 0.13, rv: 0.13 }], 5, SHIRT));
   }
-  // legs: thigh forward over the seat, shin down to the floor
+  // legs: seated, thigh forward over the seat and shin down to the floor; standing, straight down 2.9 ft to the floor
+  const standing = pose === 'stand' || pose === 'standDrink';
   for (const sx of [-1, 1]) {
-    const hip: V3 = [sx * 0.27, 0.22, 0.05], knee: V3 = [sx * 0.31, 0.3, 1.42], ankle: V3 = [sx * 0.33, -1.15, 1.5];
+    const hip: V3 = [sx * 0.27, 0.22, 0.05], knee: V3 = standing ? [sx * 0.28, -1.3, 0.1] : [sx * 0.31, 0.3, 1.42], ankle: V3 = standing ? [sx * 0.29, -2.8, 0.02] : [sx * 0.33, -1.15, 1.5];
     parts.push(tube([{ c: hip, ru: 0.26, rv: 0.24 }, { c: knee, ru: 0.2, rv: 0.19 }], lite ? 3 : 4, PANTS, { capA: false }));
     if (!lite) parts.push(tube([{ c: knee, ru: 0.17, rv: 0.17 }, { c: ankle, ru: 0.13, rv: 0.13 }], 3, PANTS, { capA: false }));
   }

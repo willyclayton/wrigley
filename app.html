@@ -12,8 +12,9 @@
 
 <header id="head">
   <div class="brand">Wrigley Field <i>through time</i></div>
-  <div class="yearrow"><button id="prev" aria-label="Previous year">&#8249;</button><div id="year">2025</div><button id="next" aria-label="Next year">&#8250;</button></div>
+  <div class="yearrow"><button id="prev" aria-label="Previous year">&#8249;</button><button id="year" aria-label="Choose a year" aria-haspopup="dialog" aria-expanded="false" title="Choose a year">2025</button><button id="next" aria-label="Next year">&#8250;</button></div>
   <div id="parkname"></div>
+  <div id="clublogo" hidden><img alt="" /><span></span></div>
 </header>
 
 <nav id="top">
@@ -32,9 +33,10 @@
 <nav id="views" aria-label="Viewpoints"></nav>
 <div id="pad" hidden aria-label="Move"><button data-k="w" aria-label="Forward">&#9650;</button><button data-k="a" aria-label="Left">&#9664;</button><button data-k="s" aria-label="Back">&#9660;</button><button data-k="d" aria-label="Right">&#9654;</button></div>
 
+<div id="yearpick" hidden role="dialog" aria-label="Choose a year"><div class="yp-top"><input id="yp-in" type="number" inputmode="numeric" min="1914" max="2025" placeholder="Type a year" aria-label="Year" /><button id="yp-x" aria-label="Close">&times;</button></div><div id="yp-grid"></div></div>
 <div id="timebox" hidden>
   <div class="tb-row"><b id="tb-clock"></b><span id="tb-note"></span></div>
-  <input id="tb-range" type="range" min="300" max="1410" step="10" value="930" aria-label="Time of day" />
+  <input id="tb-range" type="range" min="300" max="1410" step="10" value="800" aria-label="Time of day" />
   <div class="tb-presets"><button data-t="570">Morning</button><button data-t="800">Day game</button><button data-t="1160">Dusk</button><button data-t="1290">Night</button></div>
 </div>
 <div id="comparebar" hidden></div>

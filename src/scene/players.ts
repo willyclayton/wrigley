@@ -528,12 +528,13 @@ export interface Lineup { home: string; vis: string; hlu: [string, number][]; vl
 const POS_NAME = ['', 'Pitcher', 'Catcher', 'First base', 'Second base', 'Shortstop', 'Third base', 'Left field', 'Center field', 'Right field'];
 /** Where each fielder stands: [u, v, pose]. Index = scoring position number. */
 const SPOTS: Record<number, [number, number, string]> = {
-  1: [42.3, 42.3, 'pitcher'], 2: [-3.3, -3.3, 'catcher'], 3: [84, 19, 'ready'], 4: [116, 72, 'ready'], 5: [68, 119, 'ready'], 6: [19, 84, 'ready'],
+  1: [42.3, 42.3, 'pitcher'], 2: [-3.3, -3.3, 'catcher'], 3: [84, 19, 'ready'], 4: [116, 72, 'ready'], 5: [19, 84, 'ready'], 6: [68, 119, 'ready'], // 5 third base, 6 shortstop
   7: [98, 258, 'outfield'], 8: [222, 222, 'outfield'], 9: [258, 98, 'outfield'],
 };
 
 /** `bench`: places along the dugout rails from the park ([u, v, home 1 or 0, k]). */
-export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] = []): THREE.Group {
+export interface PenSpot { u: number; v: number; home: boolean; fu: number; fv: number; pose: string }
+export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] = [], pens: PenSpot[] = []): THREE.Group {
   const g = new THREE.Group(); g.name = 'players';
   const homeTeam = lu?.home ?? 'CHN', visTeam = lu?.vis ?? 'PIT';
   let n = 0;
@@ -566,6 +567,8 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   place(99, -7, 'umpStand', true, 40, 40, '', year < 1933 ? 'Base umpire' : 'First-base umpire').userData.ump = true;
   if (year >= 1933) place(-7, 99, 'umpStand', true, 40, 40, '', 'Third-base umpire').userData.ump = true;
   if (year >= 1952) place(99, 110, 'umpStand', true, 40, 40, '', 'Second-base umpire').userData.ump = true;
+  // relievers warming up in the bullpens (1937-2016)
+  for (const p of pens) place(p.u, p.v, p.pose, p.home, p.fu, p.fv, '', p.pose === 'catcher' ? 'Bullpen catcher' : p.home ? 'Cubs reliever' : 'Visiting reliever', p.pose === 'pitcher' ? 0.8 : 0);
   // the rest of both teams along the dugout rails, watching
   for (const [u, v, home, k, y] of bench) if (hash(k * 3.1 + home + year) < 0.8) place(u, v, 'hands', home === 1, 60 + (k - 3) * 12, 60 - (k - 3) * 12, '', home === 1 ? 'In the home dugout' : 'In the visitors\' dugout', y ?? -1);
   return g;

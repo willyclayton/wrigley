@@ -32,7 +32,14 @@ const PHONE = () => window.innerWidth <= 820;
 
 function clampYear(y: number) { return Math.max(FIRST_YEAR, Math.min(LAST_YEAR, Math.round(y) || LAST_YEAR)); }
 
-const [ctxData, photos] = await Promise.all([json<any>(BASE + 'data/context.json', null), json<Photo[]>(BASE + 'data/photos.json', []).then(a => a.map(p => ({ ...p, file: BASE + p.file, thumb: BASE + p.thumb })))]);
+interface Logo { from: number; to: number; file: string; title: string; license: string; sourceUrl: string; note?: string }
+interface SeasonSum { team: string; w: number; l: number; t?: number; finish: string | null; gb: number | string | null; manager: string | null; postseason: string | null; awards?: string[];
+  hitter: { name: string; avg: string | null; hr: number | null; rbi: number | null; obp?: string | null; slg?: string | null; ops?: string | null; sb?: number | null; g?: number | null; pos?: string | null; num?: number | null } | null;
+  pitcher: { name: string; w: number | null; l: number | null; era: string | null; so?: number | null } | null }
+const [ctxData, photos, logos, sums] = await Promise.all([json<any>(BASE + 'data/context.json', null), json<Photo[]>(BASE + 'data/photos.json', []).then(a => a.map(p => ({ ...p, file: BASE + p.file, thumb: BASE + p.thumb }))),
+  json<Logo[]>(BASE + 'data/logos.json', []), json<Record<string, SeasonSum>>(BASE + 'data/seasons.json', {})]);
+/** The club's logo in use in a year, from the documented ranges in logos.json (none where no free file exists). */
+const logoFor = (y: number) => logos.find(l => y >= l.from && y <= l.to) ?? null;
 const seasons = new Map<number, Season>();
 const decades = new Map<number, Promise<Record<string, Season>>>();
 /** Seasons are stored a decade to a file. */
@@ -72,7 +79,9 @@ function pinsFor(y: number): PinSpec[] {
 await Promise.all([season(state.year), season(modelYear(state.year))]);
 const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
   (y): Lineup | null => { const g = featured(y); return g ? { home: g.home, vis: g.vis, hlu: g.hlu, vlu: g.vlu, date: g.date } : null; },
-  (y) => { const g = featured(y); return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor' }; },
+  (y) => { const g = featured(y), h = sums[String(y)]?.hitter ?? null;
+    return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor', year: y, hitter: h,
+      line: g ? { vis: g.vis, home: g.home, vline: g.vline, hline: g.hline, vs: g.vs, hs: g.hs, hlu: g.hlu } : null }; },
   pinsFor);
 (window as any).engine = engine;
 
@@ -81,6 +90,10 @@ function renderHead() {
   const y = state.year, era = eraOf(y);
   $('#year').textContent = String(y);
   $('#parkname').innerHTML = `${parkName(y)}<small>${esc(era.name)} era, ${era.from}–${era.to === LAST_YEAR ? 'today' : era.to}</small>`;
+  const lg = logoFor(y), box = $('#clublogo');
+  box.hidden = !lg;
+  if (lg) { const img = box.querySelector('img')!; if (img.getAttribute('src') !== BASE + lg.file) img.src = BASE + lg.file; img.alt = lg.title; box.title = `${lg.title}. ${lg.license}.`; box.querySelector('span')!.textContent = `${lg.title}, ${lg.from}–${lg.to >= LAST_YEAR ? 'today' : lg.to}`; }
+  renderViews();
 }
 function factsHtml(y: number) {
   const t = tenants(y).map(t => t.name.replace('Chicago ', '')).join(' · '), dims = dimensions(y);
@@ -113,26 +126,36 @@ function renderPanel() {
   const body = $('#panel-body'), y = state.year;
   if (body.dataset.tab !== state.tab) { body.scrollTop = 0; body.dataset.tab = state.tab; }
   if (state.tab === 'history') {
-    const era = eraOf(y);
-    body.innerHTML = `<h2>${parkName(y)}, ${y}</h2>${factsHtml(y)}<p class="lede">${esc(era.blurb)}</p>
-      <div class="key"><span><i style="background:var(--ivy)"></i>Construction</span><span><i style="background:var(--gold)"></i>On the field</span><span><i style="background:#8fb7ff"></i>Club</span></div>` +
-      EVENTS.map(e => `<button class="ev ${e.kind} ${e.year > y ? 'future' : ''} ${e.year === y ? 'now' : ''}" data-year="${e.year}"><i class="y">${e.year}</i><i class="dot"></i><b>${esc(e.title)}</b><span>${esc(e.text)}</span></button>`).join('');
-    const last = [...body.querySelectorAll('.ev:not(.future)')].pop() as HTMLElement | undefined;
-    if (last) body.scrollTop = Math.max(0, last.offsetTop - 150);
+    // a short list: every event by its title, with the story told only for where the slider stands
+    const era = eraOf(y), past = EVENTS.filter(e => e.year <= y), cur = past.length ? past[past.length - 1].year : -1;
+    body.innerHTML = `<h2>${parkName(y)}, ${y}</h2>${factsHtml(y)}<p class="lede">${esc(era.blurb)}</p>` +
+      EVENTS.map(e => `<button class="ev ${e.kind} ${e.year > y ? 'future' : ''} ${e.year === cur ? 'now' : ''}" data-year="${e.year}"><i class="y">${e.year}</i><i class="dot"></i><b>${esc(e.title)}</b>${e.year === cur ? `<span>${esc(e.text)}</span>` : ''}</button>`).join('');
+    scrollToNow();
   } else if (state.tab === 'season') {
     const s = seasons.get(y);
     if (!s) { body.innerHTML = '<p>Loading season…</p>'; season(y).then(() => state.year === y && state.tab === 'season' && renderPanel()); return; }
-    if (!s.games.length) { body.innerHTML = `<h2>${y} season</h2><p>No home games are on record at this park for ${y}.</p>`; return; }
-    const club = s.home === 'CHF' ? (y === 1914 ? 'Chicago Federals' : 'Chicago Whales') : 'Chicago Cubs';
-    const f = FEATURED_GAME[y], fg = featured(y);
+    const sum = sums[String(y)], lg = logoFor(y);
+    const club = sum?.team ?? (s.home === 'CHF' ? (y === 1914 ? 'Chicago Federals' : 'Chicago Whales') : 'Chicago Cubs');
+    const head = `<div class="seasonhead">${lg ? `<img src="${BASE + lg.file}" alt="${esc(lg.title)}" title="${esc(lg.title)}">` : ''}<div><h2>${y} ${esc(club)}</h2>` +
+      (sum ? `<p class="lede">${sum.finish ? esc(sum.finish) : ''}${sum.manager ? ` · ${esc(sum.manager)}` : ''}</p>` : '') + `</div></div>`;
     const att = s.games.reduce((a, g) => a + (g.att ?? 0), 0), nAtt = s.games.filter(g => g.att).length;
-    const night = s.games.filter(g => g.dn === 'N').length;
-    body.innerHTML = `<h2>${y} ${club}</h2><p class="lede">${s.games.length} home games at ${parkName(y)}${y === 1918 ? '. The World Series home games were played at Comiskey Park.' : '.'}</p>
-      <div class="record"><div><b>${s.record[0]}–${s.record[1]}${s.record[2] ? '–' + s.record[2] : ''}</b><span>home record</span></div>
-      <div><b>${nAtt > s.games.length / 2 ? Math.round(att / nAtt).toLocaleString() : '—'}</b><span>average crowd</span></div>
-      <div><b>${night}</b><span>night games</span></div></div>` +
-      (f && fg ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>${esc(f.why)}</p></div>` : fg && y >= MODEL_FROM ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>The home opener, against ${esc(teamName(fg.vis))}. Click a figure for the name in that day’s starting line-up.</p></div>` : '') +
-      `<h3>Home schedule and results</h3>` + s.games.map(g => {
+    const rec = (w: number, l: number, t = 0) => `${w}–${l}${t ? '–' + t : ''}`;
+    const tiles: [string, string][] = [];
+    if (sum) tiles.push([rec(sum.w, sum.l, sum.t ?? 0), 'record']);
+    if (s.games.length) tiles.push([rec(s.record[0], s.record[1], s.record[2]), 'at home']);
+    if (s.games.length && nAtt > s.games.length / 2) tiles.push([Math.round(att / nAtt).toLocaleString(), 'average crowd']);
+    const h = sum?.hitter, p = sum?.pitcher;
+    const lines = [
+      sum?.postseason ? `<li><b>Postseason</b> ${esc(sum.postseason)}</li>` : '',
+      h ? `<li><b>Top hitter</b> ${esc(h.name)}: ${[h.avg && `${h.avg} AVG`, h.hr != null && `${h.hr} HR`, h.rbi != null && `${h.rbi} RBI`, h.ops && `${h.ops} OPS`].filter(Boolean).join(', ')}</li>` : '',
+      p ? `<li><b>Top pitcher</b> ${esc(p.name)}: ${[p.w != null && p.l != null && `${p.w}–${p.l}`, p.era && `${p.era} ERA`].filter(Boolean).join(', ')}</li>` : '',
+      sum?.awards?.length ? `<li><b>Awards</b> ${sum.awards.map(esc).join('; ')}</li>` : '',
+    ].join('');
+    const f = FEATURED_GAME[y], fg = featured(y);
+    body.innerHTML = head + `<div class="record">${tiles.map(([b, l]) => `<div><b>${b}</b><span>${l}</span></div>`).join('')}</div>` +
+      (lines ? `<ul class="keystats">${lines}</ul>` : '') +
+      (f && fg ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>${esc(f.why)}</p></div>` : fg && y >= MODEL_FROM ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>The home opener, against ${esc(teamName(fg.vis))}.</p></div>` : '') +
+      (!s.games.length ? `<p>No home games are on record at this park for ${y}.</p>` : `<details class="sched"><summary>Home schedule and results <small>${s.games.length} games</small></summary>` + s.games.map(g => {
         const r = g.hs > g.vs ? 'W' : g.hs < g.vs ? 'L' : 'T';
         const inn = Math.max(g.vline.length, g.hline.length, 9);
         const cells = (l: string) => Array.from({ length: inn }, (_, i) => `<td>${l[i] ?? ''}</td>`).join('');
@@ -143,7 +166,7 @@ function renderPanel() {
           ${g.dow}, ${g.dn === 'N' ? 'night' : 'day'} game${g.att ? ` · ${g.att.toLocaleString()} paid` : ''}${g.mins ? ` · ${Math.floor(g.mins / 60)}:${String(g.mins % 60).padStart(2, '0')}` : ''}<br>
           ${g.wp && g.wp !== '(none)' ? `W: ${esc(g.wp)} · L: ${esc(g.lp)}${g.sv ? ` · S: ${esc(g.sv)}` : ''}` : ''}
           ${g.hlu[0]?.[0] ? `<div class="lu"><div><h4>${esc(teamName(g.vis))}</h4>${lu(g.vlu)}</div><div><h4>${esc(teamName(g.home))}</h4>${lu(g.hlu)}</div></div>` : ''}</div></details>`;
-      }).join('');
+      }).join('') + `</details>`);
   } else if (state.tab === 'photos') {
     const near = photosNear(y), rest = photos.filter(p => !near.includes(p)).sort((a, b) => a.year - b.year);
     const tile = (p: Photo) => `<button class="ph" data-photo="${p.id}"><img loading="lazy" src="${p.thumb}" alt="${esc(p.title)}"><span>${p.yearApprox ? 'c. ' : ''}${p.year} · ${esc(p.title)}</span></button>`;
@@ -151,15 +174,12 @@ function renderPanel() {
       (near.length ? `<h3>Around ${y}</h3><div class="grid">${near.sort((a, b) => a.year - b.year).map(tile).join('')}</div>` : photos.length ? `<h3>Around ${y}</h3><p>None within a dozen years of ${y} yet.</p>` : '') +
       (rest.length ? `<h3>Other years</h3><div class="grid">${rest.map(tile).join('')}</div>` : '');
   } else {
-    body.innerHTML = `<h2>How we know</h2><p class="lede">Every object in the model carries a tier. Turn on <b>How we know</b> in the ⋯ menu to color the model by tier, then tap any object for its source.</p>` +
-      Object.values(TIERS).map(t => `<div class="tier"><i style="background:${t.color}"></i><b>${t.label}</b><span>${esc(t.meaning)}</span></div>`).join('') +
-      `<h3>The ${y} model</h3><p>${esc(modelBasis(y))}</p><h3>What this model is</h3><p>A code-built reconstruction, not a scan. Plan shapes come from map outlines and published dimensions; heights and surface details are estimated from photographs. It is accurate in layout and proportion, and deliberately plain where the evidence is thin.</p>
-      <h3>Sources</h3><div class="src"><ul>
-      <li>Plan outlines and neighborhood: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL.</li>
-      <li>Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>.</li>
-      <li>Dates of construction and alterations: Chicago Cubs ballpark history, the City of Chicago landmark designation report, and Wikipedia’s “History of Wrigley Field”.</li>
-      <li>Photographs: credited individually; open any photo for its license and source.</li></ul></div>
-      <h3>Not affiliated</h3><p>An independent personal project. Not affiliated with or endorsed by the Chicago Cubs or Major League Baseball.</p>`;
+    body.innerHTML = `<h2>How it’s built</h2><ul class="howto">
+      <li>Built in code, not scanned: the plan comes from map outlines and published dimensions, and every part of the park is a function of the year.</li>
+      <li>Each change is dated from a photograph or document of the time. Where none settles a year, the last state seen is kept.</li>
+      <li>Turn on <b>How we know</b> in the ⋯ menu to colour the model by how sure it is, then tap anything for its source.</li>
+      <li>Seasons, schedules and line-ups come from Retrosheet and Wikipedia; photos are public domain or Creative Commons.</li></ul>
+      <p class="credits">Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. An independent project, not affiliated with the Chicago Cubs or Major League Baseball.</p>`;
   }
 }
 
@@ -268,7 +288,9 @@ function setYear(y: number) {
 const EVENT_VIEW: Record<number, string> = { 1938: 'plate', 1941: 'plate', 1944: 'plate', 1952: 'plate', 1965: 'marquee', 1970: 'plate', 1988: 'upper', 1989: 'upper', 2006: 'upper', 2015: 'upper', 2017: 'aerial', 2018: 'aerial' };
 
 // ---- views and options ---------------------------------------------------------------------
-$('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}">${v.label}</button>`).join('');
+$('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}"${v.from ? ` data-from="${v.from}"` : ''}>${v.label}</button>`).join('');
+/** Views of things that were not built yet (the concourse under the 1923 stand) are hidden in earlier years. */
+function renderViews() { const y = modelYear(state.year); document.querySelectorAll<HTMLElement>('#views button[data-from]').forEach(b => { b.hidden = y < +b.dataset.from!; }); }
 function setView(id: string) { state.view = id; document.querySelectorAll('#views button').forEach(b => { const on = (b as HTMLElement).dataset.view === id; b.classList.toggle('on', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }); }
 function goView(id: string) { engine.setView(id); setView(id); }
 $('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) goView(v); });
@@ -317,22 +339,47 @@ function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('f
 $('#t-film').addEventListener('click', () => { state.film = !state.film; $('#t-film').classList.toggle('on', state.film); applyFilm(); closeMenu(); });
 $('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); if (state.overlay) legend(); else { $('#hint').hidden = true; showCard(null); } closeMenu(); });
 $('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); closeMenu(); });
+// ---- year picker: the big year opens a grid of every season ----
+function renderYearPick() {
+  let h = '';
+  for (let d = Math.floor(FIRST_YEAR / 10) * 10; d <= LAST_YEAR; d += 10) {
+    h += `<div class="yp-row"><b>${d}s</b>`;
+    for (let y = d; y < d + 10; y++) h += y < FIRST_YEAR || y > LAST_YEAR ? '<i></i>' : `<button data-y="${y}" class="${y === state.year ? 'on' : ''} ${BUILD_YEARS.has(y) ? 'yk' : ''}"${BUILD_YEARS.has(y) ? ` title="${esc(BUILD_YEARS.get(y)!)}"` : ''}>${y}</button>`;
+    h += '</div>';
+  }
+  $('#yp-grid').innerHTML = h;
+}
+function openYearPick(open: boolean) {
+  const p = $('#yearpick'); p.hidden = !open; $('#year').setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  closeMenu(); closeTime(); renderYearPick(); ($('#yp-in') as HTMLInputElement).value = '';
+  if (!PHONE()) p.style.top = Math.round($('#year').getBoundingClientRect().bottom + 6) + 'px'; else p.style.top = '';
+  requestAnimationFrame(() => { const on = p.querySelector('.yp-row button.on') as HTMLElement | null; on?.scrollIntoView({ block: 'center' }); if (!PHONE()) ($('#yp-in') as HTMLInputElement).focus(); });
+}
+$('#year').addEventListener('click', () => openYearPick($('#yearpick').hidden === true));
+$('#yp-x').addEventListener('click', () => openYearPick(false));
+$('#yp-grid').addEventListener('click', e => { const y = (e.target as HTMLElement).dataset.y; if (y) { setYear(+y); openYearPick(false); } });
+$('#yp-in').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = +(e.target as HTMLInputElement).value; if (v >= FIRST_YEAR && v <= LAST_YEAR) { setYear(v); openYearPick(false); } } if (e.key === 'Escape') openYearPick(false); });
+$('#yp-in').addEventListener('input', e => { const v = +(e.target as HTMLInputElement).value; const b = $('#yp-grid').querySelector(`[data-y="${v}"]`) as HTMLElement | null; $('#yp-grid').querySelectorAll('.yp-row button.on').forEach(x => x.classList.remove('on')); if (b) { b.classList.add('on'); b.scrollIntoView({ block: 'nearest' }); } });
+document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick') && !t.closest('#year')) openYearPick(false); });
 $('#prev').addEventListener('click', () => setYear(state.year - 1));
 $('#next').addEventListener('click', () => setYear(state.year + 1));
 window.addEventListener('keydown', e => {
   if ((e.target as HTMLElement).tagName === 'INPUT') return;
-  if (e.key === 'Escape') { if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
+  if (e.key === 'Escape') { if (!$('#yearpick').hidden) openYearPick(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
   if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1);
 });
 document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; state.tab = t; setPanel(true); renderPanel(); });
 $('#panel-toggle').addEventListener('click', () => setPanel(false));
 $('#panel-x').addEventListener('click', () => setPanel(false));
 $('#q-info').addEventListener('click', () => { closeMenu(); closeTime(); setPanel(!panelOpen); });
+/** Bring the event for the slider's year to the middle of the History list (once the panel is laid out). */
+function scrollToNow() { requestAnimationFrame(() => { const n = document.querySelector('#panel-body .ev.now') as HTMLElement | null; if (n && n.offsetParent) n.scrollIntoView({ block: 'center' }); }); }
 /** The History / Season / Photos / Sources panel starts closed; the History button in the top bar opens it. */
 let panelOpen = false;
 function setPanel(open: boolean) {
   panelOpen = open; const p = $('#panel');
-  if (open) { p.hidden = false; requestAnimationFrame(() => p.classList.add('open')); } else { p.classList.remove('open'); if (!PHONE()) p.hidden = true; else setTimeout(() => { if (!panelOpen) p.hidden = true; }, 320); }
+  if (open) { p.hidden = false; requestAnimationFrame(() => p.classList.add('open')); if (state.tab === 'history') scrollToNow(); } else { p.classList.remove('open'); if (!PHONE()) p.hidden = true; else setTimeout(() => { if (!panelOpen) p.hidden = true; }, 320); }
   document.body.classList.toggle('panel-open', open); $('#q-info').classList.toggle('on', open); $('#q-info').setAttribute('aria-expanded', String(open));
   fit();
 }

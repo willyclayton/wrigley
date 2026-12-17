@@ -87,9 +87,12 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
   const mix = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const fillAt = (i: number) => typeof spec.fill === 'function' ? spec.fill(st[i], i) : (spec.fill ?? 0);
   let placed = 0;
+  // Where stations fan out (the centre-field bend of the bleachers) the front rows run in pieces well under a seat long; they are
+  // still drawn, and the part-seats are carried along the row so the people come out evenly spaced instead of the rows vanishing.
+  const carry: number[] = [];
 
   for (let i = 0; i < st.length - 1; i++) {
-    const A = spans[i], Bs = spans[i + 1]; if (!A || !Bs) continue;
+    const A = spans[i], Bs = spans[i + 1]; if (!A || !Bs) { carry.length = 0; continue; }
     const nA = Math.floor((A.d1 - A.d0) / pitch + 0.15), nB = Math.floor((Bs.d1 - Bs.d0) / pitch + 0.15), n = Math.min(nA, nB);
     if (n < 1) continue;
     const rakeA = (A.y1 - A.y0) / Math.max(1, A.d1 - A.d0), rakeB = (Bs.y1 - Bs.y0) / Math.max(1, Bs.d1 - Bs.d0);
@@ -103,10 +106,14 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
       if (spec.hole && dA < spec.hole(i)) continue;
       // row line (front edge) between the two stations, trimmed for the aisles
       const len = Math.hypot(P(i, dA, 0)[0] - P(i + 1, dB, 0)[0], P(i, dA, 0)[2] - P(i + 1, dB, 0)[2]);
-      if (len < 2.5) continue;
+      if (len < 0.3) continue;
       const t0 = aisA ? Math.min(0.45, aisleW / 2 / len) : 0, t1 = 1 - (aisB ? Math.min(0.45, aisleW / 2 / len) : 0);
       const at = (d: number, yOff: number, t: number, base = 1) => mix(P(i, dA + d, (base ? yA : yA0) + yOff), P(i + 1, dB + d, (base ? yB : yB0) + yOff), t);
-      const L = len * (t1 - t0), nSeats = Math.max(1, Math.floor(L / seatW)), u1 = nSeats / 4;
+      if (aisA) carry[r] = 0;
+      // full-length pieces keep a whole number of seats, each with its person; only the short pieces share out part-seats
+      const L = len * (t1 - t0), short = len < 2.5, exact = L / seatW + (short ? carry[r] ?? 0 : 0);
+      const nSeats = short ? Math.floor(exact) : Math.max(1, Math.floor(L / seatW)), u1 = short ? Math.max(0.25, L / seatW) / 4 : nSeats / 4;
+      carry[r] = aisB || !short ? 0 : exact - nSeats;
       const q = (lo0: number[], lo1: number[], hi1: number[], hi0: number[], v0: number, v1: number, into = seats, uu = u1) => flip ? into.quad(lo1, lo0, hi0, hi1, uu, 0, v0, v1) : into.quad(lo0, lo1, hi1, hi0, 0, uu, v0, v1);
       if (kind === 'chair') {
         if (r === 0) q(at(0, 0, t0, 0), at(0, 0, t1, 0), at(0, 0, t1), at(0, 0, t0), sv0, sv1);
@@ -207,14 +214,16 @@ interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; p
 export class Crowd {
   private groups = new Map<string, Group>();
   private pal: Palette; private pantsPal: [string, number][]; private tmp = new THREE.Color(); private mtx = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); total = 0;
-  /** Keep-clear points (three.js coordinates): nobody is seated within `clear` ft, so a preset camera is not inside a head. */
-  avoid: THREE.Vector3[] = []; clear = 17;
+  /** Keep-clear points (three.js coordinates): nobody is seated within `clear` ft, so a preset camera is not inside a head.
+   *  Kept small: a wider ring left a visible block of empty benches round the bleacher viewpoint. */
+  avoid: THREE.Vector3[] = []; clear = 6;
   constructor(public year: number) { this.pal = palette(year); this.pantsPal = pants(year); }
-  add(x: number, y: number, z: number, rot: number, h: number) {
+  /** One spectator. Seated by default, hips at (x, y, z); with a standing pose, y is the hips too, 2.95 ft over the floor. */
+  add(x: number, y: number, z: number, rot: number, h: number, standing = false) {
     for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < this.clear * this.clear) return;
     const hatted = hash(h * 43.1) < this.pal.hatShare, longHair = hash(h * 87.9) < (this.year < 1946 ? 0.08 : this.year < 1970 ? 0.2 : 0.36);
     const head: Head = hatted ? (this.pal.brim ? 'brim' : 'cap') : longHair ? 'long' : 'hair';
-    const pose = POSES[Math.floor(hash(h * 23.7) * POSES.length)];
+    const pose: Pose = standing ? (hash(h * 23.7) < 0.3 ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
     const key = pose + '|' + head;
     let g = this.groups.get(key); if (!g) this.groups.set(key, g = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
     const s = 0.88 + hash(h * 51.3) * 0.2, sy = s * (0.9 + hash(h * 77.7) * 0.18);

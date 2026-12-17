@@ -164,6 +164,8 @@ So the track was tan dirt through the 1980s and crushed red brick by the 2000s. 
 
 Width of the closed section: about 60-70 ft (estimate from `1995_outfield-from-home_19950904-05.jpg` against the 75 ft scoreboard above; about 20 %).
 
+Position (Dec 2026 re-measure of `1995_outfield-from-home_19950904-05.jpg`): the line through the plate, the mound and second base meets the wall at about x 510 of 1600; the 400 numeral is at x 722, about 30 ft right of that line; the closed benches run from x 240 to 740, about 39 ft left to 33 ft right of the centre line (scale about 7 px/ft from a 4.3 ft door). So the closed section straddles dead centre (about 40.5 to 50.5 degrees from the right-field line), and the scoreboard (x 520-945) stands right of centre. The model before this read had it about 3 degrees too far right.
+
 ### 2.3 Message board under the scoreboard and nearby signs
 
 - 1995: electronic message board under the scoreboard reading "PLAY BALL!" (`1995_outfield-message-board_19950904-08.jpg`). 1997: "CUBS WIN!!!" (`1997_message-board-cubs-win_19970905-11.jpg`).
@@ -241,6 +243,7 @@ Photographers' wells: a camera well beside the dugout on the home side in 2010 (
 - 1970 and 1978: a bench at the foot of the side wall (`1970_rf-line-crop_bolinger6.jpg`, `1978_lf-corner-door-fence_780819b.jpg`).
 - 2003: Cubs bullpen with two mounds along the left-field wall (`2003_lf-bullpen_aug03-b.jpg`).
 - 2010: visitors' bullpen: two mounds side by side on a dirt strip along the wall, bench against the wall (`2010_visitors-bullpen_jun10b.jpg`). Still there in 2015 (`2015_visitors-bullpen_vb2015.jpg`).
+  Re-read Dec 2026: one broad raised mound running from the foul line nearly to the wall, with two pitchers side by side on it about 7 ft apart, throwing back toward home; two plates side by side about 60 ft nearer home in a dirt cut-out, with a pipe-frame screen by the near one. The 2003 Cubs pen photo shows the same arrangement on the left-field side (mound toward the corner, plates nearer home, tarp roll by the wall).
 - By 15 Sep 2017 the bullpens are under the bleachers and the foul-ground strips are gone (`2017_lf-board-well-bullpen_20170915-39.jpg`). Moved for 2017 (text).
 - Bullpen doors in the outfield wall in era E: not clearly identified in these photos. UNKNOWN which door serves each bullpen.
 

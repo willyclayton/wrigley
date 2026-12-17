@@ -36,7 +36,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const era = year < 1937 ? 0 : year < 1970 ? 1 : year < 1990 ? 2 : year < 2008 ? 3 : 4;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
   const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1950 ? 7 : year < 1990 ? 11 : 15;
-  return canvasTex('field3' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2000 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
+  return canvasTex('field4' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2000 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -82,7 +82,11 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     c.fillStyle = dirt;
     for (const [x, y, r] of [[0, 0, 13], [90, 0, 13], [0, 90, 13], [90, 90, 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     if (keyhole) { c.save(); c.rotate(Math.PI / 4); c.fillRect(8, -2.2, 45, 4.4); c.restore(); } // worn path from plate to mound
-    if (pens) { c.fillRect(-12, 186, 10, 78); c.fillRect(186, -12, 78, 10); }                    // bullpens along the foul lines
+    if (pens) for (const lf of [true, false]) {                                                   // bullpens along the foul lines (see park.ts PEN)
+      const P = (d: number, o: number): [number, number] => lf ? [-o, d] : [d, -o];
+      const [mx, my] = P(190, 8.3); c.beginPath(); c.ellipse(mx, my, lf ? 8 : 9, lf ? 9 : 8, 0, 0, 7); c.fill();
+      const [x0, y0] = P(125.5, 0.8), [x1, y1] = P(133.5, 15.8); c.beginPath(); c.roundRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), 2.5); c.fill();
+    }
     for (const [x, y] of [[37, -22], [-22, 37]]) { c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); } // on-deck circles
     // dirt is never one colour either: raked, damp near the plate, scuffed at the bases
     c.save(); c.globalCompositeOperation = 'source-atop';
@@ -415,24 +419,68 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
   }, false);
 }
 
-export function videoBoardTexture(kind: 'lf' | 'rf', home: string, vis: string): THREE.CanvasTexture {
-  return canvasTex('vb' + kind + home + vis, 1024, 448, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#0d2a6b'); g.addColorStop(1, '#06163a');
+/** Scoreboard abbreviations for Retrosheet team codes. */
+const ABBR: Record<string, string> = { CHN: 'CHC', SDN: 'SD', SLN: 'STL', LAN: 'LAD', SFN: 'SF', NYN: 'NYM', NYA: 'NYY', CHA: 'CWS', KCA: 'KC', TBA: 'TB', ANA: 'LAA', FLO: 'FLA', WAS: 'WSH', ARI: 'ARI', MON: 'MON' };
+const abbr = (code: string) => ABBR[code] ?? code.slice(0, 3);
+type Hitter = { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null };
+type Line = { vis: string; home: string; vline: string; hline: string; vs: number; hs: number; hlu?: [string, number][] };
+
+/** The 2015 video boards. Left (WINTRUST): the line score of the game on the field in the model, from Retrosheet, and the
+ *  Cubs' batting order. Right (Budweiser): the season's best hitter as the board shows a batter, with his season line
+ *  (seasons.json, from Wikipedia's season articles). No photograph of the boards fixes a particular screen: these are the
+ *  boards' usual in-game screens filled with that season's real numbers. */
+export function videoBoardTexture(kind: 'lf' | 'rf', home: string, vis: string, year = 2025, hitter: Hitter | null = null, line: Line | null = null): THREE.CanvasTexture {
+  const key = 'vb2' + kind + year + home + vis + (kind === 'rf' ? JSON.stringify(hitter) : JSON.stringify(line));
+  return canvasTex(key, 1024, 448, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0f2f78'); g.addColorStop(1, '#061638');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.fillStyle = 'rgba(255,255,255,0.06)'; for (let i = 0; i < 12; i++) c.fillRect(0, i * 40, w, 2);
-    c.fillStyle = '#fff'; c.textBaseline = 'middle';
+    c.save(); c.globalAlpha = 0.05; c.fillStyle = '#ffffff'; for (let x = -h; x < w; x += 22) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h + 8, 0); c.lineTo(x + 8, h); c.fill(); } c.restore();
+    c.textBaseline = 'middle';
+    const cond = (wt: number, px: number) => `${wt} ${px}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`;
     if (kind === 'lf') {
-      c.font = '700 54px Arial'; c.textAlign = 'left'; c.fillText(vis.toUpperCase(), 60, 90); c.fillText(home.toUpperCase(), 60, 170);
-      c.textAlign = 'right'; c.fillText('2', w - 60, 90); c.fillText('3', w - 60, 170);
-      c.fillStyle = '#c8102e'; c.fillRect(60, 220, w - 120, 6);
-      c.fillStyle = '#fff'; c.font = '600 34px Arial'; c.textAlign = 'left';
-      ['1  CF', '2  SS', '3  LF', '4  RF', '5  1B'].forEach((t, i) => c.fillText(t, 60, 270 + i * 36));
-      c.textAlign = 'right'; c.fillText('BOTTOM 5TH', w - 60, 270); c.fillText('1 OUT', w - 60, 310);
-    } else {
-      c.font = '700 70px Arial'; c.textAlign = 'center'; c.fillText('NOW BATTING', w / 2, 130);
-      c.font = '600 46px Arial'; c.fillText('AVG .281   HR 14   RBI 52', w / 2, 260);
-      c.fillStyle = '#c8102e'; c.fillRect(120, 320, w - 240, 8);
+      if (!line) { cubsRoundel(c, w / 2, h / 2 - 30, 110); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = cond(700, 52); c.fillText('WRIGLEY FIELD', w / 2, h - 60); return; }
+      // line score: team, innings, runs
+      const toks = (l: string) => (l.match(/\(\d+\)|[0-9x]/g) ?? []).map(t => t.replace(/[()]/g, '')), vt = toks(line.vline), ht = toks(line.hline); // Retrosheet writes a 10-run inning as (10)
+      const inn = Math.max(9, vt.length, ht.length), x0 = 210, cw = Math.min(62, (w - x0 - 130) / inn), xr = x0 + inn * cw + 40;
+      c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(30, 30, w - 60, 172);
+      c.fillStyle = '#9cc3ff'; c.font = cond(700, 30); c.textAlign = 'center';
+      for (let k = 0; k < inn; k++) c.fillText(String(k + 1), x0 + k * cw + cw / 2, 58);
+      c.fillText('R', xr + 30, 58);
+      const row = (team: string, l: string[], r: number, y: number, us: boolean) => {
+        c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = cond(700, 56); c.fillText(abbr(team), 52, y);
+        if (us) { c.fillStyle = '#cc3433'; c.fillRect(36, y - 26, 6, 52); }
+        c.textAlign = 'center'; c.font = cond(700, 50); c.fillStyle = '#ffffff';
+        for (let k = 0; k < inn; k++) c.fillText(l[k] ?? '', x0 + k * cw + cw / 2, y);
+        c.fillStyle = '#ffd34a'; c.font = cond(800, 58); c.fillText(String(r), xr + 30, y);
+      };
+      row(line.vis, vt, line.vs, 108, false); row(line.home, ht, line.hs, 166, true);
+      c.fillStyle = '#cc3433'; c.fillRect(30, 214, w - 60, 5);
+      // the Cubs' order: two columns
+      const lu = (line.hlu ?? []).filter(x => x[0]).slice(0, 9), POS = ['', 'P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
+      c.textAlign = 'left'; c.font = cond(600, 30);
+      lu.forEach(([nm, ps], k) => { const col = k < 5 ? 0 : 1, r = k < 5 ? k : k - 5, x = 52 + col * 480, y = 252 + r * 40;
+        c.fillStyle = '#9cc3ff'; c.fillText(`${k + 1}`, x, y); c.fillStyle = '#ffffff'; c.fillText(nm.toUpperCase(), x + 34, y, 340); c.fillStyle = '#9cc3ff'; c.textAlign = 'right'; c.fillText(POS[ps] ?? '', x + 430, y); c.textAlign = 'left'; });
+      return;
     }
+    // right board: the batter card
+    if (!hitter) { cubsRoundel(c, w / 2, h / 2 - 30, 110); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = cond(700, 52); c.fillText('WRIGLEY FIELD', w / 2, h - 60); return; }
+    // the number in a roundel where the headshot goes
+    c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(0, 0, 330, h);
+    c.beginPath(); c.arc(165, 190, 128, 0, 7); c.fillStyle = '#f6f5ef'; c.fill(); c.beginPath(); c.arc(165, 190, 116, 0, 7); c.fillStyle = '#0e3386'; c.fill();
+    c.textAlign = 'center'; c.lineJoin = 'round';
+    if (hitter.num != null) { c.font = `900 ${String(hitter.num).length > 1 ? 130 : 150}px "Arial Black", Arial, sans-serif`; c.lineWidth = 10; c.strokeStyle = '#cc3433'; c.strokeText(String(hitter.num), 165, 198); c.fillStyle = '#ffffff'; c.fillText(String(hitter.num), 165, 198); }
+    else cubsRoundel(c, 165, 190, 100);
+    if (hitter.pos) { c.fillStyle = '#cc3433'; c.beginPath(); c.roundRect(115, 340, 100, 50, 12); c.fill(); c.fillStyle = '#ffffff'; c.font = cond(800, 36); c.fillText(hitter.pos, 165, 366); }
+    // name and the season line
+    c.textAlign = 'left';
+    c.fillStyle = '#9cc3ff'; c.font = cond(700, 28); c.fillText(`${year} SEASON`, 370, 62);
+    c.fillStyle = '#ffffff'; c.font = cond(800, 74); c.fillText(hitter.name.toUpperCase(), 366, 128, 620);
+    c.fillStyle = '#cc3433'; c.fillRect(370, 172, 620, 6);
+    const stats = ([['AVG', hitter.avg], ['HR', hitter.hr], ['RBI', hitter.rbi], ['OPS', hitter.ops]] as [string, string | number | null | undefined][]).filter(x => x[1] != null && x[1] !== '');
+    const cw = 620 / Math.max(1, stats.length);
+    stats.forEach(([lab, v], k) => { const x = 370 + k * cw + cw / 2; c.textAlign = 'center'; c.fillStyle = '#9cc3ff'; c.font = cond(700, 30); c.fillText(lab, x, 218); c.fillStyle = '#ffffff'; c.font = cond(800, 76); c.fillText(String(v), x, 288); });
+    const more = ([['OBP', hitter.obp], ['SLG', hitter.slg], ['SB', hitter.sb]] as [string, string | number | null | undefined][]).filter(x => x[1] != null && x[1] !== '');
+    if (more.length) { c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(330, 352, w - 330, 64); c.textAlign = 'center'; c.font = cond(700, 34); c.fillStyle = '#e8eefc'; c.fillText(more.map(([l, v]) => `${l} ${v}`).join('     '), 330 + (w - 330) / 2, 385); }
   }, false);
 }
 
@@ -829,23 +877,54 @@ export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M 
  *  (research/catalog/interior.md 3.3: green with a white edge by 2005, "WELCOME TO THE FRIENDLY CONFINES" 2005-11,
  *  navy-teal with "CHICAGO CUBS" 2012-15, green with "CHICAGO CUBS" since 2016). Drawn mirrored: the roof's u runs away
  *  from the viewer's left. */
-export function dugoutRoofTexture(year: number, homeAt = 0): THREE.CanvasTexture {
-  // 2016-25 green, "CHICAGO CUBS" and one roundel at the home-plate end; 2005-11 "CHICAGO" and a roundel (2008
-  // photograph); 2012-15 blue with both; 1978-2004 plain green; before, grey concrete. `homeAt` 0 or 1: which end of the
-  // tile is nearer home plate.
-  const era = year >= 2016 ? 'g16' : year >= 2012 ? 't12' : year >= 2005 ? 'w05' : year >= 1978 ? 'g78' : 'o';
-  return canvasTex('dugRoof4' + era + homeAt, 1024, 96, (c, w, h) => {
-    c.fillStyle = era === 't12' ? '#3a596b' : era === 'o' ? '#9a9c97' : '#2f6b3f'; c.fillRect(0, 0, w, h);
-    speckle(c, w, h, 3000, 0.08, 7);
-    if (era !== 'o') { c.strokeStyle = '#f1f1ea'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); }
-    const text = era === 'w05' ? 'CHICAGO' : era === 'g16' || era === 't12' ? 'CHICAGO  CUBS' : '';
-    if (text) {
-      const one = era !== 't12', hx = homeAt ? 0.9 : 0.1;
-      c.fillStyle = '#f4f2ea'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = `bold ${era === 'w05' ? 60 : 52}px "Arial Black", Arial, sans-serif`;
-      c.fillText(text, one ? w * (homeAt ? 0.42 : 0.58) : w / 2, h / 2 + 2, w * 0.62);
-      for (const x of one ? [hx] : [0.16, 0.84]) { c.beginPath(); c.arc(w * x, h / 2, 33, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 27, 0, 7); c.fillStyle = '#1d3f8f'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 19, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.fillStyle = '#c62a2f'; c.font = 'bold 26px Arial'; c.fillText('C', w * x, h / 2 + 1); }
+/** The Cubs' round mark of 1979 on: a blue ring round a white disc, a red C, "UBS" in blue inside it. Drawn plain, as a
+ *  painted roof mark reads from the stands, not as a reproduction of the artwork. */
+export function cubsRoundel(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  c.save(); c.translate(x, y);
+  c.fillStyle = '#0e3386'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+  c.fillStyle = '#f6f5ef'; c.beginPath(); c.arc(0, 0, r * 0.84, 0, 7); c.fill();
+  // the C: a thick ring open to the right
+  c.strokeStyle = '#cc3433'; c.lineWidth = r * 0.25; c.lineCap = 'butt';
+  c.beginPath(); c.arc(0, 0, r * 0.6, Math.PI * 0.2, Math.PI * 1.8); c.stroke();
+  c.fillStyle = '#0e3386'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `900 ${Math.round(r * 0.42)}px "Arial Black", Arial, sans-serif`; c.fillText('UBS', r * 0.12, r * 0.03, r * 0.95);
+  c.restore();
+}
+
+export function dugoutRoofTexture(year: number, homeAt = 0, aspect = 6.3, cubs = true): THREE.CanvasTexture {
+  // From dated photographs (research/catalog/details-2026.md section 1). The Cubs have the third-base dugout in every era seen.
+  //  before 1978: a plain light-grey slab (May 1970); 1978-2004: plain, dark green (1981, 1996).
+  //  Cubs roof: plain to 2007 (last seen plain 1996); "CHICAGO" and a roundel in 2008; "CHICAGO CUBS" with the roundel at the
+  //  home-plate end from 2009 (2009, 2012, 2014, 2016; 2018-25 held from 2016 as an assumption).
+  //  Visitors' roof: "WELCOME TO THE FRIENDLY CONFINES" in 2005; in two lines with "OF WRIGLEY FIELD" and a roundel by the home
+  //  end from 2010 (2010, 2016, 2024). Sponsors' marks on the roofs are left off: their wording changes by season.
+  // The lettering reads upright for the fans seated behind the dugout, so from the field it is upside down. `homeAt` 0 or 1:
+  // which end of the tile is nearer home plate. `aspect`: the roof's length over its depth, so the letters are not stretched.
+  const era = year < 1978 ? 'o' : cubs ? (year >= 2009 ? 'cc' : year === 2008 ? 'c08' : 'p') : (year >= 2010 ? 'w2' : year >= 2005 ? 'w1' : 'p');
+  const W = 2048, H = Math.max(160, Math.round(W / aspect));
+  return canvasTex('dugRoof6' + era + homeAt + H + (year >= 2018 ? 'n' : ''), W, H, (c, w, h) => {
+    c.fillStyle = era === 'o' ? '#9a9c97' : era === 'p' ? '#2c4a37' : cubs ? '#2f6b3f' : year >= 2018 ? '#26503b' : '#2e6656'; c.fillRect(0, 0, w, h);
+    speckle(c, w, h, 6000, 0.06, 7);
+    if (era === 'o' || era === 'p') return;
+    // drawn as a fan seated behind the dugout sees it: turn the canvas half round
+    c.save(); c.translate(w, h); c.rotate(Math.PI);
+    const homeX = homeAt ? 0.1 : 0.9, r = h * 0.3;   // the home-plate end, in the fan's view
+    c.fillStyle = '#f4f2ea'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const spaced = (px: number) => { if ('letterSpacing' in c) (c as any).letterSpacing = `${Math.round(px)}px`; };
+    if (era === 'cc' || era === 'c08') {
+      c.font = `800 ${Math.round(h * 0.42)}px Arial, Helvetica, sans-serif`; spaced(h * 0.06);
+      c.fillText(era === 'cc' ? 'CHICAGO CUBS' : 'CHICAGO', w * (homeAt ? 0.56 : 0.44), h / 2 + h * 0.02, w * 0.62);
+      cubsRoundel(c, w * homeX, h / 2, r);
+    } else if (era === 'w1') {
+      c.font = `800 ${Math.round(h * 0.36)}px Arial, Helvetica, sans-serif`; spaced(h * 0.04);
+      c.fillText('WELCOME TO THE FRIENDLY CONFINES', w / 2, h / 2 + h * 0.02, w * 0.86);
+    } else {
+      c.font = `800 ${Math.round(h * 0.3)}px Arial, Helvetica, sans-serif`; spaced(h * 0.04);
+      const cx = w * (homeAt ? 0.56 : 0.44);
+      c.fillText('WELCOME TO THE FRIENDLY', cx, h * 0.31, w * 0.66); c.fillText('CONFINES OF WRIGLEY FIELD', cx, h * 0.69, w * 0.66);
+      cubsRoundel(c, w * homeX, h / 2, r);
     }
+    c.restore();
   });
 }
 

@@ -38,6 +38,14 @@ function bowtieTex(): THREE.CanvasTexture {
     c.fillStyle = '#f7f5ee'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 700 82px Georgia, "Times New Roman", serif'; c.fillText('Budweiser', w / 2, h / 2 + 4, w * 0.74);
   }, false);
 }
+/** The "BUD LIGHT" logotype over the gate, 2006 to about 2011: blue capitals edged in white. */
+function budLightTex(): THREE.CanvasTexture {
+  return T.canvasTex('budlight', 512, 84, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 66px Arial, Helvetica, sans-serif';
+    c.lineJoin = 'round'; c.lineWidth = 10; c.strokeStyle = '#f4f2ea'; c.strokeText('BUD LIGHT', w / 2, h / 2 + 3, w * 0.94);
+    c.fillStyle = '#1f4a9c'; c.fillText('BUD LIGHT', w / 2, h / 2 + 3, w * 0.94);
+  }, false);
+}
 function gateNoTex(n: string): THREE.CanvasTexture {
   return signTex('gateNo' + n, { w: 128, h: 160, bg: '#1d3f2c', border: '#e9e6da', borderW: 4, lines: [], extra: (c, w, h) => { blockText(c, 'GATE', w / 2, h * 0.22, h * 0.15, { gap: 0.3 }); blockText(c, n, w / 2, h * 0.62, h * 0.44, { weight: 0.2, gap: 0.12 }); } });
 }
@@ -114,7 +122,12 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     const nc = Math.round((s1 - s0) / 16);
     for (let i = 0; i <= nc; i++) { const s = s0 + i * (s1 - s0) / nc; kit.box(op, s, 1.1, cy + 0.6, 1.1, 0, cream, -9.5); kit.box(op, s, 1.1, cy + 0.6, 1.1, 0, cream, -19); }
     kit.panel(op, sGate, 44, 2.7, cy + 0.05, cut('letBLEACHERS', lettersTex('BLEACHERS')), 1.72);
-    kit.panel(op, sGate, 15, 4.7, cy + 3.3, cut('bowtie', bowtieTex()), 1.9);
+    // the brewer's mark over the letters (research/catalog/details-2026.md section 4): the "BUD LIGHT" logotype 2006 to about 2011
+    // (2006, 2007 photographs), a small red bow-tie 2012-14, a larger red neon one on the rebuilt gate from 2015 (2016, 2018, 2021
+    // and November 2024 photographs; 2025 held from 2024)
+    if (year >= 2015) kit.panel(op, sGate, 15, 4.7, cy + 3.3, cut('bowtie', bowtieTex()), 1.9);
+    else if (year >= 2012) kit.panel(op, sGate, 10, 3.1, cy + 2.9, cut('bowtie', bowtieTex()), 1.9);
+    else kit.panel(op, sGate, 16, 2.6, cy + 3.0, cut('budlight', budLightTex()), 1.9);
     if (year >= 2015) {
       // ticket windows in the brick either side of the gate, under a TICKETS band
       for (const sg of [-1, 1]) { const s = sGate + sg * (gate.half + 14); kit.panel(op, s, 14, 1.7, 9.4, lit('ticketsBand', ticketsTex()), 0.12); for (let k = -1; k <= 1; k++) kit.panel(op, s + k * 4.2, 3.2, 5, 3.4, lit('tktWin', ticketWindowTex()), 0.12); }
