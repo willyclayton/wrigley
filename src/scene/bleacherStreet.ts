@@ -5,6 +5,7 @@ import * as T from './textures';
 import { blockText, ironTex, signTex } from './texturesExt';
 import { Kit, Path } from './exterior';
 import { alphaMat, concreteMat, mat, sharedMat, steelMat } from './park';
+import { nightGlow } from './daylight';
 
 export interface GateSpec { /** Half the length of street line taken by the open gate, feet (0: no open gateway). */ half: number; fenceH: number; canopyY: number }
 /** The bleacher entrance at Waveland and Sheffield. Since the 2006 rebuild it is an open sweep of iron fencing under the stand. */
@@ -76,7 +77,7 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     // To 2005 (2003 photograph from the L): a low, flat-roofed entrance building wrapped round the corner - a plain grey
     // parapet band over a shadowed row of ticket windows and turnstile bays, four globe lamps, a small sign pylon in front.
     // Its lettering is not legible in the photograph; what stood here before the 1980s is not recorded.
-    const s0 = sGate - 33, s1 = sGate + 33, grey = concreteMat('#8f8b83', 0.9), globe = sharedMat('fGlobe', () => mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0x3a382e }));
+    const s0 = sGate - 33, s1 = sGate + 33, grey = concreteMat('#8f8b83', 0.9), globe = sharedMat('fGlobe', () => nightGlow(mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0xfff0d0, emissiveIntensity: 0.2 }), 0.2, 2.6));
     const n = 8, w = (s1 - s0) / n;
     kit.wall(op, s0, s1, 0, 7.2, dark, 1.2); kit.slab(op, s0, s1, 7.2, 0, 5.2, grey, false); kit.slab(op, s0, s1, 12, 0, 5.2, grey);
     for (let i = 0; i < n; i++) kit.wall(op, s0 + i * w, s0 + (i + 1) * w, 7.2, 12, grey, 5.2, [0, 0, 1, 1]);

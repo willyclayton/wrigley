@@ -1,4 +1,4 @@
-// Render the model from given cameras.  node scripts/shot.cjs <outdir> <year>:<name>:<u>,<v>,<h>,<lookU>,<lookV>,<lookH>[,<vfov>] ...
+// Render the model from given cameras.  node scripts/shot.cjs <outdir> <year>[@<minutes after midnight>]:<name>:<u>,<v>,<h>,<lookU>,<lookV>,<lookH>[,<vfov>] ...
 // Field feet: origin at home plate, +u down the right-field line, +v down the left-field line. Needs the dev server on 127.0.0.1:5173.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 (async () => {
@@ -12,7 +12,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   for (const s of shots) {
     const [year, name, cam] = s.split(':'); const n = cam.split(',').map(Number);
     if (year !== cur) {
-      await p.goto('http://127.0.0.1:5173/app.html#y=' + year); await p.reload();
+      const [yy, tt] = year.split('@'); await p.goto('http://127.0.0.1:5173/app.html#y=' + yy + (tt ? '&t=' + tt : '')); await p.reload();
       await p.waitForFunction(() => window.engine && engine.worlds && engine.worlds.size > 0, null, { timeout: 90000 }); await p.waitForTimeout(3500);
       await p.addStyleTag({ content: 'body > :not(#gl):not(#stage), header, nav, #timeline, #panel, #pad { display: none !important }' }); cur = year;
     }

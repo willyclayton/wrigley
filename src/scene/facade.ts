@@ -5,6 +5,7 @@ import * as T from './textures';
 import { blockText, brickBond, brickBondNormal, ironTex, rollDoorTex, signTex, sunburstTex } from './texturesExt';
 import { Kit, Path } from './exterior';
 import { alphaMat, concreteMat, mat, sharedMat, steelMat } from './park';
+import { nightGlow } from './daylight';
 
 // The street wall of the grandstand, bay by bay, from the left-field end on Waveland down the west side, round the
 // Clark and Addison corner and along Addison to Sheffield. Heights are above the sidewalk.
@@ -323,7 +324,7 @@ export function buildFacade(x: Ctx): Path {
       if (era === 'r') kit.panel(path, s0, 2.6, 3.3, L.ground + 3.6, lit('sign' + b.sign, gateSignTex(era, b.sign)), 1.25);
       else kit.panel(path, sm, 5, 1.9, L.ground + 0.3, lit('signP' + b.sign, gateSignTex(era, b.sign)), 0.3);
     }
-    if (b.lamp) { const globe = new THREE.SphereGeometry(0.75, 10, 8); kit.put(path, s0, globe, sharedMat('fGlobe', () => mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0x3a382e })), 2.2, 22.4); kit.box(path, s0, 0.15, 0.15, 2.2, 21.6, steel, 0.5); }
+    if (b.lamp) { const globe = new THREE.SphereGeometry(0.75, 10, 8); kit.put(path, s0, globe, sharedMat('fGlobe', () => nightGlow(mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0xfff0d0, emissiveIntensity: 0.2 }), 0.2, 2.6)), 2.2, 22.4); kit.box(path, s0, 0.15, 0.15, 2.2, 21.6, steel, 0.5); }
     for (let q = 0; q < (b.booth ?? 0); q++) { // small hip-roofed ticket booth standing on the sidewalk (1923-1958): about 9 ft wide, 6 ft deep, two windows
       const c = b.booth === 1 ? sm : s0 + bw * (q ? 0.74 : 0.26);
       kit.box(path, c, 8.6, 8.4, 6, 0, stuccoM, 0.2); for (const dx of [-1.9, 1.9]) kit.panel(path, c + dx, 2.2, 2.4, 4, sharedMat('fBoothWin', () => mat({ color: 0x232b2e, roughness: 0.4 })), 6.25);

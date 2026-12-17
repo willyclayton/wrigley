@@ -203,7 +203,7 @@ $('#lightbox').addEventListener('click', e => {
   if (t.classList.contains('act')) {
     const p = photos.find(x => x.id === t.dataset.id)!; const vp = VIEWPOINTS[p.viewpoint];
     if (Math.abs(p.year - state.year) > 12) setYear(p.year);
-    engine.flyTo(V(...vp.pos), V(...vp.look), false, p.viewpoint !== 'aerial'); setView(''); $('#lightbox').hidden = true; $('#panel').classList.remove('open');
+    engine.flyTo(V(...vp.pos), V(...vp.look), false, p.viewpoint !== 'aerial'); setView(''); $('#lightbox').hidden = true; if (PHONE()) setPanel(false);
   } else if (t.id === 'lightbox' || t.classList.contains('x')) $('#lightbox').hidden = true;
 });
 
@@ -259,7 +259,7 @@ function setYear(y: number) {
   modelTimer = window.setTimeout(async () => {
     await Promise.all([season(y), season(modelYear(y))]);
     if (state.year !== y) return;
-    engine.setYear(modelYear(y)); renderPanel(); if (state.compare !== null) renderCompare();
+    engine.setYear(modelYear(y)); renderPanel(); renderTime(); if (state.compare !== null) renderCompare();
   }, 140);
   if (state.tab !== 'season') renderPanel();
 }
@@ -311,7 +311,7 @@ if (eraPics.length) {
 }
 const closeMenu = () => { $('#menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); };
 $('#more').addEventListener('click', () => { const m = $('#menu'); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', String(!m.hidden)); });
-$('#gl').addEventListener('pointerdown', () => { closeMenu(); if (PHONE()) $('#panel').classList.remove('open'); });
+$('#gl').addEventListener('pointerdown', () => { closeMenu(); closeTime(); if (PHONE()) setPanel(false); });
 /** A photographic tint for the selected year: black-and-white plates, early colour, warm print film. */
 function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('film-a', 'film-b', 'film-c', 'film-d'); if (state.film) c.add(y < 1936 ? 'film-a' : y < 1958 ? 'film-b' : y < 1996 ? 'film-c' : 'film-d'); }
 $('#t-film').addEventListener('click', () => { state.film = !state.film; $('#t-film').classList.toggle('on', state.film); applyFilm(); closeMenu(); });
@@ -324,17 +324,42 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
   if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1);
 });
-document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; const p = $('#panel'); if (PHONE() && p.classList.contains('open') && t === state.tab) { p.classList.remove('open'); return; } state.tab = t; p.classList.add('open'); renderPanel(); });
-$('#panel-toggle').addEventListener('click', () => $('#panel').classList.toggle('open'));
+document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; state.tab = t; setPanel(true); renderPanel(); });
+$('#panel-toggle').addEventListener('click', () => setPanel(false));
+$('#panel-x').addEventListener('click', () => setPanel(false));
+$('#q-info').addEventListener('click', () => { closeMenu(); closeTime(); setPanel(!panelOpen); });
+/** The History / Season / Photos / Sources panel starts closed; the History button in the top bar opens it. */
+let panelOpen = false;
+function setPanel(open: boolean) {
+  panelOpen = open; const p = $('#panel');
+  if (open) { p.hidden = false; requestAnimationFrame(() => p.classList.add('open')); } else { p.classList.remove('open'); if (!PHONE()) p.hidden = true; else setTimeout(() => { if (!panelOpen) p.hidden = true; }, 320); }
+  document.body.classList.toggle('panel-open', open); $('#q-info').classList.toggle('on', open); $('#q-info').setAttribute('aria-expanded', String(open));
+  fit();
+}
+
+// ---- time of day ------------------------------------------------------------------------------
+const clock = (m: number) => { const h = Math.floor(m / 60) % 24, mm = String(Math.round(m % 60)).padStart(2, '0'); return `${(h + 11) % 12 + 1}:${mm} ${h < 12 ? 'am' : 'pm'}`; };
+function renderTime() {
+  const m = engine.time, y = modelYear(state.year), dark = engine.darkness();
+  $('#tb-clock').textContent = clock(m); $('#q-time-label').textContent = clock(m);
+  $('#q-time').classList.toggle('night', dark > 0.5);
+  ($('#tb-range') as HTMLInputElement).value = String(m);
+  $('#tb-note').textContent = dark < 0.2 ? '' : y < 1988 ? 'No lights: Wrigley had no lights until 8/8/88' : 'Lights on (installed 1988)';
+}
+function setTime(m: number) { engine.setTime(m); renderTime(); }
+const closeTime = () => { $('#timebox').hidden = true; $('#q-time').classList.remove('on'); $('#q-time').setAttribute('aria-expanded', 'false'); };
+$('#q-time').addEventListener('click', () => { const b = $('#timebox'); closeMenu(); b.hidden = !b.hidden; $('#q-time').classList.toggle('on', !b.hidden); $('#q-time').setAttribute('aria-expanded', String(!b.hidden)); });
+$('#tb-range').addEventListener('input', e => setTime(+(e.target as HTMLInputElement).value));
+$('#timebox').addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.t; if (t) setTime(+t); });
 $('#panel-body').addEventListener('click', e => {
   const ev = (e.target as HTMLElement).closest('.ev') as HTMLElement | null;
-  if (ev) { const y = +ev.dataset.year!; setYear(y); if (PHONE()) $('#panel').classList.remove('open'); if (EVENT_VIEW[y] && y >= MODEL_FROM) goView(EVENT_VIEW[y]); }
+  if (ev) { const y = +ev.dataset.year!; setYear(y); if (PHONE()) setPanel(false); if (EVENT_VIEW[y] && y >= MODEL_FROM) goView(EVENT_VIEW[y]); }
   const ph = (e.target as HTMLElement).closest('.ph') as HTMLElement | null; if (ph) openPhoto(ph.dataset.photo!);
 });
 engine.onPick = showCard;
 
 // ---- go -------------------------------------------------------------------------------------
-function fit() { const wide = !PHONE(); engine.setPad(wide ? 390 : 0, wide ? 130 : 150); }
+function fit() { const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 130 : 150); }
 fit(); window.addEventListener('resize', fit);
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
 engine.setYear(modelYear(state.year));
@@ -342,7 +367,9 @@ engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins);
 setView('aerial');
 if (hash.get('v')) { engine.setView(hash.get('v')!, true); setView(hash.get('v')!); }
 if (hash.get('c')) setCompare(+hash.get('c')!);
-if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); }
+if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); }
+if (hash.get('t')) engine.setTime(+hash.get('t')!);
+renderTime();
 if (hash.get('acc')) $('#t-accuracy').click();
 if (hash.get('film')) $('#t-film').click();
 void THREE;

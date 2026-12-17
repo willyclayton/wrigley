@@ -3,6 +3,7 @@ import { P2, dist, hash, pointInPoly, smooth } from './geom';
 import { FEATURES } from '../data/features';
 import * as CT from './contextTextures';
 import { GB, Place, CAR_LEN, carColors, carGeo, carMaterial, fleet, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
+import { lampGlows } from './daylight';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
 const GE: P2 = [0.9964, -0.0842], GN: P2 = [0.0842, 0.9964];
@@ -776,6 +777,11 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       }
     }
     for (const [kind, places] of lamps) put(instances(lampGeo(kind as 'post'), CT.mat('props'), places, 'streets'));
+    { // the lamps' glow after dark
+      const heads: THREE.Vector3[] = [], up = new THREE.Vector3(0, 1, 0);
+      for (const [kind, places] of lamps) for (const p of places) heads.push(new THREE.Vector3(kind === 'cobra' ? 8.6 : 0, kind === 'cobra' ? 29.3 : 13.9, 0).applyAxisAngle(up, p.ang).add(new THREE.Vector3(p.u, p.y ?? 0, -p.v)));
+      const gl = lampGlows(heads, year < 1956 ? 0xfff0d0 : year < 2008 ? 0xffc98a : 0xfff4e6, 9); if (gl) g.add(gl);
+    }
     put(instances(poleGeo('utility'), CT.mat('props'), poles, 'streets')); put(instances(poleGeo('trolley'), CT.mat('props'), trolley, 'streetcar'));
   }
 

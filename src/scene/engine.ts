@@ -4,11 +4,12 @@ import { buildPark, VIEWS } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge } from './context';
 import { buildFar, FOG_DENSITY, HAZE_LIN } from './far';
+import { DAY, dayLight, MOON, untone } from './daylight';
 import { buildPlayers, Lineup } from './players';
 import { V } from './geom';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
-export interface World { year: number; root: THREE.Group; pins: THREE.Group }
+export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[] }
 export interface Pick { feature: string; year: number; point: THREE.Vector3; player?: { who: string; role: string; team: string }; photoId?: string }
 export interface PinSpec { id: string; pos: [number, number, number] }
 
@@ -55,46 +56,79 @@ export class Engine {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
+  private sunLight!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private sky!: THREE.Mesh;
+  /** Floodlights for the banks on the grandstand roof (1988 on); the same rig serves each year drawn, set before each draw. */
+  private rig: THREE.SpotLight[] = []; private flood = 0; private envTimer = 0;
+  /** Minutes after midnight, Central Daylight Time. */
+  time = 900;
   private light() {
-    const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(44), THREE.MathUtils.degToRad(-38));
     const sky = new THREE.Mesh(new THREE.SphereGeometry(7000, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sun: { value: sun } },
+      uniforms: { sun: DAY.sun, zen: DAY.zen, low: DAY.low, haze: DAY.haze, sunSky: DAY.sunSky, cloud: DAY.cloud, gnd: DAY.gnd, night: DAY.night, dusk: DAY.dusk },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 d; uniform vec3 sun;
+      fragmentShader: `varying vec3 d; uniform vec3 sun, zen, low, haze, sunSky, cloud, gnd; uniform float night, dusk;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
         float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
         float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + 17.0; a *= 0.5; } return s; }
         void main(){ vec3 n = normalize(d); float h = clamp(n.y, 0.0, 1.0);
-          vec3 c = mix(vec3(0.70, 0.82, 0.93), vec3(0.17, 0.40, 0.76), pow(h, 0.5));
-          float sd = max(dot(n, sun), 0.0);
-          c += vec3(1.0, 0.86, 0.62) * (pow(sd, 6.0) * 0.12 + pow(sd, 320.0) * 1.2);
+          vec3 c = mix(low, zen, pow(h, 0.5));
+          // the sunset band on the sun's side of the sky
+          float side = max(dot(normalize(sun.xz + vec2(1e-4)), normalize(n.xz + vec2(1e-4))), 0.0);
+          c = mix(c, sunSky, dusk * pow(side, 3.0) * pow(1.0 - h, 5.0) * 0.85);
+          float sd = max(dot(n, sun), 0.0), up = smoothstep(-0.02, 0.02, sun.y) * (1.0 - night);
+          c += sunSky * (pow(sd, 6.0) * 0.12 + pow(sd, 320.0) * 1.2) * up;
+          // a few stars over the city glow
+          if (night > 0.01) { vec3 p = n * 340.0, i = floor(p); float s = h3(i); vec3 f = fract(p) - 0.5;
+            c += vec3(0.85, 0.88, 1.0) * night * step(0.9972, s) * smoothstep(0.32, 0.05, length(f)) * smoothstep(0.08, 0.35, n.y) * (0.35 + 0.65 * h3(i + 7.0)); }
           // fair-weather cumulus on a flat layer overhead
           vec2 q = n.xz / (n.y + 0.12) * 1.4;
           float cl = smoothstep(0.52, 0.78, fbm(q + 3.0)) * smoothstep(0.02, 0.22, n.y);
           float lit = 0.78 + 0.22 * fbm(q * 2.3 + sun.xz * 4.0);
-          c = mix(c, vec3(1.0, 0.99, 0.96) * lit, cl * 0.82);
-          c = mix(c, vec3(0.80, 0.87, 0.93), smoothstep(0.07, 0.0, n.y));
-          c = mix(c, vec3(0.50, 0.58, 0.67), smoothstep(0.0, -0.45, n.y));
+          c = mix(c, cloud * lit, cl * 0.82);
+          c = mix(c, haze, smoothstep(0.07, 0.0, n.y));
+          c = mix(c, gnd, smoothstep(0.0, -0.45, n.y));
           gl_FragColor = vec4(c, 1.0); }`,
     }));
-    sky.frustumCulled = false; sky.renderOrder = -2; this.scene.add(sky);
+    sky.frustumCulled = false; sky.renderOrder = -2; this.scene.add(sky); this.sky = sky;
     // the dome travels with the camera, so its horizon stays level with the eye wherever the camera is
     sky.onBeforeRender = (_r, _s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
-    { // the same sky, blurred, lights every surface from all directions and gives glass and steel something to reflect
-      const pm = new THREE.PMREMGenerator(this.renderer), env = new THREE.Scene(); env.add(sky);
-      this.scene.environment = pm.fromScene(env, 0.04, 10, 8000).texture; this.scene.environmentIntensity = 0.55; pm.dispose(); this.scene.add(sky);
-    }
     this.renderer.clippingPlanes = modelEdge();
     // the land beyond the modelled blocks is part of each year's far city (far.ts); a light haze over everything, the same
     // haze the far city and the sky's horizon fade into
     this.scene.fog = new THREE.FogExp2(HAZE_LIN.getHex(), FOG_DENSITY); (this.scene.fog as THREE.FogExp2).color.copy(HAZE_LIN);
-    this.scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2));
-    const d = new THREE.DirectionalLight(0xfff1dc, 2.7); d.position.copy(sun).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150)); d.target.position.set(150, 0, -150);
+    this.hemi = new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2); this.scene.add(this.hemi);
+    const d = new THREE.DirectionalLight(0xfff1dc, 2.7); this.sunLight = d; d.target.position.set(150, 0, -150);
     d.castShadow = true; d.shadow.mapSize.set(this.coarse ? 2048 : 4096, this.coarse ? 2048 : 4096);
     const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6;
     this.scene.add(d, d.target);
+    for (let i = 0; i < 6; i++) { const s = new THREE.SpotLight(0xfff4e2, 0, 1100, 0.62, 0.75, 0); s.castShadow = false; this.rig.push(s); this.scene.add(s, s.target); }
+    this.setTime(this.time, true);
+  }
+  /** Set the time of day: the sun, sky, haze and light; after dark the floodlights of years that have them. */
+  setTime(min: number, now = false) {
+    this.time = THREE.MathUtils.clamp(min, 0, 1439);
+    const L = dayLight(this.time), d = this.sunLight;
+    const sunUp = L.elev > -1.5;
+    d.position.copy(sunUp ? L.sunDir : MOON).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150));
+    d.intensity = sunUp ? L.sunI : L.moonI; d.color.copy(sunUp ? L.sunColor : new THREE.Color(0.62, 0.72, 1.0));
+    this.hemi.intensity = L.hemiI; this.hemi.color.copy(L.hemiSky); this.hemi.groundColor.copy(L.hemiGnd);
+    this.renderer.toneMappingExposure = L.exposure; this.flood = L.flood;
+    untone(DAY.haze.value, L.exposure, (this.scene.fog as THREE.FogExp2).color);
+    this.scene.environmentIntensity = L.envI;
+    // the sky, blurred, lights every surface from all directions and gives glass and steel something to reflect; rebuilt
+    // once the time has settled
+    clearTimeout(this.envTimer);
+    const env = () => { const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(); sc.add(this.sky); const old = this.scene.environment; this.scene.environment = pm.fromScene(sc, 0.04, 10, 8000).texture; old?.dispose(); pm.dispose(); this.scene.add(this.sky); this.dirty = true; };
+    if (now) env(); else this.envTimer = window.setTimeout(env, 220);
+    this.dirty = true;
+  }
+  /** 0 in daylight, 1 once it is dark enough to need lights. */
+  darkness() { return this.flood; }
+  /** Point the rig at a year's light banks, or switch it off for years without them. */
+  private aimRig(w: World) {
+    this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 1.35 * this.flood; });
   }
 
   private world(year: number): World {
@@ -102,12 +136,14 @@ export class Engine {
     if (!w) {
       const root = new THREE.Group();
       const names = this.namesFor(year);
-      const players = buildPlayers(year, this.lineupFor(year)); if (year < 1923) placeEarly(players);
-      root.add(buildPark(year, names), buildContext(this.ctxData, year), players, buildFar(year));
+      const park = buildPark(year, names);
+      const players = buildPlayers(year, this.lineupFor(year), year >= 1923 ? (park.userData.bench as number[][] | undefined) : []); if (year < 1923) placeEarly(players);
+      root.add(park, buildContext(this.ctxData, year), players, buildFar(year));
       const pins = new THREE.Group(); pins.name = 'pins';
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
-      w = { year, root, pins }; this.worlds.set(year, w); this.scene.add(root);
+      const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
+      w = { year, root, pins, banks }; this.worlds.set(year, w); this.scene.add(root);
       if (this.worlds.size > 5) { // drop the oldest world that is not on screen
         for (const [y, old] of this.worlds) if (y !== this.yearA && y !== this.yearB && y !== year) { this.scene.remove(old.root); disposeTree(old.root); this.worlds.delete(y); break; }
       }
@@ -299,10 +335,10 @@ export class Engine {
     if (a && b) {
       this.renderer.setScissorTest(true);
       const sx = Math.round(size.x * this.split);
-      a.root.visible = true; this.renderer.setScissor(0, 0, sx, size.y); this.renderer.render(this.scene, this.camera); a.root.visible = false;
-      b.root.visible = true; this.renderer.setScissor(sx, 0, size.x - sx, size.y); this.renderer.render(this.scene, this.camera);
+      a.root.visible = true; this.aimRig(a); this.renderer.setScissor(0, 0, sx, size.y); this.renderer.render(this.scene, this.camera); a.root.visible = false;
+      b.root.visible = true; this.aimRig(b); this.renderer.setScissor(sx, 0, size.x - sx, size.y); this.renderer.render(this.scene, this.camera);
       this.renderer.setScissorTest(false);
-    } else if (a) { a.root.visible = true; this.renderer.render(this.scene, this.camera); }
+    } else if (a) { a.root.visible = true; this.aimRig(a); this.renderer.render(this.scene, this.camera); }
   }
   requestRender() { this.dirty = true; }
 }

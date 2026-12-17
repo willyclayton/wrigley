@@ -798,3 +798,42 @@ export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M 
   m.customProgramCacheKey = () => 'groundDetail-v3';
   return m;
 }
+
+/** Top of a dugout roof by era, as seen from the field: colour, a white edge line and the lettering of the time
+ *  (research/catalog/interior.md 3.3: green with a white edge by 2005, "WELCOME TO THE FRIENDLY CONFINES" 2005-11,
+ *  navy-teal with "CHICAGO CUBS" 2012-15, green with "CHICAGO CUBS" since 2016). Drawn mirrored: the roof's u runs away
+ *  from the viewer's left. */
+export function dugoutRoofTexture(year: number): THREE.CanvasTexture {
+  const era = year >= 2016 ? 'g16' : year >= 2012 ? 't12' : year >= 2005 ? 'w05' : year >= 1978 ? 'g78' : 'o';
+  return canvasTex('dugRoof2' + era, 1024, 96, (c, w, h) => {
+    c.fillStyle = era === 't12' ? '#3a596b' : era === 'o' ? '#9a9c97' : '#2f6b3f'; c.fillRect(0, 0, w, h);
+    speckle(c, w, h, 3000, 0.08, 7);
+    c.translate(w, 0); c.scale(-1, 1);
+    if (era !== 'o') { c.strokeStyle = '#f1f1ea'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); }
+    const text = era === 'w05' ? 'WELCOME TO THE FRIENDLY CONFINES OF WRIGLEY FIELD' : era === 'g16' || era === 't12' ? 'CHICAGO  CUBS' : '';
+    if (text) {
+      c.fillStyle = '#f4f2ea'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = `bold ${era === 'w05' ? 34 : 52}px "Arial Black", Arial, sans-serif`;
+      c.fillText(text, w / 2, h / 2 + 2, w - 60);
+      if (era !== 'w05') for (const x of [0.16, 0.84]) { c.beginPath(); c.arc(w * x, h / 2, 30, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 24, 0, 7); c.fillStyle = '#1d3f8f'; c.fill(); c.beginPath(); c.arc(w * x, h / 2, 17, 0, 7); c.fillStyle = '#f4f2ea'; c.fill(); c.fillStyle = '#c62a2f'; c.font = 'bold 22px Arial'; c.fillText('C', w * x, h / 2 + 1); }
+    }
+  }, false);
+}
+
+/** A retired-number flag: white with blue pinstripes, the number in Cubs blue edged in red. */
+export function retiredFlagTexture(num: string): THREE.CanvasTexture {
+  return canvasTex('retired' + num, 384, 256, (c, w, h) => {
+    c.fillStyle = '#f6f5ef'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1b3a8a'; for (let x = 10; x < w; x += 22) c.fillRect(x, 0, 2.2, h);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 190px "Arial Black", Arial, sans-serif';
+    c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = '#c62a2f'; c.strokeText(num, w / 2, h / 2 + 10);
+    c.fillStyle = '#0e3386'; c.fillText(num, w / 2, h / 2 + 10);
+  }, false);
+}
+/** "HEY HEY" in red letters one above another, for the foul-pole screens (in memory of Jack Brickhouse, 1999 on). */
+export function heyHeyTexture(): THREE.CanvasTexture {
+  return canvasTex('heyhey', 64, 1024, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.fillStyle = '#c8202a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 92px "Arial Black", Arial, sans-serif';
+    'HEY HEY'.split('').forEach((ch, i) => { if (ch !== ' ') c.fillText(ch, w / 2, 70 + i * 128); });
+  }, false);
+}

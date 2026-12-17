@@ -1,0 +1,123 @@
+import * as THREE from 'three';
+
+// Time of day. The sun is placed for Wrigley Field (41.948 N, 87.656 W) on a late-August afternoon, in Central Daylight
+// Time; the sky, the haze, the far city and the lights all follow its height. Night games began on 8 August 1988: before
+// that the park has no lights, and after sunset the field goes dark with the city.
+
+const LAT = THREE.MathUtils.degToRad(41.948), DEC = THREE.MathUtils.degToRad(11.8);
+/** Solar noon at Wrigley in late August, minutes after midnight CDT: 12:00 + 4 min per degree west of 75 W + 3.3 min. */
+const NOON = 720 + (87.656 - 75) * 4 + 3.3;
+const GE = [0.9964, -0.0842], GN = [0.0842, 0.9964];
+
+/** Unit vector toward the sun (three.js frame) and its height in degrees, at `min` minutes after midnight. */
+export function sunAt(min: number): { dir: THREE.Vector3; elev: number } {
+  const H = THREE.MathUtils.degToRad((min - NOON) / 4);
+  const sa = Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(H), alt = Math.asin(sa);
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(LAT) - Math.tan(DEC) * Math.cos(LAT)) + Math.PI; // from north, clockwise
+  const e = Math.sin(az) * Math.cos(alt), n = Math.cos(az) * Math.cos(alt);
+  const u = e * GE[0] + n * GN[0], v = e * GE[1] + n * GN[1];
+  return { dir: new THREE.Vector3(u, Math.sin(alt), -v).normalize(), elev: THREE.MathUtils.radToDeg(alt) };
+}
+/** The moon, high in the south-south-east: dim blue light for the night. */
+export const MOON = (() => { const alt = THREE.MathUtils.degToRad(40), az = THREE.MathUtils.degToRad(155); const e = Math.sin(az) * Math.cos(alt), n = Math.cos(az) * Math.cos(alt); return new THREE.Vector3(e * GE[0] + n * GN[0], Math.sin(alt), -(e * GE[1] + n * GN[1])).normalize(); })();
+
+type Key = [number, number, number, number];
+/** Interpolate a colour table keyed by sun height (degrees), highest first. */
+function kf(e: number, t: Key[], out = new THREE.Color()): THREE.Color {
+  if (e >= t[0][0]) return out.setRGB(t[0][1], t[0][2], t[0][3]);
+  for (let i = 1; i < t.length; i++) if (e >= t[i][0]) { const a = t[i - 1], b = t[i], f = (e - b[0]) / (a[0] - b[0]); return out.setRGB(b[1] + (a[1] - b[1]) * f, b[2] + (a[2] - b[2]) * f, b[3] + (a[3] - b[3]) * f); }
+  const z = t[t.length - 1]; return out.setRGB(z[1], z[2], z[3]);
+}
+function kn(e: number, t: [number, number][]): number {
+  if (e >= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) if (e >= t[i][0]) { const a = t[i - 1], b = t[i]; return b[1] + (a[1] - b[1]) * (e - b[0]) / (a[0] - b[0]); }
+  return t[t.length - 1][1];
+}
+const ss = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// sky colours as they reach the screen, by sun height
+const ZEN: Key[] = [[30, 0.17, 0.40, 0.76], [8, 0.16, 0.35, 0.70], [0, 0.12, 0.25, 0.52], [-4, 0.07, 0.13, 0.31], [-9, 0.028, 0.05, 0.12], [-16, 0.010, 0.014, 0.036]];
+const LOW: Key[] = [[30, 0.70, 0.82, 0.93], [8, 0.74, 0.80, 0.86], [0, 0.64, 0.62, 0.68], [-4, 0.38, 0.34, 0.43], [-9, 0.12, 0.11, 0.16], [-16, 0.055, 0.05, 0.065]];
+const HZ: Key[] = [[30, 0.80, 0.87, 0.93], [8, 0.86, 0.84, 0.80], [0, 0.82, 0.66, 0.55], [-4, 0.52, 0.39, 0.38], [-9, 0.17, 0.135, 0.15], [-16, 0.085, 0.07, 0.068]];
+const SUNSKY: Key[] = [[30, 1.0, 0.86, 0.62], [8, 1.0, 0.78, 0.50], [0, 1.0, 0.52, 0.25], [-4, 0.86, 0.36, 0.20], [-9, 0.30, 0.14, 0.10], [-16, 0.085, 0.07, 0.068]];
+const CLOUD: Key[] = [[30, 1.0, 0.99, 0.96], [8, 1.0, 0.90, 0.78], [1, 1.0, 0.70, 0.55], [-4, 0.62, 0.42, 0.45], [-9, 0.17, 0.13, 0.15], [-16, 0.07, 0.06, 0.065]];
+const SUNCOL: Key[] = [[30, 1.0, 0.945, 0.863], [12, 1.0, 0.87, 0.72], [4, 1.0, 0.72, 0.48], [-1, 1.0, 0.55, 0.32]];
+const HEMI_SKY: Key[] = [[20, 0.84, 0.90, 1.0], [2, 0.86, 0.84, 0.92], [-6, 0.55, 0.60, 0.85], [-14, 0.42, 0.48, 0.80]];
+const HEMI_GND: Key[] = [[20, 0.478, 0.455, 0.40], [0, 0.48, 0.40, 0.33], [-10, 0.42, 0.32, 0.24]];
+
+/** Uniforms shared by every shader that draws its own light (sky, far city, land). The engine updates them. */
+export const DAY = {
+  sun: { value: sunAt(900).dir }, zen: { value: kf(99, ZEN) }, low: { value: kf(99, LOW) }, haze: { value: kf(99, HZ) },
+  sunSky: { value: kf(99, SUNSKY) }, cloud: { value: kf(99, CLOUD) }, gnd: { value: new THREE.Color(0.50, 0.58, 0.67) },
+  /** Ambient and direct-sun factors for the far city, the sun's colour, how dark it is (0 day, 1 night), the sunset band. */
+  amb: { value: 1 }, sunK: { value: 1 }, sunCol: { value: kf(99, SUNCOL) }, night: { value: 0 }, dusk: { value: 0 },
+};
+
+/** A material whose glow follows the dark: `key` goes from `day` to `night` as the lights come on. */
+interface Glow { m: THREE.Material; day: number; night: number; key: 'emissiveIntensity' | 'opacity'; kind: 'flood' | 'street' }
+const glows: Glow[] = [];
+export function nightGlow(m: THREE.Material, day: number, night: number, key: Glow['key'] = 'emissiveIntensity', kind: Glow['kind'] = 'street') { glows.push({ m, day, night, key, kind }); setGlow(glows[glows.length - 1]); return m; }
+let floodNow = 0, streetNow = 0;
+function setGlow(g: Glow) { const k = g.kind === 'flood' ? floodNow : streetNow; (g.m as unknown as Record<string, number>)[g.key] = g.day + (g.night - g.day) * k; if (g.key === 'opacity') g.m.visible = k > 0.01; }
+
+/** Everything the engine needs for a time of day. */
+export interface DayLight {
+  elev: number; sunDir: THREE.Vector3; sunI: number; sunColor: THREE.Color; moonI: number;
+  hemiI: number; hemiSky: THREE.Color; hemiGnd: THREE.Color; envI: number; exposure: number;
+  /** 0 by day, 1 in full night. */ night: number;
+  /** How far the floodlights (1988 on) and the street lamps are up, 0 to 1. */ flood: number; street: number;
+}
+
+export function dayLight(min: number): DayLight {
+  const { dir, elev: e } = sunAt(min);
+  const night = ss(-2, -14, e) ;
+  const flood = 1 - ss(-5, 7, e), street = 1 - ss(-4, 4, e);
+  const out: DayLight = {
+    elev: e, sunDir: dir, sunI: 2.7 * ss(-1, 14, e), sunColor: kf(e, SUNCOL), moonI: 0.2 * night,
+    hemiI: kn(e, [[20, 1.2], [5, 0.95], [0, 0.66], [-4, 0.36], [-8, 0.17], [-14, 0.085]]), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
+    envI: kn(e, [[20, 0.55], [0, 0.36], [-6, 0.09], [-14, 0.03]]), exposure: 0.62 + 0.2 * night, night, flood, street,
+  };
+  DAY.sun.value.copy(dir);
+  kf(e, ZEN, DAY.zen.value); kf(e, LOW, DAY.low.value); kf(e, HZ, DAY.haze.value); kf(e, SUNSKY, DAY.sunSky.value); kf(e, CLOUD, DAY.cloud.value);
+  DAY.gnd.value.copy(DAY.low.value).multiply(new THREE.Color(0.71, 0.71, 0.72));
+  DAY.amb.value = kn(e, [[20, 1], [4, 0.82], [0, 0.6], [-4, 0.3], [-9, 0.1], [-16, 0.045]]);
+  DAY.sunK.value = ss(-1, 14, e); DAY.sunCol.value.copy(out.sunColor); DAY.night.value = night; DAY.dusk.value = Math.exp(-(((e - 1) / 8) ** 2));
+  floodNow = flood; streetNow = street; glows.forEach(setGlow);
+  return out;
+}
+
+// three's ACES filmic curve, to find the linear fog colour that lands on a given screen colour
+const IN = [[0.59719, 0.35458, 0.04823], [0.07600, 0.90834, 0.01566], [0.02840, 0.13383, 0.83777]];
+const OUT = [[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]];
+const fit = (v: number) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081);
+const enc = (x: number) => x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+function aces(c: number[], exposure: number): number[] {
+  const x = c.map(v => v * exposure / 0.6), a = IN.map(r => fit(r[0] * x[0] + r[1] * x[1] + r[2] * x[2]));
+  return OUT.map(r => enc(THREE.MathUtils.clamp(r[0] * a[0] + r[1] * a[1] + r[2] * a[2], 0, 1)));
+}
+/** The linear colour that tone-maps (ACES, `exposure`) to the screen colour `c`. */
+export function untone(c: THREE.Color, exposure: number, out = new THREE.Color()): THREE.Color {
+  const t = [c.r, c.g, c.b]; let x = t.map(v => Math.max(v, 0.002) * 0.9);
+  for (let k = 0; k < 40; k++) { const y = aces(x, exposure); x = x.map((v, i) => Math.max(1e-5, v * Math.pow(Math.max(t[i], 1e-4) / Math.max(y[i], 1e-4), 1.4))); }
+  return out.setRGB(x[0], x[1], x[2]);
+}
+
+/** A soft round glow for lamps seen at night. */
+let glowTex: THREE.Texture | null = null;
+export function glowTexture(): THREE.Texture {
+  if (glowTex) return glowTex;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d')!;
+  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, 'rgba(255,250,235,0.85)'); g.addColorStop(0.35, 'rgba(255,236,200,0.28)'); g.addColorStop(1, 'rgba(255,230,190,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  glowTex = new THREE.CanvasTexture(cv); glowTex.colorSpace = THREE.SRGBColorSpace; return glowTex;
+}
+const glowMats = new Map<string, THREE.PointsMaterial>();
+/** Glows at the given lamp heads (three.js points), for street lamps after dark. */
+export function lampGlows(heads: THREE.Vector3[], color: number, size: number): THREE.Points | null {
+  if (!heads.length) return null;
+  const g = new THREE.BufferGeometry().setFromPoints(heads), key = color + ':' + size;
+  let m = glowMats.get(key);
+  if (!m) { m = new THREE.PointsMaterial({ map: glowTexture(), color, size, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }); nightGlow(m, 0, 0.95, 'opacity', 'street'); glowMats.set(key, m); }
+  const p = new THREE.Points(g, m); p.raycast = () => {}; p.frustumCulled = false; p.renderOrder = 5; return p;
+}
