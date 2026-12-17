@@ -1,0 +1,127 @@
+# Learnings: making the model match the photographs
+
+This is a working notebook for whoever picks up the model next. It records what the photographs settled, which sources held up, the traps in the code, and the open questions. The detailed per-photo evidence is in `research/catalog/*.md`. This file says where to look and what was concluded.
+
+## 1. Method that works
+
+1. **Survey photos by subject, not by era.** Agents briefed per subject (facade, interior, scoreboard, street walls, outfield rooftops, Gallagher Way, Clark Street, the 2025 park) each produced a `catalog/<subject>.md` table: what the model shows, what the dated photo shows, and what to change, with UNKNOWN where no photo settles it. The briefs are `catalog/BRIEF.md` and `catalog/BRIEF3.md`. Reuse that format.
+2. **Render the model at the photo's viewpoint and compare side by side** (`scripts/shot.cjs`, section 5). Most errors (mirrored text, floating objects, wrong colour) only show up in a render.
+3. **Hold each state until the next dated photo shows a change.** Mark the year it changed as an assumption in a code comment. Never invent wording on a sign: leave it plain or mark it as an assumption.
+4. **Write the source into the code comment** next to each dated change, e.g. `// cream until 1969 (c.1954 postcard), yellow from 1970`. Also update the object's `note` and `source` in `src/data/features.ts`, because users see those when they click an object.
+
+## 2. Sources, ranked by how far to trust them
+
+| Source | Trust | Use it for | Watch out for |
+| --- | --- | --- | --- |
+| Library of Congress (`loc.gov`, `tile.loc.gov`): HABS, Highsmith (2007 and 1996), Grogan 1951 aerial, Sanborn 1894 sheet 116 | High | Facade bands and brick, 1951 footprints of the whole block, 1890s lot lines | Large TIFFs; fetch the JPEG derivatives. The 1923 and 1950 Sanborn sheets of the park are **not online**. |
+| USGS c.2002 orthophoto | High for plan | Footprints 1965-2014 (about ±15 ft), the c.2002 parking lot, car wash, McDonald's | Only gives a plan; no heights |
+| OpenStreetMap (`overpass-api.de`), built into `public/data/context.json` | High for today's footprints | Current buildings, rooftop-stand outlines, names | `levels` is often wrong or missing: override it in `STOREYS`. OSM puts the Cubby Bear **west** of the Clark centreline in our grid. Trust OSM over memory there. |
+| Flickr via Openverse (`api.openverse.org`, images on `live.staticflickr.com`) | Medium-high | Dated colour photos 2004-2024 (rooftops, signs, 2015-17 construction) | The "taken" date of a scanned postcard or print is the **scan date**. Titles sometimes name the wrong year. Check the content (signs, boards) against known dates. |
+| Wikimedia Commons (`commons.wikimedia.org`, `upload.wikimedia.org`) | Medium-high | Dated photos of every era, aerials | The date is sometimes the upload date. Many files are crops of the same original, so dedupe before counting them as independent evidence. |
+| Postcards (c.1954 colour, 1930s) | Medium | Colours that B/W can't give (foul poles, bench green, Fox Head board) | Hand-tinted: colours are approximate; layout is fine |
+| Pathy, *Wrigley Field Year by Year*; *Green Cathedrals*; Wikipedia | Medium | Event years (lights 1988, ivy 1937, bleachers 1937, video boards 2015) | Exact months or sizes are often missing. Wikipedia's "late 1940s or 1950s" style ranges are not dates. |
+| Press reports (demolitions, openings) | Low-medium | Brackets ("demolished 2025-26") | The month is usually missing. Treat as bounds. |
+| Recollection or "everyone knows" | Low | Nothing, until a photo backs it | Many "known" facts turned out wrong (see section 3) |
+
+Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, commons.wikimedia.org, upload.wikimedia.org, api.openverse.org, live.staticflickr.com, overpass-api.de and en.wikipedia.org. Use a generic User-Agent (`wrigley-model-research/1.0`) and never put personal details in requests. Downloaded images go in `research/img/`, which is gitignored. Only the catalog text is committed.
+
+## 3. Findings that changed the model (and surprised us)
+
+### Park, 2015-2025
+- **Dugouts** are sunk below the field: a step down, a floor about 2.2 ft under field level, the bench on that floor. Station ranges are `[72,146]` from 2018, `[44,110]` 1978-2017 and `[50,96]` before. Roof text: "CHICAGO CUBS" plus one roundel at the home-plate end. Text was mirrored once; see section 4.
+- **Backstop:** a sloped screen on poles before 1988; a vertical net about 43 ft with sagging top cable, 1988-2017; since 2018 thin netting about 36 ft that runs to the outfield end of each dugout. It is nearly invisible in photos, so draw the cables, not the mesh.
+- **Light towers (1988):** upright portal frames standing on the roof (not leaning lattices). Full semicircular arches per bay, two catwalks, banks of lamps. Arches confirmed in 2024 photos.
+- **Foul poles:** cream (#f2efe4) to 1969, yellow from 1970. No screen in 1954, 1970 or 1978. The screen with "Hey Hey" (painted 1999) is drawn from 1999. It is 2.2 ft wide, from 21 to 58 ft, on the fair side facing home, with a gold ball on top. Retired-number flags on the poles:
+  - Left: Banks 14 (1982), Santo 10 (2003), Jenkins 31 (2009).
+  - Right: Williams 26 (1987), Sandberg 23 (2005), Maddux 31 (2009).
+- **Video boards (2015):** WINTRUST in blue channel letters on the LF board, with a speaker stack at its CF end; Budweiser in red script on the RF board. The letters are 3D (face plus returns) on steel, not flat decals.
+- **Roof flags:** pennants before 1988. From 1988, rectangular flags on poles. From 2016 they carry title years: 1876, 1880-82, 1885-86, 1906-08, 1910, 1918, 1929, 1932, 1935, 1938, 1945, 1984, 1989, 2003, 2007, 2008, 2015-17, 2020, filtered to years before the model's year.
+- **Upper-deck LED ribbon (2015+)** on the fascia between the upper deck and the mezzanine suites. **CF batter's eye:**
+  - bare benches to 1966 and 1982-96
+  - green turf 1967-81
+  - junipers 1997-2005
+  - dark-glass lounge 2006-14
+  - two-level box with LED ribbon and benches above it, 2015+
+- **Outfield corners (2015+):** dark green built-up blocks beside each foul pole, not a sidewalk. The 2025 screenshot that looked like "a sidewalk through the park" was the old concrete wedge.
+- **Bullpens:** along the foul lines 1937-2016; under the bleachers from 2017, so nothing shows on the field.
+- **Scoreboard:** the flag mast is 40 ft. Message board 1982-2014. Floods 1988-2014; small LED fixtures from 2015; a gallery deck from 1988.
+
+### West of the park (Gallagher Way, the lot, Clark)
+- **Before 2015 the triangle was a parking lot almost to the marquee:** stalls from Waveland to the tip at about n=-100, a walkway and low wall along the park, a black picket fence on Clark. There was a car wash on Waveland (to 2004) and a McDonald's set square to Clark (1980-2015).
+- **2015-16:** excavation, a green construction fence, and the office steel frame. **2017+:**
+  - lawn
+  - glass clock tower (about 108 ft)
+  - plaza video board
+  - the office (brick, with glass facing the plaza)
+  - planters and columnar trees on the Clark edge
+  - Banks statue on the plaza from 2018
+- **Clark's east side south of Addison** was a row of 2-4 storey shops and bars on narrow lots until the 2016 clearance. Truss billboards stood on the Cubby Bear and Sports World roofs about 1995-2018.
+
+### Waveland and Sheffield (outfield.md has the evidence per building)
+- **1932-67 street trees** on the kerbs facing the park were thin and reached only the 2nd storey. A closed canopy is wrong for those years.
+- **Roof billboard on 3631 Sheffield**, held between sightings:
+  - Bismarck Garden (1914)
+  - Atlas Special (1929)
+  - Fox Head (c.1954)
+  - Schlitz (1970)
+  - Torco (1988, 1994)
+  - Miller Lite "PARCHED or PERCHED" (2008), then "NOW PLAYING" (2009)
+- **EAMUS CATULI and the AC counter on 3633.** The counter shows `AC` + years since the last division title + since the last pennant + since the last World Series, each counted at the end of the **previous** season (2008 shows AC006299). Seen 2008-2011; not there in April 1994.
+- **3701 N Kenmore ("Budweiser roof"):** a corner turret at the Kenmore end. The whole park-facing slope was painted red with white Budweiser script to 2008, then Horseshoe Casino (2009). The house is white-sided from 2006.
+- **Rooftop clubs:**
+  - Several roofs were railed decks with folding chairs, not tiered stands, until about 2006 (3633, and W4, W6-W8 on Waveland).
+  - Seats are blue from 2006; the Sheffield steel is green from 2008.
+  - The first clubs opened on 3633 (1988) and 3627 (1993).
+  - Before 1988, fans simply sat on the flat roofs.
+- **Colours:** W1 (the Waveland-Sheffield corner block) is **buff** brick, not red-brown. 3631 is greystone; 3633 buff. Datestones date W4 to 1999 and W7 to 1996.
+- **1914:** Eliza Hall had 3 storeys under a light slate hip roof. 3639 Sheffield had a corner turret with a pyramid roof until somewhere between 1954 and 1988.
+
+### Lights and time of day
+- Lights went up in **1988** (first night game 8 August 1988, rained out; the first completed one was the next night). Before 1988 there are no light towers and no night games.
+
+## 4. Code gotchas
+
+- **Coordinates:** feet, home plate at the origin, `+u` along the RF line, `+v` along the LF line. In three.js a point is `(u, y, -v)`. The street grid is rotated:
+  - `GE=(0.9964,-0.0842)`, `GN=(0.0842,0.9964)`
+  - `toGrid(q) = (q·GE, q·GN)`, `fromGrid(e,n) = e*GE + n*GN`
+  - `clarkE(n)` is Clark's centreline; `clarkEdge(n) = clarkE(n) + 34` is the east edge of its sidewalk.
+  - Marquee at grid (-147,-174). `ADDISON_N=-251`, `WAVE_S=366`.
+- **Turning a plane to face a map direction** `(nu, nv)`: `mesh.rotation.y = Math.atan2(nu, -nv)`. Use `plate()` / `roofBoard()` in `context.ts`.
+- **Mirrored text is the most common bug.**
+  - `ribbon(st, profile, uvScale, flip)`: a vertical segment faces the field by default. Use `flip=true` to face the concourse or street. A negative `uvScale[0]` mirrors u.
+  - `GB.wall(a, b, ...)` is single-sided.
+  - For text on a quad, check the render from the side people look at.
+- **Canvas text:** match the canvas aspect ratio to the quad's, or the letters stretch. An invalid `ctx.font` string is ignored silently and the previous font stays.
+- **context.ts:** a `//` comment inside a one-line block swallows the closing brace, so use `/* */`. TypeScript refuses `a ?? b && c` without parentheses.
+- **Hip roofs** in `emit()`: `rise = hs*0.62`, eaves `ov=1.2`. A sign painted on a slope has to use the same numbers; see the Kenmore roof code.
+- **Station ribbons:** every station must return the same number of profile points.
+- **Night:** materials that glow use `nightGlow(mat, day, night, key, 'flood'|'street')`; light banks carry `userData.lamp`.
+
+## 5. Render and deploy workflow
+
+```
+npm run dev                                   # 127.0.0.1:5173, hot reload
+scripts/snapshot.sh /path/to/sd 5181          # frozen build: hot reload breaks renders mid-shot
+(cd /path/to/sd && python3 -I -m http.server 5181 --bind 127.0.0.1)
+BASE=http://127.0.0.1:5181/app.html W=1280 H=800 \
+  node scripts/shot.cjs outdir "2008:s8:0,0,30,495,80,45,20"   # year[@minutes]:name:u,v,h,lookU,lookV,lookH[,fov]
+python3 -I scripts/sheet.py sheet.jpg outdir/*.png            # contact sheet
+node scripts/errors.cjs 1950                                   # page errors for one year
+python3 -I scripts/buildings.py public/data/context.json --box 440 560 -100 330   # OSM buildings by grid box
+npx tsc --noEmit
+npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages)
+```
+
+- Each shot takes 1-3 minutes (software WebGL). Run one shot per command in a loop in the background, logging to a file. **Never run two batches into the same folder.**
+- After `npm run deploy` and a push to `main`, Pages updates in about a minute. To confirm, compare `sha1sum assets/app.js` with `curl https://willyclayton.github.io/wrigley/assets/app.js?nc=$RANDOM | sha1sum`.
+- Edit `app.html` and `src/`, never `index.html`.
+
+## 6. Open questions (good next targets)
+
+- Two-level rooftop stands 2010-2025: row counts per building. W5's two projecting bays; 3643-45's two bay towers.
+- The Kenmore roof's wording 2010-2025 (the model assumes "United" from 2013); the start year of the Budweiser roof (assumed 1994).
+- 3631 billboard faces 1915-28, 1930s-40s and 2010-24; when each face changed.
+- Whether 3627-3633 Sheffield stood through the 2025 season (the model removes them after 2024).
+- The CF scoreboard face 1923-36; ivy 1938-53; the foul-pole screen 1979-98.
+- No exterior street photo for 1924-38 or 1960-96; no photo of the back of the scoreboard before 2003.
+- The firehouse brick is tan-brown (#9b8362 sunlit) in 2017, but the model still uses red.
