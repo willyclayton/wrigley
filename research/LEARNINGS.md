@@ -28,7 +28,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 ## 3. Findings that changed the model (and surprised us)
 
 ### Park, 2015-2025
-- **Dugouts** are sunk below the field: a step down, a floor about 2.2 ft under field level, the bench on that floor. Station ranges are `[72,146]` from 2018, `[44,110]` 1978-2017 and `[50,96]` before. Roof text: "CHICAGO CUBS" plus one roundel at the home-plate end. Text was mirrored once; see section 4.
+- **Dugouts** are sunk below the field: a step down, a floor about 2.2 ft under field level, the bench on that floor. Station ranges are `[72,146]` from 2018, `[44,110]` 1978-2017 and `[50,96]` before. The front is open (no roof edge low enough to cut through heads). The Cubs are on the third-base side in every era. Roof by era (details-2026.md section 1): plain light grey to 1977, plain dark from 1978, white fascia by 1996; visitors' roof "WELCOME TO THE FRIENDLY CONFINES" from 2005, two lines adding "OF WRIGLEY FIELD" from 2010; Cubs' roof "CHICAGO" 2008, "CHICAGO CUBS" from 2009. **Roof text reads upright for the fans sitting behind**, so from the field it is upside down: the texture is drawn rotated 180°.
 - **Backstop:** a sloped screen on poles before 1988; a vertical net about 43 ft with sagging top cable, 1988-2017; since 2018 thin netting about 36 ft that runs to the outfield end of each dugout. It is nearly invisible in photos, so draw the cables, not the mesh.
 - **Light towers (1988):** upright portal frames standing on the roof (not leaning lattices). Full semicircular arches per bay, two catwalks, banks of lamps. Arches confirmed in 2024 photos.
 - **Foul poles:** cream (#f2efe4) to 1969, yellow from 1970. No screen in 1954, 1970 or 1978. The screen with "Hey Hey" (painted 1999) is drawn from 1999. It is 2.2 ft wide, from 21 to 58 ft, on the fair side facing home, with a gold ball on top. Retired-number flags on the poles:
@@ -43,7 +43,11 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - dark-glass lounge 2006-14
   - two-level box with LED ribbon and benches above it, 2015+
 - **Outfield corners (2015+):** dark green built-up blocks beside each foul pole, not a sidewalk. The 2025 screenshot that looked like "a sidewalk through the park" was the old concrete wedge.
-- **Bullpens:** along the foul lines 1937-2016; under the bleachers from 2017, so nothing shows on the field.
+- **Bullpens:** along the foul lines 1937-2016; under the bleachers from 2017, so nothing shows on the field. One broad mound with two rubbers side by side, plates 60.5 ft nearer home (2003, 2010 photographs); the mound must stand where the foul strip is wide enough (`PEN` in park.ts), or the stand wall cuts it (the 1975 bug).
+- **Right-field wall top:** above the ivy there is only the basket, which reads as one thin line. Its rail was green in April 2005 and yellow by July 2008. The corners carried a green board fence until an LED ribbon in a green surround replaced it: RF nearest the pole by August 2012, both corners from 2015. A dark slab here reads as "the wall is too tall".
+- **Field markings:** coaches' boxes closed in 1970, three-sided by 2009; Cubs roundel on the on-deck circles from 2004; no logo on the grass behind the plate (2016), only the dirt track.
+- **Bleacher gate sign:** nothing to 2005; "BUD LIGHT" 2006-c.2011; small Budweiser bow-tie 2012-14; large neon bow-tie from 2015 (last seen Nov 2024).
+- **Club logos** under the year come from `public/data/logos.json` (Commons files, public domain, ranges from their descriptions).
 - **Scoreboard:** the flag mast is 40 ft. Message board 1982-2014. Floods 1988-2014; small LED fixtures from 2015; a gallery deck from 1988.
 
 ### West of the park (Gallagher Way, the lot, Clark)
@@ -115,6 +119,7 @@ npm run deploy                                # builds, copies to index.html + a
 - Each shot takes 1-3 minutes (software WebGL). Run one shot per command in a loop in the background, logging to a file. **Never run two batches into the same folder.**
 - After `npm run deploy` and a push to `main`, Pages updates in about a minute. To confirm, compare `sha1sum assets/app.js` with `curl https://willyclayton.github.io/wrigley/assets/app.js?nc=$RANDOM | sha1sum`.
 - Edit `app.html` and `src/`, never `index.html`.
+- **Gallery photos** (`public/photos`, `public/data/photos.json`): only public domain, CC0, CC BY or CC BY-SA, checked against the Commons API (`prop=imageinfo&iiprop=extmetadata`) one title per request. `upload.wikimedia.org` answers 429 to bulk downloads from here; the surveys' copies in `research/img/` are the same files, so check each is uncropped (aspect ratio against the original) and never publish one larger than its original.
 
 ## 6. Open questions (good next targets)
 

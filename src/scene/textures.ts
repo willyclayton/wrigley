@@ -425,6 +425,37 @@ const abbr = (code: string) => ABBR[code] ?? code.slice(0, 3);
 type Hitter = { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null };
 type Line = { vis: string; home: string; vline: string; hline: string; vs: number; hs: number; hlu?: [string, number][] };
 
+/** The LED ribbon on the bleacher front over the outfield corners (2012 on). The August 2012 and 2023 photographs show it giving a
+ *  batter's season line in lit blocks with a sponsor panel between: here the season's best hitter, with the sponsor panel left
+ *  plain green (its wording changed by season and is not invented). */
+export function wallRibbonTexture(year: number, hitter: Hitter | null): THREE.CanvasTexture {
+  return canvasTex('wallRib' + year + JSON.stringify(hitter), 2048, 160, (c, w, h) => {
+    c.fillStyle = '#06100b'; c.fillRect(0, 0, w, h);
+    const third = w / 3;
+    for (const x of [0, 2 * third]) { c.fillStyle = '#0d2a1c'; c.fillRect(x + 8, 10, third - 16, h - 20); }
+    c.fillStyle = '#2c6e43'; c.fillRect(third + 8, 10, third - 16, h - 20);
+    c.strokeStyle = '#4f9a66'; c.lineWidth = 4; c.strokeRect(third + 20, 22, third - 40, h - 44);
+    if (!hitter) return;
+    c.textBaseline = 'middle'; c.textAlign = 'left';
+    const sans = (wt: number, px: number) => `${wt} ${px}px "Arial Narrow", Arial, sans-serif`;
+    const block = (x0: number, title: string, cols: [string, string | number | null | undefined][]) => {
+      c.fillStyle = '#ffffff'; c.font = sans(800, 50); c.fillText(title, x0 + 34, h * 0.32, 250);
+      c.fillStyle = '#f2c14e'; c.font = sans(700, 34); c.fillText(year + ' SEASON', x0 + 34, h * 0.72, 250);
+      const live = cols.filter(q => q[1] != null && q[1] !== ''), cw = (third - 330) / Math.max(1, live.length);
+      live.forEach(([k, v], i) => {
+        const x = x0 + 300 + cw * (i + 0.5); c.textAlign = 'center';
+        c.fillStyle = '#9fd6b0'; c.font = sans(700, 32); c.fillText(k, x, h * 0.3);
+        c.fillStyle = '#ffffff'; c.font = sans(800, 48); c.fillText(String(v), x, h * 0.68, cw - 10);
+        c.textAlign = 'left';
+      });
+    };
+    const last = hitter.name.split(' ').slice(-1)[0].toUpperCase();
+    block(0, (hitter.num != null ? hitter.num + '  ' : '') + last, [['AVG', hitter.avg], ['HR', hitter.hr], ['RBI', hitter.rbi]]);
+    const rate: [string, string | number | null | undefined][] = [['OBP', hitter.obp], ['SLG', hitter.slg], ['OPS', hitter.ops]];
+    block(2 * third, last, rate.some(q => q[1] != null && q[1] !== '') ? rate : [['SB', hitter.sb]]);
+  });
+}
+
 /** The 2015 video boards. Left (WINTRUST): the line score of the game on the field in the model, from Retrosheet, and the
  *  Cubs' batting order. Right (Budweiser): the season's best hitter as the board shows a batter, with his season line
  *  (seasons.json, from Wikipedia's season articles). No photograph of the boards fixes a particular screen: these are the

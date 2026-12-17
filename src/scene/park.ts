@@ -217,10 +217,28 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     }
     if (ivyCover > 0.8) add('wall', ivyGeometry(bl, along, WALL, gaps), sharedMat('ivy', () => mat({ map: T.ivyLeafTexture(), normalMap: T.ivyNormal(), normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.82 })));
     else add('wall', ribbon(bl, () => [[-0.12, 0], [-0.12, WALL]], [16, WALL]), sharedMat('ivyY' + ivyCover, () => new THREE.MeshStandardMaterial({ map: T.ivyYoungTexture(ivyCover), transparent: true, alphaTest: 0.35, roughness: 0.9 })), { cast: false });
-    // corners: green board fence on top of the brick to 2014 (15.9 ft in left, 15.5 in right), a sign band since
+    // corners: a green board fence on top of the brick (15.9 ft in left, 15.5 in right; Green Cathedrals) until an LED ribbon in a
+    // green surround took its place: in right field, on the 70 ft nearest the pole, by August 2012 (photograph: display about
+    // 66 x 6.9 ft, surround about 70 ft, standing behind the basket), and over both corners on the rebuilt bleachers from 2015
+    // (2023 and September 2025 photographs). The left-field fence is held to 2014. Above the brick elsewhere there is only the
+    // basket, which reads from the stands as one thin line with its yellow rail.
+    const ribbonHere = (s: Station) => year >= 2015 || (year >= 2012 && s.a[0] > 345 && s.a[1] < 72);
+    const ribT = year >= 2012 ? T.wallRibbonTexture(year, o.hitter ?? null) : null;
+    const ribM = ribT && sharedMat('wallRibM' + ribT.uuid, () => nightGlow(mat({ map: ribT, emissive: 0xffffff, emissiveMap: ribT, emissiveIntensity: 0.55, roughness: 0.4 }), 0.55, 1.1, 'emissiveIntensity', 'street'));
+    const surroundM = sharedMat('ribSurround', () => mat({ color: 0x2b5a3e, roughness: 0.75, metalness: 0.15 }));
     for (const run of splitRuns(bl, corner)) {
-      const left = run[0].a[0] < 200, top = year >= 2015 ? 18 : left ? 15.92 : 15.5;
-      add('wall', ribbon(run, () => [[0.1, WALL + 0.25], [0.1, top], [0.6, top], [0.6, WALL + 0.25]], [8, 8]), year >= 2015 ? sharedMat('signband', () => mat({ color: 0x1c2a24, roughness: 0.7, metalness: 0.2 })) : plankMat('#2d5a41'));
+      const left = run[0].a[0] < 200;
+      // pieces of fence and of ribbon, sharing the station where one gives way to the other
+      for (let st = 0, i = 1; i <= run.length; i++) {
+        if (i < run.length && ribbonHere(run[i]) === ribbonHere(run[st])) continue;
+        const piece = run.slice(st, Math.min(i + 1, run.length)), rib = ribbonHere(run[st]); st = i;
+        if (piece.length < 2) continue;
+        if (!rib || !ribM) { const top = left ? 15.92 : 15.5; add('wall', ribbon(piece, () => [[0.1, WALL + 0.25], [0.1, top], [0.6, top], [0.6, WALL + 0.25]], [8, 8]), plankMat('#2d5a41')); continue; }
+        let L = 0; for (let k = 1; k < piece.length; k++) L += dist(lerp2(piece[k - 1].a, piece[k - 1].b, 0.4), lerp2(piece[k].a, piece[k].b, 0.4)); // as ribbon() measures
+        add('wall', ribbon(piece, () => [[0.2, WALL + 0.25], [0.2, 12.6]], [8, 8]), surroundM);
+        add('wall', ribbon(piece, () => [[0.2, 12.6], [0.2, 19.2]], [L, 6.6]), ribM, { cast: false });
+        add('wall', ribbon(piece, () => [[0.2, 19.2], [0.2, 19.9], [1.0, 19.9], [1.0, WALL + 0.25]], [8, 8]), surroundM);
+      }
     }
     // pipe rail along the front of the bleachers
     add('bleachers', ribbon(bl, () => [[0.9, WALL + 0.25], [0.9, WALL + 2.9]], [6, 2.65]), alphaMat('rail-g', T.railTexture('#27503b')), { cast: false });
@@ -1117,6 +1135,13 @@ export function diamond(g: THREE.Group, modern: boolean, opts: { year?: number; 
   mound.scale.set(1, 0.42, 1); mound.position.copy(V(41.7, 41.7, -6.7));
   const rubber = add(new THREE.BoxGeometry(2, 0.15, 0.5), chalk); rubber.position.copy(V(42.78, 42.78, 0.9)); rubber.rotation.y = Math.PI / 4;
   for (const [u, v] of [[89.4, 0.6], [90, 90], [0.6, 89.4]] as P2[]) { const b = add(new THREE.BoxGeometry(1.25, 0.25, 1.25), chalk, true); b.position.copy(V(u, v, 0.12)); }
+  // on-deck circles: a mat with the Cubs roundel from 2004 (research/img/p2/interior/2004_on-deck-logo_celebrate.jpg; seen to 2024,
+  // held for 2025), reading upright for the centre-field camera; bare before
+  if (year >= 2004) {
+    const odT = T.canvasTex('onDeck', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); T.cubsRoundel(c, w / 2, h / 2, w / 2 - 3); }, false);
+    const odM = new THREE.MeshStandardMaterial({ map: odT, transparent: true, alphaTest: 0.3, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
+    for (const [u, v] of [[37, -22], [-22, 37]]) { const m = add(new THREE.CircleGeometry(2.6, 40), odM); m.rotation.set(-Math.PI / 2, 0, Math.PI * 0.75); m.position.copy(V(u, v, 0.05)); }
+  }
   const plate = add(new THREE.CylinderGeometry(1, 1, 0.06, 5), chalk); plate.position.copy(V(0.5, 0.5, 0.04)); plate.rotation.y = Math.PI * 0.75; plate.scale.set(1, 1, 0.9);
   // chalk: thin strips just above the turf
   const q = new QuadList(), Y = 0.045;
