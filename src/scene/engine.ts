@@ -84,6 +84,22 @@ export class Engine {
       this.scene.environment = pm.fromScene(env, 0.04, 10, 8000).texture; this.scene.environmentIntensity = 0.55; pm.dispose(); this.scene.add(sky);
     }
     this.renderer.clippingPlanes = modelEdge();
+    { // land beyond the modelled blocks, so the edge of the map is not a cliff: flat ground fading into the haze at the horizon.
+      // A ShaderMaterial is not clipped by the model edge.
+      const g = new THREE.CircleGeometry(6800, 96); g.rotateX(-Math.PI / 2);
+      const land = new THREE.Mesh(g, new THREE.ShaderMaterial({
+        depthWrite: true,
+        vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+        fragmentShader: `varying vec3 w;
+          float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          void main(){ vec2 q = w.xz - vec2(150.0, -150.0); float r = length(q);
+            float n = h2(floor(w.xz / 23.0)) * 0.03;
+            vec3 c = mix(vec3(0.43, 0.45, 0.41), vec3(0.46, 0.50, 0.43), 0.3 * h2(floor(w.xz / 260.0))) * (0.97 + n);
+            c = mix(c, vec3(0.80, 0.87, 0.93), smoothstep(1400.0, 6200.0, r));
+            gl_FragColor = vec4(c, 1.0); }`,
+      }));
+      land.position.set(150, -1.5, -150); land.renderOrder = -1; this.scene.add(land);
+    }
     this.scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2));
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); d.position.copy(sun).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150)); d.target.position.set(150, 0, -150);
     d.castShadow = true; d.shadow.mapSize.set(this.coarse ? 2048 : 4096, this.coarse ? 2048 : 4096);
@@ -179,12 +195,14 @@ export class Engine {
   }
   /** Back to the orbiting overview from a standing viewpoint, without jumping. */
   setWalk(on: boolean) { if (!on && this.walking) this.setView('aerial'); }
-  private groundAt(x: number, z: number, from = this.camera.position.y + 3): number {
-    const w = this.worlds.get(this.yearA); if (!w) return 0;
+  private groundAt(x: number, z: number, from = this.camera.position.y + 3): number { return this.groundHit(x, z, from) ?? 0; }
+  /** Height of whatever lies under (x, z), or null past the edge of the modelled ground. */
+  private groundHit(x: number, z: number, from = this.camera.position.y + 3): number | null {
+    const w = this.worlds.get(this.yearA); if (!w) return null;
     this.ray.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0)); this.ray.far = 400;
     const hits = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).filter(h => h.object.userData.feature !== 'roof' && h.object.userData.feature !== 'basket');
     this.ray.far = Infinity;
-    return hits.length ? hits[0].point.y : 0;
+    return hits.length ? hits[0].point.y : null;
   }
 
   private bind() {
@@ -277,7 +295,7 @@ export class Engine {
         if (w && ml > 0) {
           this.ray.set(new THREE.Vector3(p.x, p.y - 2.2, p.z), new THREE.Vector3(mx / ml, 0, mz / ml)); this.ray.far = ml + 3.5;
           const hit = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).some(h => { const m = (h.object as THREE.Mesh).material as THREE.Material; return !(m && (m.transparent || m.alphaTest > 0)); });
-          this.ray.far = Infinity; if (!hit) { p.x += mx; p.z += mz; }
+          this.ray.far = Infinity; if (!hit && (this.groundHit(p.x + mx * 12, p.z + mz * 12) !== null || this.groundHit(p.x, p.z) === null)) { p.x += mx; p.z += mz; } // and the edge of the map stops you
         }
         const gy = this.groundAt(p.x, p.z) + 5.6; p.y += (gy - p.y) * Math.min(1, dt * 10); this.dirty = true; this.onCamera();
       }
