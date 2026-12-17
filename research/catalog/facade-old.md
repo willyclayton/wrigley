@@ -282,6 +282,9 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 - **1959-60**: booths removed, precast panels, flush ticket windows `[D]`; ribbed and aggregate panels survive in
   2003-2016 photos `[P]`.
 - **1961 - late 1970s**: main entrance dark blue `[D]`, unseen.
+- **1987** (Flickr 30124670243, Clark and Addison): walls whitewashed, steel frame painted **pale blue**, a navy
+  beam over the ground storey lettered in white "...BS TICKETS" and "CLARK STREET-GATE F", dark open grille gates at
+  Gate F, chain-link screens in blue frames over the ramps `[P]`. Green trim by the 1990 grandstand-end photo `[P]`.
 - **1982**: electronic board and ad panel on the marquee `[D]`; lamp matrix seen 1997 `[P]`.
 - **1988**: light towers `[P 2003, 2007]`.
 - **1999**: Caray statue at Gate D corner `[P 2003]`.
@@ -292,7 +295,7 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 
 ## 9. Open questions
 
-1. **1960-1987 at the main corner**: no photograph. Dark-blue entrance, original aluminium ticket windows, red
+1. **1960-1986 at the main corner**: no photograph (1987 is now covered, see section 8). Dark-blue entrance, original aluminium ticket windows, red
    marquee date, whether the arched ticket recesses are 1960 or later, all unverified.
 2. **1924-1938 street facade**: no photograph (stucco colour, grillwork, booths before 1939).
 3. Booth count (12 ±2) and bay counts (22 / 13 / 17, ±2 each) come from one oblique aerial; a plan would fix them.

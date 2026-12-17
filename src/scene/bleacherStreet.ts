@@ -124,12 +124,17 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
   }
   // ---- along the walls: pilasters, vents, gates ----
   {
-    const era = year >= 2015 ? 2 : year >= 2006 ? 1 : 0, gap = [9.2, 13, 12][era], ph = [11.6, 12, 13][era], pw = [1.35, 1.7, 2][era], reach = gate.half > 0 ? gate.half + 5 : 36;
+    const era = year >= 2015 ? 2 : year >= 2006 ? 1 : 0, gap = [9.2, 19, 12][era], ph = [11.6, 12.5, 13][era], pw = [1.35, 1.7, 2][era], reach = gate.half > 0 ? gate.half + 5 : 36;
     const ventM = sharedMat('blVent', () => mat({ color: 0x141414, roughness: 1 }));
     for (let s = gap / 2; s < op.len - 2; s += gap) {
       const dg = Math.abs(s - sGate); if (dg < reach || (era === 0 && dg > x.brickHalf) || (x.lfGate && s > x.lfGate[0] - 9 && s < x.lfGate[1] + 9)) continue;
       kit.box(op, s, pw, ph, 0.7, 0, x.brick, era === 2 ? -0.35 : 0.1, 8);
       if (era === 0) kit.panel(op, s + gap / 2, 1.35, 0.7, 8.6, ventM, 0.05);
+      if (era === 1) { // diagonal steel bracket under the walkway, from the pilaster head out to the fascia
+        const L = Math.hypot(4.6, 3.6), g = new THREE.BoxGeometry(0.45, L, 0.45); g.rotateX(Math.atan2(4.6, 3.6)); g.translate(0, 0, 0);
+        kit.put(op, s, g, steelMat(0x2f5a45), 0.7 + 2.3, 12.6 + 1.8);
+        if (Math.round(s / gap) % 5 === 2) kit.panel(op, s + gap / 2, 5, 7.5, 0, sharedMat('blSvcDoor', () => mat({ color: 0x4a2a24, roughness: 0.8 })), 0.06);
+      }
     }
     if (era === 0) kit.panel(op, sGate - 70, 6, 7, 0, sharedMat('blOldDoor', () => mat({ color: 0xa9adab, roughness: 0.7 })), 0.06); // pale grey flush doors near the scoreboard on Waveland
     const lattice = alphaMat('ironLFG', ironTex('#1d3a2c', 'lattice'), { roughness: 0.5, metalness: 0.5, depthWrite: true, transparent: false, alphaTest: 0.5 });

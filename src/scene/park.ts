@@ -327,10 +327,15 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         add('bleachers', ribbon(bl, (D, s) => [[D - 2.4, 13.2], [D - 2.4, fb(D, s)]], [10, 10]), sharedMat('blDarkIn', () => new THREE.MeshStandardMaterial({ color: 0x1a2020, roughness: 1, side: THREE.DoubleSide })), { cast: false });
         add('bleachers', ribbon(bl, (D, s) => [[D - 1.2, topH(D, s) - 0.12], [D - 1.2, topH(D, s) + 1], [D, topH(D, s) + 1], [D, fb(D, s)], [D - 2.4, fb(D, s)]], [8, 8]), steelMat(0x1f3a34));
         add('bleachers', ribbon(bl, (D, s) => [[D - 0.6, topH(D, s) + 1], [D - 0.6, topH(D, s) + 4.2]], [6, 3.2]), greenRail, { cast: false });
-      } else { // 2006-14 (2007 Sheffield photograph): brick to about 15 ft, the walkway carried out over the sidewalk on steel brackets, a fence along it
-        for (const run of walled) add('bleachers', ribbon(run, (D, s) => { const b = Math.max(BRK, topH(D, s) - 5); return [[D - 1.2, b], [D, b], [D, 0]]; }, [8, 8]), outerMat);
-        add('bleachers', ribbon(bl, (D, s) => { const t = topH(D, s), b = Math.max(BRK, t - 5); return [[D - 0.4, b], [D + 2.6, t - 0.6], [D + 2.6, t], [D - 1.2, t]]; }, [12, 12]), backSteel);
-        add('bleachers', ribbon(bl, (D, s) => [[D + 2.4, topH(D, s)], [D + 2.4, topH(D, s) + 5]], [1.6, 1.6]), alphaMat('basket', T.chainLinkTexture('#2f5a45', 0.95), { roughness: 0.5, metalness: 0.4 }), { cast: false });
+      } else { // 2006-14 (2007 Sheffield photograph): brick to 12.5 ft; above it, set back in shadow, the walkway carried out
+        // 5 ft over the sidewalk at 16.5 ft on diagonal steel brackets, with a green fascia and a rail; the back of the upper rows behind
+        const WK = 16.5, fasciaM = steelMat(0x2f5a45);
+        for (const run of walled) add('bleachers', ribbon(run, D => [[D - 1.2, 12.5], [D, 12.5], [D, 0]], [8, 8]), outerMat);
+        add('bleachers', ribbon(bl, D => [[D - 1.2, 12.5], [D - 1.2, WK]], [10, 10]), sharedMat('blDarkIn', () => new THREE.MeshStandardMaterial({ color: 0x1a2020, roughness: 1, side: THREE.DoubleSide })), { cast: false });
+        add('bleachers', ribbon(bl, D => [[D - 1.2, WK - 0.5], [D + 5, WK - 0.5]], [10, 10], true), soffitM, { cast: false });
+        add('bleachers', ribbon(bl, D => [[D - 1.2, WK], [D + 5, WK], [D + 5, WK - 1.7], [D + 4.8, WK - 1.7]], [8, 8]), fasciaM);
+        add('bleachers', ribbon(bl, D => [[D + 4.85, WK], [D + 4.85, WK + 3.6]], [6, 3.6]), greenRail, { cast: false });
+        add('bleachers', ribbon(bl, (D, s) => { const t = Math.max(WK + 0.5, topH(D, s)); return [[D - 1.2, WK], [D - 1.2, t], [D - 2.5, t]]; }, [12, 12]), backSteel);
       }
       // Behind the centre-field upper tier. 2015: stacked galleries hung off the back of the seats, each with a green fascia and rail
       // (2018 photograph of the gate). 2006-14: the raked underside of the tier, open to the street (2012 photograph).
@@ -350,7 +355,13 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
             }
           }
         } else {
-          add('bleachers', ribbon(run, (D, s) => { const t = tiers(D, s); return [[t.dM + 4, t.hM - 1.4], [t.Ds, seatTop(D, s) - 1.4], [t.Ds, seatTop(D, s)]]; }, [10, 10], true), soffitM);
+          // open steel under the raked rows (2012 photograph at Waveland and Sheffield): pale stringers and cross members, dark between
+          const frameM = sharedMat('blUnderFrame', () => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8, metalness: 0.2, map: T.canvasTex('blUnderFrameTex', 256, 256, (c, w, h) => {
+            c.fillStyle = '#2c302e'; c.fillRect(0, 0, w, h); c.fillStyle = '#4a4f4b'; for (let y = 0; y < h; y += h / 4) c.fillRect(0, y, w, h / 10);
+            c.fillStyle = '#c9cbc4'; c.fillRect(w * 0.45, 0, w * 0.08, h); c.fillRect(0, 0, w, h * 0.04);
+            c.strokeStyle = '#b9bbb4'; c.lineWidth = 7; c.beginPath(); c.moveTo(0, h); c.lineTo(w * 0.45, h * 0.05); c.moveTo(w * 0.53, h * 0.05); c.lineTo(w, h); c.stroke();
+          }) }));
+          add('bleachers', ribbon(run, (D, s) => { const t = tiers(D, s); return [[t.dM + 4, t.hM - 1.4], [t.Ds, seatTop(D, s) - 1.4], [t.Ds, seatTop(D, s)]]; }, [10, 10], true), frameM);
         }
       }
     } else {
