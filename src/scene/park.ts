@@ -15,7 +15,9 @@ import { brickBond, brickBondNormal } from './texturesExt';
 export interface BoardHitter { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null }
 /** The featured game's final line score, shown on the left-field video board. */
 export interface BoardLine { vis: string; home: string; vline: string; hline: string; vs: number; hs: number; hlu?: [string, number][] }
-export interface ParkOpts { home: string; vis: string; year?: number; hitter?: BoardHitter | null; line?: BoardLine | null }
+export interface ParkOpts { home: string; vis: string; year?: number; hitter?: BoardHitter | null; line?: BoardLine | null;
+  /** Share of the seats taken, 0-1, from the featured game (main.ts crowdShare); left out, the park is about 70% full. */
+  crowd?: number }
 
 // ---------------------------------------------------------------------------------------------
 // Plan geometry (feet, field coordinates). Traced from the OpenStreetMap outline of the park and
@@ -179,7 +181,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   const steel = steelMat(steelHex);
   const dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
   const chalk = sharedMat('white', () => mat({ color: 0xf4f2ea }));
-  const crowd = new Crowd(year); crowd.avoid = viewSpots(year);
+  const crowd = new Crowd(year); crowd.avoid = viewSpots(year); if (o.crowd !== undefined) crowd.setShare(o.crowd);
   // seats: dark green wooden slats, then green plastic (upper deck 1968-72, lower boxes after); benches mustard-green from 1944.
   // From 2012 a grey-green: #3c5450 close to in 2012 (research/img/p2/interior/2012_seats_seats.jpg), #46555e in 2024
   // (research/img/measure/c33_stand_behind_plate_1280.jpg). When the colour changed before 2012 is unknown.
@@ -977,14 +979,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 2.6, F], [b + 2.6, 3.5], [b, 3.5]]; }, [len, 4], true), counterM);
       add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.08; return [[b, 8], [b, 10.4]]; }, [len, 2.4], true), signM, { cast: false });
     }
-    // people: a queue at each stand, others walking or standing about, more of them in the busier modern park
+    // people: a queue at each stand, others walking or standing about, more of them in the busier modern park; fewer on a thin day
     const busy = year >= 1984 ? 2.6 : year >= 1946 ? 1.8 : 1.3;
     for (const [i] of standAt) {
       const s = st[i], s2 = st[i + 1], D = dist(s.a, s.b), { dir } = sdir(s), face = Math.atan2(-dir[0], dir[1]);
       for (let k = 0; k < 4; k++) {
         if (hash(i * 7.3 + k + year) > 0.8) continue;
         const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = fB(D, s) + 3.6 + k * 2.4, p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        crowd.add(q[0], F + 2.95, -q[1], face + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), true);
+        crowd.seat(q[0], F + 2.95, -q[1], face + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true);
       }
     }
     st.forEach((s, i) => {
@@ -993,7 +995,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const m = Math.floor(busy + hash(i * 5.7 + year));
       for (let k = 0; k < m; k++) {
         const t = hash(i * 2.3 + k * 4.1), d = b + (L - b) * hash(i * 9.7 + k * 1.3 + 0.5), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        crowd.add(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), true);
+        crowd.seat(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), 0.9, true);
       }
     });
     crowd.flush(park, 'concourse');

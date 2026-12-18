@@ -10,7 +10,7 @@ import type { Lineup } from './scene/players';
 import { FEATURES, TIERS, tierOf } from './data/features';
 import { KITS, KIT_NOTES, kitsFor, type Kit } from './data/uniforms';
 import { kitSvg } from './ui/kits';
-import { ERAS, EVENTS, FEATURED_GAME, FIRST_YEAR, KEYFRAMES, LAST_YEAR, MODEL_FROM, capacity, dimensions, modelBasis, eraOf, parkName, teamName, tenants } from './data/history';
+import { ERAS, EVENTS, FEATURED_GAME, FIRST_YEAR, KEYFRAMES, LAST_YEAR, MODEL_FROM, capacity, crowdShare, dimensions, modelBasis, eraOf, parkName, teamName, tenants } from './data/history';
 
 interface Game { date: string; dh: number; dow: string; vis: string; home: string; vs: number; hs: number; dn: string; att: number | null; mins: number | null; vline: string; hline: string; wp: string; lp: string; sv: string; vsp: string; hsp: string; vmgr: string; hmgr: string; vlu: [string, number][]; hlu: [string, number][] }
 interface Season { year: number; home: string | null; record: [number, number, number]; games: Game[] }
@@ -83,7 +83,8 @@ const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
   (y): Lineup | null => { const g = featured(y); return g ? { home: g.home, vis: g.vis, hlu: g.hlu, vlu: g.vlu, date: g.date } : null; },
   (y) => { const g = featured(y), h = sums[String(y)]?.hitter ?? null;
     return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor', year: y, hitter: h,
-      line: g ? { vis: g.vis, home: g.home, vline: g.vline, hline: g.hline, vs: g.vs, hs: g.hs, hlu: g.hlu } : null }; },
+      line: g ? { vis: g.vis, home: g.home, vline: g.vline, hline: g.hline, vs: g.vs, hs: g.hs, hlu: g.hlu } : null,
+      crowd: g ? crowdShare(y, g.att) : undefined }; },
   pinsFor);
 (window as any).engine = engine;
 

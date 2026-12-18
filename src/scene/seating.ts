@@ -145,10 +145,8 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
           // people come in groups, and some sections sell better than others
           const group = hash(i * 13.1 + r * 5.3 + Math.floor(k / 3) * 9.7 + seed);
           const p = lerp(fA, fB, t) * (0.82 + 0.3 * sect) + (group - 0.5) * 0.3;
-          if (hsh > p) continue;
           const c = at(dSeat, ySeat, t);
-          crowd.add(c[0], c[1], c[2], face + (hash(hsh * 91.7) - 0.5) * 0.5, hsh);
-          placed++;
+          if (crowd.seat(c[0], c[1], c[2], face + (hash(hsh * 91.7) - 0.5) * 0.5, hsh, p)) placed++;
         }
       }
     }
@@ -188,6 +186,16 @@ const SKIN = ['#e6b99a', '#dca887', '#c98f6c', '#f0c8ac', '#a8714e', '#7a5238', 
 function pick(list: [string, number][], h: number): string { let tot = 0; for (const [, w] of list) tot += w; let x = h * tot; for (const [c, w] of list) { x -= w; if (x <= 0) return c; } return list[0][0]; }
 
 /** Phones get a lighter figure (about 60 triangles instead of 200). */
+/** The exponent g for a share of seats taken (see Crowd.seat). Solved against the seats of the model's park: their
+ *  likelihoods p (the fills in park.ts, varied by section and group) are much the same in every year from 1950 to 2024. With g = 1
+ *  the park is about 70% full, the crowd every year had before the featured game set it. Below 3% the share is about 0.9 / g. */
+const GAMMA: [number, number][] = [[1, 0], [0.99, 0.026], [0.95, 0.132], [0.9, 0.275], [0.8, 0.596], [0.7, 0.979], [0.6, 1.449], [0.5, 2.048], [0.4, 2.853],
+  [0.3, 4.029], [0.2, 6.029], [0.15, 7.774], [0.1, 10.905], [0.06, 16.607], [0.03, 29.89]];
+function gammaFor(share: number): number {
+  if (share >= 1) return 0; if (share <= 0) return Infinity; if (share < 0.03) return 0.9 / share;
+  for (let i = 1; i < GAMMA.length; i++) if (share >= GAMMA[i][0]) { const [s0, g0] = GAMMA[i - 1], [s1, g1] = GAMMA[i]; return g1 + (g0 - g1) * (share - s1) / (s0 - s1); }
+  return GAMMA[GAMMA.length - 1][1];
+}
 const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** Trousers by era: suit greys and browns before the war, then khaki and grey, then denim. */
 function pants(year: number): [string, number][] {
@@ -233,6 +241,16 @@ export class Crowd {
    *  Kept small: a wider ring left a visible block of empty benches round the bleacher viewpoint. */
   avoid: THREE.Vector3[] = []; clear = 6;
   constructor(public year: number) { this.pal = palette(year); this.pantsPal = pants(year); }
+  /** How full the park is: 0 empty, 1 every seat taken. The engine sets it from the featured game (crowdShare). */
+  private gam = 1; private share = 0.7;
+  setShare(share: number) { this.share = THREE.MathUtils.clamp(share, 0, 1); this.gam = gammaFor(this.share); }
+  /** A seat in a section that sells with likelihood p. Taken when h < p^g, with g set so that the seats taken over the whole park
+   *  come to the share: the sections and rows that sell best fill first and empty last. Returns whether someone sits there.
+   *  People standing in the concourse thin out in proportion, all of them there at the 70% the model had before. */
+  seat(x: number, y: number, z: number, rot: number, h: number, p: number, standing = false): boolean {
+    if (standing ? h * 0.7 > this.share : p <= 0 || h > Math.pow(Math.min(p, 0.98), this.gam)) return false;
+    this.add(x, y, z, rot, h, standing); return true;
+  }
   /** One spectator. Seated by default, hips at (x, y, z); with a standing pose, y is the hips too, 2.95 ft over the floor. */
   add(x: number, y: number, z: number, rot: number, h: number, standing = false) {
     for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < this.clear * this.clear) return;

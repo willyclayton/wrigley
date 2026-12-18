@@ -25,6 +25,13 @@ const CAPACITY: [number, number][] = [[1914, 18000], [1923, 31000], [1927, 38396
   [2001, 39059], [2002, 39111], [2004, 39345], [2005, 39538], [2006, 41118], [2007, 41160], [2009, 41210], [2011, 41159], [2012, 41009], [2013, 41019], [2014, 41072],
   [2015, 40929], [2016, 41268], [2017, 41649]];
 export function capacity(y: number): number { let c = CAPACITY[0][1]; for (const [yy, v] of CAPACITY) if (y >= yy) c = v; return c; }
+/** Share of the seats taken at a game, for the crowd in the model: the paid attendance (Retrosheet) over the capacity, at most 1.
+ *  Paid is not the same as present, and no-shows are not known, so the model seats everyone who paid. 2020: Retrosheet has no
+ *  attendance because the season was played without fans in the stands, so the stands are empty. Undefined when unknown. */
+export function crowdShare(y: number, att: number | null): number | undefined {
+  if (att === null) return y === 2020 ? 0 : undefined;
+  return Math.min(1, att / capacity(y));
+}
 
 /** Outfield distances. Nothing was posted before 1923; the 1914-22 figures are Ron Selter's estimates. */
 export function dimensions(y: number): string | null {
