@@ -1,14 +1,48 @@
 import * as THREE from 'three';
 
-// Time of day. The sun is placed for Wrigley Field (41.948 N, 87.656 W) on a late-August afternoon, in Central Daylight
-// Time; the sky, the haze, the far city and the lights all follow its height. Night games began on 8 August 1988: before
-// that the park has no lights, and after sunset the field goes dark with the city.
+// Time of day. The sun is placed for Wrigley Field (41.948 N, 87.656 W) on the date of the year's featured game (setSunDate),
+// on Chicago's clock of that date; with no game, a late-August afternoon in Central Daylight Time. The sky, the haze, the
+// far city and the lights all follow its height. Night games began on 8 August 1988: before that the park has no lights, and
+// after sunset the field goes dark with the city.
 
-const LAT = THREE.MathUtils.degToRad(41.948), DEC = THREE.MathUtils.degToRad(11.8);
-/** Solar noon at Wrigley in late August, minutes after midnight CDT: 12:00 + 4 min per degree west of 75 W + 3.3 min. */
-const NOON = 720 + (87.656 - 75) * 4 + 3.3;
+const LAT = THREE.MathUtils.degToRad(41.948);
+let DEC = THREE.MathUtils.degToRad(11.8);
+/** Solar noon, minutes after midnight on the local clock. Late August: 12:00 + 4 min per degree west of 75 W + 3.3 min. */
+let NOON = 720 + (87.656 - 75) * 4 + 3.3;
+
+/** Daylight saving time in Chicago on a date, from the tz database's rules for America/Chicago: the city's own summer time
+ *  1920-66 (from the last Sunday in April; to the last Sunday in September to 1954, October after), war time from 9 February
+ *  1942 to 30 September 1945, then the federal rules (the 1974-75 energy-crisis dates included). Games are April to October. */
+export function chicagoDST(y: number, m: number, d: number): boolean {
+  const day = (mm: number, dd: number) => mm * 100 + dd, md = day(m, d);
+  const lastSun = (mm: number) => { const n = new Date(Date.UTC(y, mm, 0)).getUTCDate(); for (let dd = n; ; dd--) if (new Date(Date.UTC(y, mm - 1, dd)).getUTCDay() === 0) return day(mm, dd); };
+  const nthSun = (mm: number, k: number) => { let c = 0; for (let dd = 1; ; dd++) if (new Date(Date.UTC(y, mm - 1, dd)).getUTCDay() === 0 && ++c === k) return day(mm, dd); };
+  if (y >= 1942 && y <= 1945) return y > 1942 && y < 1945 || (y === 1942 ? md >= day(2, 9) : md < day(9, 30));
+  if (y < 1918) return false;
+  if (y <= 1919) return md >= lastSun(3) && md < lastSun(10);
+  if (y === 1920) return md >= day(6, 13) && md < lastSun(10);
+  if (y === 1921) return md >= lastSun(3) && md < lastSun(10);
+  if (y <= 1966) return md >= lastSun(4) && md < (y <= 1954 ? lastSun(9) : lastSun(10));
+  if (y === 1974) return md >= day(1, 6) && md < lastSun(10);
+  if (y === 1975) return md >= day(2, 23) && md < lastSun(10);
+  if (y <= 1986) return md >= lastSun(4) && md < lastSun(10);
+  if (y <= 2006) return md >= nthSun(4, 1) && md < lastSun(10);
+  return md >= nthSun(3, 2) && md < nthSun(11, 1);
+}
+/** Put the sun on a date (YYYYMMDD): its declination, and solar noon on that day's clock (equation of time; 4 min per degree
+ *  east of 90 W; an hour later in summer time). Without a date, back to late August. */
+export function setSunDate(date: string | null | undefined) {
+  if (!date || !/^\d{8}$/.test(date)) { DEC = THREE.MathUtils.degToRad(11.8); NOON = 720 + (87.656 - 75) * 4 + 3.3; return; }
+  const y = +date.slice(0, 4), m = +date.slice(4, 6), d = +date.slice(6, 8);
+  const doy = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 864e5), B = 2 * Math.PI * (doy - 81) / 364;
+  DEC = THREE.MathUtils.degToRad(23.44) * Math.sin(2 * Math.PI * (284 + doy) / 365);
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  NOON = 720 - (90 - 87.656) * 4 - eot + (chicagoDST(y, m, d) ? 60 : 0);
+}
 const GE = [0.9964, -0.0842], GN = [0.0842, 0.9964];
 
+/** Sunset on the clock (minutes after midnight) for the date set by setSunDate. */
+export function sunsetMinute(): number { return NOON + THREE.MathUtils.radToDeg(Math.acos(-Math.tan(LAT) * Math.tan(DEC))) * 4; }
 /** Unit vector toward the sun (three.js frame) and its height in degrees, at `min` minutes after midnight. */
 export function sunAt(min: number): { dir: THREE.Vector3; elev: number } {
   const H = THREE.MathUtils.degToRad((min - NOON) / 4);

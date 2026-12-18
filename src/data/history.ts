@@ -116,6 +116,6 @@ export const TEAM_COLOR: Record<string, string> = {
 };
 
 /** The game the figures on the field are taken from, by season. Falls back to the home opener. */
-export const FEATURED_GAME: Record<number, { date: string; why: string }> = {
-  1938: { date: '19380928', why: 'The “Homer in the Gloamin’”: Gabby Hartnett’s ninth-inning home run in near darkness beat Pittsburgh 6–5.' },
+export const FEATURED_GAME: Record<number, { date: string; why: string; dusk?: boolean }> = {
+  1938: { date: '19380928', dusk: true, why: 'The “Homer in the Gloamin’”: Gabby Hartnett’s ninth-inning home run in near darkness beat Pittsburgh 6–5.' },
 };

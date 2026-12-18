@@ -4,7 +4,7 @@ import { buildPark, ParkOpts, viewAt } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge } from './context';
 import { buildFar, FOG_DENSITY, HAZE_LIN } from './far';
-import { DAY, dayLight, MOON, untone } from './daylight';
+import { DAY, dayLight, MOON, setSunDate, untone } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
 import { crowdClock } from './seating';
 import { V } from './geom';
@@ -165,7 +165,8 @@ export class Engine {
   /** Rebuild a year (used when its line-up data arrives after first paint). */
   invalidate(year: number) { const w = this.worlds.get(year); if (w) { this.scene.remove(w.root); disposeTree(w.root); this.worlds.delete(year); this.dirty = true; } }
 
-  setYear(y: number) { this.yearA = y; this.world(y); this.dirty = true; }
+  /** Show a year. The sun moves to the date of its featured game (daylight.ts setSunDate); the clock is main.ts's to set. */
+  setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; }
   setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; }
   setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
   setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }

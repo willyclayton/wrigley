@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Engine, Pick, PinSpec } from './scene/engine';
 import { VIEWS, viewAt } from './scene/park';
 import { V } from './scene/geom';
+import { sunsetMinute } from './scene/daylight';
 import type { Lineup } from './scene/players';
 import { FEATURES, TIERS, tierOf } from './data/features';
 import { KITS, KIT_NOTES, kitsFor, type Kit } from './data/uniforms';
@@ -54,6 +55,15 @@ async function season(y: number): Promise<Season> {
     if (!seasons.has(y)) seasons.set(y, { year: y, home: null, record: [0, 0, 0], games: [] });
   }
   return seasons.get(y)!;
+}
+/** The clock a year opens at: when its featured game was played. Retrosheet gives day or night but not the hour, so a day
+ *  game is shown at 1:20 pm and a night game at 7:05 pm, the usual Wrigley first pitches (an assumption for any one game). A
+ *  featured game remembered for its dusk (1938) is shown at that date's sunset. Once the clock is moved by hand it stays put. */
+let ownClock = false;
+function gameClock(y: number): number {
+  const g = featured(y); if (!g) return 800;
+  if (FEATURED_GAME[y]?.dusk && FEATURED_GAME[y].date === g.date) return Math.round(sunsetMinute());
+  return g.dn === 'N' ? 1145 : 800;
 }
 function featured(y: number): Game | null {
   const s = seasons.get(y); if (!s || !s.games.length) return null;
@@ -326,7 +336,7 @@ function setYear(y: number) {
   modelTimer = window.setTimeout(async () => {
     await Promise.all([season(y), season(modelYear(y))]);
     if (state.year !== y) return;
-    const prev = engine.viewYear; engine.setYear(modelYear(y)); followView(prev, modelYear(y)); renderPanel(); renderTime(); if (state.compare !== null) renderCompare();
+    const prev = engine.viewYear; engine.setYear(modelYear(y)); if (!ownClock) engine.setTime(gameClock(modelYear(y))); followView(prev, modelYear(y)); renderPanel(); renderTime(); if (state.compare !== null) renderCompare();
   }, 140);
   if (state.tab !== 'season') renderPanel();
 }
@@ -453,13 +463,17 @@ function renderTime() {
   $('#tb-clock').textContent = clock(m); $('#q-time-label').textContent = clock(m);
   $('#q-time').classList.toggle('night', dark > 0.5);
   ($('#tb-range') as HTMLInputElement).value = String(m);
-  $('#tb-note').textContent = dark < 0.2 ? '' : y < 1988 ? 'No lights: Wrigley had no lights until 8/8/88' : 'Lights on (installed 1988)';
+  const g = featured(y), lights = dark < 0.2 ? '' : y < 1988 ? 'No lights: Wrigley had no lights until 8/8/88' : 'Lights on (installed 1988)';
+  $('#tb-note').textContent = lights || (g ? `Sun of ${fmtDate(g.date)}${ownClock ? '' : `, ${g.dn === 'N' ? 'night' : 'day'} game`}` : '');
 }
-function setTime(m: number) { engine.setTime(m); renderTime(); }
+function setTime(m: number) { ownClock = true; engine.setTime(m); renderTime(); }
 const closeTime = () => { $('#timebox').hidden = true; $('#q-time').classList.remove('on'); $('#q-time').setAttribute('aria-expanded', 'false'); };
 $('#q-time').addEventListener('click', () => { const b = $('#timebox'); closeMenu(); b.hidden = !b.hidden; $('#q-time').classList.toggle('on', !b.hidden); $('#q-time').setAttribute('aria-expanded', String(!b.hidden)); });
 $('#tb-range').addEventListener('input', e => setTime(+(e.target as HTMLInputElement).value));
-$('#timebox').addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.t; if (t) setTime(+t); });
+$('#timebox').addEventListener('click', e => {
+  const t = (e.target as HTMLElement).dataset.t; if (!t) return;
+  if (t === 'game') { ownClock = false; engine.setTime(gameClock(modelYear(state.year))); renderTime(); } else setTime(+t);
+});
 $('#panel-body').addEventListener('click', e => {
   const ev = (e.target as HTMLElement).closest('.ev') as HTMLElement | null;
   if (ev && !ev.dataset.kitjump) { const y = +ev.dataset.year!; setYear(y); if (PHONE()) setPanel(false); if (EVENT_VIEW[y] && y >= MODEL_FROM) goView(EVENT_VIEW[y]); }
@@ -473,13 +487,13 @@ engine.onPick = showCard;
 function fit() { const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 130 : 150); }
 fit(); window.addEventListener('resize', fit);
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
-engine.setYear(modelYear(state.year));
+engine.setYear(modelYear(state.year)); engine.setTime(gameClock(modelYear(state.year)));
 engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins);
 setView('aerial');
 if (hash.get('v') && engine.setView(hash.get('v')!, true)) { setView(hash.get('v')!); station = viewAt(hash.get('v')!, engine.viewYear)!.key; }
 if (hash.get('c')) setCompare(+hash.get('c')!);
 if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); }
-if (hash.get('t')) engine.setTime(+hash.get('t')!);
+if (hash.get('t')) { ownClock = true; engine.setTime(+hash.get('t')!); }
 if (hash.get('g') !== null) engine.animFreeze = Math.max(0, Math.min(9.99, +hash.get('g')!)); // hold the game loop at one moment
 renderTime();
 if (hash.get('acc')) $('#t-accuracy').click();
