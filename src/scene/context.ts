@@ -1027,8 +1027,11 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         c.fillStyle = '#e6dfc6'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(60,50,40,0.18)'; for (let x = 0; x < w; x += 11) c.fillRect(x, 0, 1.5, h);
         const p0 = w * 0.66; c.fillStyle = '#2d302c'; c.fillRect(p0, 4, w - p0 - 6, h - 8);
         c.fillStyle = '#f1eee4'; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-        c.font = '900 62px Arial, sans-serif'; c.fillText('S', p0 + 60, h * 0.66); c.font = '900 46px Arial, sans-serif'; c.fillText('AHARA', p0 + 104, h * 0.62, w - p0 - 230);
-        c.font = '800 24px Arial, sans-serif'; c.textAlign = 'right'; c.fillText('COAL', w - 120, h * 0.9);
+        // the word fills about three quarters of the panel, with the small COAL under its last letters (as in the aerial)
+        c.font = '900 62px Arial, sans-serif'; const sW = c.measureText('S').width; c.font = '900 46px Arial, sans-serif'; const aW = c.measureText('AHARA').width;
+        const x0 = p0 + 40, sx = 520 / (sW + 6 + aW); c.save(); c.translate(x0, 0); c.scale(sx, 1);
+        c.font = '900 62px Arial, sans-serif'; c.fillText('S', 0, h * 0.66); c.font = '900 46px Arial, sans-serif'; c.fillText('AHARA', sW + 6, h * 0.62); c.restore();
+        c.font = '800 24px Arial, sans-serif'; c.textAlign = 'right'; c.fillText('COAL', x0 + 520, h * 0.9);
       }) : canvasMat('fencePlain', 512, 24, (c, w, h) => { c.fillStyle = '#e6dfc6'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(60,50,40,0.18)'; for (let x = 0; x < w; x += 11) c.fillRect(x, 0, 1.5, h); });
       const fence = B('coalYard', year >= 1951 ? 'signSAHARA' : 'fencePlain', fenceMat), N = 6;
       for (let i = 0; i < N; i++) { const n0 = 4 + i * 34, a = fromGrid(clarkEdge(n0), n0), b = fromGrid(clarkEdge(n0 + 34), n0 + 34); fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); const ya = fromGrid(clarkEdge(n0) + 0.4, n0), yb = fromGrid(clarkEdge(n0 + 34) + 0.4, n0 + 34); wood.wall(ya, yb, Y_BASE, 9.5, 0, 34 / 14, 0, 9.5 / 14, K(0x8a7c6a)); } // planks are double-sided: set 5 in. into the yard so they don't show through the street face
