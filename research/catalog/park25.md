@@ -126,6 +126,9 @@ Priority: P1 is seen from every seat or is the owner's named fault; P2 is clear 
 ### B. Centre field 2015-25 (below the scoreboard)
 From the ivy wall up:
 - batter's eye box, about 80 ft wide, h 11..28: dark tinted windows, a green canopy, then an upper window strip;
+  its position along the wall (batch 2A.7, 2026-12): seen square-on from behind the plate in `2025_front_sharp.jpg` and in
+  the c26 crop, the box is centred under the board on the line from the plate, which runs about 5 deg right of dead centre
+  (the box spans about 34-45.5 deg from the right-field line). The older note "a little left of dead center" was wrong.
 - LED ribbon fascia;
 - 8-10 rows of benches with people;
 - the scoreboard platform at about h 60 with a pipe rail;

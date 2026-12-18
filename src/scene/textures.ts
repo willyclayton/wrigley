@@ -30,10 +30,11 @@ export function fieldColors(year: number) {
 }
 
 /** Top-down painting of the playing surface, drawn directly in field feet. Chalk lines are geometry (see `diamond`),
- *  so the sheet can stay at 2048 px. Mowing by era: hand-kept and patchy before the war, plain with faint mower
- *  passes to the 1960s, straight bands from the 1970s, and the crossed pattern of recent seasons. */
+ *  so the sheet can stay at 2048 px. Mowing by era: hand-kept and patchy before the war; plain with faint mower passes
+ *  through the 1980s (c.1954 postcard, 1970 and 1988 photographs: public/photos/cubs-reds-1970.jpg, sandberg-at-bat-1988.jpg);
+ *  straight bands by 1995 (public/photos/outfield-from-home-1995.jpg), placed at 1990; the crossed pattern of recent seasons. */
 export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
-  const era = year < 1937 ? 0 : year < 1970 ? 1 : year < 1990 ? 2 : year < 2008 ? 3 : 4;
+  const era = year < 1937 ? 0 : year < 1990 ? 1 : year < 2008 ? 3 : 4;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
   const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1950 ? 7 : year < 1990 ? 11 : 15;
   return canvasTex('field4' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2000 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
@@ -53,10 +54,10 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
         for (let i = -60; i < 60; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.022)' : 'rgba(0,30,0,0.03)'; c.fillRect(-700, i * 9, 1400, 9); }
         c.restore();
         for (let i = 0; i < 200; i++) { c.fillStyle = hash(i) > 0.5 ? 'rgba(170,160,90,0.05)' : 'rgba(20,60,20,0.06)'; c.beginPath(); c.ellipse(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 10 + hash(i * 7) * 34, 8 + hash(i * 11) * 20, hash(i) * 3, 0, 7); c.fill(); }
-      } else if (era === 2 || era === 3) { // straight bands across the line from the plate to centre field
+      } else if (era === 3) { // straight bands across the line from the plate to centre field
         c.save(); c.rotate(Math.PI / 4);
         const bw = inner ? 9 : 16;
-        for (let i = -50; i < 50; i++) { c.fillStyle = i % 2 ? `rgba(255,255,210,${era === 2 ? 0.035 : 0.06})` : `rgba(0,30,0,${era === 2 ? 0.04 : 0.07})`; c.fillRect(-700, i * bw, 1400, bw); }
+        for (let i = -50; i < 50; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.06)' : 'rgba(0,30,0,0.07)'; c.fillRect(-700, i * bw, 1400, bw); }
         c.restore();
       } else { // crossed bands parallel to the two foul lines
         const bw = inner ? 9 : 15;
@@ -785,11 +786,16 @@ export function trussTexture(color: string): THREE.CanvasTexture {
   });
 }
 
-/** Painted or plywood distance numerals. */
-export function numeralTexture(text: string, color: string): THREE.CanvasTexture {
-  return canvasTex('num' + text + color, 256, 128, (c, w, h) => {
-    c.clearRect(0, 0, w, h); c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '900 112px "Arial Narrow", Arial, sans-serif'; c.fillText(text, w / 2, h / 2 + 6, w - 16);
+/** A distance marker: digits about 1.3 ft high on a 2.5 x 1.5 ft patch, optionally on a dark board (to 1981), or stacked one
+ * above another on a 1.4 x 5.6 ft strip (the foul-line markers). */
+export function markerTexture(text: string, color: string, board: string | null, stacked: boolean): THREE.CanvasTexture {
+  const w = stacked ? 96 : 256, h = stacked ? 384 : 154;
+  return canvasTex('mark' + text + color + board + stacked, w, h, (c) => {
+    c.clearRect(0, 0, w, h);
+    if (board) { c.fillStyle = board; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4); }
+    c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (stacked) { c.font = '900 118px "Arial Narrow", Arial, sans-serif'; [...text].forEach((d, i) => c.fillText(d, w / 2, h * (i + 0.5) / text.length + 5, w - 10)); }
+    else { c.font = '900 184px "Arial Narrow", Arial, sans-serif'; c.fillText(text, w / 2, h / 2 + 8, w - 22); }
   }, false);
 }
 

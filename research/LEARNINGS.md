@@ -37,7 +37,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - Right: Williams 26 (1987), Sandberg 23 (2005), Maddux 31 (2009).
 - **Video boards (2015):** WINTRUST in blue channel letters on the LF board, with a speaker stack at its CF end; Budweiser in red script on the RF board. The letters are 3D (face plus returns) on steel, not flat decals.
 - **Roof flags:** pennants before 1988. From 1988, rectangular flags on poles. From 2016 they carry title years: 1876, 1880-82, 1885-86, 1906-08, 1910, 1918, 1929, 1932, 1935, 1938, 1945, 1984, 1989, 2003, 2007, 2008, 2015-17, 2020, filtered to years before the model's year.
-- **Upper-deck LED ribbon (2015+)** on the fascia between the upper deck and the mezzanine suites. **CF batter's eye:**
+- **Upper-deck LED ribbon (2012+)** on the fascia between the upper deck and the mezzanine suites: first seen August 2012 (sponsor panels and the at-bat line), none in 1997 or 2005; the 2015+ content is from 2021 and 2024. **CF batter's eye:**
   - bare benches to 1966 and 1982-96
   - green turf 1967-81
   - junipers 1997-2005

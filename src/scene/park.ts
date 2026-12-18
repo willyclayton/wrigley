@@ -170,8 +170,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   const dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
   const chalk = sharedMat('white', () => mat({ color: 0xf4f2ea }));
   const crowd = new Crowd(year); crowd.avoid = viewSpots(year);
-  // seats: dark green wooden slats, then green plastic (upper deck 1968-72, lower boxes after); benches mustard-green from 1944
-  const seatCol = year >= 1990 ? '#235c40' : year >= 1970 ? '#2a5a40' : '#2f4f3a';
+  // seats: dark green wooden slats, then green plastic (upper deck 1968-72, lower boxes after); benches mustard-green from 1944.
+  // From 2012 a grey-green: #3c5450 close to in 2012 (research/img/p2/interior/2012_seats_seats.jpg), #46555e in 2024
+  // (research/img/measure/c33_stand_behind_plate_1280.jpg). When the colour changed before 2012 is unknown.
+  const seatCol = year >= 2012 ? '#3f5652' : year >= 1990 ? '#235c40' : year >= 1970 ? '#2a5a40' : '#2f4f3a';
   const treadCol = modern ? '#9a978d' : '#8f8b7f';
 
   // ---- field ----------------------------------------------------------------------------------
@@ -206,16 +208,42 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     };
     // six wagon gates (positions approximate: four can be found in the 1951 aerial); red-brown until the 1980s, then green
     const doorM = sharedMat('door' + (year >= 1985), () => mat({ map: T.plankTexture(year >= 1985 ? '#22332b' : '#6b2c22', 'door'), roughness: 0.8 })); // red in 1954, 1970, 1978 and June 1981; green by 1988
-    for (const p of [[44, 350], [128, 331], [214, 311], [313, 252], [338, 150], [352, 46]] as P2[]) onWall(nearest(s => dist(s.a, p)), 4.3, 7.5, 3.75, doorM);
-    // distance markers: white plywood numerals from 1937, yellow paint on the brick from the early 1980s
+    for (const p of [[44, 350], [128, 331], [214, 311], [313, 252], [338, 150]] as P2[]) onWall(nearest(s => dist(s.a, p)), 4.3, 7.5, 3.75, doorM);
+    // The right-field corner opening beside the pole is the widest: a solid door in the c.1954 postcard and in 1970; in 2012 a
+    // chain-link double gate with green mesh screening, about 13.5 x 10.4 ft (research/img/1988-2025/
+    // Wrigley_field_right_field_wall_and_ribbon_screen.jpg, scaled from the 11.33 ft wall). Solid leaves held to 2011, the gate
+    // to 2014; from the 2015 rebuild a plain green panel (park25.md), an assumption for 2015-16.
     {
-      const col = year >= 1982 ? '#daab53' : '#f4f2ea', yN = year >= 1946 && year < 1982 ? 3.6 : 4.6; // white boards still in June 1981, yellow paint by 1995
+      const i = nearest(s => dist(s.a, [352, 46]));
+      if (year >= 2015) onWall(i, 13, 10.4, 5.2, sharedMat('rfGatePanel', () => mat({ color: 0x24503a, roughness: 0.7, metalness: 0.2 })));
+      else if (year >= 2012) {
+        onWall(i, 13, 10.4, 5.2, sharedMat('rfGateMesh', () => mat({ color: 0x2c5047, roughness: 0.9 })));
+        onWall(i, 13, 10.4, 5.2, alphaMat('rfGateChain', T.canvasTex('rfGateChainTex', 256, 205, (c, w, h) => {
+          c.clearRect(0, 0, w, h); c.strokeStyle = '#8a8f8b'; c.lineWidth = 1.2;
+          for (let k = -20; k < 40; k++) { c.beginPath(); c.moveTo(k * 8, 0); c.lineTo(k * 8 + h, h); c.stroke(); c.beginPath(); c.moveTo(k * 8, 0); c.lineTo(k * 8 - h, h); c.stroke(); }
+          c.fillStyle = '#9aa09c'; for (const x of [0, w / 2 - 3, w - 6]) c.fillRect(x, 0, 6, h); c.fillRect(0, 0, w, 6); c.fillRect(0, h - 6, w, 6); c.fillRect(0, h / 2 - 3, w, 5);
+        }, false), { roughness: 0.5, metalness: 0.4 }), 'wall', 0.18);
+      } else onWall(i, 13, 10.4, 5.2, sharedMat('rfGateLeaves' + (year >= 1985), () => mat({ map: T.plankTexture(year >= 1985 ? '#22332b' : '#6b2c22', 'gate'), roughness: 0.8 })));
+    }
+    // Distance markers (research/catalog/interior.md 1.3). To 1981 white: 368 and 400 on small dark boards in gaps in the ivy
+    // (c.1954 postcard; 1970 and 11 June 1981 photographs of the 368), 355 and 353 stacked digit over digit on the brick beside
+    // each pole (1970 photograph of the 353, 1978 of the 355). By 1995 yellow paint (#daab53, 2012) straight on the brick in the
+    // same places (1995, 2005, 2009, 2012 photographs); the change between June 1981 and 1995 is placed at 1982 (text: "early
+    // 1980s"). 368: digits about 1.3 ft high on a patch about 2.5 x 1.5 ft, centred 5 ft up (2009 photograph); the stacks have
+    // digits about 1.8 ft high, centred about 7 ft up a few feet from the pole (scaled from the 1978 and 2012 photographs).
+    // The board's size and the 1937-53 form are assumptions carried from c.1954.
+    {
+      const yellow = year >= 1982, col = yellow ? '#daab53' : '#f4f2ea', board = yellow ? null : '#2a302c';
       const lc = nearest(s => s.a[1] > s.a[0] * 1.6 && s.a[0] > 110 ? Math.abs(Math.hypot(s.a[0], s.a[1]) - 368) : 99), rc = nearest(s => s.a[0] > s.a[1] * 1.6 && s.a[1] > 110 ? Math.abs(Math.hypot(s.a[0], s.a[1]) - 368) : 99);
       const cf = nearest(s => Math.abs(Math.atan2(s.a[1], s.a[0]) - Math.PI / 4));
-      for (const [i, txt] of [[nearest(s => dist(s.a, [14, 354])), '355'], [lc, '368'], [cf, '400'], [rc, '368'], [nearest(s => dist(s.a, [353, 14])), '353']] as [number, string][])
-        onWall(i, 5.6, 2.6, yN, sharedMat('num' + txt + col, () => new THREE.MeshStandardMaterial({ map: T.numeralTexture(txt, col), transparent: true, alphaTest: 0.3, roughness: 0.8 })));
+      const markM = (txt: string, stacked: boolean) => sharedMat('mark' + txt + col + stacked, () => new THREE.MeshStandardMaterial({ map: T.markerTexture(txt, col, stacked ? null : board, stacked), transparent: true, alphaTest: 0.3, roughness: 0.8 }));
+      for (const [i, txt] of [[lc, '368'], [cf, '400'], [rc, '368']] as [number, string][]) onWall(i, 2.5, 1.5, 5, markM(txt, false));
+      for (const [i, txt] of [[nearest(s => dist(s.a, [4, 355])), '355'], [nearest(s => dist(s.a, [353, 4])), '353']] as [number, string][]) onWall(i, 1.4, 5.6, 7, markM(txt, true));
     }
-    if (ivyCover > 0.8) add('wall', ivyGeometry(bl, along, WALL, gaps), sharedMat('ivy', () => mat({ map: T.ivyLeafTexture(), normalMap: T.ivyNormal(), normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.82 })));
+    // From 1970 a band of bare brick about 1-1.5 ft shows between the top of the ivy and the basket (1988, 1995 and April 2005
+    // photographs; research/catalog/interior.md 1.1); c.1954 the ivy reaches the top and no brick shows. The trim is placed with
+    // the basket in 1970; the 1955-69 state is an assumption.
+    if (ivyCover > 0.8) add('wall', ivyGeometry(bl, along, WALL, gaps, year >= 1970 ? 1.25 : 0), sharedMat('ivy', () => mat({ map: T.ivyLeafTexture(), normalMap: T.ivyNormal(), normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.82 })));
     else add('wall', ribbon(bl, () => [[-0.12, 0], [-0.12, WALL]], [16, WALL]), sharedMat('ivyY' + ivyCover, () => new THREE.MeshStandardMaterial({ map: T.ivyYoungTexture(ivyCover), transparent: true, alphaTest: 0.35, roughness: 0.9 })), { cast: false });
     // corners: a green board fence on top of the brick (15.9 ft in left, 15.5 in right; Green Cathedrals) until an LED ribbon in a
     // green surround took its place: in right field, on the 70 ft nearest the pole, by August 2012 (photograph: display about
@@ -233,7 +261,19 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         if (i < run.length && ribbonHere(run[i]) === ribbonHere(run[st])) continue;
         const piece = run.slice(st, Math.min(i + 1, run.length)), rib = ribbonHere(run[st]); st = i;
         if (piece.length < 2) continue;
-        if (!rib || !ribM) { const top = left ? 15.92 : 15.5; add('wall', ribbon(piece, () => [[0.1, WALL + 0.25], [0.1, top], [0.6, top], [0.6, WALL + 0.25]], [8, 8]), plankMat('#2d5a41')); continue; }
+        if (!rib || !ribM) {
+          // Until the corner seats of 1985 the right-field corner has no board: a cream pipe rail on the wall top (c.1954 postcard;
+          // research/img/p2/interior/1970_rf-bleachers-buildings_bolinger2.jpg). In left field in August 1978 the green board
+          // carries a pale grey plank band about 4.4 ft and chain-link about 15 ft above it, screening the exit ramps
+          // (research/img/p2/interior/1978_lf-corner-door-fence_780819b.jpg); held back to 1937 and on to 1984, an assumption.
+          if (!left && year < 1985) { add('wall', ribbon(piece, () => [[0.3, WALL + 0.25], [0.3, WALL + 3.6]], [6, 3.35]), alphaMat('rail-c', T.railTexture('#f2efe4')), { cast: false }); continue; }
+          const top = left ? 15.92 : 15.5; add('wall', ribbon(piece, () => [[0.1, WALL + 0.25], [0.1, top], [0.6, top], [0.6, WALL + 0.25]], [8, 8]), plankMat('#2d5a41'));
+          if (left && year < 1985) {
+            add('wall', ribbon(piece, () => [[0.5, top], [0.5, top + 4.4]], [8, 8]), plankMat('#a9aca3'));
+            add('wall', ribbon(piece, () => [[0.6, top + 4.4], [0.6, top + 19.4]], [1.6, 1.6]), alphaMat('cornerChain', T.chainLinkTexture('#7d827e', 0.9), { roughness: 0.5, metalness: 0.4 }), { cast: false });
+          }
+          continue;
+        }
         let L = 0; for (let k = 1; k < piece.length; k++) L += dist(lerp2(piece[k - 1].a, piece[k - 1].b, 0.4), lerp2(piece[k].a, piece[k].b, 0.4)); // as ribbon() measures
         add('wall', ribbon(piece, () => [[0.2, WALL + 0.25], [0.2, 12.6]], [8, 8]), surroundM);
         add('wall', ribbon(piece, () => [[0.2, 12.6], [0.2, 19.2]], [L, 6.6]), ribM, { cast: false });
@@ -299,14 +339,19 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // (research/img/p2/interior/1995_outfield-from-home_19950904-05.jpg) the line plate-mound-second base meets the wall about
     // 30 ft left of the 400 numeral, and the closed benches run from about 39 ft left of that line to 33 ft right of it (scaled from
     // a 4.3 ft door, +-5 ft), so about 40.5 to 50.5 degrees round from the right-field line. The scoreboard stands right of centre
-    // in that photograph as it does here. 2015-25: the batter's eye box, about 80 ft wide under the board (park25.md 2.2).
+    // in that photograph as it does here. 2015-25: the batter's eye box, about 80 ft wide under the board (park25.md 2.2). Seen
+    // square-on from behind the plate (research/img/p2/scoreboard/2025_front_sharp.jpg) the box's ribbon clock stands about 14 ft
+    // right of the board's centre, and in research/img/measure/c26_scoreboard_bleachers_1280.jpg that clock is about 16 ft right
+    // of the box's centre: so the box is centred on the plate-to-board line, within a few feet. The board stands about 5 degrees
+    // right of dead centre, so the box spans about 34 to 45.5 degrees from the right-field line (+-1 degree).
     const isEye = (s: Station) => {
       if (year < 1952) return false;
-      if (year >= 2015) return s.a[0] > 262 && s.a[0] < 322 && s.a[1] > 240;
+      if (year >= 2015) { const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 34 && deg < 45.5; }
       const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 40.5 && deg < 50.5;
     };
     const eyeCover = (year >= 1967 && year <= 1981) || year >= 1997;
-    const benchCol = year >= 1990 ? '#2f6a4c' : year >= 1944 ? '#4c6a3c' : '#6b3f30';
+    // bleacher benches #343f39 in 2016 (research/catalog/interior.md 4.1), placed with the 2015 rebuild (an assumption)
+    const benchCol = year >= 2015 ? '#343f39' : year >= 1990 ? '#2f6a4c' : year >= 1944 ? '#4c6a3c' : '#6b3f30';
     const benchSpec = { kind: 'bench' as const, color: benchCol, tread: '#a9a497', year, seed: 3 };
     const mainSpan = (D: number, s: Station): Span | null => { if (!seated(s)) return null; const { dM, hM } = tiers(D, s); return dM - 2 < 5 ? null : { d0: 2, y0: h0 + 0.8 * rake, d1: dM, y1: hM }; };
     buildSeating(add, { ...benchSpec, feature: 'bleachers', stations: bl, span: (D, s) => isEye(s) ? null : mainSpan(D, s), fill: 0.9 }, crowd);
@@ -590,9 +635,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           for (const y of [Y0 + 0.2, (Y0 + Y1) / 2, Y1 - 0.2]) { const br = add('foulPoles', new THREE.BoxGeometry(0.9, 0.3, 0.3), poleM); br.position.copy(V(u + (lf ? 0.5 : 0), v + (lf ? 0 : 0.5), y)); br.rotation.y = lf ? 0 : Math.PI / 2; }
         }
         const ball = add('foulPoles', new THREE.SphereGeometry(0.9, 14, 10), sharedMat('poleBall', () => mat({ color: 0xd4a537, metalness: 0.7, roughness: 0.3 }))); ball.position.copy(V(u, v, H + 0.7));
-        // retired numbers, top down: left, Banks 14 (1982), Santo 10 (2003), Jenkins 31 (2009); right, Williams 26 (1987),
-        // Sandberg 23 (2005), Maddux 31 (2009). Each flag flies on a halyard just under the ball, blowing out toward centre.
-        const nums = (lf ? [[1982, '14', 'BANKS'], [2003, '10', 'SANTO'], [2009, '31', 'JENKINS']] : [[1987, '26', 'WILLIAMS'], [2005, '23', 'SANDBERG'], [2009, '31', 'MADDUX']]).filter(([y0]) => year >= +y0);
+        // retired numbers, top down: left, Banks 14 (1982), Santo 10 (2003); right, Williams 26 (1987), Sandberg 23 (2005). Each flag
+        // flies on a halyard just under the ball, blowing out toward centre. Photographs show two flags a pole: the right pole in
+        // 2008 (the lower SANDBERG 23), both poles in 2018 (research/img/p2/park25/ov_42634015735.jpg), so the two 31 flags of
+        // 2009 are not drawn on the poles. On 28 September 2024 the left pole flies none (research/img/measure/
+        // c27_3b_stand_lf_corner_3840.jpg); that is held for 2025, an assumption.
+        const nums = (lf ? (year >= 2024 ? [] : [[1982, '14', 'BANKS'], [2003, '10', 'SANTO']]) : [[1987, '26', 'WILLIAMS'], [2005, '23', 'SANDBERG']]).filter(([y0]) => year >= +y0);
         nums.forEach(([, num, name], k) => {
           const fg = new THREE.PlaneGeometry(6, 4, 8, 2); fg.translate(3.1, 0, 0);
           const pa = fg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i); pa.setZ(i, Math.sin(x * 1.1 + k) * 0.22 * (x / 6)); pa.setY(i, pa.getY(i) - x * 0.06); }
@@ -635,8 +683,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     st.forEach((s, i) => { if (!inDugout(s)) { if (!cur.length && i > 0) cur.push(st[i - 1]); cur.push(s); } else if (cur.length) { cur.push(s); wallRuns.push(cur); cur = []; } });
     if (cur.length) wallRuns.push(cur); }
   for (const run of wallRuns) if (run.length > 1) {
-    add('lowerDeck', ribbon(run, () => [[0, 0], [0, 3.6], [0.7, 3.6]], [8, 8]), year >= 1937 ? brickMat('red') : plankMat('#2f4a3a'));
-    add('lowerDeck', ribbon(run, () => [[0.1, 3.6], [0.1, 6.1]], [6, 2.5]), alphaMat('rail-s' + steelHex, T.railTexture('#' + steelHex.toString(16).padStart(6, '0'))), { cast: false });
+    add('lowerDeck', ribbon(run, (_D, s) => [[0, 0], [0, wallH(s)], [0.7, wallH(s)]], [8, 8]), year >= 1937 ? brickMat('red') : plankMat('#2f4a3a'));
+    // the rail is white c.1954 (research/img/p2/interior/1954_outfield-colour-postcard_nby10175.jpg), held back to 1937; no white
+    // rail shows in the 1970 photographs, so it is green from 1970 (the change year between is unknown)
+    if (year >= 1996) for (const pr of splitRuns(run, x => wallH(x) > 4)) add('lowerDeck', ribbon(pr, (_D, s) => [[-0.3, 0.4], [-0.3, wallH(s) - 0.25]], [5, 5]), sharedMat('sidePad', () => mat({ map: T.plankTexture('#21463a', 'pad'), roughness: 0.65 })));
+    add('lowerDeck', ribbon(run, (_D, s) => [[0.1, wallH(s)], [0.1, wallH(s) + 2.5]], [6, 2.5]), year < 1970 ? alphaMat('rail-w', T.railTexture('#ece8dc')) : alphaMat('rail-s' + steelHex, T.railTexture('#' + steelHex.toString(16).padStart(6, '0'))), { cast: false });
   }
   // Vomitories: every eighth bay of the stand a tunnel comes up from the concourse onto the cross-aisle, through a hole
   // in the grandstand seats ten feet deep with rails round it.
@@ -654,11 +705,21 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     add('lowerDeck', ribbon(pair, (D, s) => { const c = crossA(D, s) + AISLE + HOLE, L = lowL(D, s); return [[c, yLow(c) - 0.12], [L, lowTop(D, s) - 0.12]]; }, [10, 10]), concreteMat(treadCol));
   }
   const chair = { kind: 'chair' as const, color: seatCol, tread: treadCol, year };
-  buildSeating(add, { ...chair, feature: 'lowerDeck', stations: st, span: (D, s) => { const c = crossA(D, s), d0 = inDugout(s) ? 10 : 0.8; return c - d0 < 4 ? null : { d0, y0: yLow(d0), d1: c, y1: yLow(c) }; }, fill: 0.86, seed: 11 }, crowd);
+  buildSeating(add, { ...chair, feature: 'lowerDeck', stations: st, span: (D, s) => { const c = crossA(D, s), d0 = inDugout(s) ? 10 : Math.max(0.8, (wallH(s) - 3.6) / LOW_RAKE + 0.8); return c - d0 < 4 ? null : { d0, y0: yLow(d0), d1: c, y1: yLow(c) }; }, fill: 0.86, seed: 11 }, crowd);
   buildSeating(add, { ...chair, feature: 'lowerDeck', stations: st, span: (D, s) => { const c = crossA(D, s) + AISLE, L = lowL(D, s) - 0.6; return { d0: c, y0: yLow(c), d1: L, y1: yLow(L) }; }, fill: s => 0.8 - 0.12 * Math.abs(2 * s.t - 1), seed: 13,
     hole: i => tunnels.has(i) ? crossA(dist(st[i].a, st[i].b), st[i]) + AISLE + HOLE : -1 }, crowd);
   crowd.flush(park, 'lowerDeck');
   add('lowerDeck', ribbon(st, (D, s) => [[lowL(D, s), lowTop(D, s)], [lowL(D, s), lowTop(D, s) + 0.4], [D, lowTop(D, s) + 0.4]], [10, 10]), concreteMat('#9d988c'), { cast: false });
+  // Near each pole the side wall climbs: in 1970 the right-field one is about 11 ft of brick at the corner, falling to about 4 ft
+  // (research/img/p2/interior/1970_rf-bleachers-buildings_bolinger2.jpg); in 2024 about 8-10 ft near the left-field pole, padded
+  // (research/img/measure/c27_3b_stand_lf_corner_3840.jpg). Drawn 10 ft at the pole, down to 3.6 ft over the last 50 ft (the
+  // length is scaled from those photographs, +-15 ft), from the 1937 rebuild. Pads on the raised part by April 1996
+  // (research/img/1937-1987/1996-highsmith-loc-18121-ballgame.jpg); when they came between 1970 and 1996 is unknown.
+  const sideH = new Map<Station, number>(); {
+    const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + dist(st[i - 1].a, st[i].a));
+    st.forEach((s, i) => { const e = Math.min(cum[i], cum[cum.length - 1] - cum[i]); sideH.set(s, year >= 1937 ? 3.6 + 6.4 * THREE.MathUtils.smoothstep(50 - e, 0, 50) : 3.6); });
+  }
+  const wallH = (s: Station) => sideH.get(s) ?? 3.6;
   /** Segments of the stand that open on a street gate (the facade's bays run along the back of the stand). */
   const gateSeg = (() => { const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + dist(st[i - 1].b, st[i].b)); const bw = cum[cum.length - 1] / BAYS;
     return (i: number) => { const g = bayOf(year, Math.min(BAYS - 1, Math.floor((cum[i] + cum[i + 1]) / 2 / bw))).ground; return year >= 1923 && (g === 'gate' || g === 'open'); }; })();
@@ -699,10 +760,13 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const off = (p: P2, k = 0.3): P2 => [p[0] + out[0] * k, p[1] + out[1] * k];
         const A = off(s.a), Pt = off(lerp2(s.a, s.b, t1)), Dd = off(s.b), Qt = lerp2(fA2, bA2, t1);
         // the field face: dark walkway below, the GRAINGER panel, the terrace rail on top
-        const faceT = T.canvasTex('cornerFace', 256, 200, (c, w, h) => { c.fillStyle = '#223f30'; c.fillRect(0, 0, w, h); c.fillStyle = '#101513'; c.fillRect(0, h * 0.58, w, h * 0.42); c.fillStyle = '#1c2d24'; for (let x = 8; x < w; x += 34) c.fillRect(x, h * 0.58, 5, h * 0.42);
+        // The GRAINGER panel and the WRIGLEYROOFTOPS.COM fence are photographed at the left-field corner only; no photograph shows the
+        // right-field corner's field face (the 2023 and 2018 photographs there look out from it), so its panels are left plain.
+        const signs = !rev;
+        const faceT = T.canvasTex('cornerFace' + signs, 256, 200, (c, w, h) => { c.fillStyle = '#223f30'; c.fillRect(0, 0, w, h); c.fillStyle = '#101513'; c.fillRect(0, h * 0.58, w, h * 0.42); c.fillStyle = '#1c2d24'; for (let x = 8; x < w; x += 34) c.fillRect(x, h * 0.58, 5, h * 0.42);
           c.fillStyle = '#1d4a35'; c.fillRect(w * 0.18, h * 0.2, w * 0.64, h * 0.25); c.strokeStyle = '#e8ece8'; c.lineWidth = 2; c.strokeRect(w * 0.18 + 3, h * 0.2 + 3, w * 0.64 - 6, h * 0.25 - 6);
-          c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 30px Arial, sans-serif'; c.fillText('GRAINGER', w / 2, h * 0.325, w * 0.58); }, false);
-        const faceM = sharedMat('cornerFaceM', () => mat({ map: faceT, roughness: 0.75, side: THREE.DoubleSide }));
+          c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 30px Arial, sans-serif'; if (signs) c.fillText('GRAINGER', w / 2, h * 0.325, w * 0.58); }, false);
+        const faceM = sharedMat('cornerFaceM' + signs, () => mat({ map: faceT, roughness: 0.75, side: THREE.DoubleSide }));
         const fw = dist(A, fA2); if (rev) quad(fA2, A, 0, 0, TER, TER, faceM, [fw, TER]); else quad(A, fA2, 0, 0, TER, TER, faceM, [fw, TER]); // reads from the field
         quad(A, fA2, TER, TER, TER + 3.5, TER + 3.5, railG, [6, 3.5]);
         // the terrace: floor, a wall up from the seats along the end of the stand, rails, a bar counter
@@ -712,9 +776,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         { const m = lerp2(A, fA2, 0.5), n = lerp2(Pt, Qt, 0.5), bA = lerp2(m, n, 0.55), bB = lerp2(m, n, 0.85);
           const bar = quad(bA, bB, TER, TER, TER + 3.6, TER + 3.6, sharedMat('cornerBar', () => mat({ color: 0x3a2a20, roughness: 0.6, side: THREE.DoubleSide }))); void bar; }
         // the high block behind: its face to the terrace (a green fence with the rooftops' sign), the wall along the stand, its top
-        const fenceT = T.canvasTex('cornerFence2', 320, 250, (c, w, h) => { c.fillStyle = '#223f30'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2f5641'; c.lineWidth = 3; for (let x = 0; x < w; x += 20) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (const y of [h * 0.25, h * 0.75]) c.fillRect(0, y, w, 4);
-          c.fillStyle = '#1d4a35'; c.fillRect(12, 160, w - 24, 34); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 22px Arial, sans-serif'; c.fillText('WRIGLEYROOFTOPS.COM', w / 2, 178, w - 40); }, false);
-        const fenceM = sharedMat('cornerFenceM', () => mat({ map: fenceT, roughness: 0.75, side: THREE.DoubleSide }));
+        const fenceT = T.canvasTex('cornerFence2' + signs, 320, 250, (c, w, h) => { c.fillStyle = '#223f30'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2f5641'; c.lineWidth = 3; for (let x = 0; x < w; x += 20) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (const y of [h * 0.25, h * 0.75]) c.fillRect(0, y, w, 4);
+          c.fillStyle = '#1d4a35'; c.fillRect(12, 160, w - 24, 34); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 22px Arial, sans-serif'; if (signs) c.fillText('WRIGLEYROOFTOPS.COM', w / 2, 178, w - 40); }, false);
+        const fenceM = sharedMat('cornerFenceM' + signs, () => mat({ map: fenceT, roughness: 0.75, side: THREE.DoubleSide }));
         if (dB === dT) {
           if (rev) quad(Qt, Pt, TER, TER, HI, HI, fenceM, [dist(Pt, Qt), HI - TER]); else quad(Pt, Qt, TER, TER, HI, HI, fenceM, [dist(Pt, Qt), HI - TER]);
           quad(Pt, Dd, Math.min(TER, yLow(dT)), lowTop(D, s), HI, HI, green);
@@ -916,17 +980,30 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   if (up.length > 2) {
     const fasciaM = sharedMat('fascia' + modern, () => mat({ color: modern ? 0x1f3a2c : 0x3a5a48, roughness: 0.6, metalness: 0.25, normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.2, 0.2) }));
     add('upperDeck', ribbon(up, (D, s) => [[upF(D, s) - 1.5, upY0 - 6], [upF(D, s) - 1.5, upY0 + 2.6], [upF(D, s), upY0 + 2.6], [upF(D, s), upY0]], [20, 8]), fasciaM);
-    if (year >= 2015) { // an LED ribbon along the fascia (2021, 2024 photographs: "Welcome to WRIGLEY FIELD", the homestand)
-      const rt = T.canvasTex('udRibbon', 2048, 48, (c, w, h) => { c.fillStyle = '#123425'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.fillStyle = '#ffffff';
+    // An LED ribbon along the fascia. First seen in August 2012; none in the 1997 or 2005 photographs, so the start year between
+    // is unknown and placed at 2012. 2012 content as read in research/img/p2/interior/2012_lf-fascia-ribbon_ribbon2012.jpg
+    // (valspar paint, UNITED, the at-bat line, freecreditscore.com) and 2012_1b-grandstand_7812063764.jpg (StubHub, FINAL
+    // SCORE, Liberty Mutual, Auto. Home. Life.); held to 2014. From 2015 the 2021 and 2024 photographs ("Welcome to WRIGLEY
+    // FIELD", the homestand, nuveen).
+    if (year >= 2012) {
+      const rt = year < 2015 ? T.canvasTex('udRibbon12', 2048, 48, (c, w, h) => {
+        c.fillStyle = '#0d151c'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; let x = 0;
+        const panel = (t: string, bg: string, fg: string, font: string, pad = 34) => { c.font = font; const tw = c.measureText(t).width + pad * 2; c.fillStyle = bg; c.fillRect(x + 2, 3, tw - 4, h - 6); c.fillStyle = fg; c.fillText(t, x + pad, h / 2 + 1); x += tw; };
+        const sans = '700 26px Arial, sans-serif';
+        panel('valspar paint', '#c41f33', '#ffffff', '600 28px Arial, sans-serif', 60); panel('UNITED', '#2d6db5', '#ffffff', '700 24px Arial, sans-serif');
+        panel('AT BAT 53   AVG .200   BALL 1   STRIKE 2   OUT 2   INN 4', '#0d151c', '#ffffff', sans); panel('UNITED', '#2d6db5', '#ffffff', '700 24px Arial, sans-serif');
+        panel('freecreditscore.com', '#3b3346', '#ffffff', '600 26px Arial, sans-serif', 40); panel('StubHub', '#1d5fb0', '#ffffff', sans); panel('FINAL SCORE', '#0d151c', '#ffffff', sans);
+        panel('Liberty Mutual', '#1b2a52', '#f5c400', sans); panel('Auto. Home. Life.', '#2a4f9c', '#ffffff', sans, 40);
+      }) : T.canvasTex('udRibbon', 2048, 48, (c, w, h) => { c.fillStyle = '#123425'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.fillStyle = '#ffffff';
         const items = ['Welcome to WRIGLEY FIELD', 'WELCOME TO WRIGLEY FIELD', 'HOMESTAND  ·  SERIES 1', 'Welcome to WRIGLEY FIELD', 'nuveen']; let x = 40;
         for (const t of items) { c.font = t.startsWith('Welcome') ? 'italic 700 28px Georgia, serif' : '700 26px Arial, sans-serif'; c.fillText(t, x, h / 2 + 1); x += c.measureText(t).width + 120; } });
-      const rm = sharedMat('udRibbonM', () => nightGlow(mat({ map: rt, emissive: 0xffffff, emissiveMap: rt, emissiveIntensity: 0.45, roughness: 0.5 }), 0.45, 1.1, 'emissiveIntensity', 'street'));
+      const rm = sharedMat('udRibbonM' + (year < 2015), () => nightGlow(mat({ map: rt, emissive: 0xffffff, emissiveMap: rt, emissiveIntensity: 0.45, roughness: 0.5 }), 0.45, 1.1, 'emissiveIntensity', 'street'));
       for (const run of splitRuns(up, s => s.t > 0.1 && s.t < 0.9)) add('upperDeck', ribbon(run, (D, s) => [[upF(D, s) - 1.56, upY0 - 4.6], [upF(D, s) - 1.56, upY0 - 1.6]], [-260, 3]), rm, { cast: false });
     }
     add('upperDeck', ribbon(up, (D, s) => [[upF(D, s) - 1.2, upY0 + 2.6], [upF(D, s) - 1.2, upY0 + 4.2]], [6, 1.6]), alphaMat('rail-s' + steelHex, T.railTexture('#' + steelHex.toString(16).padStart(6, '0'))), { cast: false });
     const upMid = (D: number, s?: Station) => upF(D, s) + (upB(D, s) - upF(D, s)) * 0.36, yUp = (D: number, s: Station | undefined, d: number) => upY0 + (d - upF(D, s)) * UP_RAKE;
     add('upperDeck', ribbon(up, (D, s) => { const m = upMid(D, s); return [[upF(D, s), upY0 - 0.12], [m, yUp(D, s, m) - 0.12], [m + 4, yUp(D, s, m) - 0.12], [m + 4, yUp(D, s, m + 4) - 0.12], [upB(D, s), upTop(D, s) - 0.12]]; }, [10, 10]), concreteMat(treadCol));
-    const upSeat = { ...chair, color: year >= 1968 ? (modern ? '#235c40' : '#2a5a40') : '#2f4f3a', feature: 'upperDeck', stations: up, pitch: 2.7 };
+    const upSeat = { ...chair, color: year >= 2012 ? seatCol : year >= 1968 ? (modern ? '#235c40' : '#2a5a40') : '#2f4f3a', feature: 'upperDeck', stations: up, pitch: 2.7 };
     const upFill = (s: Station) => 0.74 - 0.3 * Math.pow(Math.abs(2 * s.t - 1), 2);
     buildSeating(add, { ...upSeat, span: (D, s) => { const m = upMid(D, s), d0 = upF(D, s) + 0.6; return { d0, y0: yUp(D, s, d0), d1: m, y1: yUp(D, s, m) }; }, fill: upFill, seed: 17 }, crowd);
     buildSeating(add, { ...upSeat, span: (D, s) => { const m = upMid(D, s) + 4, d1 = upB(D, s) - 1.4; return { d0: m, y0: yUp(D, s, m), d1, y1: yUp(D, s, d1) }; }, fill: s => upFill(s) - 0.1, seed: 19 }, crowd);
@@ -1196,7 +1273,8 @@ function vnoise(x: number, y: number): number {
 }
 
 /** Ivy as a lumpy skin standing off the brick: thickest at mid-height, ragged along the top, cut back round doors and markers. */
-function ivyGeometry(bl: Station[], along: number[], H: number, gaps: { at: number; w: number; h: number }[]): THREE.BufferGeometry {
+function ivyGeometry(bl: Station[], along: number[], H: number, gaps: { at: number; w: number; h: number }[], trim = 0): THREE.BufferGeometry {
+  // trim: feet of bare brick left between the ivy and the wall top; 0 lets the ivy run over the cap
   const SUB = 4, rows = [0.02, 0.14, 0.3, 0.47, 0.64, 0.8, 0.93, 1.02, 1.0];
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   const dirs = bl.map(s => sdir(s).dir);
@@ -1205,9 +1283,10 @@ function ivyGeometry(bl: Station[], along: number[], H: number, gaps: { at: numb
     const t = k / SUB, a = lerp2(bl[i].a, bl[i + 1].a, t), d = lerp2(dirs[i], dirs[i + 1], t), s = lerp(along[i], along[i + 1], t);
     for (let j = 0; j < rows.length; j++) {
       const last = j === rows.length - 1;
-      let y = rows[j] * H, off = (0.3 + 1.0 * vnoise(s / 3.1, y / 2.3) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, rows[j])))) + 0.25 * vnoise(s / 0.9, y / 0.8);
-      if (j === rows.length - 2) { y = H + 0.15 + 0.75 * vnoise(s / 1.7, 3.3); off = 0.15; }
-      if (last) { y = H + 0.3; off = -0.7; }
+      const Hv = H - trim;
+      let y = rows[j] * Hv, off = (0.3 + 1.0 * vnoise(s / 3.1, y / 2.3) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, rows[j])))) + 0.25 * vnoise(s / 0.9, y / 0.8);
+      if (j === rows.length - 2) { y = trim ? Hv - 0.1 + 0.35 * vnoise(s / 1.7, 3.3) : H + 0.15 + 0.75 * vnoise(s / 1.7, 3.3); off = trim ? 0.2 : 0.15; }
+      if (last) { y = trim ? Hv : H + 0.3; off = trim ? -0.25 : -0.7; }
       if (j === 0) off = 0.45;
       for (const g of gaps) if (Math.abs(s - g.at) < g.w / 2 && y < g.h) off = -0.25;
       pos.push(a[0] - d[0] * off, y, -(a[1] - d[1] * off)); uv.push(s / 16, y / 12);
