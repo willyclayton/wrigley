@@ -152,7 +152,8 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 1. **Blank bay with the Cubs roundel**: painted logo about 5.5 ft diameter, centre 5 ft above the sidewalk: royal
    blue ring `#1F4FA8`, white inner ring, red "C" and red "UBS" `#C8102E` `[colours EST from photo; photo is in shade]`.
 2. **Bay with ticket windows 27, 26, 25, 24** (numbers descend toward the corner). Above this bay on the beam, in
-   gold/yellow script-style letters about 1 ft high: **"Advance Tickets"**. A black notice board "ADVANCE TICKET
+   gold/yellow script-style letters about 1 ft high: **"Advance Tickets"**, widely spaced, about 10 ft long. The dark
+   beam runs on across the Cubs roundel bay and over windows 10-21 (model: 1990-2015, the start year assumed). A black notice board "ADVANCE TICKET
    SALES HOURS" hangs at the top centre of the recess. Window 24 is lower (wheelchair counter at about 2.3 ft) with
    the blue accessibility symbol beside it; a seating-chart poster to its right.
 3. **Windows 23-19** (bay and a half), 4. **windows 18-14**, 5. **windows 13-10**. Last before Gate G.

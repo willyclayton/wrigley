@@ -90,6 +90,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - Fox Head (c.1954)
   - Schlitz (1970)
   - Torco (1988, 1994)
+  - Miller Lite, blue (2008, 2009), then white with a gold glass and the "Lite" oval (2010, `ov_4515300643`; its slogan is unreadable and left plain)
   - Miller Lite "PARCHED or PERCHED" (2008), then "NOW PLAYING" (2009)
 - **EAMUS CATULI and the AC counter on 3633.** The counter shows `AC` + years since the last division title + since the last pennant + since the last World Series, each counted at the end of the **previous** season (2008 shows AC006299). Seen 2008-2011; not there in April 1994.
 - **3701 N Kenmore ("Budweiser roof"):** a corner turret at the Kenmore end. The whole park-facing slope was painted red with white Budweiser script to 2008, then Horseshoe Casino (2009, from text only, no photograph). The 2022 aerial shows the slope painted light purple-blue and unreadable, so from 2013 it is drawn that colour with no words. The house is white-sided from 2006.
@@ -98,7 +99,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - Seats are blue from 2006; the Sheffield steel is green from 2008.
   - The first clubs opened on 3633 (1988) and 3627 (1993).
   - Before 1988, fans simply sat on the flat roofs.
-  - **Banner names change.** Each name is drawn from its first sighting (`ROOF_NAMES` in context.ts). W4's "773-248-ROOF" (2016) is a green "WRIGLEYROOFTOPS.COM" by September 2024. "BEYOND the IVY" is carved in stone on W7 (2010) and also hangs as a small plate on W4 in 2024.
+  - **Banner names change.** Each name is drawn from its first sighting (`ROOF_NAMES` in context.ts). W4's "773-248-ROOF" (2016) is a green "WRIGLEYROOFTOPS.COM" by September 2024. "BEYOND the IVY" is carved in stone on W7 (2010) and also hangs as a small plate on W4 in 2024. The model draws W7's as a carved plate on the building's front under the roofline: a roof outline is set back from the front wall, so anything placed at its edge below the deck is hidden behind the parapet.
   - **Coca-Cola, 2024:** a red neon script and bottle on a frame above W5, seen from the third-base stand. It is not on the Kenmore roof.
 - **Colours:** W1 (the Waveland-Sheffield corner block) is **buff** brick, not red-brown. 3631 is greystone; 3633 buff. Datestones date W4 to 1999 and W7 to 1996.
 - **1914:** Eliza Hall had 3 storeys under a light slate hip roof. 3639 Sheffield had a corner turret with a pyramid roof until somewhere between 1954 and 1988.
@@ -149,7 +150,7 @@ npm run deploy                                # builds, copies to index.html + a
 
 - Two-level rooftop stands 2010-2025: row counts per building. W5's two projecting bays; 3643-45's two bay towers.
 - The Kenmore roof's wording 2009-2025: Horseshoe Casino (2009-12) rests on text only, and from 2013 the roof is drawn without words; the start year of the Budweiser roof (assumed 1994).
-- 3631 billboard faces 1915-28, 1930s-40s and 2010-24; when each face changed.
+- 3631 billboard faces 1915-28, 1930s-40s and 2011-24 (the 2010 face is held); when each face changed.
 - Whether 3627-3633 Sheffield stood through the 2025 season (the model removes them after 2024).
 - The CF scoreboard face 1923-36; ivy 1938-53; the foul-pole screen 1979-98.
 - No exterior street photo for 1924-38, and only one for 1960-96 (Clark and Addison, 1987, Flickr 30124670243); no photo of the back of the scoreboard before 2003.
