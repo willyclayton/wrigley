@@ -7,7 +7,7 @@ import { buildEarlyPark } from './parkEarly';
 import { Crowd, Span, buildSeating } from './seating';
 import { buildScoreboard } from './scoreboard';
 import { Path } from './exterior';
-import { BAYS, bayOf, buildFacade, facadeEra } from './facade';
+import { BAYS, bayOf, bayYear, buildFacade, facadeEra } from './facade';
 import { bleacherGateSpec, bleacherStreet, endPanelTex, statue, streetEnds2006 } from './bleacherStreet';
 import { brickBond, brickBondNormal } from './texturesExt';
 
@@ -747,7 +747,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   add('lowerDeck', ribbon(st, (D, s) => [[lowL(D, s), lowTop(D, s)], [lowL(D, s), lowTop(D, s) + 0.4], [D, lowTop(D, s) + 0.4]], [10, 10]), concreteMat('#9d988c'), { cast: false });
   /** Segments of the stand that open on a street gate (the facade's bays run along the back of the stand). */
   const gateSeg = (() => { const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + dist(st[i - 1].b, st[i].b)); const bw = cum[cum.length - 1] / BAYS;
-    return (i: number) => { const g = bayOf(year, Math.min(BAYS - 1, Math.floor((cum[i] + cum[i + 1]) / 2 / bw))).ground; return year >= 1923 && (g === 'gate' || g === 'open'); }; })();
+    return (i: number) => { const k = Math.min(BAYS - 1, Math.floor((cum[i] + cum[i + 1]) / 2 / bw)), g = bayOf(bayYear(year, k), k).ground; return year >= 1923 && (g === 'gate' || g === 'open'); }; })();
   // street wall
   // The stand ends a few feet short of both streets. The street walls run on from the foul poles to the back corners of
   // the stand, so the corners are sealed; since 2015 a low building with a roof deck fills each wedge.
@@ -1064,21 +1064,52 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // (2022 drone photographs: the terraces run from first base round to third; the outfield ends keep their roofs)
     const terrace = (s: Station) => year >= 2016 && s.t > 0.2 && s.t < 0.8;
     for (const run of splitRuns(up, s => !terrace(s))) add('roof', ribbon(run, (D, s) => [[upB(D, s), CONC + 9], [D + 1.5, CONC + 0.5], [D + 1.5, CONC - 0.5]], [28, 40]), roofMat);
-    if (year < 2016) { // dormers over the ramp heads (gone with the 2016-19 terraces: none in the 2022 drone photographs): a segmental-arched gable toward the street with a louvred opening (2017 photograph from
-      // Clark Street; white-ended in the 1951 aerial: one behind home plate, others along both wings)
-      const fronts: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = [];
-      const sh = new THREE.Shape(); sh.moveTo(-10, 0); sh.lineTo(10, 0); sh.lineTo(10, 7.5); sh.absarc(0, 7.5 - 14.2, Math.hypot(10, 14.2), Math.atan2(14.2, 10), Math.PI - Math.atan2(14.2, 10), false); sh.lineTo(-10, 0);
-      for (const t of [0.07, 0.17, 0.27, 0.38, 0.5, 0.62, 0.73, 0.83, 0.92]) {
+    {
+      // Dormers over the ramp heads. The 1951 aerial (research/img/p2/facade-old/1951_aerial_grandstand_grogan.jpg) shows
+      // eight: four along the west side, one just east of the marquee and three along Addison, the last near the right-field
+      // end (the catalog counted seven). Two on Addison still stand in 2007; the set is held for every year to 2015 (an
+      // assumption between the photos). The rebuild kept four, refinished cream with the same parapet and a chain-link
+      // opening, standing on the new terraces: one over the west ticket bays in August 2016 (research/img/exterior/
+      // 2017_grandstand_exterior_2326.jpg), two on the west side, one at the east end of the curve and one midway along
+      // Addison in the 2022 aerials (research/img/p2/facade-new/2022_aerial-crop-*.jpg). Their places match four of the
+      // older eight within about a bay, so those four are kept; the other four go in 2016 (the year of their removal is not
+      // photographed).
+      // Each is a stucco box about 20 ft wide and 16 ft high over the fascia with a bell-curved parapet under a dark green
+      // coping, and a segmental-arched opening about 12 x 9 ft: open in 1951, chain-link with pipe rails in 2007
+      // (2007_addison_chainlink_fascia_dormer_highsm64239.jpg, 2007_addison_side_bands_dormer_highsm64239.jpg).
+      const fronts: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = [], copes: THREE.BufferGeometry[] = [];
+      const bell = new THREE.CurvePath<THREE.Vector2>(), V2 = (x: number, y: number) => new THREE.Vector2(x, y);
+      bell.add(new THREE.CubicBezierCurve(V2(10, 11.6), V2(8.2, 11.7), V2(6.6, 12.4), V2(5.6, 13.6)));
+      bell.add(new THREE.CubicBezierCurve(V2(5.6, 13.6), V2(4.4, 15.6), V2(2.2, 16), V2(0, 16)));
+      bell.add(new THREE.CubicBezierCurve(V2(0, 16), V2(-2.2, 16), V2(-4.4, 15.6), V2(-5.6, 13.6)));
+      bell.add(new THREE.CubicBezierCurve(V2(-5.6, 13.6), V2(-6.6, 12.4), V2(-8.2, 11.7), V2(-10, 11.6)));
+      const top = bell.getPoints(10);
+      const sh = new THREE.Shape(); sh.moveTo(-10, 0); sh.lineTo(10, 0); for (const p of top) sh.lineTo(p.x, p.y); sh.lineTo(-10, 0);
+      /** a strip following the parapet line, from z0 to z1, lifted by dy */
+      const strip = (z0: number, z1: number, dy: number, out: number) => {
+        const pos: number[] = [], idx: number[] = [];
+        top.forEach((p, i) => { const n = i < top.length - 1 ? top[i + 1].clone().sub(p) : p.clone().sub(top[i - 1]), q = V2(-n.y, n.x).normalize().multiplyScalar(out); pos.push(p.x + q.x, p.y + dy + q.y, z0, p.x + q.x, p.y + dy + q.y, z1); if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+      };
+      for (const t of year >= 2016 ? [0.27, 0.38, 0.62, 0.76] : [0.07, 0.17, 0.27, 0.38, 0.53, 0.62, 0.76, 0.9]) {
         const s = up.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a); if (Math.abs(s.t - t) > 0.03) continue;
         const { D, dir } = sdir(s), d0 = terrace(s) ? D - 15 : upB(D, s) + 6, len = D - d0 + 1, rot = Math.atan2(dir[0], -dir[1]);
+        const place = (g: THREE.BufferGeometry) => { g.rotateY(rot); g.translate(s.a[0] + dir[0] * (D + 1), CONC + 0.4, -(s.a[1] + dir[1] * (D + 1))); return g; };
         const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -len);
         const pos = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
-        for (let i = 0; i < uv.count; i++) if (Math.abs(nor.getZ(i)) > 0.9) uv.setXY(i, (pos.getX(i) + 10) / 20, pos.getY(i) / 10.6); else uv.setXY(i, 0.02, 0.02);
-        g.rotateY(rot); g.translate(s.a[0] + dir[0] * (D + 1), CONC + 0.4, -(s.a[1] + dir[1] * (D + 1))); fronts.push(g);
-        const r = new THREE.CylinderGeometry(Math.hypot(10, 14.2) + 0.5, Math.hypot(10, 14.2) + 0.5, len + 1.2, 12, 1, true, -Math.atan2(10.8, 14.2), 2 * Math.atan2(10.8, 14.2)); r.rotateX(-Math.PI / 2); r.translate(0, 7.5 - 14.2, -len / 2 + 0.4);
-        r.rotateY(rot); r.translate(s.a[0] + dir[0] * (D + 1), CONC + 0.4, -(s.a[1] + dir[1] * (D + 1))); roofs.push(r);
+        for (let i = 0; i < uv.count; i++) if (Math.abs(nor.getZ(i)) > 0.9) uv.setXY(i, (pos.getX(i) + 10) / 20, pos.getY(i) / 16); else uv.setXY(i, 0.1, 0.97); // sides: plain wall, above the arch
+        fronts.push(place(g));
+        roofs.push(place(strip(0.3, -len, 0.12, 0)));                                  // tar roof over the box
+        copes.push(place(strip(0.45, -0.9, 0.3, 0.25)));                               // green coping along the front
       }
-      if (fronts.length) { add('roof', mergeGeometries(fronts)!, sharedMat('dormer' + T.archWallKey(year), () => mat({ map: T.dormerTexture(T.archWallKey(year), year >= 1960 ? '#1f3a2c' : '#3a5a48'), roughness: 0.9 }))); add('roof', mergeGeometries(roofs)!, roofMat); }
+      if (fronts.length) {
+        // chain-link by 2007; open in 1951 (the change year is not known; placed with the 1959-60 recladding). Grey pipe rails
+        // across the opening in 2007, green from the rebuild (August 2016 photograph)
+        const wire = year >= 1960, rail = year >= 2016 ? '#1f3a2c' : '#9c9f9a';
+        add('roof', mergeGeometries(fronts)!, sharedMat('dormer2' + T.archWallKey(year) + wire + rail, () => mat({ map: T.dormerTexture(T.archWallKey(year), year >= 1960 ? '#1f3a2c' : '#3a5a48', wire, rail), roughness: 0.9 })));
+        add('roof', mergeGeometries(roofs)!, sharedMat('dormerRoof', () => mat({ color: 0x2c2c2a, roughness: 0.95, side: THREE.DoubleSide })));
+        add('roof', mergeGeometries(copes)!, sharedMat('dormerCope' + (year >= 1960), () => mat({ color: year >= 1960 ? 0x1f3a2c : 0x3a5a48, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide })));
+      }
     }
     for (const run of splitRuns(up, terrace)) {
       add('upperDeck', ribbon(run, (D, s) => [[upB(D, s), CONC], [D, CONC]], [10, 10]), concreteMat('#aaa598'));

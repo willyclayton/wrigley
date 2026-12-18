@@ -235,7 +235,17 @@ export function archWallTexture(year: number): THREE.CanvasTexture {
   const wall = archWallKey(year);
   return canvasTex('arch' + wall, 256, 256, (c, w, h) => {
     c.fillStyle = wall; c.fillRect(0, 0, w, h);
-    c.fillStyle = 'rgba(40,48,46,0.82)'; c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 110); c.quadraticCurveTo(w / 2, 40, w - 48, 110); c.lineTo(w - 48, h - 30); c.closePath(); c.fill();
+    const arch = () => { c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 110); c.quadraticCurveTo(w / 2, 40, w - 48, 110); c.lineTo(w - 48, h - 30); c.closePath(); };
+    if (year >= 2016) {
+      // since the rebuild the arches are glazed in dark green frames, a ribbon of green-framed windows runs along the top
+      // and a green steel post stands at each bay (2022 aerial research/img/p2/facade-new/2022_aerial-crop-addison.jpg;
+      // 2018 photograph research/img/p2/facade-new/2018_west-from-plaza-lawn_43344192702.jpg)
+      const green = '#1f3a2c', glass = (y0: number, y1: number) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#6f8790'); g.addColorStop(0.5, '#33444b'); g.addColorStop(1, '#1c2629'); return g; };
+      c.fillStyle = glass(50, h - 30); arch(); c.fill(); c.strokeStyle = green; c.lineWidth = 9; arch(); c.stroke();
+      c.lineWidth = 5; c.beginPath(); for (const x of [101, 155]) { c.moveTo(x, 70); c.lineTo(x, h - 30); } c.moveTo(48, 110); c.lineTo(w - 48, 110); c.moveTo(48, 170); c.lineTo(w - 48, 170); c.stroke();
+      c.fillStyle = green; c.fillRect(0, 14, w, 30); c.fillStyle = glass(18, 40); for (let x = 4; x < w; x += 64) c.fillRect(x + 6, 18, 52, 22);
+      c.fillStyle = green; c.fillRect(0, 0, 12, h); c.fillRect(0, h - 30, w, 6);
+    } else { c.fillStyle = 'rgba(40,48,46,0.82)'; arch(); c.fill(); }
     c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, w, 14); c.fillRect(0, 0, 5, h);
     speckle(c, w, h, 2000, 0.05);
   });
@@ -894,15 +904,24 @@ export function tileTexture(base: string): THREE.CanvasTexture {
   });
 }
 
-/** Street end of a ramp dormer: a pale gable with a dark louvred opening under a segmental arch and a trim line round the edge. */
-export function dormerTexture(wall: string, trim: string): THREE.CanvasTexture {
-  return canvasTex('dormer' + wall + trim, 256, 136, (c, w, h) => {
+/** Street end of a ramp dormer, 20 x 16 ft: stucco with a segmental-arched opening about 12 x 9 ft - dark and open, or
+ *  (`wire`) filled with chain-link and three pipe rails as in 2007 - and a trim line at the foot and the corners. */
+export function dormerTexture(wall: string, trim: string, wire = false, rail = '#9c9f9a'): THREE.CanvasTexture {
+  return canvasTex('dormer2' + wall + trim + wire + rail, 320, 256, (c, w, h) => {
+    const X = (ft: number) => (ft + 10) / 20 * w, Y = (ft: number) => h - ft / 16 * h;
     c.fillStyle = wall; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#1c2422'; c.beginPath(); c.moveTo(w * 0.2, h * 0.84); c.lineTo(w * 0.2, h * 0.42); c.quadraticCurveTo(w / 2, h * 0.12, w * 0.8, h * 0.42); c.lineTo(w * 0.8, h * 0.84); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(120,130,124,0.5)'; c.lineWidth = 1.5; for (let y = h * 0.3; y < h * 0.84; y += 5) { c.beginPath(); c.moveTo(w * 0.2, y); c.lineTo(w * 0.8, y); c.stroke(); }
-    c.strokeStyle = trim; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.2, h * 0.84); c.lineTo(w * 0.2, h * 0.42); c.quadraticCurveTo(w / 2, h * 0.12, w * 0.8, h * 0.42); c.lineTo(w * 0.8, h * 0.84); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(w / 2, h * 0.27); c.lineTo(w / 2, h * 0.84); c.stroke();
-    c.fillStyle = trim; c.fillRect(0, h - 6, w, 6); c.fillRect(0, 0, 5, h); c.fillRect(w - 5, 0, 5, h);
-    speckle(c, w, h, 1500, 0.05);
+    const arch = () => { c.beginPath(); c.moveTo(X(-6), Y(2.4)); c.lineTo(X(-6), Y(9.6)); c.quadraticCurveTo(X(0), Y(13.4), X(6), Y(9.6)); c.lineTo(X(6), Y(2.4)); c.closePath(); };
+    c.fillStyle = '#161c1b'; arch(); c.fill();
+    if (wire) {
+      c.save(); arch(); c.clip(); c.strokeStyle = 'rgba(150,156,150,0.55)'; c.lineWidth = 1;
+      for (let x = -h; x < w; x += 6) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.stroke(); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + h, h); c.stroke(); }
+      c.fillStyle = rail; for (const ft of [4.2, 6.6, 9]) c.fillRect(X(-6), Y(ft), X(6) - X(-6), 3); c.fillRect(X(0) - 1.5, Y(11.5), 3, Y(2.4) - Y(11.5));
+      c.restore();
+    }
+    c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 3; arch(); c.stroke();
+    c.fillStyle = trim; c.fillRect(0, h - 6, w, 6);
+    c.fillStyle = 'rgba(0,0,0,0.08)'; c.fillRect(0, 0, 6, h); c.fillRect(w - 6, 0, 6, h);
+    speckle(c, w, h, 2200, 0.05);
   }, false);
 }
 

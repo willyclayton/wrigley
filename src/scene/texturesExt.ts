@@ -107,8 +107,9 @@ export function leafDoorTex(color: string, kind: 'board' | 'steel' | 'panel' = '
 }
 
 /** Open ironwork with a transparent ground. One tile is one gate bay (two leaves).
- *  bars: plain pickets. lattice: diagonal strap lattice in framed panels (2016 restoration gates). picket: pickets with a mid rail and spear tops. */
-export function ironTex(color: string, kind: 'bars' | 'lattice' | 'picket' | 'turnstile' = 'bars'): THREE.CanvasTexture {
+ *  bars: plain pickets. lattice: diagonal strap lattice in framed panels (2016 restoration gates). picket: pickets with a mid rail and spear tops.
+ *  gate3: one Gate 3 opening of four leaves (below). */
+export function ironTex(color: string, kind: 'bars' | 'lattice' | 'picket' | 'turnstile' | 'gate3' = 'bars'): THREE.CanvasTexture {
   return canvasTex('iron' + color + kind, 512, 512, (c, w, h) => {
     c.clearRect(0, 0, w, h); c.strokeStyle = color; c.fillStyle = color;
     const frame = (x: number, y: number, ww: number, hh: number, t: number) => { c.fillRect(x, y, ww, t); c.fillRect(x, y + hh - t, ww, t); c.fillRect(x, y, t, hh); c.fillRect(x + ww - t, y, t, hh); };
@@ -129,6 +130,27 @@ export function ironTex(color: string, kind: 'bars' | 'lattice' | 'picket' | 'tu
         c.lineWidth = 4; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x0 + 38 + i * (w / 2 - 76) / 4, h * 0.55 + 16, 17, 0, 6.3); c.stroke(); }
         for (let i = 0; i <= 12; i++) c.fillRect(x0 + 12 + i * (w / 2 - 30) / 12, h * 0.6 + 16, 5, h * 0.4 - 28);
       }
+    } else if (kind === 'gate3') {
+      // Gate 3 since 2016 (crops of the November 2025 photograph, research/img/p2/facade-new/2025_gate3-leaves-crop_nov25.jpg;
+      // catalog facade-new.md 4): four hinged leaves about 3.6 x 8.5 ft, each a steel frame with a panel of two
+      // star-and-ring squares at the top and at the foot and vertical pickets at about 4 in between with one mid rail;
+      // a white roundel about 10 in across at about 3 ft on one leaf of the opening
+      const lw = w / 4, py = h / 8.3, px = lw / 3.6, t = 0.2 * px;
+      const unit = (x0: number, y0: number, s: number) => {
+        c.lineWidth = 3; c.strokeRect(x0, y0, s, s); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + s, y0 + s); c.moveTo(x0 + s, y0); c.lineTo(x0, y0 + s);
+        c.moveTo(x0 + s / 2, y0); c.lineTo(x0 + s, y0 + s / 2); c.lineTo(x0 + s / 2, y0 + s); c.lineTo(x0, y0 + s / 2); c.closePath(); c.stroke();
+        c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.beginPath(); c.arc(x0 + s / 2, y0 + s / 2, s * 0.13, 0, 6.3); c.fill(); c.restore();
+        c.lineWidth = 3.5; c.beginPath(); c.arc(x0 + s / 2, y0 + s / 2, s * 0.14, 0, 6.3); c.stroke();
+      };
+      for (let l = 0; l < 4; l++) {
+        const x0 = l * lw + 2, ww = lw - 4, s = (ww - 2 * t) / 2, band = 1.4 * py;
+        frame(x0, 2, ww, h - 4, t);
+        for (const y of [t, h - t - band]) { unit(x0 + t, y, s); unit(x0 + t + s, y, s); c.fillRect(x0, y + (y === t ? band : -t * 0.6), ww, t * 0.6); }
+        const n = Math.round(3.2 / (4 / 12)); for (let i = 1; i < n; i++) c.fillRect(x0 + t + i * (ww - 2 * t) / n - 1.5, t + band, 3, h - 2 * t - 2 * band);
+        c.fillRect(x0, h * 0.5 - t * 0.3, ww, t * 0.6);
+      }
+      c.fillStyle = '#efece4'; c.beginPath(); c.arc(lw * 0.5, h - 3 * py, 0.42 * px, 0, 6.3); c.fill(); c.fillStyle = color;
+      c.lineWidth = 3; c.beginPath(); c.arc(lw * 0.5, h - 3 * py, 0.3 * px, 0, 6.3); c.stroke();
     } else { // turnstile cage: a rotor of horizontal arms in a barred frame
       frame(2, 2, w - 4, h - 4, 10); for (let i = 1; i < 8; i++) c.fillRect(i * w / 8 - 3, 0, 6, h);
       for (let y = 40; y < h; y += 34) c.fillRect(w * 0.2, y, w * 0.6, 7);
@@ -136,19 +158,50 @@ export function ironTex(color: string, kind: 'bars' | 'lattice' | 'picket' | 'tu
   });
 }
 
-/** Ornamental steel grille of the 1920s upper openings, remade 2016: a sunburst fan over a diamond lattice. One tile is one panel. */
-export function sunburstTex(color: string): THREE.CanvasTexture {
-  return canvasTex('sunburst' + color, 512, 512, (c, w, h) => {
+/** Ornamental steel grille of the upper openings, remade 2016 (close-up research/img/p2/facade-new/2017_sunburst-grille-
+ *  close_184827b.jpg; research/catalog/facade-new.md 3). A field 9 ft high of vertical bars at 5 in centres between a
+ *  frieze of star-and-ring squares at the top and at the foot, divided by posts with square caps (one, two and one
+ *  squares each side); at the middle a round-headed panel 6 ft wide rising to 12 ft, its head a double arch with about
+ *  30 radials between the arches, 13 of them running on past the outer arch to square studs, and a fan of 17 rays on a
+ *  half-rosette inside. One tile is one bay, `wFt` wide and `hFt` high from the top of the tile skirt. */
+export function sunburstTex(color: string, wFt = 17.5, hFt = 14.4): THREE.CanvasTexture {
+  return canvasTex('sunburst2' + color + wFt.toFixed(1) + hFt.toFixed(1), 640, 512, (c, w, h) => {
     c.clearRect(0, 0, w, h); c.strokeStyle = color; c.fillStyle = color;
-    c.lineWidth = 12; c.strokeRect(6, 6, w - 12, h - 12);
-    c.save(); c.beginPath(); c.rect(12, 12, w - 24, h - 24); c.clip();
-    c.lineWidth = 6; for (let i = -10; i < 14; i++) { c.beginPath(); c.moveTo(i * 44, 0); c.lineTo(i * 44 + h, h); c.stroke(); c.beginPath(); c.moveTo(i * 44, 0); c.lineTo(i * 44 - h, h); c.stroke(); }
-    c.restore();
-    // fan: a half-round at the foot with rays
-    c.clearRect(w * 0.18, h * 0.42, w * 0.64, h * 0.58 - 12);
-    c.lineWidth = 9; c.beginPath(); c.arc(w / 2, h - 14, w * 0.3, Math.PI, 0); c.stroke(); c.beginPath(); c.arc(w / 2, h - 14, w * 0.09, Math.PI, 0); c.stroke();
-    c.lineWidth = 6; for (let i = 0; i <= 10; i++) { const a = Math.PI + i * Math.PI / 10; c.beginPath(); c.moveTo(w / 2 + Math.cos(a) * w * 0.09, h - 14 + Math.sin(a) * w * 0.09); c.lineTo(w / 2 + Math.cos(a) * w * 0.3, h - 14 + Math.sin(a) * w * 0.3); c.stroke(); }
-    c.fillRect(w * 0.18, h * 0.42, w * 0.64, 8); c.fillRect(w * 0.18, h * 0.42, 8, h * 0.58); c.fillRect(w * 0.82 - 8, h * 0.42, 8, h * 0.58);
+    // a bay lower than the 12 ft of the photographed grille (Addison, over its taller stucco wall) gets the design squeezed
+    const sx = w / wFt, sy = h / hFt * Math.min(1, (hFt - 0.2) / 12.2), X = (ft: number) => w / 2 + ft * sx, Y = (ft: number) => h - ft * sy;
+    const rail = (x0: number, x1: number, y: number, t: number) => c.fillRect(X(x0), Y(y + t / 2), (x1 - x0) * sx, t * sy);
+    const post = (x: number, y0: number, y1: number, t: number) => c.fillRect(X(x) - t * sx / 2, Y(y1), t * sx, (y1 - y0) * sy);
+    const line = (x0: number, y0: number, x1: number, y1: number, t: number) => { c.lineWidth = t * sx; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
+    const unit = (x0: number, x1: number, y0: number, y1: number) => { // square frame, both diagonals, a diamond and a ring
+      const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2, t = 0.13;
+      line(x0, y0, x1, y1, t); line(x0, y1, x1, y0, t);
+      c.lineWidth = t * sx; c.beginPath(); c.moveTo(X(xm), Y(y0)); c.lineTo(X(x1), Y(ym)); c.lineTo(X(xm), Y(y1)); c.lineTo(X(x0), Y(ym)); c.closePath(); c.stroke();
+      c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.beginPath(); c.ellipse(X(xm), Y(ym), 0.2 * sx, 0.2 * sy, 0, 0, 6.3); c.fill(); c.restore();
+      c.fillStyle = color; c.lineWidth = 0.1 * sx; c.beginPath(); c.ellipse(X(xm), Y(ym), 0.21 * sx, 0.21 * sy, 0, 0, 6.3); c.stroke();
+    };
+    const F = wFt / 2 - 0.15, A = 3, Ai = 1.75, top = 8.9, uw = (F - A) / 4;
+    // posts: the bay edges, the outer and inner arch legs, and between the squares (1-2-1 each side)
+    for (const sg of [-1, 1]) {
+      for (const x of [F, A + uw, A + 3 * uw]) { post(sg * x, 0, top + 0.67, 0.25); c.fillRect(X(sg * x) - 0.2 * sx, Y(top + 0.85), 0.4 * sx, 0.3 * sy); }
+      post(sg * A, 0, 9, 0.25); post(sg * Ai, 0, 9, 0.2);
+    }
+    // rails and the two friezes; the bars between them
+    for (const y of [0.1, 1.4, 7.6, top]) rail(-F, F, y, 0.2);
+    const cells: [number, number][] = [[-F, -(A + 3 * uw)], [-(A + 3 * uw), -(A + 2 * uw)], [-(A + 2 * uw), -(A + uw)], [-(A + uw), -A], [-A, -Ai], [-Ai, 0], [0, Ai], [Ai, A], [A, A + uw], [A + uw, A + 2 * uw], [A + 2 * uw, A + 3 * uw], [A + 3 * uw, F]];
+    for (const [x0, x1] of cells) { unit(x0, x1, 0.2, 1.3); unit(x0, x1, 7.7, top - 0.1); }
+    for (let x = -F + 0.21; x < F; x += 5 / 12) post(x, 1.4, 7.6, 0.14); // a little over the 1 in bars, so they survive mipmapping
+    // the head: transom, outer and inner arches, radials, studded rays, the inner fan on its half-rosette
+    rail(-A, A, 9, 0.2);
+    c.lineWidth = 0.25 * sx; c.beginPath(); c.ellipse(X(0), Y(9), A * sx, A * sy, 0, Math.PI, 0); c.stroke();
+    c.lineWidth = 0.2 * sx; c.beginPath(); c.ellipse(X(0), Y(9), Ai * sx, Ai * sy, 0, Math.PI, 0); c.stroke();
+    for (let i = 0; i < 30; i++) {
+      const a = Math.PI * (i + 0.5) / 30, cx = Math.cos(a), cy = Math.sin(a), ray = i % 2 === 0 && i >= 2 && i <= 26, r1 = ray ? A + 1 : A;
+      line(cx * Ai, 9 + cy * Ai, cx * r1, 9 + cy * r1, 0.12);
+      if (ray) c.fillRect(X(cx * r1) - 0.12 * sx, Y(9 + cy * r1) - 0.12 * sy, 0.24 * sx, 0.24 * sy);
+    }
+    for (let i = 0; i < 17; i++) { const a = Math.PI * (i + 0.5) / 17; line(Math.cos(a) * 0.55, 9 + Math.sin(a) * 0.55, Math.cos(a) * (Ai - 0.1), 9 + Math.sin(a) * (Ai - 0.1), 0.09); }
+    c.beginPath(); c.ellipse(X(0), Y(9), 0.5 * sx, 0.5 * sy, 0, Math.PI, 0); c.fill();
+    for (let i = 0; i < 7; i++) { const a = Math.PI * (i + 0.5) / 7; c.beginPath(); c.ellipse(X(Math.cos(a) * 0.5), Y(9 + Math.sin(a) * 0.5), 0.1 * sx, 0.1 * sy, 0, 0, 6.3); c.fill(); }
   });
 }
 

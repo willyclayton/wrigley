@@ -34,6 +34,9 @@ of the west (Clark) side, south to the Clark & Addison corner (marquee), then ea
 - Ramp dormers on the lower roof, 1951 `[P]`: **four on the west side, one directly right (east) of the marquee, two on
   Addison** (seven in all). In 2007 the one east of the marquee and the west-side ones still exist (`2007_addison_side
   _bands_dormer...`, `2007_aerial_west_side_towpilot.jpg`).
+  - CORRECTED (batch 2): re-reading `1951_aerial_grandstand_grogan.jpg` gives **eight**: four on the west side, one just
+    east of the marquee and **three** on Addison, the last near the right-field end. The model places them at upper-deck
+    stations t = 0.07, 0.17, 0.27, 0.38, 0.53, 0.62, 0.76, 0.90 (t = 0 at the left-field end, 0.5 at the marquee).
 
 ## 2. Vertical bands (heights above sidewalk)
 
@@ -108,7 +111,8 @@ Sources: `1939_marquee_corner_52358841455.jpg`, `1951_*` (four files), `1958_aer
 - Fully open steel frame for its whole height, ramps forming X patterns in each bay, pipe rails
   (`1951_west_side_crop_grogan.jpg`).
 - Colour, c.1953-57 (`1950s_west_side_colour_tracks.jpg`): frame and rails **cream/off-white**; a **red-orange band
-  at the first floor line**; **red-brown base wall** about 8 ft high; dormers cream with the same curved parapet.
+  at the first floor line** (CORRECTED in batch 2: scaled from the base wall and the cars, the band is about 24 ft up,
+  about 15 ft over the top of the base, i.e. on the mezzanine floor beam, not at 10 ft); **red-brown base wall** about 8 ft high; dormers cream with the same curved parapet.
   Sampled values in that faded slide are unreliable (cream reads #6d5d65 in shade); suggest cream `#E6DDC4`, band
   `#B8442E`, base `#7A4A3C` `[EST]`.
 - At the foot of the west side near the corner: a **parking strip for about 25 cars** (players' lot) bounded by a low

@@ -285,11 +285,15 @@ ornamental green gates under the lintel; a "mastercard" panel on the gate in 201
 
 - **Nov 2014 – 2015**: phase 1 (bleachers, west lots excavated). Grandstand street wall still the 1960s precast/stucco state; marquee in place until 2 Nov 2015.
 - **Nov 2015 – Apr 2016** (phase 2): west side and the west half of the main-entrance curve rebuilt: tile, grilles, ticket windows, brick band, new windows. Marquee back 5 Apr 2016, repainted red with LED board and Toyota panel.
-- **Aug 2016** (B16, IMG_2339, on disk): west curve finished at street level; the top of the concourse level shows the bare white diamond-lattice truss (no fascia panels); Banks statue on the west curve; office building is a steel frame; gate signs still letters (F, K).
+- **Aug 2016** (B16, IMG_2339, on disk): west curve finished at street level; the top of the concourse level shows the bare white diamond-lattice truss (no fascia panels); Banks statue on the west curve; office building is a steel frame; gate signs still letters (F, K). A cream arched dormer with a bell parapet, green coping and a chain-link opening with green bars stands on the roof over the west ticket bays (B16): the dormers were kept, not removed (four after the rebuild: two west, one at the east end of the curve, one mid-Addison, A22 and `2018_west-from-plaza-lawn_43344192702.jpg`).
+- CORRECTED (batch 2): the August 2016 photographs (IMG_2339, B16) and `exterior/2016_marquee_1022.jpg` (October 2016) show the
+  **whole corner** rebuilt, not only its west half: stucco, paired green windows, brick band, tile canopies and green gates
+  under the marquee and on past it to the east. The lattice truss is bare round the corner too in October 2016. So in the
+  model 2016 has the west side and corner (bays 0-34) new and only the Addison straight (35-55) in its 2015 state.
 - **Nov 2016 – Apr 2017** (phase 3): "south facade and main entry gate restored" (Wikipedia), i.e. the Addison side. Office building and plaza ("The Park at Wrigley") open April 2017.
 - **June 2017** (T17, G17, 185029): west side complete at street level; lattice truss still exposed on the west; plaza in use; Toyota video board.
 - **2018**: Hotel Zachary opens; plaza renamed Gallagher Way with signs; Banks statue in the plaza; premier-club entrances (1914 Club opened 2018).
-- **2019** (M19): gate numbers in use (GATE 3 plaques, GATES 1&2 / 4&5 signs); cream fascia panels on the marquee corner; roof terrace boxes complete; Toyota panel with white square. Last project phase ended 2019.
+- **2019** (M19): gate numbers in use (GATE 3 plaques: three, one west of the marquee and two east of it; GATES 1&2 / 4&5 signs); storefront glazing west of door 3A where B16 has a fifth ticket bay; cream fascia panels on the marquee corner; roof terrace boxes complete; Toyota panel with white square. Last project phase ended 2019.
 - **Sept 2021**: Addison & Sheffield corner still open plaza.
 - **June 2022**: sportsbook steel frame up. **2023**: sportsbook open (date from the task brief; not confirmed by a dated photo here). Billy Williams/Santo statues moved (not photographed).
 - **June 2024**: Sandberg statue. **2024**: west side fascia now panelled (was lattice in 2018).
