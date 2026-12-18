@@ -275,7 +275,7 @@ Most are small (S, under an hour). M is a few hours. Each row needs its dating c
 | 2E.11 | Gallagher Way lawn | The lawn's rounded corner is on the south-east (2022) | `context.ts:1042` (cut on the north-east) | Move the corner | S |
 | 2E.12 | Players' and fans' lot, 1990–2014 | A yellow pipe rail at e≈-300 from n≈167 to Waveland; stalls only east of it (`fl/957116069.jpg`, 2007) | `context.ts:1011` (stalls everywhere) | The rail; open ground west of it | S |
 
-**Status, 18 Dec 2026.** Batch 2 is done on `claude/vibrant-darwin-mx3ycz`, one commit per area: 8a32f7f (2A), 009a6d6 (2B), 7e74ded (2C), 267bed8 (2D), b5ae70e (2E). The build follows them. It is not on `main` yet. Where the photos disagreed with this plan:
+**Status, 18 Dec 2026.** Batch 2 is done on `claude/vibrant-darwin-mx3ycz`, one commit per area: 8a32f7f (2A), 009a6d6 (2B), 7e74ded (2C), 267bed8 (2D), b5ae70e (2E). The build follows them (51a801e). On `main` since 51a801e. Where the photos disagreed with this plan:
 - **2B.** Pennants in c.1983 are two strings of six. BUD LIGHT and BLEACHERS sit side by side in 2006. The pre-2006 corner gate has two globes. `2018_sheffield_rf_gate_stair_3625630f.jpg` is the Waveland left-field corner, so Sheffield from 2015 is held as an assumption.
 - **2C.1.** The 1950s band is on the floor beam at about 24 ft, not at 10 ft.
 - **2C.4.** The 1951 aerial shows **eight** dormers, not seven.
