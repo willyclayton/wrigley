@@ -190,7 +190,7 @@ See part 2 for full instructions. In brief:
 4. **The 1937–2005 bleacher back:** open steel under a concrete rim, chain-link about 8 ft, and the tall Waveland screen of c.2000–05. This also covers the open pale frame under the centre-field tier (`sb/2003_back_from_L_train_crop.jpg`) and the roughly 25 ft Waveland net (`sb/2000c_front_oblique_waveland_wall.jpg`). **Done** (see part 2); the screen dates from 1978.
 5. **Video-board backs (optional):** light grey panels already; only small fixes.
 
-**Status, 18 Dec 2026.** Items 1–4 are done on `claude/vibrant-darwin-mx3ycz`, one commit each (a960ffc turret, 49be97e cameras, 85f0f6f paint, 2948c1b bleacher back), with the build after them. They are not yet on `main`. Item 5 waits for the user to keep it or drop it.
+**Status, 18 Dec 2026.** Items 1–4 are done on `claude/vibrant-darwin-mx3ycz`, one commit each (a960ffc turret, 49be97e cameras, 85f0f6f paint, 2948c1b bleacher back), with the build after them (edba8eb). On `main` since edba8eb. Item 5 waits for the user to keep it or drop it.
 
 ---
 
