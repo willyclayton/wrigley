@@ -147,9 +147,12 @@ in every colour photo 1977-2025. No numerals. Dial sampled #363e49 in 2025.
 
 - 1951: single mast with one yardarm; flags present, not resolvable.
 - 1977: mast and yardarm; a single "W" flag on the left arm, US flag at the masthead (`1977_end_...jpg`).
-- c.1983 onward: three vertical strings of team pennants (left yardarm end, mast, right yardarm end), 5 per
-  string in the 1983-2013 photos (15 NL teams from 1998: 5-5-5; the c.1983 photo shows 4-4-4 for 12 teams),
-  order = division standings. US flag at the top. Pennants about 7 ft long, swallow-tail or pointed, team colours.
+- c.1983 onward: vertical strings of team pennants, one per division, order = division standings. US flag at the top.
+  Pennants about 7 ft long, swallow-tail or pointed, team colours.
+  CORRECTED (batch 2, re-read of the photos): c.1983 shows TWO strings of six (yardarm ends only, none on the mast:
+  two six-club divisions, 1969-93), not 4-4-4. 1997: three strings (5-5-4 for the 1994-97 divisions). 2006 and 2009:
+  5-6-5 (1998-2012). 2013 and 2025: 5-5-5. Before 1969 nothing resolves them; the model assumes two strings of half the
+  league (4-4 to 1961, 5-5 to 1968).
 - White "W" (blue W on white) or "L" (white L on blue) flag flown from a yardarm end after games
   (`2007_back_oblique_Lflag.jpg`, `2008_back_10000_flags.jpg`, `2016_back_from_redline_W.jpg`).
 

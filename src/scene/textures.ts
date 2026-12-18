@@ -338,7 +338,9 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
   const green = year >= 1944, games = year < 1961 ? 4 : year < 1969 ? 5 : 6;
   return canvasTex('sb2' + (green ? 'g' : 'b') + games + (year >= 2010) + home + vis, 2048, 738, (c, w, h) => {
     const F = w / 75, X = (ft: number) => ft * F, Y = (ft: number) => ft * F, ink = '#f4f2ea', slot = '#0b130f';
-    c.fillStyle = green ? '#1d4a37' : '#6a3b2b'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, 0.04);
+    // green face: a lighter olive before the 2010 repaint (1977 and 1997 photographs), a darker blue-green after (2013 and
+    // 2025 photographs; research/catalog/scoreboard.md 3.2)
+    c.fillStyle = green ? (year >= 2010 ? '#2f4a3f' : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, 0.04);
     const sans = (px: number, wt = 800) => `${wt} ${px}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
     const text = (t: string, x: number, y: number, px: number, align: CanvasTextAlign = 'center', col = ink, squeeze = 0.82) => { c.save(); c.translate(X(x), Y(y)); c.scale(squeeze, 1); c.font = sans(px); c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(t, 0, 0); c.restore(); };
     const line = (x0: number, y0: number, x1: number, y1: number, col = ink, wd = 0.22) => { c.strokeStyle = col; c.lineWidth = wd * F; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
@@ -377,7 +379,9 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
     text('BALL', 34.6, 12.9, 26); text('STRIKE', 40.4, 12.9, 26);
     lamp(34.6, 15, 1.7, 2.4, ''); lamp(37.5, 15, 1.7, 2.4, ''); lamp(40.4, 15, 1.7, 2.4, '1');
     text('OUT', 37.5, 17.6, 26); lamp(37.5, 19.7, 1.7, 2.4, '');
-    if (year >= 2010) { text('VIS', 34, 23.6, 28, 'center', '#f0c93a'); text('1', 35.9, 23.6, 28, 'center', '#f0c93a'); text('HITS', 37.6, 23.6, 26, 'center', '#f0c93a'); text('2', 39.3, 23.6, 28, 'center', '#f0c93a'); text('CUBS', 41.3, 23.6, 28, 'center', '#f0c93a'); }
+    // the yellow hits line: read in the 1983, 1997 and 2025 photographs; a yellow line in the same place on the c.1954
+    // postcard (not legible), so it is held back to the 1944 repaint (an assumption before 1983)
+    if (green) { text('VIS', 34, 23.6, 28, 'center', '#f0c93a'); text('1', 35.9, 23.6, 28, 'center', '#f0c93a'); text('HITS', 37.6, 23.6, 26, 'center', '#f0c93a'); text('2', 39.3, 23.6, 28, 'center', '#f0c93a'); text('CUBS', 41.3, 23.6, 28, 'center', '#f0c93a'); }
   }, false);
 }
 

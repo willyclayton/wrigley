@@ -65,6 +65,8 @@ the true brick and are given only for relative use.
 - Corner gate building (other agent's subject, noted only): one-storey curved building in pale grey painted
   concrete, flat canopy with a dark green fascia lettered in white capitals "...BLEACHER GATE" + one letter
   (unreadable, possibly N), two globe lamps on brackets, a green kiosk pylon at the kerb (2003 crop).
+  Re-read in batch 2 at 2x: the parapet above the band is grey; the two lamps are on its Sheffield face; the two other
+  globes in the frame stand on sidewalk lamp posts. The model now follows this (it had four globes on the building).
 - Sidewalk: plain grey concrete, about 10-12 ft wide; concrete kerb; no trees against the wall on the park side;
   mature street trees on the far (east/north) sides. Cobra-head street lights on the far side.
 - 1937-1987: no street-level photograph found. The 1951 aerial shows the same wall lines and no overhang; whether
@@ -204,14 +206,23 @@ oblique photo (+/-15 ft).
 - RON SANTO statue (plinth lettered RON SANTO, same black granite) stands on the Sheffield side at the corner,
   about 20 ft north of the Addison kerb line, facing east; green globe lamp post beside it. In March 2014 a
   chain-link construction fence with green screening ran behind it.
-- Sheffield just north of S0 (2011 photo, right edge): green steel bleacher stair, a red brick pier with tile cap
-  and a green gate, i.e. the 2006 right-field bleacher entrance, mirror of the Waveland one.
+- Sheffield just north of S0 (2011 photo, in the distance left of the statue): green steel bleacher stair with a
+  landing over a low red brick element, read as a brick pier with tile cap and a green gate, i.e. the 2006
+  right-field bleacher entrance, mirror of the Waveland one.
 
-### 2015-2025 (2018_sheffield_rf_gate_stair_3625630f.jpg, 2015_knothole_from_inside.jpg, 2021_addison_sheffield_street.jpg)
-- Sheffield at about S0-S70: black steel picket fence about 8 ft high on the sidewalk line with dark green framed
-  gate leaves (pickets, four leaves about 5 ft each) in front of an open yard; a green steel stair rises north from
-  the yard to the bleacher deck; a small red brick pavilion with tile coping (about 12 ft high) closes the yard on
-  the south; north of the yard the brick wall of section 1c starts under the green cantilever.
+### 2015-2025 (2015_knothole_from_inside.jpg, 2021_addison_sheffield_street.jpg)
+- CORRECTED (batch 2): 2018_sheffield_rf_gate_stair_3625630f.jpg is NOT Sheffield. It is the same Flickr picture
+  (Ken Lund, 42488159445) as research/img/p2/facade-new/2018_leftfield-corner-waveland_42488159445.jpg: Waveland
+  looking south-west at the left-field corner. The bleacher wall and its overhang are on the left with the left-field
+  pole and its HEY HEY banner (seen from behind, so the E reads reversed) above; the grandstand's left-field end and
+  light bank are on the right, and the pavilion is the east pavilion of the LEFT FIELD GATE. On Sheffield the
+  bleachers would be on the right of a south-west view. What it shows belongs in section 2 (2015-2025): a black
+  steel picket fence about 8 ft high on dark green ball-capped posts, from the end of the bleacher wall to the east
+  pavilion, its last stretch four dark green framed leaves about 5 ft each; behind it an open yard and the green
+  stair rising east to the corner deck; under the deck's green fascia the street side is open above the fence (lit
+  soffit, a diagonal brace, the grandstand ramps visible through it). A render of the model from that viewpoint
+  lines up with it.
+- Sheffield between the grandstand end and the bleachers, 2015 on: no street photograph found.
 - Knothole: seen only from inside (2015): a two-leaf gate about 10 ft wide x 10 ft high, dark green frame with
   mesh/solid infill divided 2 x 4, set in the RF corner wall beside the end of the box seats. Its street face and
   exact position on Sheffield were not photographed here: UNKNOWN (place it in the wall just north of the RF foul

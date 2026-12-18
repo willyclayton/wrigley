@@ -64,7 +64,8 @@ function bowCap(w: number, sag: number, z0: number, y: number, up: boolean, seg 
  */
 export function buildScoreboard(year: number, o: { home: string; vis: string }, steel: THREE.Material, chalk: THREE.Material): THREE.Group {
   const sb = new THREE.Group();
-  const Y0 = 60.5, bodyCol = year >= 1944 ? 0x1d4a37 : 0x6a3b2b, TOP = Y0 + H, back = boardBackEra(year);
+  // face colour by era: olive before the 2010 repaint, darker blue-green after (research/catalog/scoreboard.md 3.2)
+  const Y0 = 60.5, bodyCol = year >= 2010 ? 0x2f4a3f : year >= 1944 ? 0x4a5a45 : 0x6a3b2b, TOP = Y0 + H, back = boardBackEra(year);
   const plate = sharedMat('sbBody' + bodyCol, () => mat({ color: bodyCol, roughness: 0.6, metalness: 0.25, normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.2, 0.2) }));
   const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), plate); body.position.set(0, Y0 + H / 2, -D / 2);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ map: T.scoreboardTexture(year, o.home, o.vis), roughness: 0.65, metalness: 0.15 })); face.position.set(0, Y0 + H / 2, 0.06);
@@ -100,10 +101,17 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
   const cloth = (col: number) => sharedMat('flag' + col, () => new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.9 }));
   { const us = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.usFlagTexture(), side: THREE.DoubleSide, roughness: 0.9 }))); us.position.set(3.9, TOP + 37.6, mz); sb.add(us); }
   if (year >= 1938) {
+    // One pennant per National League club, a string per division, hung from the yardarm ends and (with three divisions) the
+    // mast. Photographed: two strings of six, none on the mast, c.1983 (two six-club divisions, 1969-93); three strings in 1997
+    // (5-5-4, 1994-97); 5-6-5 in 2006 and 2009 (1998-2012); 5-5-5 in 2013 and 2025. Before 1969 no photograph resolves them:
+    // two strings of half the league each is an assumption (8 clubs to 1961, 10 to 1968).
     const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.9, 0), new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(4.4, 0, 0)]); tri.computeVertexNormals();
-    const cols = [[0x1d4f9f, 0x3a2a22, 0x1a1a1a, 0xc4422f, 0x3b2f7a], [0xd7a82a, 0x2f6fd0, 0xc8202f, 0xf2efe4, 0x1a1a1a], [0x6a1f2f, 0xe0562a, 0x17233f, 0x1b3f8f, 0xf2efe4]];
-    cols.forEach((list, k) => { const x = (k - 1) * 12.6; const line = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 17, 4), chalk); line.position.set(x, TOP + 18.5, mz); if (k !== 1) sb.add(line);
-      list.forEach((col, i) => { const f = new THREE.Mesh(tri, cloth(col)); f.position.set(x + 0.3, TOP + 25 - i * 3.3, mz); f.rotation.z = -0.12; sb.add(f); }); });
+    const per = year >= 2013 ? [5, 5, 5] : year >= 1998 ? [5, 6, 5] : year >= 1994 ? [5, 5, 4] : year >= 1969 ? [6, 0, 6] : year >= 1962 ? [5, 0, 5] : [4, 0, 4];
+    const pal = [0x1d4f9f, 0x3a2a22, 0x1a1a1a, 0xc4422f, 0x3b2f7a, 0x2c6e4a, 0xd7a82a, 0x2f6fd0, 0xc8202f, 0xf2efe4, 0x1a1a1a, 0xe0562a, 0x6a1f2f, 0x17233f, 0x1b3f8f, 0xf2efe4];
+    let n = 0;
+    per.forEach((count, k) => { if (!count) return; const x = (k - 1) * 12.6, gap = count > 5 ? 2.9 : 3.3, low = TOP + 25 - (count - 1) * gap - 1.2; // six to a string hang closer, clear of the clock (2009)
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, TOP + 27 - low, 4), chalk); line.position.set(x, (TOP + 27 + low) / 2, mz); if (k !== 1) sb.add(line);
+      for (let i = 0; i < count; i++) { const f = new THREE.Mesh(tri, cloth(pal[n++ % pal.length])); f.position.set(x + 0.3, TOP + 25 - i * gap, mz); f.rotation.z = -0.12; sb.add(f); } });
   }
   // floodlights along the top edge, for night games
   if (year >= 2015) for (let i = 0; i < 14; i++) { const x = -35 + i * 70 / 13, l = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.9), mat({ color: 0xe9ebe8, roughness: 0.5 })); l.position.set(x, TOP + 1.6, 1.0); l.rotation.x = 0.35; sb.add(l); } // small LED floods and cameras on a light frame
@@ -120,7 +128,7 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
 
   if (year >= 1941) {
     // the clock: ten feet across, on a low rounded housing; white face until the board went green
-    const faceCol = year >= 1944 ? 0x1d4a37 : 0xf2efe4, markCol = year >= 1944 ? 0xf4f2ea : 0x1f4a36, CY = TOP + 4.4;
+    const faceCol = year >= 1944 ? bodyCol : 0xf2efe4, markCol = year >= 1944 ? 0xf4f2ea : 0x1f4a36, CY = TOP + 4.4;
     const hump = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 5, 28, 1, false, -0.62, 1.24), plate); hump.rotation.set(Math.PI / 2, 0, 0); hump.position.set(0, TOP - 6.6, -2.6);
     const clock = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 1.4, 40), mat({ color: faceCol, roughness: 0.6 })); clock.rotation.x = Math.PI / 2; clock.position.set(0, CY, -1.0);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(5, 0.22, 8, 40), mat({ color: bodyCol })); rim.position.set(0, CY, -0.3);

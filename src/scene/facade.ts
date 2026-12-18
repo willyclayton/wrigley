@@ -56,7 +56,9 @@ export function bayOf(year: number, k: number): Bay {
     // the west edge of the marquee, Gate F in roll-grille openings east of it, Gate D at the right-field end; stucco
     // infill above on the Clark side, chain-link over the ramps elsewhere, ribbed precast at the ends.
     const b: Bay = { ground: 'base', mezz: 'chain', upper: 'chain' };
-    if (k <= 1) { b.ground = 'roll'; b.sign = k === 0 ? 'K' : 'J'; }
+    // Gates J and K are photographed on Waveland east of the grandstand end (2007, 2009; bleacherStreet.ts streetEnds2006),
+    // not on this side, so these two bays carry no gate letters
+    if (k <= 1) b.ground = 'roll';
     else if (side === 'west') { if (k >= 16 && k <= 19) b.upper = 'panel'; }
     else if (k >= 22 && k <= 36) {
       b.mezz = 'win'; b.lamp = true; b.ground = 'wall';
