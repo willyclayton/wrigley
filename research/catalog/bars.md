@@ -116,9 +116,10 @@ Position: NE corner of Addison and Sheffield.
 | years | business | storefront | sign text (verbatim) | evidence |
 |---|---|---|---|---|
 | 1976 to 2025 | Sports Corner (documented) | storeys: 3 + roof deck (Enjoy Illinois listing: three floors, outdoor roof deck); photos 2016 and 2021 show 3 storeys; wall: buff/cream banded brick (cream cast-stone look), rounded corner; awning: navy awnings with white 'SPORTS CORNER' lettering on the ground floor; windows: recessed balconies with black rails on 2nd and 3rd floors; Blackhawks and Cubs banners hung on the 2nd-floor rails (2016) | "SPOR[TS CORNER] (vertical blade; lower letters hidden by a lamp post; cap lettering illegible)" (blade, UNKNOWN (photo is colour-filtered); 2012-04)<br>"SPORTS CORNER (tall vertical blade at the corner, letters stacked, on both faces)" (blade, navy field, cream/gold letters, bronze edge; 2016)<br>"?? WRIGLEYVILLE? (cream cap on top of the blade sign; first word illegible)" (blade, cream field, dark letters; 2021-06-12)<br>"SPORTS CORNER (awning)" (awning, navy, white letters; 2021-06-12) | from: OpenTable listing 'since 1976'; to: OSM node/14026986239; photo 2021-06-12; photos: `5023378415.jpg` (2010), `7096630231.jpg` (2012-04), `23967798635.jpg` (2016), `2021_addison_sheffield_street.jpg` (2021-06-12); unviewed Commons: 2016-10-30, 2016-10-30, 2017-06-08, 2024-09-28 |
-- Chicago Magazine (undated, via search): reopened after a 'ground-up overhaul', the new space triple the old. The 2010 platform photo (5023378415) already shows the same cream banded building, so the rebuild is before mid-2010; exact year UNKNOWN. The pre-rebuild building is UNKNOWN. A Fifth Third Bank 'ATM' pylon stood in front on Addison in 2016 (sc16).
+- Chicago Magazine (undated, via search): reopened after a 'ground-up overhaul', the new space triple the old. The 2010 platform photo (5023378415) already shows the same cream banded building, so the rebuild is before mid-2010; exact year UNKNOWN. Model (Dec 2026, batch 2E): the older corner box ends in 2009. The pre-rebuild building is UNKNOWN. A Fifth Third Bank 'ATM' pylon stood in front on Addison in 2016 (sc16).
 
 ### 950 W Addison St - context id 210331425, OSM node/6322972542
+- Model (Dec 2026, batch 2E): 3 storeys, steep gable toward Addison; the face is the atlas 'brown' (no sandstone texture), held for all years.
 Position: east of Sports Corner.
 
 | years | business | storefront | sign text (verbatim) | evidence |
@@ -343,6 +344,7 @@ Position: set back 48 ft.
 | UNKNOWN to 2025 | Clark Street Sports (derived) | UNKNOWN | UNKNOWN | from: UNKNOWN (building 2020 per the model); to: OSM |
 
 ### 3658 N Clark St - context id 158622318, OSM node/6301035834
+- Model (Dec 2026, batch 2E): LOOK shop, face buff (2007), held for all years. The Clark front is only the 23-ft face at n≈277-297.
 
 | years | business | storefront | sign text (verbatim) | evidence |
 |---|---|---|---|---|
@@ -517,6 +519,7 @@ Position: SW corner of Clark and Waveland, 20 ft on Clark.
 - South of Vines on Clark in 4515957620. Whether the patio belongs to Vines is UNKNOWN. Not in context.json.
 
 ### 3540 N Clark St - context id 210329767, OSM way/210329767
+- Model (Dec 2026, batch 2E): LOOK shop, face buff (tan brick 2010), held for all years.
 Position: s -194..-267, 74 ft.
 
 | years | business | storefront | sign text (verbatim) | evidence |

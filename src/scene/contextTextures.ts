@@ -63,9 +63,17 @@ function cracks(c: Ctx, w: number, h: number, n: number, color: string, r: () =>
 // ---------------------------------------------------------------- ground and paving
 
 /** Street surfaces. One tile is 64 ft. */
-export function paving(kind: 'brick' | 'macadam' | 'old' | 'mid' | 'new' | 'cinder' | 'alleyDirt' | 'alleyConc'): THREE.CanvasTexture {
+export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'new' | 'cinder' | 'alleyDirt' | 'alleyConc'): THREE.CanvasTexture {
   return tex('pave' + kind, 512, 512, (c, w, h) => {
     const r = rng(kind.length * 77 + kind.charCodeAt(0));
+    if (kind === 'setts') {
+      // light granite setts about 5 by 10 in, laid across the track strip (1935 photograph research/img/p2/flickr/33922350116.jpg)
+      c.fillStyle = '#5d5a55'; c.fillRect(0, 0, w, h);
+      const pal = ['#a29d93', '#989389', '#aca79c', '#8f8a80', '#a59f94', '#b3ada2'];
+      for (let y = 0; y < h; y += 4) for (let x = -7 + (y / 4 % 2) * 3.5; x < w; x += 7) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x + 0.6, y + 0.6, 5.8, 2.8); }
+      blotch(c, w, h, 26, 30, 110, '40,38,34', 0.22, r); grain(c, w, h, 5000, 0.08, r);
+      return;
+    }
     if (kind === 'brick') {
       // vitrified paving brick laid across the street, as on Chicago car-line streets before asphalt
       c.fillStyle = '#4b3d36'; c.fillRect(0, 0, w, h);
@@ -272,11 +280,13 @@ const PAL: Record<string, { b: string[]; m: string }> = {
   brown: { b: ['#6a4334', '#74493a', '#5e3b2e', '#7d5040', '#664032', '#5a372b'], m: '#3f302a' },
   buff: { b: ['#c2a676', '#b99b6b', '#c9ae80', '#b39462', '#bfa272', '#ad8f60'], m: '#8d7c62' },
   common: { b: ['#b08466', '#a87a5e', '#ba9173', '#9c7058', '#c09c7c', '#a5806a', '#b38e6c', '#94685a'], m: '#8a7a68' },
+  // the Engine 78 firehouse: dark tan-brown, #9b8362 where the sun falls on it in 2017 (research/img/p2/outfield/ov_34097114982.jpg)
+  tan: { b: ['#8e7656', '#9b8362', '#86704f', '#a08a68', '#7f6a4c', '#957d5c'], m: '#6a5c4a' },
   stone: { b: ['#bdb7a6', '#b5ae9c', '#c6c0b0', '#aea796', '#b9b2a2'], m: '#8d887b' },
 };
 
 /** Row numbers in the pre-war façade atlas. Each row is one storey of a 24-ft-wide front. */
-export const OLD = { red: 0, brown: 2, stone: 4, buff: 6, shopA: 8, shopB: 9, ware: 10, frame: 11, inst: 13, strips: 15, rows: 16 } as const;
+export const OLD = { red: 0, brown: 2, stone: 4, buff: 6, shopA: 8, shopB: 9, ware: 10, frame: 11, inst: 13, instTan: 14, strips: 15, rows: 16 } as const;
 export const NEW = { glass: 0, nbrick: 2, panel: 4, mid: 6, strips: 7, rows: 8 } as const;
 /** v range (bottom, top) of an atlas row, or of a strip inside the last row. */
 export function rowV(row: number, rows: number, strip = -1): [number, number] {
@@ -358,8 +368,9 @@ function oldAtlas(): Duo {
       }
     }
   }
-  { // institutional red brick with tall arched windows (the seminary, the firehouse)
-    const y0 = OLD.inst * ROW; bricks(D, 0, y0, 512, ROW, PAL.red.b, PAL.red.m, r);
+  // institutional brick with tall arched windows: red (the seminary), tan-brown (the firehouse)
+  for (const [row, pal] of [[OLD.inst, PAL.red], [OLD.instTan, PAL.tan]] as const) {
+    const y0 = row * ROW; bricks(D, 0, y0, 512, ROW, pal.b, pal.m, r);
     D.set('#c9c2b0', 0.95, 0.85).r(0, y0 + ROW - 5, 512, 5);
     for (let i = 0; i < 4; i++) {
       const x = 30 + i * 128, w = 68;
@@ -367,9 +378,6 @@ function oldAtlas(): Duo {
       win(D, x, y0 + 30, w, 70, r, { lintel: null, panes: 2, blind: 0.3 });
       D.set('#1d252c', 0.35, 0.1); D.c.beginPath(); D.c.ellipse(x + w / 2, y0 + 32, w / 2 - 3, 14, 0, Math.PI, 0); D.c.fill(); D.d.beginPath(); D.d.ellipse(x + w / 2, y0 + 32, w / 2 - 3, 14, 0, Math.PI, 0); D.d.fill();
     }
-  }
-  { // row 14: plain common brick party wall, no openings (spare)
-    bricks(D, 0, 14 * ROW, 512, ROW, PAL.common.b, PAL.common.m, r);
   }
   { // strips: 0 red corbelled cornice, 1 brown, 2 pressed-metal cornice, 3 buff coping, 4 raised stone basement
     const y = (i: number) => OLD.strips * ROW + i * 25;
@@ -634,17 +642,6 @@ function farWallTex(): THREE.CanvasTexture {
     }
     grain(c, w, h, 3000, 0.07, r, 1);
   });
-}
-
-// ---------------------------------------------------------------- signs
-
-export function signTex(text: string, bg: string, fg: string, w = 512, h = 64): THREE.CanvasTexture {
-  return tex('sign' + text + bg, w, h, (c) => {
-    const r = rng(text.length); c.fillStyle = bg; c.fillRect(0, 0, w, h);
-    c.fillStyle = 'rgba(0,0,0,0.22)'; for (let x = 0; x < w; x += 12) c.fillRect(x, 0, 1.2, h);
-    c.fillStyle = fg; c.font = `700 ${Math.round(h * 0.62)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 2, w - 30);
-    blotch(c, w, h, 14, 10, 50, '30,28,24', 0.25, r); grain(c, w, h, 2500, 0.1, r, 1);
-  }, false);
 }
 
 // ---------------------------------------------------------------- materials

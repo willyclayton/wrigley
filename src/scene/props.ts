@@ -321,9 +321,38 @@ export function treeMeshes(vase: boolean, places: Place[], feature: string): THR
 const cyl = (r0: number, r1: number, h: number, y: number, k: THREE.Color, seg = 10) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1, true); g.translate(0, y + h / 2, 0); return paint(g, k); };
 const bx = (w: number, h: number, d: number, x: number, y: number, z: number, k: THREE.Color) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return paint(g, k); };
 
+export type LampKind = 'post' | 'cobra' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll';
+/** Where the light of each kind of lamp sits, in the lamp's own frame (x toward the roadway). */
+export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4] };
 /** Street lamps. The arm or lantern reaches toward +x (the roadway). */
-export function lampGeo(kind: 'post' | 'cobra' | 'acorn'): THREE.BufferGeometry {
+export function lampGeo(kind: LampKind): THREE.BufferGeometry {
   return proto('lamp' + kind, () => {
+    if (kind === 'davitG' || kind === 'davitB' || kind === 'davitN') {
+      // Clark and Addison from 2007: a tall davit pole, its arm curving out to a cobra head, a white acorn lantern lower on the pole
+      // and a pair of banners on brackets across it. Green with purple banners in 2007-10 (research/img/p2/clark/957976020.jpg,
+      // 957978570.jpg, research/img/p2/flickr/4515963344.jpg); black with red banners in 2016 (research/img/p2/flickr/
+      // 23967798635.jpg); black and bare between the scroll-arm lamps in 2018 (research/img/p2/clark/42488124325.jpg).
+      // The banners' words are not drawn.
+      const k = C(kind === 'davitG' ? 0x2f5a40 : 0x17191b), g: THREE.BufferGeometry[] = [cyl(0.28, 0.42, 27, 0, k), cyl(0.62, 0.72, 2.6, 0, k)];
+      const a1 = bx(4.2, 0.3, 0.3, 2.1, 0, 0, k); a1.rotateZ(0.42); a1.translate(0, 27.4, 0); g.push(a1); // rises to (3.8, 29.1)
+      g.push(bx(4.6, 0.3, 0.3, 5.9, 29.1, 0, k), bx(2.6, 0.5, 1.1, 8.3, 29.1, 0, k), bx(1.8, 0.12, 0.8, 8.4, 28.8, 0, C(0xf2efdc)));
+      if (kind !== 'davitN') {
+        g.push(bx(1.7, 0.2, 0.2, -0.85, 13.2, 0, k)); const gl = new THREE.SphereGeometry(0.7, 14, 8); gl.scale(1, 1.35, 1); gl.translate(-1.7, 14.2, 0); g.push(paint(gl, C(0xf4eed8)), bx(1.3, 0.3, 1.3, -1.7, 15.2, 0, k));
+        const bn = C(kind === 'davitG' ? 0x3d3a78 : 0xb3242a);
+        g.push(bx(4.6, 0.12, 0.12, 0, 22.6, 0, k), bx(4.6, 0.12, 0.12, 0, 16.8, 0, k), bx(1.8, 5.6, 0.06, -1.35, 19.7, 0, bn), bx(1.8, 5.6, 0.06, 1.35, 19.7, 0, bn));
+      }
+      return fuse(g);
+    }
+    if (kind === 'scroll') {
+      // Clark and Addison in 2018: a black post with a scroll arm and a hanging acorn lantern, a pair of blue banners across it
+      // (research/img/p2/clark/42675599654.jpg, 42488124325.jpg); the banners' words are not drawn
+      // a tall post with a finial; the lantern hangs at about 22 ft, well above the 12-14 ft signal heads (42488124325)
+      const k = C(0x17191b), bn = C(0x1f3c8c), g: THREE.BufferGeometry[] = [cyl(0.2, 0.34, 24.5, 0, k), cyl(0.55, 0.65, 2.4, 0, k), cyl(0.02, 0.18, 1.6, 24.5, k), bx(4.4, 0.18, 0.18, 2.2, 24, 0, k)];
+      const curl = new THREE.TorusGeometry(0.9, 0.07, 6, 16, Math.PI * 1.5); curl.translate(1.3, 23, 0); g.push(paint(curl, k));
+      const gl = new THREE.SphereGeometry(0.6, 14, 8); gl.scale(1, 1.3, 1); gl.translate(4.3, 22.4, 0); g.push(paint(gl, C(0xf4eed8)), bx(1.1, 0.35, 1.1, 4.3, 23.3, 0, k), bx(0.12, 0.6, 0.12, 4.3, 23.7, 0, k));
+      g.push(bx(4.2, 0.1, 0.1, 0, 14.6, 0, k), bx(4.2, 0.1, 0.1, 0, 9.6, 0, k), bx(1.6, 4.9, 0.06, -1.25, 12.1, 0, bn), bx(1.6, 4.9, 0.06, 1.25, 12.1, 0, bn));
+      return fuse(g);
+    }
     if (kind === 'cobra') {
       const k = C(0x8d9396); const arm = bx(8.5, 0.35, 0.35, 4, 29.2, 0, k); arm.rotateZ(0.1);
       return fuse([cyl(0.28, 0.42, 28, 0, k), arm, bx(2.6, 0.5, 1.1, 8.6, 29.9, 0, C(0x9ea4a6)), bx(1.8, 0.12, 0.8, 8.7, 29.6, 0, C(0xf2efdc)), cyl(0.6, 0.7, 2.4, 0, C(0x6e7477))]);
@@ -337,7 +366,8 @@ export function lampGeo(kind: 'post' | 'cobra' | 'acorn'): THREE.BufferGeometry 
 /** Wooden line pole with two cross-arms; `span` arms reach along ±z. */
 export function poleGeo(kind: 'utility' | 'trolley'): THREE.BufferGeometry {
   return proto('pole' + kind, () => {
-    if (kind === 'trolley') { const k = C(0x2b2f2c); const arm = bx(13, 0.25, 0.25, 6.5, 21.2, 0, k); return fuse([cyl(0.22, 0.4, 24, 0, k), arm, bx(13, 0.1, 0.1, 6.5, 22.6, 0, k).rotateZ(0.0)]); }
+    // a plain pole at the kerb carrying a span wire across the street (1935 photograph research/img/p2/flickr/33922350116.jpg)
+    if (kind === 'trolley') { const k = C(0x2b2f2c); return fuse([cyl(0.22, 0.4, 24, 0, k), cyl(0.3, 0.3, 0.6, 21.6, k)]); }
     const k = C(0x4a3b2c);
     return fuse([cyl(0.36, 0.55, 34, 0, k, 5), bx(0.35, 0.4, 8, 0, 31.5, 0, C(0x3f3226)), bx(0.35, 0.4, 6.4, 0, 28.8, 0, C(0x3f3226)), cyl(0.9, 0.9, 2.6, 23.5, C(0x5d6466), 6).translate(0.9, 0, 0)]);
   });
