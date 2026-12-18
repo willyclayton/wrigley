@@ -763,7 +763,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   const W: P2 = [-GE[0], -GE[1]], S: P2 = [-GN[0], -GN[1]]; // facing west (Sheffield fronts) and south (Waveland fronts)
 
   // the roof billboard on 3631 N Sheffield, one face after another (photographs of 1914, 1929, c.1954, 1970, 1988, 1994,
-  // 2008, 2009). The year each face went up is not known: each is held until the next one seen.
+  // 2008, 2009, 2010). The year each face went up is not known: each is held until the next one seen.
   if (year >= 1915 && year <= 2024) {
     const c = fromGrid(468, 94.5), yR = 37.5;
     type Face = [number, number, number, number, (c: CanvasRenderingContext2D, w: number, h: number) => void];
@@ -774,6 +774,13 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       : year < 1970 ? [24, 8, 45.5, 2, (c, w, h) => { c.fillStyle = '#f6f4ee'; c.fillRect(0, 0, w, h); txt(c, 'FOX HEAD', w / 2, h * 0.52, h * 0.62, '#c0161c', 'Arial Black, Arial, sans-serif', 'center', w * 0.9); }]
       : year < 1988 ? [30, 17, 43, 3, (c, w, h) => { c.fillStyle = '#f6f4ee'; c.fillRect(0, 0, w, h); c.fillStyle = '#c9c9c4'; c.fillRect(w * 0.05, h * 0.42, w * 0.1, h * 0.45); c.fillStyle = '#7a2a1c'; c.fillRect(w * 0.06, h * 0.52, w * 0.08, h * 0.2); txt(c, 'Grab for the gusto in life.', w * 0.04, h * 0.2, h * 0.1, '#2a2622', 'italic 700 ' + Math.round(h * 0.1) + 'px Georgia, serif', 'left'); c.fillStyle = '#7a2a1c'; c.fillRect(w * 0.56, h * 0.34, w * 0.4, h * 0.56); txt(c, 'Schlitz', w * 0.76, h * 0.62, h * 0.22, '#f6f4ee', 'italic 800 ' + Math.round(h * 0.22) + 'px Georgia, serif'); }]
       : year < 2008 ? [30, 17, 43, 4, (c, w, h) => { c.fillStyle = '#121212'; c.fillRect(0, 0, w, h); c.fillStyle = '#fafaf6'; c.strokeStyle = '#c9a646'; c.lineWidth = h * 0.025; c.beginPath(); c.ellipse(w / 2, h * 0.47, w * 0.4, h * 0.33, 0, 0, 7); c.fill(); c.stroke(); txt(c, 'TORCO', w / 2, h * 0.48, h * 0.3, '#121212', 'Arial Black, Arial, sans-serif'); c.fillStyle = '#e8e6e0'; c.fillRect(w * 0.42, h * 0.88, w * 0.16, h * 0.08); txt(c, 'WHITECO', w / 2, h * 0.92, h * 0.05, '#121212', 'Arial, sans-serif'); }]
+      // 2010 (research/img/p2/outfield/ov_4515300643.jpg): a white Miller Lite board, a gold glass and the "Lite" oval at right,
+      // and four lines of large blue capitals at left too blurred to read, so that part is left plain. Held to 2024 (assumed).
+      : year >= 2010 ? [30, 17, 43, 7, (c, w, h) => { c.fillStyle = '#eef0f2'; c.fillRect(0, 0, w, h);
+          const gx = w * 0.64, g3 = c.createLinearGradient(gx - w * 0.05, 0, gx + w * 0.05, 0); g3.addColorStop(0, '#b88a2c'); g3.addColorStop(0.5, '#e8c46a'); g3.addColorStop(1, '#b07e22'); c.fillStyle = g3;
+          c.beginPath(); c.moveTo(gx - w * 0.055, h * 0.12); c.lineTo(gx + w * 0.055, h * 0.12); c.lineTo(gx + w * 0.04, h * 0.92); c.lineTo(gx - w * 0.04, h * 0.92); c.closePath(); c.fill();
+          c.fillStyle = '#ffffff'; c.strokeStyle = '#1b3f8f'; c.lineWidth = h * 0.03; c.beginPath(); c.ellipse(w * 0.8, h * 0.5, w * 0.13, h * 0.32, -0.5, 0, 7); c.fill(); c.stroke();
+          c.save(); c.translate(w * 0.8, h * 0.5); c.rotate(-0.5); txt(c, 'Lite', 0, 0, h * 0.22, '#1b3f8f', 'italic bold ' + Math.round(h * 0.22) + 'px Georgia, serif'); c.restore(); }]
       : [30, 17, 43, year === 2008 ? 5 : 6, (c, w, h) => { const g2 = c.createLinearGradient(0, 0, 0, h); g2.addColorStop(0, '#1f4fae'); g2.addColorStop(1, '#0f2f78'); c.fillStyle = g2; c.fillRect(0, 0, w, h); bottle(c, w * 0.13, h * 0.1, h * 0.82); if (year === 2008) { txt(c, 'PARCHED or PERCHED', w * 0.6, h * 0.35, h * 0.13, '#ffffff', 'Arial Black, Arial, sans-serif', 'center', w * 0.72); txt(c, 'CHOOSE GREAT TASTE', w * 0.6, h * 0.65, h * 0.12, '#ffffff', 'Arial Black, Arial, sans-serif', 'center', w * 0.72); } else { txt(c, 'GREAT TASTE', w * 0.6, h * 0.35, h * 0.15, '#ffffff', 'Arial Black, Arial, sans-serif', 'center', w * 0.72); txt(c, 'NOW PLAYING', w * 0.6, h * 0.65, h * 0.15, '#ffffff', 'Arial Black, Arial, sans-serif', 'center', w * 0.72); } }];
     const [bw, bh, y0, k, draw] = face;
     roofBoard('sheffieldFlats', c, W, yR, y0, bw, bh, canvasMat('s8board' + k, 1024, Math.round(1024 * bh / bw), draw, 0.12));
