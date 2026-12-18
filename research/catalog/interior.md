@@ -182,7 +182,7 @@ Position (Dec 2026 re-measure of `1995_outfield-from-home_19950904-05.jpg`): the
 - Centre-field bleacher fascia advertising, 2023-2024, left to right: "tastytrade", "Advocate", "GRAINGER", "Budweiser" (`2023_outfield-sunset_53062284403.jpg`, `research/img/measure/c26_scoreboard_bleachers_1280.jpg`).
 - Left-field ribbon under the board, 28 Sep 2024: "Jim Beam | Reds | Cubs | WRIGLEY FIELD | Reds | Cubs | BOSCH"; in 2017 "CUBS WIN!" (`research/img/measure/c27_3b_stand_lf_corner_3840.jpg`, `2017_lf-board-well-bullpen_20170915-39.jpg`).
 - Left-field board content 2024: "Welcome to THE FRIENDLY CONFINES WRIGLEY FIELD 2024" (same c27 photo).
-- Rooftop signs beyond the park in 2024: "Coca-Cola", "NÜTRL" (same). Outside the park.
+- Rooftop signs beyond the park in 2024: "Coca-Cola", "NÜTRL" (same). Outside the park: the Coca-Cola neon is on a frame above W5 (1040-42 W Waveland) and NÜTRL on W3, not on the Kenmore roof (outfield.md B11).
 - Board sizes in feet: not measured here; UNKNOWN from these photos (other agents hold drone views).
 - Left-field well in era E is planted with green shrubs or ivy (`2017_lf-board-well-bullpen_20170915-39.jpg`).
 

@@ -5,6 +5,7 @@ import * as CT from './contextTextures';
 import { GB, Place, CAR_LEN, carColors, carGeo, carMaterial, fleet, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
 import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
+import { cubsRoundel } from './textures';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
 const GE: P2 = [0.9964, -0.0842], GN: P2 = [0.0842, 0.9964];
@@ -118,10 +119,18 @@ const STAND_FROM: Record<number, number> = {
 };
 /** Roofs that carried only a railed deck with loose chairs, no tiers, until the year given (June 2006 photographs: W4, W6, W7, W8). */
 const DECK_UNTIL: Record<number, number> = { 451958287: 2006, 451958285: 2006, 450948750: 2006, 451958286: 2006 };
-/** Names on the rooftop clubs' front banners, 2006 on (2008-2022 photographs): text, ground, letters. */
-const ROOF_NAMES: Record<number, [string, string, string]> = {
-  450948749: ['WRIGLEYROOFTOPS.COM', '#24563c', '#ffffff'], 451958287: ['773-248-ROOF', '#1f3f7a', '#ffffff'], 451958285: ['BEYOND the IVY', '#1d4a33', '#ffffff'],
-  451958286: ['WRIGLEY VIEW', '#1f3f7a', '#ffffff'], 450948750: ['773-ROOF', '#1f3f7a', '#ffffff'], 3627: ['SKYBOX ON SHEFFIELD.com', '#1f3f7a', '#ffffff'],
+/** Names on the rooftop clubs' front banners: text, ground, letters, and the year of the first photograph that reads it
+ *  (research/catalog/outfield.md B11). Each is held from that photograph to the stand's end; later years are an assumption.
+ *  W3 2016 and 2022; W4 and W6 2016; W7 2010; W8 2017 (ov_34097114982); 3627 (S9) 2008 (ov_2611295857); 3639 (S5) 2009-10
+ *  (ov_3614953812, ov_4564379664); 3619 (S11, the cream building with glass boxes) 2010-12 (ov_4515300643, ov_4800442681,
+ *  ov_6824885874: "www.WRIGLEYROOFTOPS.com" in white on charcoal, also on 3617, which has no mapped roof outline). */
+const ROOF_NAMES: Record<number, [string, string, string, number][]> = {
+  450948749: [['WRIGLEYROOFTOPS.COM', '#24563c', '#ffffff', 2016]], 451958285: [['BEYOND the IVY', '#1d4a33', '#ffffff', 2010]],
+  // W4: "773-248-ROOF" in 2016; on 28 Sep 2024 a green "WRIGLEYROOFTOPS.COM" banner (research/img/measure/
+  // c27_3b_stand_lf_corner_3840.jpg, between W5's twin gables and W3's buff front). The change year, 2024, is an assumption.
+  451958287: [['773-248-ROOF', '#1f3f7a', '#ffffff', 2016], ['WRIGLEYROOFTOPS.COM', '#24563c', '#ffffff', 2024]],
+  451958286: [['WRIGLEY VIEW', '#1f3f7a', '#ffffff', 2017]], 450948750: [['773-ROOF', '#1f3f7a', '#ffffff', 2016]], 3627: [['SKYBOX ON SHEFFIELD.com', '#1f3f7a', '#ffffff', 2008]],
+  3639: [['3639wrigleyrooftop.com', '#24563c', '#ffffff', 2009]], 451958290: [['www.WRIGLEYROOFTOPS.com', '#2a2c2e', '#ffffff', 2010]],
 };
 /** Row counts that photographs give: W3 about five rows of aluminium until 2009 (2006). */
 const ROWS: Record<number, [number, number]> = { 450948749: [2009, 5] };
@@ -514,14 +523,28 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     const p = ([[clarkE(n0) + 35, n0], [clarkE(n0) + 35 + d, n0], [clarkE(n1) + 35 + d, n1], [clarkE(n1) + 35, n1]] as P2[]).map(([e, n]) => fromGrid(e, n));
     emit({ key: 'cr' + k, id: 7700 + k * 13, p, storeys: [2, 3, 2, 4, 3, 2, 2, 3, 4, 2, 3, 2, 3][k], feat: 'blockOld', style: 'shop', face: (['brown', 'red', 'buff', 'red', 'stone', 'brown'] as const)[k % 6] });
   }
-  // truss billboards on the corner roofs, c.1995-2018 (Cubby Bear: Coors Light 2010; Sports World, standing in 2018)
-  if (year >= 1995 && year <= 2018) for (const [e, n, y0, txt, bg, fg] of [[-250, -350, 40, 'Coors Light', '#c9d6e6', '#b3122e'], [-85, -312, 46, 'Old Style', '#1d3f8f', '#ffffff']] as [number, number, number, string, string, string][]) {
-    const q = fromGrid(e, n), stl = B('streets', 'steel'), sk = K(0x5a4a40);
-    for (const dx of [-18, 0, 18]) { const c = fromGrid(e + dx, n); stl.box(c[0], c[1], 26, 1.2, y0 + 14 - 26, 1.2, ANG_E, sk); }
-    stl.box(q[0], q[1], y0 - 1, 50, 1, 4, ANG_E, sk);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(48, 14), canvasMat('bb' + txt, 512, 150, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 800 84px Arial, sans-serif'; c.fillText(txt, w / 2, h / 2 + 4, w - 40); }, 0.2));
-    m.position.set(q[0] + GN[0] * 0.8, y0 + 7, -(q[1] + GN[1] * 0.8)); m.rotation.y = Math.atan2(GN[0], -GN[1]); m.userData.feature = 'streets'; g.add(m);
-    const bk = new THREE.Mesh(new THREE.PlaneGeometry(48, 14), canvasMat('bbBack', 8, 8, c => { c.fillStyle = '#3a3634'; c.fillRect(0, 0, 8, 8); })); bk.position.set(q[0] + GN[0] * 0.4, y0 + 7, -(q[1] + GN[1] * 0.4)); bk.rotation.y = Math.atan2(-GN[0], GN[1]); bk.userData.feature = 'streets'; g.add(bk);
+  // truss billboards on the corner roofs, c.1995-2018. Each face carries words only from a dated photograph, held to the next one
+  // seen; before the first photograph the face is plain (research/catalog/clark.md W8, bars.md Sports World):
+  //  Cubby Bear, facing north: Coors Light "WE HAVE REFRESHMENT DOWN COLD." 2010 (research/img/p2/gallagher/4515957620.jpg);
+  //   Apple "Behind the Mac" 2016-18 (research/img/p2/clark/29521809218.jpg; 2017-18 held).
+  //  Sports World, two faces photographed the same day in 2007: north, toward Addison, Comcast "Keep your phone number. Just pay
+  //   less to use it." (research/img/p2/gallagher/957963902.jpg; a US Cellular board above it stands on a taller frame further
+  //   back and is not drawn); west, toward Clark, Jack Daniel's "OLD No 7 BRAND" (research/img/p2/flickr/957941254.jpg).
+  //   West face xfinity "Go Cubs" in July 2018 (research/img/p2/clark/42488204465.jpg). The north face after 2007 is held.
+  if (year >= 1995 && year <= 2018) {
+    const cubby = year >= 2016 ? 'apple' : year >= 2010 ? 'coors' : '', swN = year >= 2007 ? 'comcast' : '', swW = year >= 2018 ? 'xfinity' : year >= 2007 ? 'jd' : '';
+    const stl = B('blockOld', 'steel'), sk = K(0x5a4a40);
+    const board = (e: number, n: number, y0: number, along: P2, face: string) => {
+      const q = fromGrid(e, n), out: P2 = [-along[1], along[0]], ang = Math.atan2(along[1], along[0]);
+      for (const dx of [-18, 0, 18]) { const c: P2 = [q[0] + along[0] * dx, q[1] + along[1] * dx]; stl.box(c[0], c[1], 26, 1.2, y0 + 14 - 26, 1.2, ang, sk); }
+      stl.box(q[0], q[1], y0 - 1, 50, 1, 4, ang, sk);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(48, 14), billboardMat(face));
+      m.position.set(q[0] + out[0] * 0.8, y0 + 7, -(q[1] + out[1] * 0.8)); m.rotation.y = Math.atan2(out[0], -out[1]); m.userData.feature = 'blockOld'; g.add(m);
+      const bk = new THREE.Mesh(new THREE.PlaneGeometry(48, 14), canvasMat('bbBack', 8, 8, c => { c.fillStyle = '#3a3634'; c.fillRect(0, 0, 8, 8); })); bk.position.set(q[0] + out[0] * 0.4, y0 + 7, -(q[1] + out[1] * 0.4)); bk.rotation.y = Math.atan2(-out[0], out[1]); bk.userData.feature = 'blockOld'; g.add(bk);
+    };
+    board(-250, -350, 40, GE, cubby);
+    board(-85, -312, 46, GE, swN);
+    board(-118, -311, 46, GN, swW); // along GN, so it faces west
   }
   LOST.forEach((l, i) => {
     if (year < l.from || year > l.to || year < FEATURES[l.feature].from) return;
@@ -765,7 +788,9 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     const stl = B('sheffieldFlats', 'steel'); for (const n of [128.5, 133.5]) { const p = fromGrid(450.4, n); stl.box(p[0], p[1], 40.1, 0.4, 9.3, 0.4, ANG_E, K(0x3a3a3a)); }
   }
   // 3701 N Kenmore: a corner turret at the Kenmore end; the roof slope facing the park painted as a sign (red with the
-  // Budweiser script, 2006-08 photographs; start year assumed 1994), then Horseshoe Casino (2009) and others since
+  // Budweiser script, 2006-08 photographs; start year assumed 1994), then Horseshoe Casino (2009, from text, no photograph).
+  // From 2013 the slope is drawn in the light purple-blue the 2022 aerial shows (public/photos/aerial-from-center-field-2022.jpg),
+  // with no words: no photograph reads it (research/catalog/outfield.md B3). The 2013 start is an assumption.
   {
     const b = data.buildings.find(x => x.id === W2_ID), h = (STOREYS[W2_ID] ?? 2.4) * 11.5 + 3;
     if (b && year >= (BUILT[W2_ID] ?? FEATURES.blockOld.from)) {
@@ -773,7 +798,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       const sb = -Math.sign(o.bx[0] * GN[0] + o.bx[1] * GN[1]) || -1; // the slope facing the park (south)
       const flip = o.ax[0] * GE[0] + o.ax[1] * GE[1] < 0; // so the text runs west to east, as seen from the park
       const at = (ka: number, kb: number): P2 => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
-      const bud = year >= 1994 && year <= 2008, ad: [string, string, string, string] | null = bud ? ['bud', '#a90c0a', '#ffffff', 'Budweiser'] : year >= 2009 && year <= 2012 ? ['horseshoe', '#5a1418', '#f3e3b0', 'HORSESHOE CASINO'] : year >= 2013 ? ['united', '#8fa6cf', '#ffffff', 'United'] : null;
+      const bud = year >= 1994 && year <= 2008, ad: [string, string, string, string] | null = bud ? ['bud', '#a90c0a', '#ffffff', 'Budweiser'] : year >= 2009 && year <= 2012 ? ['horseshoe', '#5a1418', '#f3e3b0', 'HORSESHOE CASINO'] : year >= 2013 ? ['roof2022', '#8fa6cf', '#ffffff', ''] : null;
       if (ad) {
         const [key, bg, fg, word] = ad, Lb = o.hl + ov, Lr = o.hl - o.hs, D = o.hs + ov, lift = 0.25;
         const corners: [number, number, number, number, number][] = [[-Lb, sb * D, h - 0.6, 0, 0], [Lb, sb * D, h - 0.6, 1, 0], [Lr, 0, h + rise, (Lr + Lb) / (2 * Lb), 1], [-Lr, 0, h + rise, (Lb - Lr) / (2 * Lb), 1]];
@@ -782,7 +807,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
         const m = canvasMat('w2' + key, 1024, 256, (c, w, hh) => { c.fillStyle = bg; c.fillRect(0, 0, w, hh); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
           if (key === 'bud') { c.font = 'italic bold 150px Georgia, serif'; c.fillText(word, w / 2, hh * 0.56, w * 0.6); c.font = 'bold 120px Georgia, serif'; c.fillText('B', w * 0.12, hh * 0.5); c.beginPath(); c.ellipse(w * 0.87, hh * 0.5, 64, 80, 0, 0, 7); c.lineWidth = 8; c.strokeStyle = fg; c.stroke(); }
-          else { c.font = `bold ${key === 'united' ? 150 : 96}px Arial, sans-serif`; c.fillText(word, w / 2, hh * 0.55, w * 0.7); } });
+          else if (word) { c.font = 'bold 96px Arial, sans-serif'; c.fillText(word, w / 2, hh * 0.55, w * 0.7); } });
         (m as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
         const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = 'blockOld'; g.add(mesh);
       }
@@ -843,7 +868,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     // W5 (1040-42 W Waveland), which the map gives no rooftop outline: about seven rows of blue seats by 2006
     const w5 = data.buildings.find(b => b.id === 826048746); if (w5 && year >= 2004) roofs.push({ p: w5.p, base: -1, rows: 7 });
     // Sheffield roofs the map has no outline for, all carrying stands or decks in the 2010 photograph
-    if (year >= 2005) for (const [e0, n0, e1, n1] of [[456, 263, 482, 283], [500, 204, 526, 252], [458, 173, 482, 198], [458, 140, 484, 168]]) roofs.push({ p: G(e0, n0, e1, n1), base: -1 });
+    if (year >= 2005) for (const [e0, n0, e1, n1, id] of [[456, 263, 482, 283], [500, 204, 526, 252], [458, 173, 482, 198, 3639], [458, 140, 484, 168]]) roofs.push({ p: G(e0, n0, e1, n1), base: -1, id }); // 3639: S5
     const al = B('rooftops', 'bleacher'), tr = B('rooftops', 'truss'), rl = B('rooftops', 'railing'), cr = B('rooftops', 'crowd'), pl = B('rooftops', 'plain');
     // seats: bare aluminium, blue from 2006 (2006-2024 photographs); frames grey, green-painted on Sheffield from 2008
     const alu = K(0xc4c8ca), seatK = year >= 2006 ? K(0x3d63a6) : alu, steelW = K(year < 2004 ? 0x6a5a4a : 0x8d9396), steelS = year >= 2008 ? K(0x2f5a44) : steelW;
@@ -880,9 +905,9 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       for (const q of [q0, q1]) ring(tr, [T(lo + 4, q, base - 2.6), T(hb, q, base - 2.6), T(hb, q, topY), T(lo + 4, q, deck)], steel, 1, [0, 0, 1], [0, 0, 3, 0, 3, 2, 0, 0.3]);
       rl.wall(P(lo, q0), P(lo, q1), deck, deck + 3.6, 0, wd / 4, 0, 1, alu); rl.wall(P(hb, q0), P(hb, q1), topY, topY + 3.6, 0, wd / 4, 0, 1, alu);
       for (const q of [q0, q1]) { rl.wall(P(lo, q), P(lo + 4, q), deck, deck + 3.6, 0, 1, 0, 1, alu); }
-      // roof-deck floor; a club's name on a banner along the front rail where photographs read one (2010-2022), else a plain board at the back
+      // roof-deck floor; a club's name on a banner along the front rail from the first photograph that reads it (ROOF_NAMES), else a plain board at the back
       ring(pl, [T(lo, q0, base - 2.4), T(hi, q0, base - 2.4), T(hi, q1, base - 2.4), T(lo, q1, base - 2.4)], K(0x6b6862), 12);
-      const name = year >= 2006 && r.id ? ROOF_NAMES[r.id] : undefined;
+      const name = r.id ? ROOF_NAMES[r.id]?.filter(x => year >= x[3]).pop() : undefined;
       if (name) {
         const [txt, bg, fg] = name, bw = Math.min(wd - 3, txt.length * 1.5 + 4);
         plate('rooftops', P(lo - 0.25, (q0 + q1) / 2), [-dir[0], -dir[1]], deck + 0.3, bw, 3, canvasMat('rn' + txt, 1024, Math.round(1024 * 3 / bw), (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(h * 0.62)}px Arial, sans-serif`; c.fillText(txt, w / 2, h / 2 + 2, w - 24); }, 0.15));
@@ -993,9 +1018,20 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         B('railroad', 'veh' + kind, CT.vehicleMat(kind)).box(q[0], q[1], 2.9, kind === 'boxcar' ? 40 : 34, kind === 'boxcar' ? 10 : 8.2, 9.4, ang, WHITE, CT.VEH_UV);
         B('railroad', 'steel').box(q[0], q[1], 0.3, 30, 2.6, 6.5, ang, K(0x1a1918));
       });
-      // board fence along Clark with a painted coal-dealer's sign
-      const fence = B('coalYard', 'signCOAL', signMat('COAL  ·  COKE  ·  WOOD', '#e6dfc6', '#26372c', 1024, 64)), N = 6;
-      for (let i = 0; i < N; i++) { const n0 = 4 + i * 34, a = fromGrid(clarkEdge(n0), n0), b = fromGrid(clarkEdge(n0 + 34), n0 + 34); fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); fence.wall(a, b, Y_BASE, 9.5, i / N, (i + 1) / N, 0, 1, WHITE); }
+      // board fence along Clark. 1951 aerial (research/img/neighborhood/loc_1951_aerial_grogan_full.jpg, the fence at the
+      // bottom left): a long light board whose lettering is too faint to read, then at the south end, by the tracks, a dark
+      // panel with white "SAHARA" over a smaller "COAL". Held from 1951 to the yard's end in 1961; before 1951 no photograph
+      // reads the fence, so it is plain boards. The panel's colour is unknown (black-and-white photo): a dark neutral.
+      // The street face is wall(b, a): canvas left is the north end as seen from Clark. The yard side is plain planks.
+      const fenceMat = year >= 1951 ? canvasMat('fenceSahara', 2048, 96, (c, w, h) => {
+        c.fillStyle = '#e6dfc6'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(60,50,40,0.18)'; for (let x = 0; x < w; x += 11) c.fillRect(x, 0, 1.5, h);
+        const p0 = w * 0.66; c.fillStyle = '#2d302c'; c.fillRect(p0, 4, w - p0 - 6, h - 8);
+        c.fillStyle = '#f1eee4'; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+        c.font = '900 62px Arial, sans-serif'; c.fillText('S', p0 + 60, h * 0.66); c.font = '900 46px Arial, sans-serif'; c.fillText('AHARA', p0 + 104, h * 0.62, w - p0 - 230);
+        c.font = '800 24px Arial, sans-serif'; c.textAlign = 'right'; c.fillText('COAL', w - 120, h * 0.9);
+      }) : canvasMat('fencePlain', 512, 24, (c, w, h) => { c.fillStyle = '#e6dfc6'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(60,50,40,0.18)'; for (let x = 0; x < w; x += 11) c.fillRect(x, 0, 1.5, h); });
+      const fence = B('coalYard', year >= 1951 ? 'signSAHARA' : 'fencePlain', fenceMat), N = 6;
+      for (let i = 0; i < N; i++) { const n0 = 4 + i * 34, a = fromGrid(clarkEdge(n0), n0), b = fromGrid(clarkEdge(n0 + 34), n0 + 34); fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); wood.wall(a, b, Y_BASE, 9.5, 0, 34 / 14, 0, 9.5 / 14, K(0x8a7c6a)); }
     }
     piles.forEach(([u, v, r], i) => {
       const pile = new THREE.ConeGeometry(r, r * 0.5, 11, 2); const pp = pile.attributes.position as THREE.BufferAttribute;
@@ -1032,7 +1068,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     { const q = fromGrid(-490, 370), gl = B('gallagher', 'glass'); gl.box(q[0], q[1], Y_BASE, 20, 108, 20, ANG_E, K(0x4f5b60)); B('gallagher', 'steel').box(q[0], q[1], 108, 21, 1.2, 21, ANG_E, K(0x2a2a2c));
       for (const [dx, dy, ry] of [[0, -10.3, 0], [-10.3, 0, -Math.PI / 2]] as number[][]) { const c = fromGrid(-490 + dx, 370 + dy), m = new THREE.Mesh(new THREE.CircleGeometry(6.5, 40), clockMat()); m.position.set(c[0], 92, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]) + ry; /* facing grid south, and west */ m.userData.feature = 'gallagher'; g.add(m); } }
     // the video board on the plaza face and the "Gallagher" name on the penthouse band (2018, 2022)
-    { const c = fromGrid(-330, 255.5), m = new THREE.Mesh(new THREE.PlaneGeometry(40, 23), plazaBoardMat()); m.position.set(c[0], 22 + 11.5, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]); m.userData.feature = 'gallagher'; g.add(m);
+    { const c = fromGrid(-330, 255.5), m = new THREE.Mesh(new THREE.PlaneGeometry(40, 23), plazaBoardMat(year)); m.position.set(c[0], 22 + 11.5, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]); m.userData.feature = 'gallagher'; g.add(m);
       const fr = fromGrid(-330, 256.5); B('gallagher', 'steel').box(fr[0], fr[1], 21, 42, 25, 1.4, ANG_E, K(0x1c1d1f)); }
     if (year >= 2018) { const q = fromGrid(-345, 135), b = statue('batter'); b.position.set(q[0], Y_BASE, -q[1]); b.rotation.y = Math.atan2(-GN[0], GN[1]); put(b); } // Ernie Banks, moved to the plaza
     // brick planters along the Clark edge, and the Gallagher Way pylon by the lawn's south-west corner
@@ -1177,10 +1213,82 @@ function canvasMat(key: string, w: number, h: number, draw: (c: CanvasRenderingC
 const clockMat = () => canvasMat('clock', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#20282c'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 2, 0, 7); c.fill(); c.fillStyle = '#ffffff';
   for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(w / 2 + Math.cos(a) * w * 0.4, h / 2 + Math.sin(a) * h * 0.4, k % 3 ? 5 : 8, 0, 7); c.fill(); }
   c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + w * 0.2, h / 2 - h * 0.12); c.stroke(); c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 - w * 0.05, h / 2 - h * 0.33); c.stroke(); }, 0.3, true);
-/** The plaza's video board (2018: Cubs and sponsor panels). */
-const plazaBoardMat = () => canvasMat('plazaBoard', 512, 296, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0e3386'); g.addColorStop(1, '#0a2160'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 70px Arial, sans-serif'; c.fillText('GALLAGHER WAY', w / 2, h * 0.36, w - 40); c.fillStyle = '#cc3433'; c.fillRect(40, h * 0.56, w - 80, 8);
-  c.fillStyle = '#ffffff'; c.font = '700 40px Arial, sans-serif'; c.fillText('CUBS  ·  WRIGLEY FIELD', w / 2, h * 0.74, w - 60); }, 0.9);
+/** The plaza's video board. A screen whose picture changes by the minute, so it shows words only in the years a dated
+ *  photograph reads it (research/catalog/facade-new.md section 10):
+ *   2017: black, the Toyota emblem, red "TOYOTA", "OFFICIAL VEHICLE OF THE" and a Cubs roundel (June 2017,
+ *         research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg);
+ *   2018: Wintrust "CHEER FOR YOUR TEAM WITH / CUBS / CHECKING", "OPEN AN ACCOUNT / ACROSS THE STREET AT / WINTRUST BANK"
+ *         and a debit card (summer 2018, research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg).
+ *  Other years: a plain lit board. The 2022 aerial shows a photo panel and a small-print Gallagher panel too blurred to read. */
+const plazaBoardMat = (year: number) => {
+  const face = year === 2017 ? 2017 : year === 2018 ? 2018 : 0;
+  return canvasMat('plazaBoard' + face, 768, 444, (c, w, h) => {
+    c.textBaseline = 'middle';
+    if (face === 2017) {
+      c.fillStyle = '#08090b'; c.fillRect(0, 0, w, h);
+      // the emblem: three outline ellipses, a wide one round two crossing upright ones
+      c.strokeStyle = '#f2f2f2'; c.lineWidth = 9; const ex = w / 2, ey = h * 0.29;
+      for (const [rx, ry, dy] of [[78, 50, 0], [28, 50, 0], [58, 18, -26]]) { c.beginPath(); c.ellipse(ex, ey + dy, rx, ry, 0, 0, 7); c.stroke(); }
+      c.fillStyle = '#e50b1e'; c.textAlign = 'center'; c.font = '900 60px Arial, sans-serif'; c.fillText('TOYOTA', w / 2, h * 0.55, w * 0.42);
+      c.fillStyle = '#f2f2f2'; c.font = '700 34px Arial, sans-serif'; c.fillText('OFFICIAL VEHICLE OF THE', w / 2 - 26, h * 0.76, w * 0.62);
+      cubsRoundel(c, w / 2 + w * 0.31 - 8, h * 0.76, 22);
+    } else if (face === 2018) {
+      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2a3a9e'); g.addColorStop(1, '#25318a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      // the card, tilted, top right: white with a Cubs roundel
+      c.save(); c.translate(w * 0.8, h * 0.24); c.rotate(-0.12); c.fillStyle = '#eef1f6'; c.fillRect(-120, -78, 240, 156); c.fillStyle = '#c7d3e6'; c.fillRect(-120, -78, 240, 30);
+      cubsRoundel(c, 40, 8, 52); c.fillStyle = '#9aa6b8'; c.fillRect(-104, 52, 150, 10); c.restore();
+      c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = '700 28px Arial, sans-serif'; c.fillText('CHEER FOR YOUR TEAM WITH', 30, h * 0.12, w * 0.55);
+      c.font = '900 118px "Arial Black", Arial, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#ffffff'; c.strokeText('CUBS', 26, h * 0.35, w * 0.52); c.fillStyle = '#e3132c'; c.fillText('CUBS', 26, h * 0.35, w * 0.52);
+      c.fillStyle = '#ffffff'; c.font = '900 92px "Arial Black", Arial, sans-serif'; c.fillText('CHECKING', 26, h * 0.6, w * 0.62);
+      c.font = '700 26px Arial, sans-serif'; c.fillText('OPEN AN ACCOUNT', 30, h * 0.83, w * 0.4); c.fillText('ACROSS THE STREET AT', 30, h * 0.91, w * 0.4);
+      c.font = '700 46px Georgia, serif'; c.fillText('WINTRUST', w * 0.53, h * 0.86, w * 0.3); c.font = '700 16px Georgia, serif'; c.fillText('BANK', w * 0.78, h * 0.93);
+    } else {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1a2c52'); g.addColorStop(1, '#122040'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(0,0,0,0.18)'; for (let x = 0; x < w; x += 6) c.fillRect(x, 0, 1, h); for (let y = 0; y < h; y += 6) c.fillRect(0, y, w, 1);
+    }
+  }, 0.9);
+};
+
+/** Faces of the roof billboards on the Cubby Bear and Sports World (see the dated list where they are placed). Photographic
+ *  boards are drawn plain: the photographed words, with the picture reduced to simple shapes. '' is a blank face. */
+function billboardMat(face: string): THREE.Material {
+  return canvasMat('bbFace' + face, 768, 224, (c, w, h) => {
+    c.textBaseline = 'middle'; c.textAlign = 'left';
+    const T = (t: string, x: number, y: number, font: string, col: string, max?: number) => { c.font = font; c.fillStyle = col; c.fillText(t, x, y, max); };
+    if (face === 'coors') {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3e6cb2'); g.addColorStop(0.55, '#a9c3e0'); g.addColorStop(1, '#e8eef4'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#f4f6f8'; c.beginPath(); c.moveTo(0, h * 0.5); [[0.08, 0.32], [0.16, 0.42], [0.27, 0.12], [0.37, 0.38], [0.47, 0.22], [0.58, 0.4], [0.7, 0.26], [0.8, 0.45], [1, 0.36], [1, 0.55], [0, 0.55]].forEach(([x, y]) => c.lineTo(x * w, y * h)); c.fill();
+      c.fillStyle = 'rgba(90,110,140,0.35)'; c.beginPath(); c.moveTo(w * 0.27, h * 0.12); c.lineTo(w * 0.31, h * 0.55); c.lineTo(w * 0.22, h * 0.55); c.fill();
+      T('WE HAVE REFRESHMENT', w * 0.05, h * 0.66, '900 44px Arial, sans-serif', '#111', w * 0.66); T('DOWN COLD.', w * 0.24, h * 0.84, '900 44px Arial, sans-serif', '#111');
+      const cx = w * 0.8; const cg = c.createLinearGradient(cx - 28, 0, cx + 28, 0); cg.addColorStop(0, '#8d9399'); cg.addColorStop(0.5, '#eef0f2'); cg.addColorStop(1, '#7c838a'); c.fillStyle = cg; c.fillRect(cx - 28, 8, 56, h - 30);
+      c.save(); c.translate(cx, h * 0.5); c.rotate(-Math.PI / 2); c.textAlign = 'center'; T('Coors Light', 0, 0, 'italic 800 30px Georgia, serif', '#c8102e'); c.restore();
+    } else if (face === 'apple') {
+      const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#9a9a98'); g.addColorStop(0.35, '#4a4a4a'); g.addColorStop(1, '#1c1c1c'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(w * 0.06, h * 0.1, w * 0.1, h * 0.6); c.fillRect(w * 0.18, h * 0.1, w * 0.06, h * 0.6);
+      c.fillStyle = '#2a2a2a'; c.beginPath(); c.ellipse(w * 0.46, h * 0.38, 26, 30, 0, 0, 7); c.fill(); c.fillRect(w * 0.36, h * 0.5, w * 0.2, h * 0.5);
+      c.fillStyle = '#8f9092'; c.fillRect(w * 0.4, h * 0.48, w * 0.12, h * 0.34); c.fillStyle = '#5d5e60'; c.fillRect(w * 0.3, h * 0.82, w * 0.36, 8);
+      c.textAlign = 'right'; T('Behind the Mac', w * 0.96, h * 0.16, '600 26px Arial, sans-serif', '#ffffff');
+    } else if (face === 'comcast') {
+      c.fillStyle = '#121620'; c.fillRect(0, 0, w, h);
+      c.save(); c.translate(w * 0.08, h * 0.45); c.rotate(-0.2); c.fillStyle = '#a7adb5'; c.fillRect(-16, -50, 32, 100); c.fillStyle = '#3b4652'; c.fillRect(-11, -40, 22, 30); c.restore();
+      T('Keep your phone number.', w * 0.16, h * 0.3, '700 46px Arial, sans-serif', '#ffffff', w * 0.8); T('Just pay less to use it.', w * 0.16, h * 0.58, '700 46px Arial, sans-serif', '#ffffff', w * 0.8);
+      T('Comcast Digital Voice® Home Phone Service', w * 0.16, h * 0.86, '600 18px Arial, sans-serif', '#dfe3ea'); c.textAlign = 'right'; T('comcast', w * 0.96, h * 0.86, '700 24px Arial, sans-serif', '#ffffff');
+    } else if (face === 'jd') {
+      c.fillStyle = '#111111'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#6b3a12'; c.fillRect(w * 0.07, h * 0.3, w * 0.09, h * 0.7); c.fillRect(w * 0.1, h * 0.04, w * 0.03, h * 0.28); c.fillStyle = '#151515'; c.fillRect(w * 0.075, h * 0.48, w * 0.08, h * 0.36); c.strokeStyle = '#e8e6e0'; c.lineWidth = 2; c.strokeRect(w * 0.08, h * 0.5, w * 0.07, h * 0.32);
+      T('DRINKING RESPONSIBLY IS A BLACK AND WHITE ISSUE.', w * 0.21, h * 0.7, '700 17px Arial, sans-serif', '#e8e6e0', w * 0.5);
+      c.strokeStyle = '#f2f0ea'; c.lineWidth = 5; c.beginPath(); c.arc(w * 0.86, h * 0.5, h * 0.44, 0, 7); c.stroke(); c.textAlign = 'center';
+      T('OLD', w * 0.86, h * 0.22, '700 26px Georgia, serif', '#f2f0ea'); T('No.7', w * 0.86, h * 0.5, '700 66px Georgia, serif', '#f2f0ea'); T('BRAND', w * 0.86, h * 0.8, '700 24px Georgia, serif', '#f2f0ea');
+    } else if (face === 'xfinity') {
+      c.fillStyle = '#0c0c0e'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#b98a6c'; c.beginPath(); c.ellipse(w * 0.16, h * 0.72, w * 0.07, h * 0.34, -0.5, 0, 7); c.fill();
+      c.save(); c.translate(w * 0.19, h * 0.45); c.rotate(0.35); c.fillStyle = '#2b2d31'; c.fillRect(-26, -90, 52, 150); c.fillStyle = '#4a4d52'; for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) c.fillRect(-18 + k * 14, -70 + r * 22, 8, 8); c.restore();
+      c.textAlign = 'center'; T('“Go Cubs”', w * 0.6, h * 0.5, '500 66px Arial, sans-serif', '#ffffff'); c.textAlign = 'right'; T('xfinity', w * 0.95, h * 0.88, '600 20px Arial, sans-serif', '#ffffff');
+    } else {
+      c.fillStyle = '#d6d7d3'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,0.06)'; for (let x = 0; x < w; x += 96) c.fillRect(x, 0, 2, h);
+    }
+  }, 0.2);
+}
 
 function signMat(text: string, bg: string, fg: string, w = 512, h = 64): THREE.Material {
   let m = signMats.get(text); if (!m) { m = new THREE.MeshStandardMaterial({ map: CT.signTex(text, bg, fg, w, h), roughness: 0.9 }); signMats.set(text, m); }
