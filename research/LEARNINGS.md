@@ -7,13 +7,14 @@ This is a working notebook for whoever picks up the model next. It records what 
 1. **Survey photos by subject, not by era.** Agents briefed per subject (facade, interior, scoreboard, street walls, outfield rooftops, Gallagher Way, Clark Street, the 2025 park) each produced a `catalog/<subject>.md` table: what the model shows, what the dated photo shows, and what to change, with UNKNOWN where no photo settles it. The briefs are `catalog/BRIEF.md` and `catalog/BRIEF3.md`. Reuse that format.
 2. **Render the model at the photo's viewpoint and compare side by side** (`scripts/shot.cjs`, section 5). Most errors (mirrored text, floating objects, wrong colour) only show up in a render.
 3. **Hold each state until the next dated photo shows a change.** Mark the year it changed as an assumption in a code comment. Never invent wording on a sign: leave it plain or mark it as an assumption.
-4. **Write the source into the code comment** next to each dated change, e.g. `// cream until 1969 (c.1954 postcard), yellow from 1970`. Also update the object's `note` and `source` in `src/data/features.ts`, because users see those when they click an object.
+4. **Check dates on a photographed board against the schedule.** A marquee or scoreboard date can be read against `public/data/schedule/<decade>.json` (Retrosheet): the 1939 marquee's "CINCINNATI SEPT. 9-10" matches, and for the blurred 1951 "PITTSBURGH APRIL 2?-24" Retrosheet has games on the 23rd and 24th only, so the model uses 23-24.
+5. **Write the source into the code comment** next to each dated change, e.g. `// cream until 1969 (c.1954 postcard), yellow from 1970`. Also update the object's `note` and `source` in `src/data/features.ts`, because users see those when they click an object.
 
 ## 2. Sources, ranked by how far to trust them
 
 | Source | Trust | Use it for | Watch out for |
 | --- | --- | --- | --- |
-| Library of Congress (`loc.gov`, `tile.loc.gov`): HABS, Highsmith (2007 and 1996), Grogan 1951 aerial, Sanborn 1894 sheet 116 | High | Facade bands and brick, 1951 footprints of the whole block, 1890s lot lines | Large TIFFs; fetch the JPEG derivatives. The 1923 and 1950 Sanborn sheets of the park are **not online**. |
+| Library of Congress (`loc.gov`, `tile.loc.gov`): HABS, Highsmith (2007 and 1996), Grogan 1951 aerial, Sanborn 1894 sheet 116 | High | Facade bands and brick, 1951 footprints of the whole block, 1890s lot lines | Large TIFFs; fetch the JPEG derivatives. The 1923 and 1950 Sanborn sheets of the park are **not online**. The 1951 Grogan postcard's master TIFF is no sharper than the 3369 px JPEG already in `research/img/neighborhood/`. |
 | USGS c.2002 orthophoto | High for plan | Footprints 1965-2014 (about ±15 ft), the c.2002 parking lot, car wash, McDonald's | Only gives a plan; no heights |
 | OpenStreetMap (`overpass-api.de`), built into `public/data/context.json` | High for today's footprints | Current buildings, rooftop-stand outlines, names | `levels` is often wrong or missing: override it in `STOREYS`. OSM puts the Cubby Bear **west** of the Clark centreline in our grid. Trust OSM over memory there. |
 | Flickr via Openverse (`api.openverse.org`, images on `live.staticflickr.com`) | Medium-high | Dated colour photos 2004-2024 (rooftops, signs, 2015-17 construction) | The "taken" date of a scanned postcard or print is the **scan date**. Titles sometimes name the wrong year. Check the content (signs, boards) against known dates. |
@@ -149,6 +150,6 @@ npm run deploy                                # builds, copies to index.html + a
 - 3631 billboard faces 1915-28, 1930s-40s and 2010-24; when each face changed.
 - Whether 3627-3633 Sheffield stood through the 2025 season (the model removes them after 2024).
 - The CF scoreboard face 1923-36; ivy 1938-53; the foul-pole screen 1979-98.
-- No exterior street photo for 1924-38 or 1960-96; no photo of the back of the scoreboard before 2003.
+- No exterior street photo for 1924-38, and only one for 1960-96 (Clark and Addison, 1987, Flickr 30124670243); no photo of the back of the scoreboard before 2003.
 - Bars with dates but no viewed photo (bars.json): Bernie's, Casey Moran's, Merkle's, Wrigleyville Dogs, Old Crow, Deuces. 45 Commons candidates are listed there with metadata only (upload.wikimedia.org refused this client).
 - The firehouse brick is tan-brown (#9b8362 sunlit) in 2017, but the model still uses red.

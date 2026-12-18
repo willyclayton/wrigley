@@ -985,7 +985,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('pressBox', ribbon(behind, (D, s) => [[upF(D, s) + 6, upY0 - 14], [upF(D, s) - 4, upY0 - 14], [upF(D, s) - 4, upY0 - 6], [upF(D, s) - 1.5, upY0 - 6]], [8, 7]), sharedMat('pressOld', () => mat({ color: 0x33483d, roughness: 0.8 })));
       add('pressBox', ribbon(behind, (D, s) => [[upF(D, s) - 4.05, upY0 - 11.5], [upF(D, s) - 4.05, upY0 - 7.5]], [6, 4]), sharedMat('pressWin', () => mat({ map: T.glassTexture(), roughness: 0.25, metalness: 0.4 })), { cast: false });
     }
-    // lights (1988): six banks standing on the rear edge of the roof, leaning forward over it
+    // lights (1988): six banks standing on the rear edge of the roof
     if (year >= 1988) {
       // the lamps glow when the time of day brings the lights up (daylight.ts); the rig of spotlights that lights the field
       // stands at each bank (userData.lamp, read by the engine)
@@ -1118,8 +1118,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const g = marquee(year, steel); g.position.copy(V(-162, -162, 0)); g.rotation.y = -Math.PI / 4; // on the chord of the corner, facing Clark & Addison
     park.add(g);
   } else {
-    // before the marquee: a sign along the top of the stand at the corner
-    const sign = box('facade', 60, 4, 0.6, V(-160, -160, CONC + 3), -Math.PI / 4, mat({ map: T.signTexture('CHICAGO NATIONAL LEAGUE BASEBALL CLUB'), roughness: 0.8 })); void sign;
+    // before the marquee: a sign along the top of the stand at the corner. The January 1923 photograph
+    // (research/img/exterior/1923_relocation_clark_addison.jpg) confirms only "NATIONAL LEAGUE" in the middle of a longer line;
+    // the rest (a Wikipedia caption gives "...BASEBALL CLUB") is not readable, so only the confirmed words are drawn.
+    // Held to 1933 as an assumption.
+    const sign = box('facade', 60, 4, 0.6, V(-160, -160, CONC + 3), -Math.PI / 4, mat({ map: T.signTexture('NATIONAL LEAGUE'), roughness: 0.8 })); void sign;
   }
   return park;
 }

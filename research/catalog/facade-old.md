@@ -116,7 +116,11 @@ Sources: `1939_marquee_corner_52358841455.jpg`, `1951_*` (four files), `1958_aer
 
 ### 5.4 Marquee 1939-58
 - Dark body, white letters "WRIGLEY FIELD / HOME OF / CHICAGO CUBS", stepped striped sides, two-line changeable-letter
-  board: "PLAYING HERE / CINCINNATI SEPT. 9-10" (1939); "BUY YOUR TICKETS EARLY / PITTSBURGH APRIL 22-24" (1951) `[P]`.
+  board: "PLAYING HERE / CINCINNATI SEPT. 9-10" (1939); "BUY YOUR TICKETS EARLY / PITTSBURGH APRIL 2?-24" (1951) `[P]`.
+  The 1951 board is about 150 px wide in the 3369 px scan, and the LoC master TIFF (1d01026u.tif, 22 MB) is the same
+  resolution, so the first date's second digit (2 or 3) cannot be read. Retrosheet has the Reds at Wrigley on 9-10 Sept.
+  1939 and the Pirates on 23 and 24 April 1951 (no game on the 22nd); the model uses 23-24. The 1951 board also shows a
+  third row of small light panels below the two lines, unlettered.
   No advertising panel; the sign ends at the bottom of the board.
 - 1939: a small dark sign "CINN. / CUBS" (two lines, white letters, about 4 x 3 ft) on the concourse parapet one bay
   east of the marquee `[P]`.

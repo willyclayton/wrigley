@@ -62,7 +62,10 @@ export function bayOf(year: number, k: number): Bay {
       b.mezz = 'win'; b.lamp = true; b.ground = 'wall';
       if (k <= 26) b.upper = 'panel';
       if (k === 22) b.ground = year >= 1988 ? 'roundel' : 'wall';
-      else if (k <= 26) { b.ground = 'tix'; if (k === 23) b.beam = year < 1990 ? 'CUBS TICKETS' : 'ADVANCE TICKETS'; }
+      // the beam over the windows: 1987 "...BS TICKETS" in white, the first letters out of the photo's frame (Flickr 30124670243),
+      // so only "TICKETS" is drawn; gold serif script "Advance Tickets" in 2007 (research/img/p2/facade-old/
+      // 2007_clark_groundstorey_cubslogo_tickets22-27_highsm64239.jpg). The change year, 1990, is an assumption.
+      else if (k <= 26) { b.ground = 'tix'; if (k === 23) b.beam = year < 1990 ? 'TICKETS' : 'Advance Tickets'; }
       else if (k === 27) { b.ground = 'open'; b.beam = 'G'; }
       else if (k <= 32) { b.ground = 'roll'; if (year < 1990) { b.ground = 'gate'; if (k === 29) b.beam = 'CLARK STREET - GATE F'; } else if (k === 29 || k === 32) b.beam = 'GATE F'; }
       else if (k >= 35) { b.mezz = 'precast'; b.upper = 'panel'; }
@@ -163,7 +166,7 @@ function groundTex(era: FacadeEra, L: Look, kind: Ground, wFt: number, hFt: numb
         c.fillStyle = '#c9c2ae'; c.fillRect(x - 8, Y(3.3), ww + 16, 7); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x - 8, Y(3.3) + 7, ww + 16, 4);
       }
       if (era === 'r') { c.fillStyle = green; c.fillRect(w * 0.1, Y(9.2), w * 0.8, 1.15 * PX); blockText(c, 'TICKETS', w / 2, Y(9.2) + 0.58 * PX, 0.7 * PX, { gap: 1.1, weight: 0.16, color: '#e9e2c8' }); }
-      else { c.fillStyle = '#e9e6da'; c.fillRect(w * 0.14, Y(9.3), w * 0.72, 1.1 * PX); blockText(c, 'TICKETS', w / 2, Y(9.3) + 0.55 * PX, 0.66 * PX, { gap: 0.5, weight: 0.17, color: '#1f3a2c' }); }
+      // 1960-2015: no board above the recesses; the 1987 and 2007 photographs show plain stucco under the lettered beam
     } else if (kind === 'store') {
       c.fillStyle = '#16211c'; c.fillRect(w * 0.06, Y(8.6), w * 0.88, Y(0.4) - Y(8.6));
       const g = c.createLinearGradient(0, Y(8.6), 0, Y(0.4)); g.addColorStop(0, 'rgba(120,150,165,0.75)'); g.addColorStop(0.45, 'rgba(40,52,58,0.9)'); g.addColorStop(1, 'rgba(18,24,26,0.95)'); c.fillStyle = g; c.fillRect(w * 0.06 + 6, Y(8.6) + 6, w * 0.88 - 12, Y(0.4) - Y(8.6) - 12);
@@ -255,7 +258,7 @@ export function buildFacade(x: Ctx): Path {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap(q => [q.x, q.y, q.z]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); kit.raw(g, m);
   };
-  const beamText = (t: string) => sharedMat('fBeamTxt' + t, () => { const m = mat({ map: signTex('fBeam' + t, { w: (t.length > 14 ? 76 : 64) * Math.max(2, t.length), h: 96, lines: [], extra: (c, w, h) => blockText(c, t, w / 2, h / 2, h * 0.62, { gap: 0.28, weight: 0.17, color: t === 'ADVANCE TICKETS' ? '#e3c253' : '#f2f0e8' }) }), roughness: 0.8 }); m.transparent = true; m.alphaTest = 0.4; return m; });
+  const beamText = (t: string) => sharedMat('fBeamTxt' + t, () => { const m = mat({ map: signTex('fBeam' + t, { w: (t.length > 14 ? 76 : 64) * Math.max(2, t.length), h: 96, lines: [], extra: (c, w, h) => { if (t === 'Advance Tickets') { c.fillStyle = '#e3c253'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `italic 700 ${Math.round(h * 0.78)}px Georgia, "Times New Roman", serif`; c.fillText(t, w / 2, h / 2 + 3, w - 8); } else blockText(c, t, w / 2, h / 2, h * 0.62, { gap: 0.28, weight: 0.17, color: '#f2f0e8' }); } }), roughness: 0.8 }); m.transparent = true; m.alphaTest = 0.4; return m; });
   const cano = (k: number) => (k < 0 || k >= BAYS ? 0 : bayOf(year, k).canopy ?? 0);
 
   for (let k = 0; k < BAYS; k++) {
@@ -299,7 +302,7 @@ export function buildFacade(x: Ctx): Path {
       kit.box(path, s0, pierW + 0.4, 4, 1.5, L.ground, tileM, 0.2); if (k === BAYS - 1 || !bayOf(year, k + 1).skirt) kit.box(path, s1, pierW + 0.4, 4, 1.5, L.ground, tileM, 0.2);
     }
     if (b.awning) quad([[s0, 5, L.ground - 0.6], [s1, 5, L.ground - 0.6], [s1, 0, L.ground + 1.8], [s0, 0, L.ground + 1.8]], L.tile ? tileM : awnM, [0, 0, 5, 0, 5, 1, 0, 1]);
-    if (b.beam) kit.panel(path, sm, b.beam.length > 14 ? b.beam.length * 0.95 : Math.min(inner - 2, b.beam.length * 0.95 + 0.6), 1.15, L.ground - 1.25, beamText(b.beam), b.beam.length > 14 ? 0.5 : 0.25);
+    if (b.beam) kit.panel(path, sm, b.beam === 'Advance Tickets' ? 9.5 : b.beam.length > 14 ? b.beam.length * 0.95 : Math.min(inner - 2, b.beam.length * 0.95 + 0.6), 1.15, L.ground - 1.25, beamText(b.beam), b.beam.length > 14 && b.beam !== 'Advance Tickets' ? 0.5 : 0.25);
     // ---- upper band: the ramps and concourse behind ----
     const top0 = L.brick ? L.brick[0] : L.mezz, u0 = L.brick ? L.brick[1] : L.mezz, beam = era === 'o' ? 1 : 2.2;
     kit.box(path, sm, bw, beam, 0.9, u0, steel, -0.2);

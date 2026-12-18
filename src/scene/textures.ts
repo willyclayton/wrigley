@@ -385,7 +385,15 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
  *  below; 2016: brighter red, LED board. Body colours are estimates from black-and-white and later colour photographs. */
 export function marqueeTexture(year: number): THREE.CanvasTexture {
   const era = year >= 2016 ? 5 : year >= 1982 ? 4 : year >= 1960 ? 3 : year >= 1938 ? 2 : 1;
-  return canvasTex('marquee3' + era, 1440, 916, (c, w, h) => {
+  // The changeable-letter board before 1982 carries words only in the two years a photograph reads it:
+  //  1939 "PLAYING HERE / CINCINNATI SEPT. 9-10" (public/photos/marquee-snapshot-1939.jpg; Retrosheet has the Reds at Wrigley
+  //  on 9 and 10 Sept. 1939);
+  //  1951 "BUY YOUR TICKETS EARLY / PITTSBURGH APRIL 23-24" (LoC Grogan aerial, research/img/p2/facade-old/
+  //  1951_marquee_corner_booths_crop_grogan.jpg). The first date's second digit is blurred in the scan (2 or 3; the LoC master
+  //  TIFF is no sharper). Retrosheet has the Pirates at Wrigley on 23 and 24 April 1951 and no game on the 22nd, so 23 is used.
+  // Every other year before 1982 the board is left empty: no photograph reads it.
+  const msg: [string, string] | null = year === 1939 ? ['PLAYING HERE', 'CINCINNATI SEPT. 9-10'] : year === 1951 ? ['BUY YOUR TICKETS EARLY', 'PITTSBURGH APRIL 23-24'] : null;
+  return canvasTex('marquee3' + era + (msg ? '-' + year : ''), 1440, 916, (c, w, h) => {
     const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
     const body = ['', '#44724f', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = era === 1 ? '#e6cf8a' : '#f5f4f7';
     c.fillStyle = body; c.fillRect(0, 0, w, h);
@@ -412,8 +420,12 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
       if (era === 4) { c.fillStyle = 'rgba(17,18,22,0.35)'; for (let i = 0; i < 80; i++) c.fillRect(X(-15.6) + i * 15.6, Y(11.4), 4, 6.6 * F); for (let j = 0; j < 17; j++) c.fillRect(X(-15.6), Y(11.4) + j * 15.6, 31.2 * F, 4); }
       c.fillStyle = ink; c.fillRect(X(-18), Y(4.7), 36 * F, 6); c.fillRect(X(-18), Y(4.3), 36 * F, 6); // two neon tubes
     } else {
-      c.strokeStyle = 'rgba(245,244,247,0.25)'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(-15.6), Y(8.1)); c.lineTo(X(15.6), Y(8.1)); c.stroke();
-      c.fillStyle = '#f5f4f7'; c.font = '700 96px Arial, sans-serif'; c.fillText('BUY YOUR TICKETS EARLY', w / 2, Y(9.7), 29 * F); c.fillText('PLAYING HERE TODAY', w / 2, Y(6.5), 29 * F);
+      // two rows of changeable letters: each row a pair of thin rails the letter plates hang on
+      c.fillStyle = 'rgba(245,244,247,0.13)'; for (const y of [11.0, 8.5, 7.8, 5.3]) c.fillRect(X(-15.2), Y(y), 30.4 * F, 3);
+      if (msg) {
+        c.fillStyle = '#f5f4f7'; c.font = '700 96px Arial, sans-serif'; c.fillText(msg[0], w / 2, Y(9.7), 29 * F);
+        c.font = '700 80px Arial, sans-serif'; c.fillText(msg[1], w / 2, Y(6.5), 27 * F);
+      }
     }
     speckle(c, w, h, 3000, 0.03);
   }, false);

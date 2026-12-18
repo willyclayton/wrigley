@@ -57,7 +57,9 @@ export function board1915Texture(home: string, vis: string): THREE.CanvasTexture
     c.fillStyle = '#4a4a40'; c.fillRect(350, 70, 380, 34); c.fillRect(400, 150, 280, 22); c.fillRect(380, 210, 320, 22); c.fillRect(350, 320, 380, 44);
     // right panel: line scores
     c.font = '700 20px Arial, sans-serif';
-    const rows = [vis.toUpperCase(), home.toUpperCase(), 'NEW YORK', 'BROOKLYN', 'BOSTON', 'PHILADELPHIA', 'PITTSBURGH', 'ST. LOUIS', 'CINCINNATI'];
+    // the two clubs of the day, then seven out-of-town rows left blank: no photograph reads the 1915-22 board (research/catalog/
+    // early.md, open question 3), and in 1915 the home club, the Chi-Feds, played in the Federal League, not the National.
+    const rows = [vis.toUpperCase(), home.toUpperCase(), '', '', '', '', '', '', ''];
     rows.forEach((t, r) => { const y = 34 + r * 47; c.fillStyle = PAINT; c.fillText(t, 818, y, 120); for (let i = 0; i < 9; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(948 + i * 29, y - 17, 23, 34); if (r < 2 && i < 5) { c.fillStyle = PAINT; c.fillText(String(Math.floor(hash(r * 7 + i) * 2.2)), 953 + i * 29, y); } } });
     c.fillStyle = '#0a0f0c'; c.fillRect(276, 0, 6, h); c.fillRect(798, 0, 6, h);
     grime(c, w, h, 5000, 0.05);
