@@ -246,6 +246,27 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 - Message board: amber/white **lamp matrix** in 1997-2005 ("CUBS WIN!"; "MARLINS 0 / 5TH INNING / CUBS 1" in 2003;
   line score in 2005). By 2010-2014 a finer amber LED board with serif text ("WRIGLEY FIELD TOURS / CUBS.COM/TOURS"
   2012; "FOLLOW THE CUBS ON TWITTER: @CUBS" 2014).
+- Messages read, by year (the model shows the first listed for each year; others are kept here):
+  - 1986 "SAVE FERRIS" (`exterior/1986_save_ferris_marquee.jpg`): a still from a film, not used.
+  - 1987 "JUVENILE DIABETES", one amber line in the board's upper half (Flickr 30124670243).
+  - 1997 "CUBS WIN!!", lamp letters the full height of the board (`exterior/1997_marquee_19970905.jpg`,
+    `1997_marquee_close_6027355407.jpg`). Retrosheet: Cubs 8, Mets 3 on 5 Sept 1997.
+  - 2003 "MARLINS 0 / 5TH INNING / CUBS 1" in three columns, pale letters, at night (`2003_marquee_night_commons.jpg`).
+    The only 2003 regular-season night game against the Marlins (7 July) does not fit, so probably the October playoffs.
+  - 2005 "MARLINS 15 / BOTTOM 8TH / CUBS 5", small white letters in three columns (`2005_marquee_commons.jpg`, the same
+    image as `2005_marquee_tickets_19753731.jpg`). Retrosheet: 15 June 2005, a day game; the Cubs' five runs in the 7th.
+  - 2006 "WRIGLEY ... / OFFICIAL GUM & MI..." with a Tigers flag across it (`2006_marquee_gateF_pylon_169879460.jpg`):
+    not used, half the words are covered.
+  - 2007 "WELCOME TO / WRIGLEY FIELD": small "WELCOME TO", larger "WRIGLEY FIELD", amber
+    (`exterior/loc_2007_highsmith_crop_marquee.jpg`). Also 2007 a blank board (`2007_marquee_gameday_1325528894.jpg`).
+  - 2008 "LOG ON TO AAA.COM / FOR MORE INFORMATION OR / CALL 866-968-7222", three amber lines
+    (`2008_marquee_addison_2705598522.jpg`).
+  - 2010 "CUBS WIN", heavy gold letters, no punctuation (`2010_marquee_night_neon_4784636571.jpg`).
+  - 2012 "WRIGLEY FIELD TOURS / CUBS.COM/TOURS" (`2012_marquee_6949200756.jpg`).
+  - 2014 "FOLLOW THE CUBS ON / TWITTER: @CUBS", dim gold serif (`2014_marquee_100years_14667520656.jpg`). Also 2014 a
+    blank board (`2014_marquee_gateG_tickets_14690252942.jpg`) and a half-readable "... CHICAGO ATHLETIC CLUBS / TODAY"
+    (`2014_marquee_wraps_wide_14503890848.jpg`, not used).
+  - Years with no photo show the 2007 "WELCOME TO / WRIGLEY FIELD": an assumption, since the message changed daily.
 - Ad panel: plain red 1997-2012; **"CELEBRATING 100 YEARS"** in white condensed capitals in 2014.
 - Night: letters and stripes glow red-orange neon (`2010_marquee_night_neon...`).
 - 2014 only: the panel band left and right of the marquee is covered by **royal-blue mesh wraps** with huge red-and-

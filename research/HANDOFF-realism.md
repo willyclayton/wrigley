@@ -140,10 +140,18 @@ The project never invents sign text. These signs show words no photo gives, or w
 | 0.10 | features.ts `lights` note: towers "lean forward", 33 ft | The code and the photos have upright 40 ft frames (LEARNINGS §3) | `src/data/features.ts:36` | Fix the note. |
 | 0.11 | features.ts facade note: steel "gray", "no photo 1960–96" | West side cream 1938–59 (2C.1). A 1987 photo exists (Flickr 30124670243) | `src/data/features.ts:34-35` | Fix after the batch-2 colour change. |
 | 0.12 | features.ts parking notes | They put the car wash "on Clark" (it was on Waveland), and give lotShops an end year of 2004 while the corner shop draws to 2013 | `src/data/features.ts:53-54`, `context.ts:103-104` | Fix the notes. The corner shop is photographed in 2007 and drawn to 2013 (3F.12), so the 2004 end year is wrong. |
+| 0.13 | Marquee electric board 1982–2025: "WELCOME TO / WRIGLEY FIELD" in every year, with no source cited | The wording is photographed in 2007 (`EX/loc_2007_highsmith_crop_marquee.jpg`) and Nov 2025 (`FN/2025_marquee-corner-front_nov25.jpg`). Other years have their own photographed messages (1987, 1997, 2003, 2005, 2008, 2010, 2012, 2014, 2016, 2024) | `textures.ts` (`BOARD_MSG`) | Each year's photographed message in that year. Other years keep "WELCOME TO / WRIGLEY FIELD" as an assumption. |
 
 **Status, 18 Dec 2026.** Done on `claude/vibrant-darwin-mx3ycz`, not yet on `main`:
 - 0.1 and 0.6–0.10 in commit 3865d5e (ballpark signs and the lights note).
-- 0.2–0.5 and 0.12 in commit 8317998 (neighbourhood signs and the parking notes), with a fix to the coal fence in 08f35bc.
+- 0.2–0.5 and 0.12 in commit 8317998 (neighbourhood signs and the parking notes).
+- Fixes found in the render check:
+  - 08f35bc, 4d024fa, 783e1b5: coal fence (z-fighting yard planks; SAHARA laid out as in the aerial);
+  - 3a4d983, 783e1b5: W7's name carved on the building front;
+  - b5ddba3: the 1990–2015 ticket beam;
+  - 16ec23e: the 2010 face on 3631.
+  - Notes in 3b6443a, build in 5eef53a.
+- 0.13 (the 1982+ marquee board by year) in its own commit, found after the batch.
 - 0.11 is half done: the 1987 photo is in the facade note; the colour sentence waits for 2C.1.
 
 What the work found, beyond the rows above:
@@ -152,6 +160,10 @@ What the work found, beyond the rows above:
 - **0.3:** the 1951 fence is a long light board whose own lettering is too faint to read, with a dark "SAHARA / COAL" panel at the south end by the tracks. Held to 1961 as an assumption.
 - **0.4 (Q.15 settled):** Sports World's frame had two faces. The north face showed Comcast in 2007, with the US Cellular board on a taller frame behind it (`957963902`). The west face toward Clark showed Jack Daniel's in 2007 (`957941254`, the same day) and xfinity "Go Cubs" in 2018. The Cubby Bear board is blank before 2010, Coors Light 2010–15 and Apple from 2016. Each face is held to the next photographed face, or to 2018, where the model still ends both frames (clark.md says the Sports World frame stood after 2018; not changed here).
 - **0.5:** W4's "773-248-ROOF" (2016) is a green "WRIGLEYROOFTOPS.COM" by 28 Sep 2024 (`m/c27_3b_stand_lf_corner_3840.jpg`). The 3617–21 banner is charcoal "www.WRIGLEYROOFTOPS.com" (2010); it is drawn on 3619 only (3617 has no mapped roof) and held after 2012 as an assumption.
+- **0.6, found in the render:** 1990–2015 had no beam behind "Advance Tickets", so the gold script sat on light stucco. Both 2007 Highsmith photos show a dark green beam over the ticket windows and the roundel bay, with the script about 10 ft long. The beam is now drawn on those bays; its 1990 start is assumed. The windows themselves are still 2C.2.
+- **0.5, found in the render:** "BEYOND the IVY" on W7 (1048 W Waveland) is carved in the stone under the roofline in 2010 (`ov_4515317493`), not a banner. A roof outline is set back from the front wall, so a plate placed at its edge below the deck is hidden by the parapet; the carved plate now uses the host building's front.
+- **3631, found in the render:** the 2010 photo `ov_4515300643` shows a white Miller Lite face (gold glass, "Lite" oval), where the model held the 2009 "GREAT TASTE / NOW PLAYING" face to 2024. Built for 2010 with its unreadable slogan left plain, and held to 2024 as an assumption.
+- **0.13, found after the batch:** "WELCOME TO / WRIGLEY FIELD" on the 1982+ board is not invented (2007 Highsmith; Nov 2025), but the model showed it in every year, against photos of other messages. Now each photographed year shows its own: "JUVENILE DIABETES" 1987; "CUBS WIN!!" 1997 (Retrosheet: Cubs 8, Mets 3, 5 Sept); "MARLINS 0 / 5TH INNING / CUBS 1" 2003 (a night game; no regular-season game fits, so probably the playoffs); "MARLINS 15 / BOTTOM 8TH / CUBS 5" 2005 (Retrosheet: 15 June, the Cubs' 5 in the 7th); the AAA advertisement 2008; "CUBS WIN" 2010; tours 2012; Twitter 2014; "ANGELS VS. CUBS / 7:05 P.M." 2016 (Retrosheet: 9–10 Aug, night); "PHILLIES VS. CUBS / 1:20 P.M." 2024 (Retrosheet: 4 July, day). Left out: "SAVE FERRIS" (1986, a film still), 2006 (a flag covers half the words), 2019 (too small to read), a third 2014 message (half unreadable). Second messages in a year are in facade-old.md §7.8 and facade-new.md §7. The 2014 "CELEBRATING 100 YEARS" panel and the finer 2010–14 board are still 3C.8.
 - **Q.8 settled in part:** the 2024 "Coca-Cola" neon stands on a frame above W5 (1040–42 W Waveland), and "NÜTRL" is on W3. Neither is on the Kenmore roof. Neither is built yet (3E). The Kenmore roof now has no words from 2013 (the 2022 aerial's plain colour); Horseshoe Casino 2009–12 still rests on text only.
 
 Also blocked on wording, so leave these plain until a photo is read:
@@ -160,7 +172,7 @@ Also blocked on wording, so leave these plain until a photo is read:
 - gate letters J/K positions and GATE 1/2 for 2016–21. The 2009 street-wall photo does show J and K at the Waveland corner (2B.5);
 - the 2014 fascia banner, door advertisements, the 2024 brick-wall sponsor marks;
 - the 1951 roof boards on the Kenmore house;
-- the 3631 billboard faces 1915–53 and 2010–24;
+- the 3631 billboard faces 1915–53 and 2011–24 (2010 is now built from its photo, the slogan plain);
 - the Kenmore roof 2009–25. "United" (2013+, text only) is gone; Horseshoe Casino (2009–12) is still drawn from text only.
 
 ---

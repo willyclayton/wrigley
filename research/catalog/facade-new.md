@@ -171,7 +171,7 @@ Removed 2 Nov 2015, re-hung 5 Apr 2016 (Wikipedia). Shape and lettering unchange
 measured geometry, ≈ 36 × 23 ft). Field **red** (#fa2b36 in sun 2019; visibly faded and pinker by 2024–25,
 #e8605c–#fd8f8a); white neon-outlined letters "WRIGLEY FIELD / HOME OF / CHICAGO CUBS"; a black full-colour **LED
 board** ≈ 26 × 6.5 ft across the middle (text varies: "ANGELS VS. CUBS 7:05 P.M.", "CUBS WIN!", "WELCOME TO
-WRIGLEY FIELD"); two white neon lines below it; bottom panel red with a **white square containing the red Toyota
+WRIGLEY FIELD"; by year, below); two white neon lines below it; bottom panel red with a **white square containing the red Toyota
 emblem followed by white "TOYOTA"** (2019 onward: M19, N25). In Aug 2016 the panel had the white Toyota oval emblem
 and wordmark directly on red, no white square (`2017_marquee_grandstand_IMG_2339.jpg`). Changeover between 2016
 and 2019: UNKNOWN.
@@ -179,6 +179,16 @@ Mounting: stands ≈ 4–6 ft off the wall on green steel outriggers; bottom edg
 brick band, beam and concourse level of 2 bays). Behind it the concourse is open with a dark screen panel (N25).
 Four angled flagpoles ≈ 25 ft long project at ≈ 60° from the columns either side at beam level, with gold ball
 finials (N25); flags seen: City of Chicago, Cubs "C" blue, red/white, state flags (2016).
+
+LED board messages read, by year (the model shows the first listed for each year):
+- 2016 "ANGELS VS. CUBS / 7:05 P.M.", white bold capitals (`exterior/2017_marquee_grandstand_IMG_2339.jpg`, August
+  2016; Retrosheet: Angels at Wrigley 9 and 10 Aug 2016, night games). Also October 2016 "MADE IN CHICAGO SINCE 1893"
+  in white serif capitals (`exterior/2016_marquee_1022.jpg`).
+- 2019: small text too small to read (M19), not used.
+- 2024 "PHILLIES VS. CUBS / 1:20 P.M." (`exterior/2024_marquee_july4_8461A.jpg`; Retrosheet: 4 July 2024, a day game).
+  Also "CUBS WIN!" in white bold capitals (`2024_marquee-cubs-win_54300316640.jpg`).
+- Nov 2025 "WELCOME TO / WRIGLEY FIELD", small and larger white serif lines (N25). Years with no photo show this, as an
+  assumption.
 
 ---
 

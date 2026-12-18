@@ -380,6 +380,44 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
   }, false);
 }
 
+type BoardMsg = { ink: string; font: string; rows: [string, number, number, number, number][] };
+const LAMP = '700 #px "Courier New", monospace', SANS = '700 #px Arial, sans-serif', SERIF = '400 #px Georgia, serif', AMBER = '#e8a030';
+/** The electric message board, 1982 on, as read in dated photographs. Rows: text, centre x and y in feet (x from the middle, y up
+ *  from the sign's foot; the board spans x +-15.6, y 4.8-11.4), font size in px at 40 px per foot, greatest width in feet. Positions
+ *  and sizes are measured off the photographs. A message shows only in its photograph's year. Every other year shows "WELCOME TO /
+ *  WRIGLEY FIELD" as photographed in 2007 (lamps) and November 2025 (LED). This is an assumption: the message changed daily. */
+const BOARD_MSG: Record<number, BoardMsg> = {
+  // research/img/p2/flickr/30124670243.jpg (1987): one amber line in the upper half
+  1987: { ink: AMBER, font: LAMP, rows: [['JUVENILE DIABETES', 0, 9.5, 100, 25.4]] },
+  // research/img/exterior/1997_marquee_19970905.jpg and p2/facade-old/1997_marquee_close_6027355407.jpg: lamp letters the
+  // board's full height. Retrosheet: Cubs 8, Mets 3 on 5 Sept. 1997.
+  1997: { ink: AMBER, font: '700 #px "Arial Narrow", Arial, sans-serif', rows: [['CUBS WIN!!', 0, 8.1, 290, 30]] },
+  // p2/facade-old/2003_marquee_night_commons.jpg: a line score in three columns, pale letters. No 2003 regular-season Marlins game
+  // in Retrosheet fits it (they scored in the first on 7 July, the only night game), so probably the October playoffs.
+  2003: { ink: '#f0e2b6', font: SANS, rows: [['MARLINS', -10.5, 9.6, 80, 6], ['0', -10.5, 6.9, 80, 2], ['5TH INNING', 0, 8.3, 80, 10], ['CUBS', 10, 9.6, 80, 5], ['1', 10, 6.9, 80, 2]] },
+  // p2/facade-old/2005_marquee_commons.jpg (the same image as 2005_marquee_tickets_19753731.jpg). Retrosheet: 15 June 2005,
+  // a day game, Marlins 15 Cubs 5, the Cubs' five runs in the seventh.
+  2005: { ink: '#f2f2ee', font: SANS, rows: [['MARLINS', -11, 9.9, 56, 5], ['15', -11, 7.3, 56, 2], ['BOTTOM 8TH', 0, 8.5, 56, 8], ['CUBS', 9, 9.9, 56, 4], ['5', 9, 7.3, 56, 2]] },
+  // p2/facade-old/2008_marquee_addison_2705598522.jpg: three amber lines
+  2008: { ink: AMBER, font: LAMP, rows: [['LOG ON TO AAA.COM', 0, 9.5, 72, 20], ['FOR MORE INFORMATION OR', 0, 7.8, 72, 24], ['CALL 866-968-7222', 0, 6.1, 72, 20]] },
+  // p2/facade-old/2010_marquee_night_neon_4784636571.jpg: heavy gold letters about 80% of the board's height, no punctuation
+  2010: { ink: '#e9bf6a', font: '900 #px Arial, sans-serif', rows: [['CUBS WIN', 0, 8.1, 285, 27]] },
+  // p2/facade-old/2012_marquee_6949200756.jpg: gold serif letters
+  2012: { ink: '#d9a640', font: SERIF.replace('400', '700'), rows: [['WRIGLEY FIELD TOURS', 0, 9.4, 88, 25.6], ['CUBS.COM/TOURS', 0, 7.0, 70, 15]] },
+  // p2/facade-old/2014_marquee_100years_14667520656.jpg: dim gold serif letters
+  2014: { ink: '#b48a48', font: SERIF, rows: [['FOLLOW THE CUBS ON', 0, 9.6, 72, 23], ['TWITTER: @CUBS', 0, 7.3, 72, 17.5]] },
+  // research/img/exterior/2017_marquee_grandstand_IMG_2339.jpg (August 2016). Retrosheet: Angels at Wrigley 9 and 10 Aug. 2016,
+  // night games. (In October 2016 it read "MADE IN CHICAGO SINCE 1893": exterior/2016_marquee_1022.jpg.)
+  2016: { ink: '#f4f4f0', font: SANS, rows: [['ANGELS VS. CUBS', 0, 9.6, 120, 25], ['7:05 P.M.', 0, 6.9, 120, 25]] },
+  // research/img/exterior/2024_marquee_july4_8461A.jpg. Retrosheet: Phillies at Wrigley 4 July 2024, a day game.
+  // (Another 2024 photograph reads "CUBS WIN!": p2/facade-new/2024_marquee-cubs-win_54300316640.jpg.)
+  2024: { ink: '#f4f4f0', font: SANS, rows: [['PHILLIES VS. CUBS', 0, 9.6, 120, 25], ['1:20 P.M.', 0, 6.9, 120, 25]] },
+};
+// research/img/exterior/loc_2007_highsmith_crop_marquee.jpg (LoC, Highsmith, 2007): small "WELCOME TO", larger "WRIGLEY FIELD"
+const WELCOME_LAMP: BoardMsg = { ink: AMBER, font: LAMP, rows: [['WELCOME TO', 0, 9.6, 80, 12], ['WRIGLEY FIELD', 0, 6.9, 118, 23]] };
+// research/img/p2/facade-new/2025_marquee-corner-front_nov25.jpg: white serif letters
+const WELCOME_LED: BoardMsg = { ink: '#f3f1ea', font: SERIF, rows: [['WELCOME TO', 0, 9.2, 70, 13.5], ['WRIGLEY FIELD', 0, 6.6, 110, 23.4]] };
+
 /** Face of the Clark and Addison sign, drawn at 40 px per foot on a 36 x 22.9 ft field (see `marquee()` for the outline).
  *  1934: green with gold trim, "Home of the Cubs"; about 1938: dark blue; 1960: red; 1982: lamp message board and a panel
  *  below; 2016: brighter red, LED board. Body colours are estimates from black-and-white and later colour photographs. */
@@ -393,7 +431,8 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
   //  TIFF is no sharper). Retrosheet has the Pirates at Wrigley on 23 and 24 April 1951 and no game on the 22nd, so 23 is used.
   // Every other year before 1982 the board is left empty: no photograph reads it.
   const msg: [string, string] | null = year === 1939 ? ['PLAYING HERE', 'CINCINNATI SEPT. 9-10'] : year === 1951 ? ['BUY YOUR TICKETS EARLY', 'PITTSBURGH APRIL 23-24'] : null;
-  return canvasTex('marquee3' + era + (msg ? '-' + year : ''), 1440, 916, (c, w, h) => {
+  const board = era >= 4 ? BOARD_MSG[year] ?? (era === 5 ? WELCOME_LED : WELCOME_LAMP) : null;
+  return canvasTex('marquee3' + era + (msg || BOARD_MSG[year] ? '-' + year : ''), 1440, 916, (c, w, h) => {
     const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
     const body = ['', '#44724f', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = era === 1 ? '#e6cf8a' : '#f5f4f7';
     c.fillStyle = body; c.fillRect(0, 0, w, h);
@@ -414,9 +453,9 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
     c.font = '900 120px "Arial Black", Arial, sans-serif'; c.fillText(era === 1 ? 'THE CUBS' : 'CHICAGO CUBS', w / 2, Y(13.3), (era === 1 ? 19 : 28) * F);
     // message board, 31.2 x 6.6 ft
     c.fillStyle = era >= 4 ? '#111216' : '#1a1d22'; c.fillRect(X(-15.6), Y(11.4), 31.2 * F, 6.6 * F);
-    if (era >= 4) {
-      c.fillStyle = era === 5 ? '#f3f1ea' : '#e8a030'; c.font = era === 5 ? '700 96px Georgia, serif' : '700 92px "Courier New", monospace';
-      c.fillText('WELCOME TO', w / 2, Y(9.7)); c.fillText('WRIGLEY FIELD', w / 2, Y(6.6));
+    if (board) {
+      c.fillStyle = board.ink;
+      for (const [s, x, y, px, mw] of board.rows) { c.font = board.font.replace('#', String(px)); c.fillText(s, X(x), Y(y), mw * F); }
       if (era === 4) { c.fillStyle = 'rgba(17,18,22,0.35)'; for (let i = 0; i < 80; i++) c.fillRect(X(-15.6) + i * 15.6, Y(11.4), 4, 6.6 * F); for (let j = 0; j < 17; j++) c.fillRect(X(-15.6), Y(11.4) + j * 15.6, 31.2 * F, 4); }
       c.fillStyle = ink; c.fillRect(X(-18), Y(4.7), 36 * F, 6); c.fillRect(X(-18), Y(4.3), 36 * F, 6); // two neon tubes
     } else {
