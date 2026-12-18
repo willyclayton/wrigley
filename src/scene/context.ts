@@ -919,7 +919,9 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       const name = r.id ? ROOF_NAMES[r.id]?.filter(x => year >= x[3]).pop() : undefined;
       if (name) {
         const [txt, bg, fg, , carved] = name, bw = Math.min(wd - 3, txt.length * 1.5 + 4);
-        plate('rooftops', P(lo - 0.25, (q0 + q1) / 2), [-dir[0], -dir[1]], carved ? deck - 3.4 : deck + 0.3, bw, 3, canvasMat('rn' + txt + (carved ? 'C' : ''), 1024, Math.round(1024 * 3 / bw), (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = carved ? `600 ${Math.round(h * 0.5)}px Georgia, "Times New Roman", serif` : `800 ${Math.round(h * 0.62)}px Arial, sans-serif`; c.fillText(txt, w / 2, h / 2 + 2, w - 24); }, carved ? 0 : 0.15));
+        // a carved name sits on the building's own front, just under its roofline; the roof outline is set back from it
+        const front = carved && host ? Math.min(...host.p.map(q => q[0] * dir[0] + q[1] * dir[1])) : lo, top = base - 2.6;
+        plate('rooftops', P(front - 0.25, (q0 + q1) / 2), [-dir[0], -dir[1]], carved ? top - 3.6 : deck + 0.3, bw, 3, canvasMat('rn' + txt + (carved ? 'C' : ''), 1024, Math.round(1024 * 3 / bw), (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = carved ? `600 ${Math.round(h * 0.5)}px Georgia, "Times New Roman", serif` : `800 ${Math.round(h * 0.62)}px Arial, sans-serif`; c.fillText(txt, w / 2, h / 2 + 2, w - 24); }, carved ? 0 : 0.15));
       } else if (ri % 3 === 0) pl.wall(P(hb + 0.3, q0), P(hb + 0.3, q1), topY + 3.6, topY + 6.4, 0, 1, 0, 1, K([0x1f3f7a, 0x2f5a44][ri % 2]));
     });
   }
@@ -1037,9 +1039,8 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         const p0 = w * 0.66; c.fillStyle = '#2d302c'; c.fillRect(p0, 4, w - p0 - 6, h - 8);
         c.fillStyle = '#f1eee4'; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
         // the word fills about three quarters of the panel, with the small COAL under its last letters (as in the aerial)
-        c.font = '900 62px Arial, sans-serif'; const sW = c.measureText('S').width; c.font = '900 46px Arial, sans-serif'; const aW = c.measureText('AHARA').width;
-        const x0 = p0 + 40, sx = 520 / (sW + 6 + aW); c.save(); c.translate(x0, 0); c.scale(sx, 1);
-        c.font = '900 62px Arial, sans-serif'; c.fillText('S', 0, h * 0.66); c.font = '900 46px Arial, sans-serif'; c.fillText('AHARA', sW + 6, h * 0.62); c.restore();
+        c.font = '900 50px Arial, sans-serif'; const x0 = p0 + 40, sx = 520 / c.measureText('SAHARA').width; c.save(); c.translate(x0, 0); c.scale(sx, 1);
+        c.fillText('SAHARA', 0, h * 0.64); c.restore();
         c.font = '800 24px Arial, sans-serif'; c.textAlign = 'right'; c.fillText('COAL', x0 + 520, h * 0.9);
       }) : canvasMat('fencePlain', 512, 24, (c, w, h) => { c.fillStyle = '#e6dfc6'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(60,50,40,0.18)'; for (let x = 0; x < w; x += 11) c.fillRect(x, 0, 1.5, h); });
       const fence = B('coalYard', year >= 1951 ? 'signSAHARA' : 'fencePlain', fenceMat), N = 6;
