@@ -142,7 +142,7 @@ The project never invents sign text. These signs show words no photo gives, or w
 | 0.12 | features.ts parking notes | They put the car wash "on Clark" (it was on Waveland), and give lotShops an end year of 2004 while the corner shop draws to 2013 | `src/data/features.ts:53-54`, `context.ts:103-104` | Fix the notes. The corner shop is photographed in 2007 and drawn to 2013 (3F.12), so the 2004 end year is wrong. |
 | 0.13 | Marquee electric board 1982–2025: "WELCOME TO / WRIGLEY FIELD" in every year, with no source cited | The wording is photographed in 2007 (`EX/loc_2007_highsmith_crop_marquee.jpg`) and Nov 2025 (`FN/2025_marquee-corner-front_nov25.jpg`). Other years have their own photographed messages (1987, 1997, 2003, 2005, 2008, 2010, 2012, 2014, 2016, 2024) | `textures.ts` (`BOARD_MSG`) | Each year's photographed message in that year. Other years keep "WELCOME TO / WRIGLEY FIELD" as an assumption. |
 
-**Status, 18 Dec 2026.** Done on `claude/vibrant-darwin-mx3ycz`, not yet on `main`:
+**Status, 18 Dec 2026.** Done, and on `main` since 4b25712:
 - 0.1 and 0.6–0.10 in commit 3865d5e (ballpark signs and the lights note).
 - 0.2–0.5 and 0.12 in commit 8317998 (neighbourhood signs and the parking notes).
 - Fixes found in the render check:
@@ -189,6 +189,8 @@ See part 2 for full instructions. In brief:
 3. **The 3701 N Kenmore turret:** engaged with the house, with windows, its cone rising from the eaves. **Done** (see part 2).
 4. **The 1937–2005 bleacher back:** open steel under a concrete rim, chain-link about 8 ft, and the tall Waveland screen of c.2000–05. This also covers the open pale frame under the centre-field tier (`sb/2003_back_from_L_train_crop.jpg`) and the roughly 25 ft Waveland net (`sb/2000c_front_oblique_waveland_wall.jpg`). **Done** (see part 2); the screen dates from 1978.
 5. **Video-board backs (optional):** light grey panels already; only small fixes.
+
+**Status, 18 Dec 2026.** Items 1–4 are done on `claude/vibrant-darwin-mx3ycz`, one commit each (a960ffc turret, 49be97e cameras, 85f0f6f paint, 2948c1b bleacher back), with the build after them. They are not yet on `main`. Item 5 waits for the user to keep it or drop it.
 
 ---
 
