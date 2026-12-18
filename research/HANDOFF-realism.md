@@ -186,7 +186,7 @@ See part 2 for full instructions. In brief:
    - Rooftop is blocked by the Kenmore turret.
    - Changing the year doesn't move the camera.
 2. **Street paint.** The 1951 aerial shows a solid white line on Addison, two crosswalk bars at Clark and Addison, and nothing on Sheffield or Waveland.
-3. **The 3701 N Kenmore turret:** engaged with the house, with windows, its cone rising from the eaves.
+3. **The 3701 N Kenmore turret:** engaged with the house, with windows, its cone rising from the eaves. **Done** (see part 2).
 4. **The 1937–2005 bleacher back:** open steel under a concrete rim, chain-link about 8 ft, and the tall Waveland screen of c.2000–05. This also covers the open pale frame under the centre-field tier (`sb/2003_back_from_L_train_crop.jpg`) and the roughly 25 ft Waveland net (`sb/2000c_front_oblique_waveland_wall.jpg`).
 5. **Video-board backs (optional):** light grey panels already; only small fixes.
 
@@ -621,6 +621,14 @@ What to check:
 ---
 
 ### Item 3: the 3701 N Kenmore turret
+
+**Status, 18 Dec 2026: done** on `claude/vibrant-darwin-mx3ycz` (`context.ts`, the 3701 N Kenmore block). What the photos settled, where this plan guessed:
+- **An octagon, not a cylinder.** ov_957133331 shows eight flat faces with corner boards. The faces are square to the walls, with one window on each floor of the face that looks out from the corner and none on the faces either side.
+- **The spire is about 17.5 ft**, starting at the eaves. It is about 1.4 times as wide as its base, measured in ov_957133331 and ov_2393743488. The model's hip roof is lower than the real steep gable, so the spire is not sized from the ridge.
+- **The house is greige from 2006, not white:** about 85% of the white trim's brightness, and warmer (ov_957133331, overcast). **It is brick before 2006:** the 1951 aerial reads the house and turret walls (108–133) the same tone as the brick building next door (123–139), well below the white houses (177). The "light-toned in 1951" note above was wrong.
+- **The spire before 1994 is light grey,** because the 1951 aerial reads it lighter than every roof around it (155 against 109–128). It is red from 1994. After the last photo (2008) red is held to 2012, as an assumption.
+- **The 2022 aerial shows the house without a turret.** The turret is left off from 2013. The year it came down is an assumption.
+- Renders: `2007-tur`/`-wav`/`-blch`, `1951-*` and `2013-*` from the cameras below, plus a close camera `60,400,5.5,158,440,22,45` (matches ov_957133331). There are no page errors in 1951, 2007 or 2013.
 
 #### Problem
 From Waveland the turret reads as a free-standing silo. In 2006–08 it is a white cylinder as tall as the house, plain and without windows, with a red cone on top. The photo shows a corner turret engaged with the house, with windows, its cone rising from the eaves. Its cone also blocks the Rooftop view in every year (item 1).

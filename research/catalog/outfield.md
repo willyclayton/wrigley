@@ -129,7 +129,16 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
 - **W1** (all years): buff brick #ceb182, stone base #c2b79c, 3 storeys over a raised basement, U-plan, recessed porch stacks. 2004 on: steel stand. By 2022: large 2-level, blue seats.
 - **W2**:
   - 1951: turret at the west end; two roof billboards ("CLARK").
-  - 2006-08: white walls, red turret roof, red Budweiser roof.
+  - 2006-08: white walls, red turret roof, red Budweiser roof. Measured: the siding is a light greige, about 85% of the white
+  trim's brightness and warmer (`ov_957133331`, overcast). The turret is an eight-sided tower built into the corner (flat faces
+  with white corner boards), a window on each floor of the face that looks out from the corner and none on the faces either
+  side, its spire starting at the eaves; the spire is about 1.4 times as tall as
+  its base is wide and a little over half the tower's height, about 17.5 ft (`ov_957133331`, `ov_2393743488`). The real
+  roof is a steep front gable, taller than the model's hip roof.
+- 1951 (measured on `1951_aerial_waveland.jpg`): the house walls read the same tone as the brick building next door (grey
+  108-133 against 123-139; white frame houses 177), so the house is not light-toned; the spire reads lighter (155) than every
+  roof around it (109-128).
+- 2022: light off-white siding (about 90% of the white roof next door), a plain gabled roof, no turret.
   - 2009 on: other sponsors (text); 2022: light purple/blue painted roof sign, not legible.
 - **W3**: buff 3-storey over a raised basement (2006: limestone bands, 6 windows per upper floor).
   - 1951: flagpole in front.
@@ -158,7 +167,9 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
 - The exact hex of the slate roofs of 1914 (B/W photos), and the brick colours of 1914-1951 (B/W).
 - The CF scoreboard face 1923-36. Ivy cover 1938-1953. Foul pole height. Whether the poles had wings 1979-2005.
 - The 1954 red script sign (possibly Baby Ruth) and the water tank seen behind Sheffield in 1954 and 1970: their position.
-- Whether the turret of W2 survives in 2022-25.
+- Whether the turret of W2 survives in 2022-25. **Settled for 2022:** the 2022 aerial shows the house as a plain gabled
+  house with no turret at either corner (a 13-ft spire would be about 30 x 40 px there). The model leaves it off from 2013,
+  the year the roof is first drawn as in that aerial; the year it came down is UNKNOWN.
 - Which building carries the 2009 "WRIGLEYVILLE ROOFTOPS" sign.
 - The 2025 demolition month for 3627-3633.
 

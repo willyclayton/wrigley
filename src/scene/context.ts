@@ -49,6 +49,10 @@ const BUILT: Record<number, number> = {
 };
 /** 3701 N Kenmore, the house at the corner of Waveland with the painted roof ("the Budweiser roof"). */
 const W2_ID = 210329979;
+/** 3701 N Kenmore's siding from 2006: a light greige, measured against the white trim in the 2006-08 Waveland photographs
+ *  (research/img/p2/outfield/ov_957133331.jpg, overcast: about 85% of the trim's brightness and warmer) and against the white
+ *  roof next door in the 2022 aerial (public/photos/aerial-from-center-field-2022.jpg: about 90%, more neutral). */
+const W2_SIDING = 0xd4ccbe;
 const SKIP = new Set([1161285297, 210328756]); // mapped as building=no; a surface parking lot mapped as a building
 /** Storey counts read from photographs where the map has none, or where the map's count is not what the photographs show. */
 const STOREYS: Record<number, number> = { 210328663: 3 /* 1065 W Addison: three storeys in the 2010 and 2016 photographs (research/catalog/bars.md) */, 210329839: 3, 210329869: 3, 31136054: 2, 826048746: 3, 210328599: 3, 445947685: 1, 1058679140: 3, 1058679139: 3, 210329979: 2.4, 210331426: 3, 210329942: 1.7, 210329956: 2.3 };
@@ -507,7 +511,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     else if (A.shop || /retail|commercial/.test(b.kind) || (b.name && lv <= 3 && A.front >= 0)) { style = 'shop'; if (face === 'stone') face = 'buff'; }
     else if (a < 1500 && lv <= 2 && boxy && hash(b.id * 0.77) < 0.6) style = 'frame';
     else style = 'flat';
-    if (b.id === W2_ID && year >= 2006) { style = 'frame'; hip = true; paint = 0xf0efe9; } // white-sided from 2006 (2006-08, 2022 photographs)
+    if (b.id === W2_ID && year >= 2006) { style = 'frame'; hip = true; paint = W2_SIDING; } // sided from 2006 (2006-08, 2022 photographs)
     if (b.id === 31136054 && year >= 2007) face = 'buff'; // Murphy's: buff brick on Waveland (2007, 2018 photographs)
     heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, color, paint, glassSouth: feat === 'gallagher' }));
   }
@@ -796,7 +800,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     plate('sheffieldFlats', fromGrid(449.2, 131), W, 44.9, 7, 4.5, canvasMat('eamus', 320, 206, (c, w, h) => { c.fillStyle = '#1f4fae'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 70px Georgia, serif'; c.fillText('EAMUS', w / 2, h * 0.3, w - 20); c.fillText('CATULI!', w / 2, h * 0.72, w - 20); }, 0.15));
     const stl = B('sheffieldFlats', 'steel'); for (const n of [128.5, 133.5]) { const p = fromGrid(450.4, n); stl.box(p[0], p[1], 40.1, 0.4, 9.3, 0.4, ANG_E, K(0x3a3a3a)); }
   }
-  // 3701 N Kenmore: a corner turret at the Kenmore end; the roof slope facing the park painted as a sign (red with the
+  // 3701 N Kenmore: a corner turret at the Kenmore end (to 2012; see below); the roof slope facing the park painted as a sign (red with the
   // Budweiser script, 2006-08 photographs; start year assumed 1994), then Horseshoe Casino (2009, from text, no photograph).
   // From 2013 the slope is drawn in the light purple-blue the 2022 aerial shows (public/photos/aerial-from-center-field-2022.jpg),
   // with no words: no photograph reads it (research/catalog/outfield.md B3). The 2013 start is an assumption.
@@ -820,12 +824,46 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         (m as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
         const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = 'blockOld'; g.add(mesh);
       }
-      // the turret: about 13 ft across, a pointed roof about 17 ft tall rising above the main ridge (1951, 2006-08 photographs)
-      const wx = flip ? 1 : -1, tc = at(wx * (o.hl - 4.5), sb * (o.hs - 4.5));
-      const tb = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, h + 3.7, 8), canvasMat(year >= 2006 ? 'twhite' : 'tbrick', 4, 4, c => { c.fillStyle = year >= 2006 ? '#e9e8e2' : '#6e4a3c'; c.fillRect(0, 0, 4, 4); }));
-      tb.position.set(tc[0], (h + 3.7) / 2 - 0.7, -tc[1]); tb.userData.feature = 'blockOld'; g.add(tb);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(7.4, 17, 8), canvasMat(bud ? 'tred' : 'tslate', 4, 4, c => { c.fillStyle = bud ? '#a90c0a' : '#4f5254'; c.fillRect(0, 0, 4, 4); }));
-      cone.position.set(tc[0], h + 3 + 8.5, -tc[1]); cone.userData.feature = 'blockOld'; g.add(cone);
+      // The turret, from the 2006-08 photographs (research/img/p2/outfield/ov_957133331.jpg, ov_169955121.jpg, ov_2393743488.jpg)
+      // and the 1951 aerial (research/img/p2/streetwalls/1951_aerial_waveland.jpg): an eight-sided tower engaged at the corner,
+      // its flat faces square to the walls, a window on each floor of the face that looks out from the corner (ov_957133331 shows
+      // none on the faces either side of it) and a band at each floor, under a spire that
+      // starts at the eaves. Measured off ov_957133331 and ov_2393743488: the spire is about 1.4 times as tall as it is wide at
+      // its base and a little over half the tower's height, so about 17.5 ft, and a little wider than the tower. (The real roof
+      // is a steep gable; the model's hip roof is lower, so the spire is not sized from it.) Before 2006 the tower is brick like the house: the 1951
+      // aerial reads both the same tone as the brick building next door.
+      // Spire: before 1994 light grey (the 1951 aerial reads it lighter than every roof around it; its colour is unknown); red
+      // with the Budweiser roof from 1994 (photographed 2006-08; the start year is assumed), held to 2012.
+      // The 2022 aerial (public/photos/aerial-from-center-field-2022.jpg) shows the house without a turret. It is left off from
+      // 2013, the year the roof is first drawn as in that aerial. The year it came down is an assumption.
+      if (year < 2013) {
+        const R = 6.5, ins = 0.6 * R, wx = flip ? 1 : -1, tc = at(wx * (o.hl - ins), sb * (o.hs - ins)), rot = Math.atan2(o.ax[1], o.ax[0]);
+        const sided = year >= 2006, Ht = h + 0.7, sh = (h - 3) / 2, red = year >= 1994;
+        // which of the eight faces looks out from the corner: face i of the cylinder faces the field direction i*45deg + rot - 90deg
+        const out: P2 = [wx * o.ax[0] + sb * o.bx[0], wx * o.ax[1] + sb * o.bx[1]], iOut = ((Math.round((Math.atan2(out[1], out[0]) - rot + Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8;
+        const body = canvasMat('turret' + (sided ? 'S' : 'B') + iOut, 512, 256, (c, w, hh) => {
+          const Y = (ft: number) => hh * (1 - (ft + 0.7) / Ht), fw = w / 8, px = fw / (2 * R * Math.sin(Math.PI / 8)); // px per foot across a face
+          const trim = sided ? '#f4f2ec' : '#c9c2b0';
+          c.fillStyle = sided ? '#' + W2_SIDING.toString(16).padStart(6, '0') : '#6e4a3c'; c.fillRect(0, 0, w, hh);
+          c.fillStyle = sided ? 'rgba(0,0,0,0.08)' : 'rgba(40,24,18,0.22)'; for (let y = 0; y < hh; y += sided ? 3 : 2) c.fillRect(0, y, w, sided ? 1 : 0.6); // clapboard or brick courses
+          if (!sided) { c.fillStyle = '#7d766b'; c.fillRect(0, Y(3), w, hh - Y(3)); } // stone base under the brick, as on the house
+          for (let i = 0; i < 8; i++) {
+            const x0 = i * fw, ww = 2.4 * px, xa = x0 + fw / 2 - ww / 2;
+            if (sided) { c.fillStyle = trim; c.fillRect(x0, 0, 2, Y(3)); c.fillRect(x0 + fw - 2, 0, 2, Y(3)); } // corner boards
+            if (i === iOut) for (let f = 0; f < 2; f++) { // window heights as in the house's own rows (contextTextures.ts, frame row)
+              const fl = 3 + f * sh, ya = Y(fl + sh * 8.4 / 11.5), yb = Y(fl + sh * 2.8 / 11.5);
+              c.fillStyle = trim; c.fillRect(xa - 3, ya - 3, ww + 6, yb - ya + 6);
+              c.fillStyle = '#26303a'; c.fillRect(xa, ya, ww, yb - ya); c.fillStyle = '#4d5d68'; c.fillRect(xa, ya, ww, (yb - ya) * 0.42);
+              c.fillStyle = trim; c.fillRect(xa, (ya + yb) / 2 - 1.5, ww, 3);
+            }
+          }
+          c.fillStyle = trim; c.fillRect(0, Y(3 + sh) - 2, w, 4); c.fillRect(0, 0, w, Y(h - 0.9)); // floor band and eaves band
+        });
+        const tb = new THREE.Mesh(new THREE.CylinderGeometry(R, R, Ht, 8, 1, true, -Math.PI / 8), body);
+        tb.rotation.y = rot; tb.position.set(tc[0], Ht / 2 - 0.7, -tc[1]); tb.userData.feature = 'blockOld'; g.add(tb);
+        const cH = 17.5, cone = new THREE.Mesh(new THREE.ConeGeometry(R + 0.6, cH, 8, 1, false, -Math.PI / 8), canvasMat(red ? 'tred' : 'tlight', 4, 4, c => { c.fillStyle = red ? '#a90c0a' : '#a3a5a2'; c.fillRect(0, 0, 4, 4); }));
+        cone.rotation.y = rot; cone.position.set(tc[0], h + cH / 2, -tc[1]); cone.userData.feature = 'blockOld'; g.add(cone);
+      }
     }
   }
 
