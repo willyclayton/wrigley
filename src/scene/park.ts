@@ -1190,8 +1190,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (year >= 1988) {
       // the lamps glow when the time of day brings the lights up (daylight.ts); the rig of spotlights that lights the field
       // stands at each bank (userData.lamp, read by the engine)
-      const lampM = sharedMat('lampbank3', () => { const t = T.lampBankTexture(24, 3); return nightGlow(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xfff4e0, emissiveIntensity: 0.12, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.3, metalness: 0.2 }), 0.12, 3.4, 'emissiveIntensity', 'flood'); });
-      const glowM = sharedMat('lampGlow', () => nightGlow(new THREE.PointsMaterial({ map: glowTexture(), color: 0xfff0d6, size: 15, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), 0, 0.75, 'opacity', 'flood'));
+      const lampM = sharedMat('lampbank3', () => { const t = T.lampBankTexture(24, 3); return nightGlow(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xfff4e0, emissiveIntensity: 0.12, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.3, metalness: 0.2 }), 0.12, 9, 'emissiveIntensity', 'flood'); });
+      const glowM = sharedMat('lampGlow', () => nightGlow(new THREE.PointsMaterial({ map: glowTexture(), color: 0xfff0d6, size: 22, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), 0, 0.95, 'opacity', 'flood'));
+      // the whole bank blooms in the night air (night-from-rooftop-2004.jpg: each rack a blown-out white bar with a halo)
+      const haloM = sharedMat('lampHalo', () => nightGlow(new THREE.PointsMaterial({ map: glowTexture(), color: 0xfff3e2, size: 150, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), 0, 0.32, 'opacity', 'flood'));
       const legM = sharedMat('lightsteel2', () => mat({ color: 0xd3d6d2, metalness: 0.3, roughness: 0.5 }));
       const railM2 = alphaMat('rail-light', T.railTexture('#d3d6d2'));
       const banks: [number, number, number][] = [[0, 78, 62], [0, 201, 97], [0, 322, 84], [1, 49, 62], [1, 145, 80], [1, 278, 96]];
@@ -1232,11 +1234,26 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         { // glare from the lamps after dark, and where the bank's beam falls on the field
           const yc = BEAM + 0.6 + RACK / 2, pts: THREE.Vector3[] = []; for (let x = -len / 2 + 4; x <= len / 2 - 4; x += 7) for (const r of [-3.3, 0, 3.3]) pts.push(new THREE.Vector3(x, yc + r * Math.cos(TILT), FWD + 1.2 + r * Math.sin(TILT)));
           const gp = new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts), glowM); gp.raycast = () => {}; gp.renderOrder = 5; g.add(gp);
+          const halo: THREE.Vector3[] = []; for (let x = -len / 2 + len / 6; x < len / 2; x += len / 3) halo.push(new THREE.Vector3(x, yc, FWD + 2));
+          const hp = new THREE.Points(new THREE.BufferGeometry().setFromPoints(halo), haloM); hp.raycast = () => {}; hp.renderOrder = 6; g.add(hp);
           const at = new THREE.Vector3(0, yc, FWD + 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position);
           g.userData.lamp = { pos: at.toArray(), aim: V(s.a[0] - dir[0] * 170, s.a[1] - dir[1] * 170, 0).toArray() };
         }
         park.add(g);
       }
+      // Lamps under the upper deck and under the roof, lighting the seats below them: rows of small bright points along both
+      // in night-from-rooftop-2004.jpg. About every 25 ft, a few feet in from each front edge. That they came with the 1988
+      // lights is an assumption; 2004 is the photograph.
+      const soffit: THREE.Vector3[] = [];
+      up.forEach((s, i) => {
+        if (i % 2) return; const D = dist(s.a, s.b), { dir } = sdir(s);
+        const at = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
+        const d1 = upF(D, s) + 8, y1 = upY0 - 6 + (d1 - upF(D, s) + 1.5) * (upTop(D, s) - 7 - upY0 + 6) / (upB(D, s) - upF(D, s) + 1.5);
+        const d2 = rf(D, s) + 10, y2 = roofY(D, s) - 1.6 + 10 * (roofB(D, s) - roofY(D, s) + 1.6) / (upB(D, s) + 1.5 - rf(D, s));
+        soffit.push(at(d1, y1 - 0.6), at(d2, y2 - 0.6));
+      });
+      const soffM = sharedMat('soffitGlow', () => nightGlow(new THREE.PointsMaterial({ map: glowTexture(), color: 0xfff1da, size: 3.2, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), 0, 1, 'opacity', 'flood'));
+      const sp = new THREE.Points(new THREE.BufferGeometry().setFromPoints(soffit), soffM); sp.raycast = () => {}; sp.renderOrder = 5; sp.userData.feature = 'lights'; park.add(sp);
     }
   }
   if (cols.length) add('roof', mergeGeometries(cols)!, steel);

@@ -136,10 +136,11 @@ export class Engine {
   }
   /** 0 in daylight, 1 once it is dark enough to need lights. */
   darkness() { return this.flood; }
-  /** Point the rig at a year's light banks, or switch it off for years without them. */
+  /** Point the rig at a year's light banks, or switch it off for years without them. Strengths set against
+   *  night-from-rooftop-2004.jpg: a bright, even field and the seats readable under the decks. */
   private aimRig(w: World) {
-    this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 1.35 * this.flood; });
-    const lit = w.banks.length > 0 && this.flood >= 0.01; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 0.75 : 0.55) * this.flood : 0; });
+    this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 2.1 * this.flood; });
+    const lit = w.banks.length > 0 && this.flood >= 0.01; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 1.0 : 0.8) * this.flood : 0; });
   }
 
   private world(year: number): World {
