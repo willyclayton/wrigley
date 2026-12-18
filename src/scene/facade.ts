@@ -194,6 +194,9 @@ function groundTex(era: FacadeEra, L: Look, kind: Ground, wFt: number, hFt: numb
       for (const f of [0.2, 0.5, 0.8]) windowAt(c, w * f - 1.2 * PX, Y(8.4), 2.4 * PX, 4.6 * PX, '#39413f', [1, 2]);
     }
     if (L.band) { c.fillStyle = '#' + L.band.toString(16).padStart(6, '0'); c.fillRect(0, 0, w, 1.3 * PX); }
+    // 1990-2015: a dark green beam over the ticket windows and the Cubs roundel (research/img/p2/facade-old/
+    // 2007_clark_ticketwindows10-21_highsm64239.jpg, 2007_clark_groundstorey_cubslogo_tickets22-27_highsm64239.jpg)
+    else if (era === 'p' && (kind === 'tix' || kind === 'roundel')) { c.fillStyle = green; c.fillRect(0, 0, w, 1.3 * PX); }
     const g5 = c.createLinearGradient(0, Y(2.5), 0, h); g5.addColorStop(0, 'rgba(40,36,30,0)'); g5.addColorStop(1, 'rgba(40,36,30,0.3)'); c.fillStyle = g5; c.fillRect(0, Y(2.5), w, h);
   }, false);
 }
@@ -258,7 +261,11 @@ export function buildFacade(x: Ctx): Path {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap(q => [q.x, q.y, q.z]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); kit.raw(g, m);
   };
-  const beamText = (t: string) => sharedMat('fBeamTxt' + t, () => { const m = mat({ map: signTex('fBeam' + t, { w: (t.length > 14 ? 76 : 64) * Math.max(2, t.length), h: 96, lines: [], extra: (c, w, h) => { if (t === 'Advance Tickets') { c.fillStyle = '#e3c253'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `italic 700 ${Math.round(h * 0.78)}px Georgia, "Times New Roman", serif`; c.fillText(t, w / 2, h / 2 + 3, w - 8); } else blockText(c, t, w / 2, h / 2, h * 0.62, { gap: 0.28, weight: 0.17, color: '#f2f0e8' }); } }), roughness: 0.8 }); m.transparent = true; m.alphaTest = 0.4; return m; });
+  const beamText = (t: string) => sharedMat('fBeamTxt' + t, () => { const m = mat({ map: signTex('fBeam' + t, { w: t === 'Advance Tickets' ? 920 : (t.length > 14 ? 76 : 64) * Math.max(2, t.length), h: 96, lines: [], extra: (c, w, h) => { if (t === 'Advance Tickets') {
+      // in the 2007 photograph the script runs about 10 ft along the beam, its letters widely spaced
+      c.fillStyle = '#e3c253'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `italic 700 ${Math.round(h * 0.8)}px Georgia, "Times New Roman", serif`;
+      const w0 = c.measureText(t).width, sp = Math.max(0, (w * 0.9 - w0) / (t.length - 1)); (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = sp + 'px';
+      c.fillText(t, (w - (w0 + sp * (t.length - 1))) / 2, h / 2 + 3); } else blockText(c, t, w / 2, h / 2, h * 0.62, { gap: 0.28, weight: 0.17, color: '#f2f0e8' }); } }), roughness: 0.8 }); m.transparent = true; m.alphaTest = 0.4; return m; });
   const cano = (k: number) => (k < 0 || k >= BAYS ? 0 : bayOf(year, k).canopy ?? 0);
 
   for (let k = 0; k < BAYS; k++) {
@@ -302,7 +309,7 @@ export function buildFacade(x: Ctx): Path {
       kit.box(path, s0, pierW + 0.4, 4, 1.5, L.ground, tileM, 0.2); if (k === BAYS - 1 || !bayOf(year, k + 1).skirt) kit.box(path, s1, pierW + 0.4, 4, 1.5, L.ground, tileM, 0.2);
     }
     if (b.awning) quad([[s0, 5, L.ground - 0.6], [s1, 5, L.ground - 0.6], [s1, 0, L.ground + 1.8], [s0, 0, L.ground + 1.8]], L.tile ? tileM : awnM, [0, 0, 5, 0, 5, 1, 0, 1]);
-    if (b.beam) kit.panel(path, sm, b.beam === 'Advance Tickets' ? 9.5 : b.beam.length > 14 ? b.beam.length * 0.95 : Math.min(inner - 2, b.beam.length * 0.95 + 0.6), 1.15, L.ground - 1.25, beamText(b.beam), b.beam.length > 14 && b.beam !== 'Advance Tickets' ? 0.5 : 0.25);
+    if (b.beam) kit.panel(path, sm, b.beam === 'Advance Tickets' ? 11 : b.beam.length > 14 ? b.beam.length * 0.95 : Math.min(inner - 2, b.beam.length * 0.95 + 0.6), 1.15, L.ground - 1.25, beamText(b.beam), b.beam.length > 14 && b.beam !== 'Advance Tickets' ? 0.5 : 0.25);
     // ---- upper band: the ramps and concourse behind ----
     const top0 = L.brick ? L.brick[0] : L.mezz, u0 = L.brick ? L.brick[1] : L.mezz, beam = era === 'o' ? 1 : 2.2;
     kit.box(path, sm, bw, beam, 0.9, u0, steel, -0.2);
