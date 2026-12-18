@@ -124,8 +124,10 @@ const DECK_UNTIL: Record<number, number> = { 451958287: 2006, 451958285: 2006, 4
  *  W3 2016 and 2022; W4 and W6 2016; W7 2010; W8 2017 (ov_34097114982); 3627 (S9) 2008 (ov_2611295857); 3639 (S5) 2009-10
  *  (ov_3614953812, ov_4564379664); 3619 (S11, the cream building with glass boxes) 2010-12 (ov_4515300643, ov_4800442681,
  *  ov_6824885874: "www.WRIGLEYROOFTOPS.com" in white on charcoal, also on 3617, which has no mapped roof outline). */
-const ROOF_NAMES: Record<number, [string, string, string, number][]> = {
-  450948749: [['WRIGLEYROOFTOPS.COM', '#24563c', '#ffffff', 2016]], 451958285: [['BEYOND the IVY', '#1d4a33', '#ffffff', 2010]],
+const ROOF_NAMES: Record<number, [string, string, string, number, boolean?][]> = {
+  // W7: "BEYOND the IVY" is carved in the stone band of the parapet under the deck rail, in serif capitals (ov_4515317493,
+  // 2010), not a banner; the fifth field marks it as carved
+  450948749: [['WRIGLEYROOFTOPS.COM', '#24563c', '#ffffff', 2016]], 451958285: [['BEYOND the IVY', '#cbbfa9', '#4f463d', 2010, true]],
   // W4: "773-248-ROOF" in 2016; on 28 Sep 2024 a green "WRIGLEYROOFTOPS.COM" banner (research/img/measure/
   // c27_3b_stand_lf_corner_3840.jpg, between W5's twin gables and W3's buff front). The change year, 2024, is an assumption.
   451958287: [['773-248-ROOF', '#1f3f7a', '#ffffff', 2016], ['WRIGLEYROOFTOPS.COM', '#24563c', '#ffffff', 2024]],
@@ -909,8 +911,8 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       ring(pl, [T(lo, q0, base - 2.4), T(hi, q0, base - 2.4), T(hi, q1, base - 2.4), T(lo, q1, base - 2.4)], K(0x6b6862), 12);
       const name = r.id ? ROOF_NAMES[r.id]?.filter(x => year >= x[3]).pop() : undefined;
       if (name) {
-        const [txt, bg, fg] = name, bw = Math.min(wd - 3, txt.length * 1.5 + 4);
-        plate('rooftops', P(lo - 0.25, (q0 + q1) / 2), [-dir[0], -dir[1]], deck + 0.3, bw, 3, canvasMat('rn' + txt, 1024, Math.round(1024 * 3 / bw), (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(h * 0.62)}px Arial, sans-serif`; c.fillText(txt, w / 2, h / 2 + 2, w - 24); }, 0.15));
+        const [txt, bg, fg, , carved] = name, bw = Math.min(wd - 3, txt.length * 1.5 + 4);
+        plate('rooftops', P(lo - 0.25, (q0 + q1) / 2), [-dir[0], -dir[1]], carved ? deck - 3.4 : deck + 0.3, bw, 3, canvasMat('rn' + txt + (carved ? 'C' : ''), 1024, Math.round(1024 * 3 / bw), (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = carved ? `600 ${Math.round(h * 0.5)}px Georgia, "Times New Roman", serif` : `800 ${Math.round(h * 0.62)}px Arial, sans-serif`; c.fillText(txt, w / 2, h / 2 + 2, w - 24); }, carved ? 0 : 0.15));
       } else if (ri % 3 === 0) pl.wall(P(hb + 0.3, q0), P(hb + 0.3, q1), topY + 3.6, topY + 6.4, 0, 1, 0, 1, K([0x1f3f7a, 0x2f5a44][ri % 2]));
     });
   }
