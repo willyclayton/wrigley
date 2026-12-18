@@ -24,6 +24,8 @@ This is a working notebook for whoever picks up the model next. It records what 
 | Press reports (demolitions, openings) | Low-medium | Brackets ("demolished 2025-26") | The month is usually missing. Treat as bounds. |
 | Recollection or "everyone knows" | Low | Nothing, until a photo backs it | Many "known" facts turned out wrong (see section 3) |
 
+**File names can be wrong.** Two "Sheffield" photos show Waveland (streetwalls.md 1a). `2018_sheffield_rf_gate_stair_3625630f.jpg` is the same Flickr picture as the 2018 Waveland left-field-corner shot. Check the content, not the name.
+
 Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, commons.wikimedia.org, upload.wikimedia.org, api.openverse.org, live.staticflickr.com, overpass-api.de and en.wikipedia.org. Use a generic User-Agent (`wrigley-model-research/1.0`) and never put personal details in requests. Downloaded images go in `research/img/`, which is gitignored. Only the catalog text is committed.
 
 ## 3. Findings that changed the model (and surprised us)
@@ -66,6 +68,16 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **Harry Caray statue** (Lou Cella, dedicated April 12, 1999): Addison sidewalk in front of Gate D 1999-2009, bleacher gate from 2010. Leaning forward out of a mass of fans' faces between two little grandstands, microphone in the right hand, left arm wide; black granite plinth set corner-on with the call and the dedication cut in its two front faces (2005, 2010 photos).
 - **Scoreboard:** the flag mast is 40 ft. Message board 1982-2014. Floods 1988-2014; small LED fixtures from 2015; a gallery deck from 1988.
 
+### Grandstand exterior (facade-old.md, facade-new.md)
+- **The 2016 rebuild came in two phases.** The whole corner, the west side and the marquee curve, is rebuilt by August 2016 (B16, the 2016 marquee photos). The Addison straight followed from November 2016 to April 2017. `bayYear(year, k)` in `facade.ts` gives each bay its own year. Anything built per bay (the gates, `gateSeg` in `park.ts`) must read it, not `year`.
+- **Dormers survive the rebuild.** There are eight in the 1951 aerial (t = 0.07 to 0.9 along the upper deck) and four from 2016 (t = 0.27, 0.38, 0.62, 0.76). An earlier change had removed them all on a misread.
+- **1950s west side:** cream steel and rails, with the red-orange band on the floor beam at about 24 ft, not at the 10-ft lintel.
+- **2016 on:**
+  - TICKETS in green steel letters on thin canopies
+  - Gate 3's four-leaf gates under hipped canopies, with three GATE 3 plaques by 2019
+  - an Addison ground storey 16 ft high
+  - a lattice top band 2016-18, panels from 2019
+
 ### West of the park (Gallagher Way, the lot, Clark)
 - **Before 2015 the triangle was a parking lot almost to the marquee:** stalls from Waveland to the tip at about n=-100, a walkway and low wall along the park, a black picket fence on Clark. There was a car wash on Waveland (to 2004) and a McDonald's set square to Clark (1980-2015).
 - **2015-16:** excavation, a green construction fence, and the office steel frame. **2017+:**
@@ -75,6 +87,14 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - the office (brick, with glass facing the plaza)
   - planters and columnar trees on the Clark edge
   - Banks statue on the plaza from 2018
+- **Clark, 1914-57:** brick outer lanes and an 18-ft strip of light granite setts over the tracks. The trolley wires hang from span wires strung kerb to kerb at about 21 ft, every 100 ft or so; there are no bracket arms (1935).
+- **Cubs Park Storage Co.** (1951 and 1958 aerials) stood mid-block behind the Addison and Clark fronts, not in Clark's roadway. Its sign reads CUBS PARK / STORAGE CO. on the brick, with a light panel below lettered MOVING / STORAGE.
+- **Addison & Clark:** ground broken on 4 Aug 2016; still sheathed, with a crane over it, on 13 Jul 2018; finished from 2019.
+- **The lot, 1990-2014:** a yellow pipe rail runs at e≈-300 from n≈167 to Waveland. Stalls are east of it; west of it cars park loose on open asphalt.
+- **Street lamps on Clark and Addison:**
+  - 2007-10: green davits with a lower acorn and banners.
+  - 2016: the same poles in black.
+  - From 2018: tall black scroll-arm posts with paired banners, between bare black davits.
 - **Clark's east side south of Addison** was a row of 2-4 storey shops and bars on narrow lots until the 2016 clearance. Truss billboards stood on the Cubby Bear and Sports World roofs about 1995-2018. Sports World's frame had **two faces**, north toward Addison and west toward Clark: two photographs from the same day in 2007 show different boards (Comcast; Jack Daniel's). Before reading a new board as a change of year, check which face the photo shows.
 
 - **Storefronts:** `context.ts` draws a photographed front (signs, awnings, panels) only where `research/catalog/bars.json` has the wording read from a dated photo: Murphy's, Cubby Bear, Sports World, 3700 N Clark (rockit to 2020, Raising Cane's from 2021), Sports Corner, Sluggers' awnings. Generic shopfronts have blank sign boards: they used to read GROCERY / TAVERN / BAKERY / HARDWARE in every year, which was invented wording.
@@ -102,6 +122,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - **Banner names change.** Each name is drawn from its first sighting (`ROOF_NAMES` in context.ts). W4's "773-248-ROOF" (2016) is a green "WRIGLEYROOFTOPS.COM" by September 2024. "BEYOND the IVY" is carved in stone on W7 (2010) and also hangs as a small plate on W4 in 2024. The model draws W7's as a carved plate on the building's front under the roofline: a roof outline is set back from the front wall, so anything placed at its edge below the deck is hidden behind the parapet.
   - **Coca-Cola, 2024:** a red neon script and bottle on a frame above W5, seen from the third-base stand. It is not on the Kenmore roof.
 - **Colours:** W1 (the Waveland-Sheffield corner block) is **buff** brick, not red-brown. 3631 is greystone; 3633 buff. Datestones date W4 to 1999 and W7 to 1996.
+- **W4, W6, W7 and W8 are four storeys**; OSM says three. W6 is the cream precast one; an old override had made W7 cream, but W7 is red. 3639 Sheffield is buff; the Engine 78 firehouse is tan-brown. The Dugout (950 W Addison) is reddish-brown sandstone under a steep gable.
 - **1914:** Eliza Hall had 3 storeys under a light slate hip roof. 3639 Sheffield had a corner turret with a pyramid roof until somewhere between 1954 and 1988.
 
 ### Lights and time of day
@@ -126,6 +147,10 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **Camera presets** (`VIEWS` in `park.ts`): give a view a station per era with `eras: [{ to, pos, look }]`, and bound it with `from`/`to`. Read stations through `viewAt(id, year)`, never `VIEWS[id].pos`. Field views before 1923 are in the early park's frame (old plate at the origin); street views are in today's frame. Measure a station's height by casting a ray down in that year (the scratchpad `probe.cjs`), then add about 4 ft over a bench or 5.5 ft standing.
 - **Canvas textures on ribbons run upside down when the profile runs downward:** `CanvasTexture` flips Y, so v = 0 (the first profile point) is the bottom row of the canvas. The 1937–2005 bleacher frame is drawn that way on purpose.
 - **Game loop:** `players.ts` builds each animated figure once per pose (`alt()`), and `tick(t)` shows one. The crowd moves in the vertex shader (`CROWD_MOTION` in `seating.ts`) on `crowdClock`, using whole multiples of 0.1 Hz so the 10 s loop closes. `engine.animOn` / `animFreeze`; the `g=` link parameter or `G=` env for `shot.cjs` freezes a moment for renders.
+- **Thin alpha-tested bars vanish at a distance.** Mipmapping averages the alpha below the cut-off. Thicken the bars, or paint the gaps opaque in the colour of whatever is behind (the Gate F grille).
+- **`canvasMat` in context.ts clamps its texture.** For a tiled use, set `RepeatWrapping` on the map, as the sheathing does.
+- **Splitting one file's changes across commits:** a `git diff -U0` hunk can hold parts of two items. Before committing, check the staged tree on its own: `git checkout-index -a --prefix=<dir>/`, link `node_modules`, run `tsc`.
+- **Cameras near Clark:** Clark runs on a diagonal. Work from `clarkE(n)` and `scripts/buildings.py`, or the camera lands inside a building.
 - **Night:** materials that glow use `nightGlow(mat, day, night, key, 'flood'|'street')`; light banks carry `userData.lamp`.
 
 ## 5. Render and deploy workflow

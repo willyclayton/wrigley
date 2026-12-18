@@ -275,6 +275,19 @@ Most are small (S, under an hour). M is a few hours. Each row needs its dating c
 | 2E.11 | Gallagher Way lawn | The lawn's rounded corner is on the south-east (2022) | `context.ts:1042` (cut on the north-east) | Move the corner | S |
 | 2E.12 | Players' and fans' lot, 1990–2014 | A yellow pipe rail at e≈-300 from n≈167 to Waveland; stalls only east of it (`fl/957116069.jpg`, 2007) | `context.ts:1011` (stalls everywhere) | The rail; open ground west of it | S |
 
+**Status, 18 Dec 2026.** Batch 2 is done on `claude/vibrant-darwin-mx3ycz`, one commit per area: 8a32f7f (2A), 009a6d6 (2B), 7e74ded (2C), 267bed8 (2D), b5ae70e (2E). The build follows them. It is not on `main` yet. Where the photos disagreed with this plan:
+- **2B.** Pennants in c.1983 are two strings of six. BUD LIGHT and BLEACHERS sit side by side in 2006. The pre-2006 corner gate has two globes. `2018_sheffield_rf_gate_stair_3625630f.jpg` is the Waveland left-field corner, so Sheffield from 2015 is held as an assumption.
+- **2C.1.** The 1950s band is on the floor beam at about 24 ft, not at 10 ft.
+- **2C.4.** The 1951 aerial shows **eight** dormers, not seven.
+- **2C.5.** The premise was wrong: by August 2016 the **whole** corner is rebuilt, the west side and the full marquee curve (B16, the 2016 marquee photos). Only the Addison straight waits for 2016-17 (`bayYear`).
+- **2C.9.** 2019 has three GATE 3 plaques.
+- **L.3, dormer part.** The dormers survive the rebuild: four from 2016, at t = 0.27, 0.38, 0.62 and 0.76. That part of L.3 is done; the elevator tower, club boxes and stair tower are not.
+- **2E.1.** The old cream override was on W7, which is red. W6 is the cream one.
+- **2E.4.** The Dugout's sandstone is drawn as the atlas brown; there is no stone texture.
+- **2E.8.** The sign's lower panel is light with dark letters (MOVING / STORAGE); a third line is not legible. The footprint sits 26 ft east of the spec, inside its ±30 ft, to clear the gabled building.
+- **2E.10.** The 2018 scroll-arm posts are tall, with the lantern at about 22 ft, and alternate with bare black davits. The 2016 photo on Addison shows black davits with red banners.
+
+
 ---
 
 ## Batch 3. Missing details that photos already show
@@ -385,7 +398,7 @@ All are "not drawn yet". Sizes as in batch 2. Wording only where the photo reads
 | --- | --- | --- | --- |
 | L.1 (6) | **Waveland and Sheffield fronts.** About 40 buildings are flat boxes with generic windows. The photos show bay windows, front gables, pediments, cornices, stone bases and front steps. My 1978 comparison (`ph/left-field-rooftops-1978.jpg`) shows a front-gabled brick three-flat and a gabled frame house where the model has flat boxes. | outfield.md has per-building evidence. Build one building at a time, each from its photos. Includes 3E.1–3E.4. | L |
 | L.2 (7) | **Rooftop stands by year.** Two-level stands 2008–25; glass boxes on 3617–21 from 2006 (`ov/4515300643.jpg`); a WRIGLEYVIEW box on W8 in 2017. Code: `context.ts:869` (one tier only). | Row counts unknown (Q.5) | L |
-| L.3 (8) | **Grandstand roof.** 1951: about a dozen boxy ramp houses along the back of the upper deck (`FO/1951_aerial_grandstand_grogan.jpg`). 2016+: arched stucco dormers (two on the west, Addison middle and east end, east end of the curve, one on Sheffield), a cream elevator tower about 12×12 ft rising about 20 ft, cream club boxes, a green stair tower, the green glazed rear wall (2C.12). Code: `park.ts:899` removes the dormers from 2016 on a misread. | `FN/2022_aerial-crop-west-roof.jpg`, `FN/2022_aerial-crop-addison.jpg`, `FN/2024_west-grilles-stairtower_8503.jpg`, `ph/aerial-clark-addison-2022.jpg`. Re-read the 2022 crops first (Q.4) | L |
+| L.3 (8) | **Grandstand roof.** 1951: about a dozen boxy ramp houses along the back of the upper deck (`FO/1951_aerial_grandstand_grogan.jpg`). 2016+: arched stucco dormers (two on the west, Addison middle and east end, east end of the curve, one on Sheffield), a cream elevator tower about 12×12 ft rising about 20 ft, cream club boxes, a green stair tower, the green glazed rear wall (2C.12). Code: `park.ts:899` removes the dormers from 2016 on a misread. **The dormer part is done (batch 2C): four dormers from 2016.** | `FN/2022_aerial-crop-west-roof.jpg`, `FN/2022_aerial-crop-addison.jpg`, `FN/2024_west-grilles-stairtower_8503.jpg`, `ph/aerial-clark-addison-2022.jpg`. Re-read the 2022 crops first (Q.4) | L |
 | L.4 (9) | **Coal yard on Clark.** In 1951, three tall white silos and a timber loading tower; the model has a grey slab. features.ts says the silos came down in 1961. | 1951 aerial (`research/img/neighborhood/loc_1951_aerial_crop_clark_coalyard.jpg`) | M |
 | L.5 (10) | **Pitched roofs in the neighbourhood.** The 1951 aerial shows many gabled frame houses; the model makes nearly everything a flat box. | 1951 aerial; Sanborn 1894 sheets for building types (`research/sanborn.md`) | L |
 | L.6 (11) | **Front entrance 1961 to the late 1970s:** the written record says dark blue but not which parts; the model paints columns light blue. | Needs a photo (Q.1) | M |
