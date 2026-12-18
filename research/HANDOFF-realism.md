@@ -433,12 +433,18 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 | S14 (19) | **Motion.** | Pose changes jump; outfielders don't walk. | Ease between poses; a walk cycle for fielders. | M |
 | S15 | **Banners and street dressing, 2016+.** | `ph/west-facade-gallagher-way-2024.jpg`: blue Cubs banners on lamp poles, game-day tents and planters along Clark. | With 2E.10 lamps; banner text only where read. | S |
 
+**Status, 18 Dec 2026.** S1–S4 are done on `claude/vibrant-darwin-mx3ycz`, one commit each: a4a46f2 (S1), f50c7b9 (S2), 1c292f2 (S3), fd37103 (S4). The build follows them. Not yet on `main`. The featured game now drives the scene: its attendance sets the crowd, and its date and day or night set the sun and the clock. The user can move the clock; the time box's "Game" button goes back to the game's time. Where the work differs from this plan:
+- **S1.** Years come from the City of Chicago's Building Footprints (`year_built`, joined on OSM's `chicago:building_id`) and building permits, not Wikipedia; Wikipedia and Commons were rate-limited all session, so only Park Place Tower (1971) comes from them. Seven outlines with no year stand from 1965, an assumption. Colours were read by eye from the 1970, 1995 and 2022 photographs and OSM tags; the rest follow their decade. The 1970 photograph shows two towers on each of the 3550 and 3600 N Lake Shore Drive lots; their footprints are estimates. The c.1954 postcard shows more mid-rises behind right-centre than the model has (towers.md, Open). `scoreboard-2003` and `junipers-2005` were not fitted.
+- **S2.** Paid attendance is not the same as the people present, and no-shows are not known, so everyone who paid is seated. Which seats fill first is an assumption. In 2020 the stands are empty. The cardboard cut-outs are not drawn: no photo found shows where they sat.
+- **S3.** The first pitches (1:20 pm day, 7:05 pm night) are assumptions until a source gives each game's time. Daylight saving follows the tz database rules for Chicago.
+- **S4.** The bloom is glow and halo sprites, not a post-process pass. The city sky glow is not done.
+
 ---
 
 ## Batch 6. Research needed before building
 
 **Data sources that are blocked here.** The user can allow these in the environment's network settings:
-- the City of Chicago data portal (`data.cityofchicago.org`) and the Cook County Assessor: year built and storeys (L.7);
+- the Cook County Assessor: year built and storeys (L.7). The City of Chicago data portal (`data.cityofchicago.org`) was allowed during batch 5 and gives both for the towers (S1);
 - the Illinois State Geological Survey 1938 aerials and the USGS 1950s–90s aerials: which buildings stood when (L.7);
 - `exhibits.baseballhalloffame.org`: uniforms (L.12, S8).
 

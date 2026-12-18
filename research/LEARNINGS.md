@@ -127,6 +127,15 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 
 ### Lights and time of day
 - Lights went up in **1988** (first night game 8 August 1988, rained out; the first completed one was the next night). Before 1988 there are no light towers and no night games.
+- **At night (2004 photograph from a Sheffield rooftop)** the lamp racks are blown-out white bars, the field bright and even, and rows of small lamps under the upper deck and under the roof light the seats. The sky is black: no city glow shows. `night-from-rooftop-2004.jpg` was taken from Sheffield, not Waveland: the near stand on its left is the first-base side. Camera `2004@1290:sh2:455,175,60,30,70,-15,60`.
+- **The featured game drives the scene:** the crowd is its paid attendance over the capacity (1990's opener: 7,791, about a fifth; 2020: no fans; 2021: 10,343), the sun is placed for its date on Chicago's clock of that date (summer time from the tz rules), and the clock opens at 1:20 pm for a day game, 7:05 pm at night (assumed starts) and sunset for 1938's "Homer in the Gloamin'". The model's seats hold about 26,000; with the old fills the park was about 70% full.
+
+### Lakefront skyline (towers.md)
+- **The white slab behind the scoreboard is Park Place Tower** (1971, 56 storeys); the white one to its right is Gill Park Cooperative (1969), only its south-east block a tower. The 1970 photograph's four towers are two pairs: **3550 and 3600 N Lake Shore Drive are each "I & II"** in the city's records (1961, 1959).
+- **The City of Chicago's Building Footprints carry `year_built`**, and OpenStreetMap's `chicago:building_id` joins them: 209 of 217 ids dated. Newer towers come from the building permits (`ydr8-5enu`). Both are on data.cityofchicago.org, now allowed in this environment.
+- OSM draws many lakefront towers as **one outline over the whole lot** with the tower's storey count, and some only as `building:part`s under a low outline (Lake Park Plaza, Eight Eleven Uptown, The New York). Extract both.
+- **The c.1954 outfield postcard shows more pre-war mid-rises** behind the right-centre bleachers than the model has (only 3750 N LSD there). Probably under the 85 ft cut; not modelled until named (towers.md, Open).
+- Sampling facade colours from photos by script fails (camera error of 5-10 px against towers 30-80 px wide picks up sky and windows); read them by eye.
 
 ## 4. Code gotchas
 
@@ -151,7 +160,10 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **`canvasMat` in context.ts clamps its texture.** For a tiled use, set `RepeatWrapping` on the map, as the sheathing does.
 - **Splitting one file's changes across commits:** a `git diff -U0` hunk can hold parts of two items. Before committing, check the staged tree on its own: `git checkout-index -a --prefix=<dir>/`, link `node_modules`, run `tsc`.
 - **Cameras near Clark:** Clark runs on a diagonal. Work from `clarkE(n)` and `scripts/buildings.py`, or the camera lands inside a building.
-- **Night:** materials that glow use `nightGlow(mat, day, night, key, 'flood'|'street')`; light banks carry `userData.lamp`.
+- **Night:** materials that glow use `nightGlow(mat, day, night, key, 'flood'|'street')`; light banks carry `userData.lamp`. Glare is additive `Points` with `glowTexture()` (no post-processing): one sprite per lamp row, a 150-ft halo per bank.
+- **Crowd:** every seat goes through `Crowd.seat(…, p)`; a seat is taken when `hash < p^g`, with `g` from the share (`GAMMA` table in `seating.ts`, solved against the model's seat likelihoods). Re-solve it if the fills in `park.ts` change much.
+- **Towers:** never edit `src/data/towers.ts`; change `research/catalog/towers.json` and run `python3 -I scripts/build-towers.py`. Slabs are fractions of the outline's minimum-area rectangle (`frame()`).
+- **Fitted cameras** from `research/tools/resect.py` can sit inside the model's stands (1995, 1970). For far objects, move the camera forward along its view by 40-60 ft; the towers barely shift.
 
 ## 5. Render and deploy workflow
 
@@ -182,4 +194,3 @@ npm run deploy                                # builds, copies to index.html + a
 - The CF scoreboard face 1923-36; ivy 1938-53; the foul-pole screen 1979-98.
 - No exterior street photo for 1924-38, and only one for 1960-96 (Clark and Addison, 1987, Flickr 30124670243); no photo of the back of the scoreboard before 2003.
 - Bars with dates but no viewed photo (bars.json): Bernie's, Casey Moran's, Merkle's, Wrigleyville Dogs, Old Crow, Deuces. 45 Commons candidates are listed there with metadata only (upload.wikimedia.org refused this client).
-- The firehouse brick is tan-brown (#9b8362 sunlit) in 2017, but the model still uses red.
