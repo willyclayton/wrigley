@@ -4,7 +4,7 @@ import '@fontsource-variable/inter/wght.css';
 import './style.css';
 import * as THREE from 'three';
 import { Engine, Pick, PinSpec } from './scene/engine';
-import { VIEWS } from './scene/park';
+import { VIEWS, viewAt } from './scene/park';
 import { V } from './scene/geom';
 import type { Lineup } from './scene/players';
 import { FEATURES, TIERS, tierOf } from './data/features';
@@ -325,7 +325,7 @@ function setYear(y: number) {
   modelTimer = window.setTimeout(async () => {
     await Promise.all([season(y), season(modelYear(y))]);
     if (state.year !== y) return;
-    engine.setYear(modelYear(y)); renderPanel(); renderTime(); if (state.compare !== null) renderCompare();
+    const prev = engine.viewYear; engine.setYear(modelYear(y)); followView(prev, modelYear(y)); renderPanel(); renderTime(); if (state.compare !== null) renderCompare();
   }, 140);
   if (state.tab !== 'season') renderPanel();
 }
@@ -334,11 +334,20 @@ function setYear(y: number) {
 const EVENT_VIEW: Record<number, string> = { 1938: 'plate', 1941: 'plate', 1944: 'plate', 1952: 'plate', 1965: 'marquee', 1970: 'plate', 1988: 'upper', 1989: 'upper', 2006: 'upper', 2015: 'upper', 2017: 'aerial', 2018: 'aerial' };
 
 // ---- views and options ---------------------------------------------------------------------
-$('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}"${v.from ? ` data-from="${v.from}"` : ''}>${v.label}</button>`).join('');
-/** Views of things that were not built yet (the concourse under the 1923 stand) are hidden in earlier years. */
-function renderViews() { const y = modelYear(state.year); document.querySelectorAll<HTMLElement>('#views button[data-from]').forEach(b => { b.hidden = y < +b.dataset.from!; }); }
+$('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}">${v.label}</button>`).join('');
+/** Views of things that were not built yet (the concourse under the 1923 stand, the 1927 upper deck) are hidden in earlier years. */
+function renderViews() { const y = modelYear(state.year); document.querySelectorAll<HTMLElement>('#views button').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); }); }
 function setView(id: string) { state.view = id; document.querySelectorAll('#views button').forEach(b => { const on = (b as HTMLElement).dataset.view === id; b.classList.toggle('on', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }); }
-function goView(id: string) { engine.setView(id); setView(id); }
+/** Fly to a view as it stands in the year being shown (the model may still be catching up), or to the overview where it has none. */
+let station = ''; // the era of the view the camera was last sent to (viewAt's key)
+function goView(id: string) { const y = modelYear(state.year); if (!engine.setView(id, false, y)) { id = 'aerial'; engine.setView(id, false, y); } station = viewAt(id, y)!.key; setView(id); }
+/** Keep a standing view with the year: when the year moves to another era of the view (another stand, or the pre-1923 diamond),
+ *  move to that era's station; where the view has no station, go back to the overview. Orbit and walking are left alone. */
+function followView(prev: number, next: number) {
+  const id = state.view; if (!id || VIEWS[id]?.orbit || prev === next) return;
+  const v = viewAt(id, next);
+  if (!v) goView('aerial'); else if (v.key !== station) { engine.setView(id, true, next); station = v.key; }
+}
 $('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) goView(v); });
 engine.onGo = () => setView('');
 engine.onMode = standing => { $('#pad').hidden = !standing; };
@@ -466,7 +475,7 @@ buildTimeline(); renderHead(); renderTimeline(); renderPanel();
 engine.setYear(modelYear(state.year));
 engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins);
 setView('aerial');
-if (hash.get('v')) { engine.setView(hash.get('v')!, true); setView(hash.get('v')!); }
+if (hash.get('v') && engine.setView(hash.get('v')!, true)) { setView(hash.get('v')!); station = viewAt(hash.get('v')!, engine.viewYear)!.key; }
 if (hash.get('c')) setCompare(+hash.get('c')!);
 if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); }
 if (hash.get('t')) engine.setTime(+hash.get('t')!);

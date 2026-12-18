@@ -180,7 +180,7 @@ Also blocked on wording, so leave these plain until a photo is read:
 ## Batch 1. Items 1–5
 
 See part 2 for full instructions. In brief:
-1. **Camera presets that work in every era.**
+1. **Camera presets that work in every era.** **Done** (see part 2).
    - Upper deck in 1914–26 sits under or on the roof.
    - 1914 Bleachers floats over the grass.
    - Rooftop is blocked by the Kenmore turret.
@@ -498,6 +498,13 @@ Before writing this plan I re-checked each finding. Two of the audit's claims we
 Commit each item on its own, so any one can be reverted.
 
 ### Item 1: camera presets that work in every era
+
+**Status, 18 Dec 2026: done** on `claude/vibrant-darwin-mx3ycz`.
+- **Code.** The stations are data now. `VIEWS` entries take `to` and `eras` (`park.ts`), and `viewAt(id, year)` returns the station for a year, or null. `engine.setView(id, instant, year)` returns false when the view has no station; the three hard-coded early overrides are gone. `main.ts` hides buttons with `viewAt`, and `followView` moves a standing view when the year crosses into another era (or the pre-1923 frame), falling back to the overview where the view has no station. `goView` uses the year being shown, so an event jump goes straight to the new era. The crowd keeps clear of every station (`viewSpots`, also in the early park).
+- **Upper deck:** from 1927. In 1927 the deck ends behind the plate, so that year the camera stands on the third-base side (`[-148,-55,70]`). The "Grandstand" view for earlier years was not built (question for the user).
+- **Bleachers:** 1914 the right-field jury box `[295.5,182,19]` (early frame); 1915–22 the wooden left-field stand `[120,361.5,21]`; 1923–36 the steel stand inside the 1925 jury box `[196,345,21]`; 1937 on unchanged. Checked in 2006 and 2015: the 1937 station still sits on the seats.
+- **Rooftop:** moved off the Kenmore house (it floated over it, and from 2015 the left-field video board filled half the frame) onto 1032 W Waveland, the WRIGLEYROOFTOPS.COM roof (W3). Three candidate roofs were rendered in 2025; W3 is the only one with a clear line to the field. The flat roof is used to 1995 `[50,447,43.4]`, the top of the five-row stand 1996–2009 `[50,470.2,54.4]`, and the top of the later stand from 2010 `[50,478.5,58.7]`. Heights were measured by ray in each era.
+- **Checks:** `views.cjs` in 1914, 1915, 1922, 1923, 1926, 1927, 1928, 1937, 1990, 2006, 2015 and 2025; hidden buttons are reported as hidden. The click test (`clicktest.cjs` in the scratchpad) covers Upper deck 1930 → 1925 (falls back to the overview), Bleachers 1914 → 1916 → 1937, and Rooftop 1990 → 2007 → 2012.
 
 #### Problem
 See the table above. Also, when a user is on a view and moves the year slider, the camera stays put (`main.ts:341`, `goView` is only called on click). Example: someone on Upper deck in 1930 who slides to 1925 ends up standing on the roof.

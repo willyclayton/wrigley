@@ -12,7 +12,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.waitForFunction(() => window.engine && engine.worlds && engine.worlds.size > 0, null, { timeout: 90000 }); await p.waitForTimeout(3500);
   await p.addStyleTag({ content: 'body > :not(#gl):not(#stage), header, nav, #timeline, #panel, #pad { display: none !important }' });
   for (const id of ids) {
-    await p.evaluate(id => { engine.setPad && engine.setPad(0, 0); engine.setView(id, true); }, id);
+    const ok = await p.evaluate(id => { engine.setPad && engine.setPad(0, 0); return engine.setView(id, true); }, id);
+    if (ok === false) { console.log('hidden', year + '-' + id, '(no station that year)'); continue; }
     await p.waitForTimeout(2500);
     const c = await p.evaluate(() => { const q = engine.camera.position; return [q.x, -q.z, q.y].map(x => Math.round(x)); });
     await p.locator('#gl').screenshot({ path: path.join(out, year + '-' + id + '.png'), timeout: 180000 }); console.log('wrote', year + '-' + id, 'camera u,v,h =', c.join(','));

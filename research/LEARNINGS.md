@@ -123,6 +123,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **context.ts:** a `//` comment inside a one-line block swallows the closing brace, so use `/* */`. TypeScript refuses `a ?? b && c` without parentheses.
 - **Hip roofs** in `emit()`: `rise = hs*0.62`, eaves `ov=1.2`. A sign painted on a slope has to use the same numbers; see the Kenmore roof code.
 - **Station ribbons:** every station must return the same number of profile points.
+- **Camera presets** (`VIEWS` in `park.ts`): give a view a station per era with `eras: [{ to, pos, look }]`, and bound it with `from`/`to`. Read stations through `viewAt(id, year)`, never `VIEWS[id].pos`. Field views before 1923 are in the early park's frame (old plate at the origin); street views are in today's frame. Measure a station's height by casting a ray down in that year (the scratchpad `probe.cjs`), then add about 4 ft over a bench or 5.5 ft standing.
 - **Game loop:** `players.ts` builds each animated figure once per pose (`alt()`), and `tick(t)` shows one. The crowd moves in the vertex shader (`CROWD_MOTION` in `seating.ts`) on `crowdClock`, using whole multiples of 0.1 Hz so the 10 s loop closes. `engine.animOn` / `animFreeze`; the `g=` link parameter or `G=` env for `shot.cjs` freezes a moment for renders.
 - **Night:** materials that glow use `nightGlow(mat, day, night, key, 'flood'|'street')`; light banks carry `userData.lamp`.
 

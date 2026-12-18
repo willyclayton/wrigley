@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, Station, V, dist, flatPoly, ribbon } from './geom';
 import * as T from './textures';
-import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat } from './park';
+import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat, viewSpots } from './park';
 import { Crowd, buildSeating } from './seating';
 import * as TE from './texturesEarly';
 import { brickBond, brickBondNormal, leafDoorTex, signTex } from './texturesExt';
@@ -61,7 +61,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   const steel2 = sharedMat('steelEarly2', () => mat({ color: 0x3b4a44, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
   const brick = brickMat('old');
   const boards = plankMat('#2b3028');
-  const crowd = new Crowd(year);
+  const crowd = new Crowd(year); crowd.avoid = viewSpots(year, true); // the crowd stands in the early frame, as the field views do
   const white = mat({ color: 0xf2efe4 });
   const trim = sharedMat('trimEarly', () => mat({ color: 0xd6d3c6, roughness: 0.95, side: THREE.DoubleSide })); // light-painted fascia and pediments
   const st = standStations(), f = fence(year);

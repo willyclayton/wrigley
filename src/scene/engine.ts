@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildPark, ParkOpts, VIEWS } from './park';
+import { buildPark, ParkOpts, viewAt } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge } from './context';
 import { buildFar, FOG_DENSITY, HAZE_LIN } from './far';
@@ -178,18 +178,15 @@ export class Engine {
     });
   }
 
-  setView(id: string, instant = false) {
-    const v = VIEWS[id]; if (!v || (v.from && this.viewYear < v.from)) return;
+  /** Go to a named view as it stands in `year` (the shown year by default). False when the view has no station that year. */
+  setView(id: string, instant = false, year = this.viewYear): boolean {
+    const v = viewAt(id, year); if (!v) return false;
     // field-relative views follow the diamond, which sat about 60 ft east and square to the streets before 1923
-    const early = this.viewYear < 1923 && !v.street && !v.orbit;
-    const tf = (p: [number, number, number]) => { const q = V(...p); if (early) { q.applyAxisAngle(new THREE.Vector3(0, 1, 0), EARLY_FRAME.rot); q.x += EARLY_FRAME.o[0]; q.z -= EARLY_FRAME.o[1]; } return q; };
-    let pos = v.pos, look = v.look;
-    if (early && id === 'upper') pos = [-88, -88, 44];
-    if (early && id === 'bleachers') { pos = [150, 300, 22]; }
-    if (this.viewYear < 1923 && id === 'marquee') { pos = [-200, -230, 6]; look = [-80, -120, 20]; }
-    const P = tf(pos), Lk = tf(look);
+    const tf = (p: [number, number, number]) => { const q = V(...p); if (v.early) { q.applyAxisAngle(new THREE.Vector3(0, 1, 0), EARLY_FRAME.rot); q.x += EARLY_FRAME.o[0]; q.z -= EARLY_FRAME.o[1]; } return q; };
+    const P = tf(v.pos), Lk = tf(v.look);
     if (v.orbit && this.camera.aspect < 1) P.sub(Lk).multiplyScalar(1.3).add(Lk); // step back on a tall screen
     this.flyTo(P, Lk, instant, !v.orbit);
+    return true;
   }
   get viewYear() { return this.yearA; }
   /** Move the camera. With `stand` it ends as a fixed viewpoint that looks around; otherwise it orbits `look`. */

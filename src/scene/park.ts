@@ -169,7 +169,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   const steel = steelMat(steelHex);
   const dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
   const chalk = sharedMat('white', () => mat({ color: 0xf4f2ea }));
-  const crowd = new Crowd(year); crowd.avoid = Object.values(VIEWS).map(v => V(...v.pos));
+  const crowd = new Crowd(year); crowd.avoid = viewSpots(year);
   // seats: dark green wooden slats, then green plastic (upper deck 1968-72, lower boxes after); benches mustard-green from 1944
   const seatCol = year >= 1990 ? '#235c40' : year >= 1970 ? '#2a5a40' : '#2f4f3a';
   const treadCol = modern ? '#9a978d' : '#8f8b7f';
@@ -1332,23 +1332,61 @@ export function splitRuns(st: Station[], keep: (s: Station) => boolean): Station
   return runs.filter(r => r.length > 1);
 }
 
-/** Named viewpoints, in field coordinates [u, v, height]. */
-/** Camera stations. All but the overview are places to stand: the camera stays put and looks around. */
-export const VIEWS: Record<string, { label: string; pos: [number, number, number]; look: [number, number, number]; orbit?: boolean; street?: boolean; from?: number }> = {
+type V3 = [number, number, number];
+/** A camera station, in field coordinates [u, v, height]. Field views before 1923 are given in the early park's own frame
+ *  (old plate at the origin) and moved by EARLY_FRAME in engine.setView; street views are always in today's frame.
+ *  `from`/`to` bound the years the view exists. `eras` override the station: the first entry whose `to` is at least the year wins. */
+export interface ViewDef { label: string; pos: V3; look: V3; orbit?: boolean; street?: boolean; from?: number; to?: number; eras?: { to: number; pos?: V3; look?: V3 }[] }
+/** Named viewpoints. All but the overview are places to stand: the camera stays put and looks around. */
+export const VIEWS: Record<string, ViewDef> = {
   aerial: { label: 'Overview', pos: [-470, -470, 560], look: [120, 120, 0], orbit: true },
   plate: { label: 'Home plate', pos: [-17, -17, 5.6], look: [200, 200, 22] },
   // just in front of the shortstop's spot (players.ts SPOTS[6]), looking in at the plate over the pitcher's shoulder
   infield: { label: 'Infield', pos: [62, 110, 5.6], look: [0, 0, 3.5] },
-  upper: { label: 'Upper deck', pos: [-112, -112, 68], look: [160, 160, 0] },
+  // the upper deck was built over the third-base side in 1927 and carried round to first in 1928 (deckOf, above)
+  upper: { label: 'Upper deck', pos: [-112, -112, 68], look: [160, 160, 0], from: 1927, eras: [
+    // 1927: the deck ends behind the plate, so stand a little way along it on the third-base side (deck surface about 64.6 ft there)
+    { to: 1927, pos: [-148, -55, 70], look: [110, 190, 0] },
+  ] },
   // in the concourse under the third-base stand (1923 on), halfway between the stands at the front and the street wall,
   // looking along it toward home plate (the line stays inside the concourse all the way: see standStations)
   concourse: { label: 'Concourse', pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5], from: 1923 },
-  bleachers: { label: 'Bleachers', pos: [150, 352, 30], look: [40, 30, 0] },
-  marquee: { label: 'Clark & Addison', pos: [-262, -262, 6], look: [-161, -161, 27], street: true },
+  // the top row of whichever outfield stand stood that year, eyes about 4 ft over the bench
+  bleachers: { label: 'Bleachers', pos: [150, 352, 30], look: [40, 30, 0], eras: [
+    // 1914: the right-field "jury box" against the Sheffield wall, removed before 1915 (early.md 1.5; KWF panorama, April 1914;
+    // parkEarly.ts, benches 3 to 15 ft from x 262 to 297)
+    { to: 1914, pos: [295.5, 182, 19], look: [30, 40, 0] },
+    // 1915-22: the wooden left-field bleachers on the seminary site (early.md, "spring 1915"; parkEarly.ts, benches 3 to 17 ft, y 327 to 363)
+    { to: 1922, pos: [120, 361.5, 21], look: [40, 30, 0] },
+    // 1923-36: the steel left-field bleacher, at a spot inside the 500-seat "jury box" that was all that remained after August 1925
+    // (early.md; lfBleacherRange, u 157 to 235; benches 3.5 to 17 ft)
+    { to: 1936, pos: [196, 345, 21], look: [40, 30, 0] },
+  ] },
+  marquee: { label: 'Clark & Addison', pos: [-262, -262, 6], look: [-161, -161, 27], street: true, eras: [
+    // before 1923 the corner gate stood further east, with the old diamond
+    { to: 1922, pos: [-200, -230, 6], look: [-80, -120, 20] },
+  ] },
   wavelandSt: { label: 'Waveland Ave', pos: [40, 406, 6], look: [330, 392, 16], street: true },
   sheffieldSt: { label: 'Sheffield Ave', pos: [406, 40, 6], look: [392, 330, 16], street: true },
-  waveland: { label: 'Rooftop', pos: [150, 478, 64], look: [120, 130, 0], street: true },
+  // on 1032 W Waveland, the roof with the WRIGLEYROOFTOPS.COM stand (W3, context.ts), standing at the back of its top row:
+  // clear of the left-field video board and the Kenmore turret, both of which blocked the old station at u 150
+  waveland: { label: 'Rooftop', pos: [50, 478.5, 58.7], look: [110, 120, 0], street: true, eras: [
+    // before its stand (1996, STAND_FROM, an assumed year): on the bare flat roof near the front, as the roof-front crowds stand
+    { to: 1995, pos: [50, 447, 43.4] },
+    // its five rows of aluminium to 2009 (June 2006 photographs; ROWS in context.ts)
+    { to: 2009, pos: [50, 470.2, 54.4] },
+  ] },
   // on Clark by the park, a little north of Addison, looking south-south-east down the street through Wrigleyville
   wrigleyville: { label: 'Wrigleyville', pos: [-326, 22, 6.2], look: [-128, -420, 14], street: true },
 };
+/** A view as it stands in a year, or null when it has no station that year. `key` changes when the station does
+ *  (another era entry, or the early frame), so a caller can tell when a year change must move the camera. */
+export function viewAt(id: string, year: number): (ViewDef & { early: boolean; key: string }) | null {
+  const v = VIEWS[id]; if (!v || (v.from && year < v.from) || (v.to && year > v.to)) return null;
+  const i = v.eras ? v.eras.findIndex(e => year <= e.to) : -1, e = i >= 0 ? v.eras![i] : undefined;
+  const early = year < 1923 && !v.street && !v.orbit;
+  return { ...v, pos: e?.pos ?? v.pos, look: e?.look ?? v.look, early, key: i + (early ? 'e' : '') };
+}
+/** Where the cameras stand in a year, so no fan is seated in one. `early` picks the field views in the early park's frame. */
+export const viewSpots = (year: number, early = false) => Object.keys(VIEWS).map(id => viewAt(id, year)).filter(v => v && !v.orbit && v.early === early).map(v => V(...v!.pos));
 export { dist, lerp };
