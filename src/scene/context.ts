@@ -1031,7 +1031,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         c.font = '800 24px Arial, sans-serif'; c.textAlign = 'right'; c.fillText('COAL', w - 120, h * 0.9);
       }) : canvasMat('fencePlain', 512, 24, (c, w, h) => { c.fillStyle = '#e6dfc6'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(60,50,40,0.18)'; for (let x = 0; x < w; x += 11) c.fillRect(x, 0, 1.5, h); });
       const fence = B('coalYard', year >= 1951 ? 'signSAHARA' : 'fencePlain', fenceMat), N = 6;
-      for (let i = 0; i < N; i++) { const n0 = 4 + i * 34, a = fromGrid(clarkEdge(n0), n0), b = fromGrid(clarkEdge(n0 + 34), n0 + 34); fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); wood.wall(a, b, Y_BASE, 9.5, 0, 34 / 14, 0, 9.5 / 14, K(0x8a7c6a)); }
+      for (let i = 0; i < N; i++) { const n0 = 4 + i * 34, a = fromGrid(clarkEdge(n0), n0), b = fromGrid(clarkEdge(n0 + 34), n0 + 34); fence.wall(b, a, Y_BASE, 9.5, 1 - (i + 1) / N, 1 - i / N, 0, 1, WHITE); const ya = fromGrid(clarkEdge(n0) + 0.4, n0), yb = fromGrid(clarkEdge(n0 + 34) + 0.4, n0 + 34); wood.wall(ya, yb, Y_BASE, 9.5, 0, 34 / 14, 0, 9.5 / 14, K(0x8a7c6a)); } // planks are double-sided: set 5 in. into the yard so they don't show through the street face
     }
     piles.forEach(([u, v, r], i) => {
       const pile = new THREE.ConeGeometry(r, r * 0.5, 11, 2); const pp = pile.attributes.position as THREE.BufferAttribute;
