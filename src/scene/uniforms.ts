@@ -1,8 +1,11 @@
 import { TEAM_COLOR } from '../data/history';
+import { kitsFor, type Mark } from '../data/uniforms';
 
 /**
- * What a ballplayer wore, by season. Everything here is generic to the period: cut, cloth, colour scheme,
- * a plain city initial and plain back numbers. No club marks or wordmarks are drawn.
+ * What a ballplayer wore, by season. Cut and cloth are generic to the period. Visiting clubs get their
+ * colours, a plain city initial and plain back numbers, with no club marks. The home club wears its documented
+ * home set from src/data/uniforms.ts (the same data the interface draws): cloth, pinstripes, front, sleeves,
+ * stockings, cap and the chest mark, which is a public-domain logo file or lettering set in a stock font.
  */
 export interface Style {
   key: string; year: number; home: boolean;
@@ -20,6 +23,11 @@ export interface Style {
   belt: 'leather' | 'elastic';
   capCrown: string; capBill: string; capShape: 0 | 1 | 2; capLetter: string; capLetterColor: string;
   helmet: 'none' | 'flapless' | 'flap';
+  /** the documented chest mark (home club only); without it the plain initial is drawn */
+  chest?: Mark | null;
+  capSerif?: boolean; capLetterEdge?: string | null;
+  /** trousers that differ from the shirt: colour and pinstripes */
+  pants?: { color: string; pin: string | null; stripe: string[] } | null;
 }
 
 const INITIAL: Record<string, string> = {
@@ -52,14 +60,15 @@ export function styleFor(year: number, team: string, home: boolean): Style {
     const pin = year >= 1957 ? '#3a56a4' : year >= 1917 && year <= 1921 ? '#34426e' : year === 1930 ? '#7a84a6' : null;
     const front: Style['front'] = year < 1937 ? 'button' : year < 1972 ? 'zip' : year < 1990 ? 'pullover' : 'button';
     const vest = year >= 1940 && year <= 1942;
-    return {
+    const base = {
       ...common, key: `h${year}`, base: year < 1960 ? '#ebe5d6' : year < 1972 ? '#f0eee6' : '#f5f5f1', pin, trim, accent: year >= 1937 ? red : null,
       front, vest, sleeve: vest ? 0 : sleeve, under: trim,
       letterColor: year >= 1957 ? red : trim, letterEdge: year >= 1957 ? trim : null, numColor: trim, numEdge: null,
       stripes: year < 1937 ? ['#e9e4d6', '#e9e4d6'] : year < 1972 ? ['#f1eee6', red, '#f1eee6'] : [],
       belt: year >= 1972 && year < 1990 ? 'elastic' : 'leather',
       capCrown: trim, capBill: trim, capLetter: 'C', capLetterColor: year >= 1957 ? red : '#f1eee6',
-    };
+    } as Style;
+    return homeKit(base);
   }
   const trim = TEAM_COLOR[team] ?? '#1c2a4a';
   const pw = POWDER[team], powder = !!pw && year >= pw[0] && year <= pw[1];
@@ -72,6 +81,25 @@ export function styleFor(year: number, team: string, home: boolean): Style {
     stripes: Array.from({ length: nStripe }, () => '#e9e6dc'),
     belt: year >= 1972 && year < 1993 ? 'elastic' : 'leather',
     capCrown: trim, capBill: trim, capLetter: letter, capLetterColor: '#f1eee6',
+  };
+}
+
+/** Dress the home side in the documented home set for the season, where there is one. */
+function homeKit(s: Style): Style {
+  const k = kitsFor(s.year).find(k => k.kind === 'home');
+  if (!k) return s;
+  const j = k.jersey, cm = k.cap.mark;
+  const sleeve = j.sleeve === 'vest' ? 0 : j.sleeve === 'long' ? 1 : j.sleeve === 'short' ? Math.min(s.sleeve, 0.55) : s.sleeve;
+  const pants = k.pants.color !== j.base || (k.pants.pin ?? null) !== j.pin || (k.pants.stripe?.length ?? 0) > 0
+    ? { color: k.pants.color, pin: k.pants.pin ?? null, stripe: k.pants.stripe ?? [] } : null;
+  return {
+    ...s, key: `h${s.year}${k.id}`, base: j.base, pin: j.pin, front: j.front, vest: j.sleeve === 'vest', sleeve, cuff: j.sleeve === 'long' ? s.cuff : 0,
+    under: j.under, collar: j.neck === 'collar',
+    trim: k.socks.color, stripes: k.socks.stripes ?? [], sock: k.socks.stirrup ? 'stirrup' : 'solid', cut: k.socks.stirrup ? (k.socks.cut ?? s.cut) : s.cut,
+    chest: j.chest ?? null, letter: j.chest ? '' : s.letter, pants,
+    capCrown: k.cap.crown, capBill: k.cap.bill,
+    capLetter: cm?.kind === 'text' ? cm.text ?? '' : '', capLetterColor: cm?.color ?? s.capLetterColor,
+    capSerif: cm?.font === 'serif', capLetterEdge: cm?.edge ?? null,
   };
 }
 

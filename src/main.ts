@@ -8,6 +8,8 @@ import { VIEWS } from './scene/park';
 import { V } from './scene/geom';
 import type { Lineup } from './scene/players';
 import { FEATURES, TIERS, tierOf } from './data/features';
+import { KITS, KIT_NOTES, kitsFor, type Kit } from './data/uniforms';
+import { kitSvg } from './ui/kits';
 import { ERAS, EVENTS, FEATURED_GAME, FIRST_YEAR, KEYFRAMES, LAST_YEAR, MODEL_FROM, capacity, dimensions, modelBasis, eraOf, parkName, teamName, tenants } from './data/history';
 
 interface Game { date: string; dh: number; dow: string; vis: string; home: string; vs: number; hs: number; dn: string; att: number | null; mins: number | null; vline: string; hline: string; wp: string; lp: string; sv: string; vsp: string; hsp: string; vmgr: string; hmgr: string; vlu: [string, number][]; hlu: [string, number][] }
@@ -93,7 +95,49 @@ function renderHead() {
   const lg = logoFor(y), box = $('#clublogo');
   box.hidden = !lg;
   if (lg) { const img = box.querySelector('img')!; if (img.getAttribute('src') !== BASE + lg.file) img.src = BASE + lg.file; img.alt = lg.title; box.title = `${lg.title}. ${lg.license}.`; box.querySelector('span')!.textContent = `${lg.title}, ${lg.from}–${lg.to >= LAST_YEAR ? 'today' : lg.to}`; }
+  renderKitStrip(y);
   renderViews();
+}
+// ---- uniforms -------------------------------------------------------------------------------
+const KIND: Record<Kit['kind'], string> = { home: 'Home', road: 'Road', alt: 'Alternate', special: 'Special' };
+const kitYears = (k: Kit) => k.from === k.to ? String(k.from) : `${k.from}–${k.to >= LAST_YEAR ? 'today' : k.to}`;
+const kitNum = (y: number) => { const h = sums[String(y)]?.hitter; return h?.num ?? null; };
+/** Small drawings of the season's home and road uniforms (and an alternate), beside the logo. */
+function renderKitStrip(y: number) {
+  const ks = kitsFor(y).filter(k => k.kind !== 'special').slice(0, 3), box = $('#kitstrip'), key = y + ':' + ks.map(k => k.id).join(',');
+  box.hidden = !ks.length;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = ks.map(k => `<button data-kit="${k.id}" title="${esc(`${k.label}, ${kitYears(k)}: tap for details`)}">${kitSvg(k, BASE, { cls: 'kit mini', num: kitNum(y) })}<span>${KIND[k.kind]}</span></button>`).join('');
+}
+function kitCard(k: Kit, y: number) {
+  const src = k.sources.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>` : esc(s.label)).join(' · ');
+  return `<div class="kitcard ${k.kind}"><figure>${kitSvg(k, BASE, { title: `${k.label}, ${kitYears(k)}`, num: kitNum(y) })}</figure><div>` +
+    `<b>${esc(k.label)}</b><small>${kitYears(k)}${k.worn ? ` · ${esc(k.worn)}` : ''}</small><i class="conf ${k.confidence}">${CONF[k.confidence]}</i>` +
+    `<ul>${k.details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>${src ? `<p class="src">${src}</p>` : ''}</div></div>`;
+}
+const CONF: Record<Kit['confidence'], string> = { photo: 'seen in a dated photo', document: 'from a written source', assumption: 'held from the nearest dated set', unverified: 'not yet checked against a source' };
+let allKitsOpen = false;
+/** Keep the "every uniform" rows scrolled to the sets of the year, and remember whether the list is open. */
+function wireKitRows(body: HTMLElement) {
+  const d = body.querySelector('details.allkits') as HTMLDetailsElement | null; if (!d) return;
+  const center = () => d.querySelectorAll('.kitrow').forEach(r => { const on = r.querySelector('button.on') as HTMLElement | null; if (on) r.scrollLeft = on.offsetLeft - (r as HTMLElement).clientWidth / 2 + on.offsetWidth / 2; });
+  d.addEventListener('toggle', () => { allKitsOpen = d.open; if (d.open) center(); });
+  if (d.open) requestAnimationFrame(center);
+}
+function uniformsHtml(y: number) {
+  const ks = kitsFor(y);
+  if (!ks.length) return '';
+  const rows = (['home', 'road', 'alt', 'special'] as Kit['kind'][]).map(kind => {
+    const all = KITS.filter(k => k.kind === kind).sort((a, b) => a.from - b.from);
+    return all.length ? `<h4>${KIND[kind]}</h4><div class="kitrow">${all.map(k => `<button class="${y >= k.from && y <= k.to ? 'on' : ''}" data-year="${k.from}" data-kitjump="1" title="${esc(`${k.label}, ${kitYears(k)}`)}">${kitSvg(k, BASE, { cls: 'kit tiny' })}<span>${kitYears(k)}</span></button>`).join('')}</div>` : '';
+  }).join('');
+  const noRoad = !ks.some(k => k.kind === 'road') ? `<p class="kitnote">No road uniform for ${y} has been found yet.</p>` : '';
+  const notes = KIT_NOTES.filter(n => n.year === y);
+  const also = notes.length ? `<ul class="kitalso">${notes.map(n => `<li>${esc(n.text)}${n.link ? ` <button data-year="${n.link}" data-kitjump="1">See ${n.link}</button>` : ''}</li>`).join('')}</ul>` : '';
+  return `<section id="uniforms"><h3>Uniforms in ${y}</h3><div class="kits">${ks.map(k => kitCard(k, y)).join('')}</div>${noRoad}${also ? `<h4 class="kitalsoh">Also worn in ${y}</h4>${also}` : ''}` +
+    `<details class="sched allkits"${allKitsOpen ? ' open' : ''}><summary>Every uniform since 1914 <small>${KITS.length} sets</small></summary>${rows}</details>` +
+    `<p class="kitnote">Our own drawings, from dated photographs and written sources; the lettering is set in stock type, so its shape is approximate. The chest number is the season’s top hitter’s.</p></section>`;
 }
 function factsHtml(y: number) {
   const t = tenants(y).map(t => t.name.replace('Chicago ', '')).join(' · '), dims = dimensions(y);
@@ -154,6 +198,7 @@ function renderPanel() {
     const f = FEATURED_GAME[y], fg = featured(y);
     body.innerHTML = head + `<div class="record">${tiles.map(([b, l]) => `<div><b>${b}</b><span>${l}</span></div>`).join('')}</div>` +
       (lines ? `<ul class="keystats">${lines}</ul>` : '') +
+      uniformsHtml(y) +
       (f && fg ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>${esc(f.why)}</p></div>` : fg && y >= MODEL_FROM ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>The home opener, against ${esc(teamName(fg.vis))}.</p></div>` : '') +
       (!s.games.length ? `<p>No home games are on record at this park for ${y}.</p>` : `<details class="sched"><summary>Home schedule and results <small>${s.games.length} games</small></summary>` + s.games.map(g => {
         const r = g.hs > g.vs ? 'W' : g.hs < g.vs ? 'L' : 'T';
@@ -167,6 +212,7 @@ function renderPanel() {
           ${g.wp && g.wp !== '(none)' ? `W: ${esc(g.wp)} · L: ${esc(g.lp)}${g.sv ? ` · S: ${esc(g.sv)}` : ''}` : ''}
           ${g.hlu[0]?.[0] ? `<div class="lu"><div><h4>${esc(teamName(g.vis))}</h4>${lu(g.vlu)}</div><div><h4>${esc(teamName(g.home))}</h4>${lu(g.hlu)}</div></div>` : ''}</div></details>`;
       }).join('') + `</details>`);
+    wireKitRows(body);
   } else if (state.tab === 'photos') {
     const near = photosNear(y), rest = photos.filter(p => !near.includes(p)).sort((a, b) => a.year - b.year);
     const tile = (p: Photo) => `<button class="ph" data-photo="${p.id}"><img loading="lazy" src="${p.thumb}" alt="${esc(p.title)}"><span>${p.yearApprox ? 'c. ' : ''}${p.year} · ${esc(p.title)}</span></button>`;
@@ -371,6 +417,11 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1);
 });
 document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; state.tab = t; setPanel(true); renderPanel(); });
+$('#kitstrip').addEventListener('click', e => {
+  if (!(e.target as HTMLElement).closest('[data-kit]')) return;
+  closeMenu(); closeTime(); state.tab = 'season'; setPanel(true); renderPanel();
+  requestAnimationFrame(() => document.getElementById('uniforms')?.scrollIntoView({ block: 'start' }));
+});
 $('#panel-toggle').addEventListener('click', () => setPanel(false));
 $('#panel-x').addEventListener('click', () => setPanel(false));
 $('#q-info').addEventListener('click', () => { closeMenu(); closeTime(); setPanel(!panelOpen); });
@@ -401,7 +452,9 @@ $('#tb-range').addEventListener('input', e => setTime(+(e.target as HTMLInputEle
 $('#timebox').addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.t; if (t) setTime(+t); });
 $('#panel-body').addEventListener('click', e => {
   const ev = (e.target as HTMLElement).closest('.ev') as HTMLElement | null;
-  if (ev) { const y = +ev.dataset.year!; setYear(y); if (PHONE()) setPanel(false); if (EVENT_VIEW[y] && y >= MODEL_FROM) goView(EVENT_VIEW[y]); }
+  if (ev && !ev.dataset.kitjump) { const y = +ev.dataset.year!; setYear(y); if (PHONE()) setPanel(false); if (EVENT_VIEW[y] && y >= MODEL_FROM) goView(EVENT_VIEW[y]); }
+  const kj = (e.target as HTMLElement).closest('[data-kitjump]') as HTMLElement | null;
+  if (kj) { setYear(+kj.dataset.year!); requestAnimationFrame(() => document.getElementById('uniforms')?.scrollIntoView({ block: 'start' })); return; }
   const ph = (e.target as HTMLElement).closest('.ph') as HTMLElement | null; if (ph) openPhoto(ph.dataset.photo!);
 });
 engine.onPick = showCard;

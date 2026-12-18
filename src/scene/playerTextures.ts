@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash } from './geom';
 import type { Style } from './uniforms';
+import type { Mark } from '../data/uniforms';
 
 // Canvas textures for the figures on the field. All body parts are lofted tubes whose u runs around the
 // limb with the front at u = 0.25 and the back at u = 0.75 (the seam sits under one arm), and whose v runs
@@ -8,12 +9,18 @@ import type { Style } from './uniforms';
 
 const cache = new Map<string, THREE.CanvasTexture>();
 type Ctx = CanvasRenderingContext2D;
-function tex(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void): THREE.CanvasTexture {
+function tex(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void, logo?: string): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d')!; draw(c, w, h);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  if (logo) {
+    // a club logo over the player's left chest (a public-domain file in public/logos), added when it loads
+    const img = new Image();
+    img.onload = () => { const s = 70, k = Math.min(s / img.width, s / img.height), iw = img.width * k, ih = img.height * k; c.drawImage(img, w * 0.352 - iw / 2, 94 - ih / 2, iw, ih); t.needsUpdate = true; };
+    img.src = 'public/' + logo;
+  }
   cache.set(key, t); return t;
 }
 function grain(c: Ctx, w: number, h: number, n: number, alpha: number, seed = 1, size = 1.4) {
@@ -64,8 +71,52 @@ export function jerseyTexture(s: Style): THREE.CanvasTexture {
       if (s.year >= 1920) { c.lineWidth = 3; c.strokeStyle = s.trim; c.stroke(); }
     }
     if (s.vest) for (const x of [0, w / 2, w]) { c.fillStyle = s.trim; c.fillRect(x - 40, 0, 80, 3); }
-    if (s.letter) label(c, s.letter, w * 0.352, 92, s.serif ? 62 : 56, s.serif, s.letterColor, s.letterEdge, 7);
-  });
+    if (s.chest) chestMark(c, s.chest, w);
+    else if (s.letter) label(c, s.letter, w * 0.352, 92, s.serif ? 62 : 56, s.serif, s.letterColor, s.letterEdge, 7);
+  }, s.chest?.kind === 'logo' ? s.chest.logo : undefined);
+}
+
+const MARK_FONT: Record<NonNullable<Mark['font']>, (px: number) => string> = {
+  block: px => `900 ${px}px "Arial Black", "Helvetica Neue", "Liberation Sans", "DejaVu Sans", Arial, sans-serif`,
+  serif: px => `bold ${px}px Georgia, "Times New Roman", "Liberation Serif", "DejaVu Serif", serif`,
+  script: px => `italic bold ${px}px "Brush Script MT", "Segoe Script", "URW Chancery L", cursive`,
+  slab: px => `bold ${px}px Rockwell, "Roboto Slab", "Courier New", serif`,
+};
+/**
+ * The documented chest mark on the shirt canvas: the front is at x = w/4 and the player's left chest at about
+ * x = 0.35w. Lettering across the chest is fitted to about a third of the way round the body; an arched word
+ * is set letter by letter on a circle.
+ */
+function chestMark(c: Ctx, m: Mark, w: number) {
+  if (m.kind === 'logo') return; // drawn once the image has loaded (see tex)
+  if (m.kind === 'badge') { c.beginPath(); c.arc(w * (m.side === 'right' ? 0.148 : 0.352), 94, 24, 0, 7); c.fillStyle = m.color ?? '#f4f3ee'; c.fill(); c.lineWidth = 6; c.strokeStyle = m.edge ?? '#0e3386'; c.stroke(); return; }
+  const text = m.text ?? '', wide = m.side === 'center' || !m.side;
+  const cx = wide ? w * 0.25 : m.side === 'left' ? w * 0.352 : w * 0.148, cy = 96, span = wide ? w * 0.27 : w * 0.1;
+  const px = m.font === 'script' ? 70 : wide ? 50 : 56;
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.font = MARK_FONT[m.font ?? 'block'](px);
+  const tw = c.measureText(text).width, sx = Math.min(1, span / tw);
+  const paint = (t: string, x: number, y: number) => {
+    if (m.edge) { c.strokeStyle = m.edge; c.lineWidth = 7; c.strokeText(t, x, y); }
+    c.fillStyle = m.color ?? '#0e3386'; c.fillText(t, x, y);
+  };
+  if (m.shape === 'arch' && text.length > 1) {
+    // letters on an arc whose chord is the span, rising about a sixth of the span at the middle
+    const rise = span / 6, R = (span * span / 4 + rise * rise) / (2 * rise), oy = cy + 8 + R - rise;
+    if (m.underline) { c.strokeStyle = m.underline; c.lineWidth = 5; c.beginPath(); c.arc(cx, oy, R - px * 0.62, -Math.PI / 2 - span / 2 / R, -Math.PI / 2 + span / 2 / R); c.stroke(); }
+    const widths = [...text].map(ch => c.measureText(ch).width * sx), total = widths.reduce((a, b) => a + b, 0);
+    let a = -total / 2;
+    [...text].forEach((ch, i) => {
+      const mid = a + widths[i] / 2, th = mid / R;
+      c.save(); c.translate(cx + Math.sin(th) * R, oy - Math.cos(th) * R); c.rotate(th); c.scale(sx, 1); paint(ch, 0, 0); c.restore();
+      a += widths[i];
+    });
+  } else {
+    c.translate(cx, cy); if (m.shape === 'diagonal') c.rotate(-0.24);
+    if (m.underline) { c.fillStyle = m.underline; c.fillRect(-span / 2, px * 0.5, span, 5); }
+    c.scale(sx, 1); paint(text, 0, 0);
+  }
+  c.restore();
 }
 
 /** Repeating cloth for sleeves and trousers; four pinstripes to the tile. */
@@ -74,6 +125,17 @@ export function fabricTexture(s: Style): THREE.CanvasTexture {
     c.fillStyle = s.base; c.fillRect(0, 0, w, h);
     if (s.pin) { c.fillStyle = s.pin; for (let i = 0; i < 4; i++) c.fillRect(i * 16 + 7.2, 0, 1.7, h); }
     grain(c, w, h, 420, weave(s.fabric), 11, 1.6);
+  });
+}
+
+/** Trousers that differ from the shirt: their own colour, pinstripes, and a stripe down the outer seam (u = 0.5). */
+export function pantsTexture(s: Style): THREE.CanvasTexture {
+  const p = s.pants!;
+  return tex('pants' + s.key, 128, 64, (c, w, h) => {
+    c.fillStyle = p.color; c.fillRect(0, 0, w, h);
+    if (p.pin) { c.fillStyle = p.pin; for (let i = 0; i < 8; i++) c.fillRect(i * 16 + 7.2, 0, 1.7, h); }
+    p.stripe.forEach((col, i) => { c.fillStyle = col; c.fillRect(w * 0.5 - 3 - i * 7, 0, 5, h); c.fillRect(w * 0.5 + 3 + i * 7 - 5, 0, 5, h); });
+    grain(c, w, h, 700, weave(s.fabric), 13, 1.6);
   });
 }
 
@@ -94,13 +156,13 @@ export function sockTexture(s: Style, solid = false): THREE.CanvasTexture {
 }
 
 /** Cap crown: panel seams and a plain initial on the front. */
-export function capTexture(crown: string, letter: string, color: string, serif: boolean, panels: number): THREE.CanvasTexture {
-  return tex(`cap${crown}${letter}${color}${serif}${panels}`, 256, 64, (c, w, h) => {
+export function capTexture(crown: string, letter: string, color: string, serif: boolean, panels: number, edge: string | null = null): THREE.CanvasTexture {
+  return tex(`cap${crown}${letter}${color}${serif}${panels}${edge}`, 256, 64, (c, w, h) => {
     c.fillStyle = crown; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(0,0,0,0.22)'; for (let i = 0; i < panels; i++) c.fillRect((w * 0.25 + (i + 0.5) * w / panels) % w, 0, 1.2, h);
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.12)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     grain(c, w, h, 500, 0.05, 31);
-    if (letter) label(c, letter, w * 0.25, h * 0.6, serif ? 30 : 27, serif, color, null);
+    if (letter) label(c, letter, w * 0.25, h * 0.6, serif ? 30 : 27, serif, color, edge, 4);
   });
 }
 

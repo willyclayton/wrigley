@@ -353,7 +353,7 @@ function dress(year: number, s: Style, seed: number, who: ReturnType<typeof pers
   const shoeC = year >= 2012 && rnd(seed, 33) < 0.4 ? (rnd(seed, 34) < 0.5 ? '#e9e9e6' : s.trim) : '#141518';
   const num = Math.floor(rnd(seed, 35) * (year < 1950 ? 30 : 56)) + 1;
   const leather = gear.leathers[Math.floor(rnd(seed, 36) * gear.leathers.length)], batC = gear.bat.colors[Math.floor(rnd(seed, 37) * gear.bat.colors.length)];
-  const capMat = mapped(`cap${s.key}`, () => PT.capTexture(s.capCrown, s.capLetter, s.capLetterColor, s.serif, s.capShape === 0 ? 8 : 6), 0.95);
+  const capMat = mapped(`cap${s.key}`, () => PT.capTexture(s.capCrown, s.capLetter, s.capLetterColor, s.capSerif ?? s.serif, s.capShape === 0 ? 8 : 6, s.capLetterEdge ?? null), 0.95);
   const skin = flat(who.tone, 0.75);
   const f = who.face;
   return {
@@ -376,7 +376,8 @@ export function kitFor(year: number, team: string, homeSide: boolean, seed = 1):
   const s = styleFor(year, team, homeSide);
   const rough = s.fabric === 'flannel' ? 1 : s.fabric === 'knit' ? 0.82 : 0.88;
   const jersey = mapped(`jersey${s.key}`, () => PT.jerseyTexture(s), rough), fabric = mapped(`fabric${s.key}`, () => PT.fabricTexture(s), rough);
-  return dress(year, s, seed, person(year, seed, false, darkShare(year, homeSide), 0), jersey, fabric, fabric);
+  const pants = s.pants ? mapped(`pants${s.key}`, () => PT.pantsTexture(s), rough) : fabric;
+  return dress(year, s, seed, person(year, seed, false, darkShare(year, homeSide), 0), jersey, fabric, pants);
 }
 
 /** Umpires: dark suits and caps into the 1950s, navy blazers after, short-sleeved shirts from the mid-1970s. */

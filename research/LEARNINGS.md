@@ -48,6 +48,18 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **Field markings:** coaches' boxes closed in 1970, three-sided by 2009; Cubs roundel on the on-deck circles from 2004; no logo on the grass behind the plate (2016), only the dirt track.
 - **Bleacher gate sign:** nothing to 2005; "BUD LIGHT" 2006-c.2011; small Budweiser bow-tie 2012-14; large neon bow-tie from 2015 (last seen Nov 2024).
 - **Club logos** under the year come from `public/data/logos.json` (Commons files, public domain, ranges from their descriptions).
+- **Uniforms by season** are in `src/data/uniforms.ts`, with the evidence in `catalog/uniforms.md`. There are 54 sets: home, road, alternates and City Connect, plus `KIT_NOTES` for throwbacks and patches.
+  - **Where they appear:**
+    - `src/ui/kits.ts` draws them as flat SVG figures in the header strip and the Season tab.
+    - The Cubs' home set also dresses the 3D players: `homeKit()` in `scene/uniforms.ts`, and `chestMark()` and the logo loader in `playerTextures.ts`.
+  - **Chest marks:**
+    - A logo is used only where a public-domain file in `public/logos` has the photographed shape.
+    - A logo with no free file (walking cub, 2025 Blues mark) is a plain disc or a dashed "?". Never invent its artwork.
+    - "Left chest" means the player's left, which is the viewer's right in the drawing.
+  - **Traps:**
+    - Wikipedia's "zippers until the 1972 pullovers" is wrong for the 1960s, which buttoned.
+    - The 1982-89 road trousers are white per Wikipedia, but no game photo has been found.
+    - The Hall of Fame "Dressed to the Nines" database could not be reached. Its open questions are at the end of each part of the catalog.
 - **Left Field Gate (2015+)** is not in the bleacher wall. It stands west of it on Waveland, under the open steel end of the grandstand. Going west: the end of the bleacher brick, a black picket fence with a green stair behind it climbing east to the corner deck, the east pavilion (plaque, flush door), the green portal, the west pavilion (TICKETS). The streetwalls catalog had the pavilions swapped; the 2018 photo looking east from the gate settles it.
 - **CF bleachers (2015+):** beside the box only head-high green parapets climb to the scoreboard (2024 photo), so the LF and RF seats see across. A full-height side wall there was wrong. The box itself sits a little left of dead centre in the photo; the model still centres it.
 - **Harry Caray statue** (Lou Cella, dedicated April 12, 1999): Addison sidewalk in front of Gate D 1999-2009, bleacher gate from 2010. Leaning forward out of a mass of fans' faces between two little grandstands, microphone in the right hand, left arm wide; black granite plinth set corner-on with the call and the dedication cut in its two front faces (2005, 2010 photos).
