@@ -1,0 +1,1295 @@
+{
+"buildings": {
+"100312": {
+"name": "",
+"stories": 13,
+"units": 198,
+"year_built": 1979
+},
+"100389": {
+"name": "",
+"stories": 13,
+"units": 90,
+"year_built": 1933
+},
+"100657": {
+"name": "",
+"stories": 14,
+"units": 200,
+"year_built": 1935
+},
+"102035": {
+"name": "",
+"stories": 13,
+"units": 80,
+"year_built": 1959
+},
+"102667": {
+"name": "",
+"stories": 14,
+"units": 0,
+"year_built": 1949
+},
+"103480": {
+"name": "",
+"stories": 23,
+"units": 310,
+"year_built": 1970
+},
+"105388": {
+"name": "",
+"stories": 7,
+"units": 52,
+"year_built": 1931
+},
+"107690": {
+"name": "LOUIS A. WEISS MEMORIAL HOSPITAL",
+"stories": 8,
+"units": 0,
+"year_built": 1956
+},
+"108639": {
+"name": "LELAND-SHERIDAN APARTMENTS",
+"stories": 20,
+"units": 235,
+"year_built": 1967
+},
+"109471": {
+"name": "NORTH EASTWOOD SHORES APARTMENTS",
+"stories": 16,
+"units": 231,
+"year_built": 1972
+},
+"111959": {
+"name": "",
+"stories": 0,
+"units": 0,
+"year_built": 0
+},
+"112125": {
+"name": "",
+"stories": 12,
+"units": 0,
+"year_built": 1920
+},
+"112378": {
+"name": "",
+"stories": 14,
+"units": 280,
+"year_built": 1964
+},
+"113670": {
+"name": "",
+"stories": 26,
+"units": 0,
+"year_built": 1971
+},
+"114458": {
+"name": "",
+"stories": 12,
+"units": 0,
+"year_built": 1931
+},
+"116696": {
+"name": "",
+"stories": 9,
+"units": 90,
+"year_built": 1921
+},
+"117743": {
+"name": "",
+"stories": 19,
+"units": 119,
+"year_built": 1970
+},
+"117839": {
+"name": "CLARENDON COURTS",
+"stories": 26,
+"units": 0,
+"year_built": 1979
+},
+"122970": {
+"name": "",
+"stories": 10,
+"units": 0,
+"year_built": 1949
+},
+"126150": {
+"name": "THE BOARDWALK",
+"stories": 27,
+"units": 450,
+"year_built": 1974
+},
+"126326": {
+"name": "",
+"stories": 19,
+"units": 0,
+"year_built": 1981
+},
+"127176": {
+"name": "",
+"stories": 16,
+"units": 91,
+"year_built": 1930
+},
+"129504": {
+"name": "",
+"stories": 9,
+"units": 108,
+"year_built": 1923
+},
+"130090": {
+"name": "IMPERIAL TOWERS, NORTH AND SOUTH",
+"stories": 29,
+"units": 864,
+"year_built": 1962
+},
+"130130": {
+"name": "",
+"stories": 10,
+"units": 60,
+"year_built": 1930
+},
+"133371": {
+"name": "",
+"stories": 0,
+"units": 0,
+"year_built": 0
+},
+"135827": {
+"name": "SHERWAY TOWER",
+"stories": 19,
+"units": 4,
+"year_built": 1979
+},
+"136382": {
+"name": "",
+"stories": 11,
+"units": 81,
+"year_built": 1954
+},
+"138395": {
+"name": "",
+"stories": 23,
+"units": 271,
+"year_built": 1966
+},
+"138603": {
+"name": "",
+"stories": 22,
+"units": 210,
+"year_built": 1970
+},
+"138743": {
+"name": "POLO TOWER",
+"stories": 16,
+"units": 0,
+"year_built": 1960
+},
+"140123": {
+"name": "",
+"stories": 24,
+"units": 0,
+"year_built": 1972
+},
+"140366": {
+"name": "",
+"stories": 9,
+"units": 103,
+"year_built": 1979
+},
+"140394": {
+"name": "THE WATERFORD",
+"stories": 24,
+"units": 252,
+"year_built": 1974
+},
+"140461": {
+"name": "",
+"stories": 9,
+"units": 116,
+"year_built": 1929
+},
+"146120": {
+"name": "4100 N MARINE",
+"stories": 19,
+"units": 187,
+"year_built": 1967
+},
+"146297": {
+"name": "",
+"stories": 10,
+"units": 126,
+"year_built": 1951
+},
+"146320": {
+"name": "",
+"stories": 13,
+"units": 102,
+"year_built": 1933
+},
+"146759": {
+"name": "RUTH SHIRIMAN HOUSE",
+"stories": 8,
+"units": 56,
+"year_built": 1997
+},
+"150816": {
+"name": "",
+"stories": 23,
+"units": 662,
+"year_built": 1955
+},
+"151207": {
+"name": "LAKE PARK PLAZA",
+"stories": 29,
+"units": 448,
+"year_built": 1968
+},
+"153739": {
+"name": "",
+"stories": 19,
+"units": 0,
+"year_built": 1969
+},
+"153970": {
+"name": "",
+"stories": 9,
+"units": 144,
+"year_built": 1974
+},
+"154196": {
+"name": "3900 NORTH LAKE SHORE DRIVE",
+"stories": 25,
+"units": 240,
+"year_built": 1960
+},
+"154766": {
+"name": "",
+"stories": 9,
+"units": 0,
+"year_built": 1970
+},
+"155749": {
+"name": "",
+"stories": 9,
+"units": 62,
+"year_built": 1930
+},
+"158076": {
+"name": "",
+"stories": 19,
+"units": 0,
+"year_built": 1975
+},
+"158822": {
+"name": "GRILL PARK COOPERATIVE",
+"stories": 27,
+"units": 0,
+"year_built": 1969
+},
+"165975": {
+"name": "THE NEW YORK",
+"stories": 49,
+"units": 0,
+"year_built": 1986
+},
+"167503": {
+"name": "",
+"stories": 18,
+"units": 0,
+"year_built": 1972
+},
+"172376": {
+"name": "3550 N LAKE SHORE DRIVE I & II",
+"stories": 27,
+"units": 728,
+"year_built": 1961
+},
+"182113": {
+"name": "",
+"stories": 20,
+"units": 0,
+"year_built": 1965
+},
+"185439": {
+"name": "HAWTHORNE HOUSE",
+"stories": 42,
+"units": 458,
+"year_built": 1966
+},
+"185894": {
+"name": "",
+"stories": 8,
+"units": 32,
+"year_built": 1928
+},
+"188015": {
+"name": "525 HAWTHORNE",
+"stories": 30,
+"units": 378,
+"year_built": 1990
+},
+"193420": {
+"name": "",
+"stories": 14,
+"units": 61,
+"year_built": 1924
+},
+"197897": {
+"name": "",
+"stories": 17,
+"units": 77,
+"year_built": 1931
+},
+"200222": {
+"name": "",
+"stories": 15,
+"units": 30,
+"year_built": 1930
+},
+"200863": {
+"name": "",
+"stories": 17,
+"units": 0,
+"year_built": 1967
+},
+"202965": {
+"name": "HARBOR HOUSE CONDOS",
+"stories": 29,
+"units": 0,
+"year_built": 1967
+},
+"203011": {
+"name": "THE EDDYSTONE",
+"stories": 23,
+"units": 70,
+"year_built": 1932
+},
+"204201": {
+"name": "BEL HARBOUR",
+"stories": 29,
+"units": 204,
+"year_built": 1967
+},
+"205187": {
+"name": "",
+"stories": 10,
+"units": 72,
+"year_built": 1968
+},
+"205249": {
+"name": "",
+"stories": 14,
+"units": 56,
+"year_built": 1933
+},
+"206153": {
+"name": "BELMONT TOWER",
+"stories": 24,
+"units": 277,
+"year_built": 1969
+},
+"207872": {
+"name": "",
+"stories": 14,
+"units": 0,
+"year_built": 1923
+},
+"210897": {
+"name": "3150 NORTH SHERIDAN",
+"stories": 29,
+"units": 0,
+"year_built": 1974
+},
+"213700": {
+"name": "",
+"stories": 12,
+"units": 47,
+"year_built": 1930
+},
+"213775": {
+"name": "",
+"stories": 8,
+"units": 76,
+"year_built": 1932
+},
+"215249": {
+"name": "",
+"stories": 11,
+"units": 75,
+"year_built": 1935
+},
+"217853": {
+"name": "",
+"stories": 18,
+"units": 0,
+"year_built": 1967
+},
+"217910": {
+"name": "BARRY WEST APARTMENTS",
+"stories": 27,
+"units": 73,
+"year_built": 1967
+},
+"217923": {
+"name": "ADVOCATE ILLINOIS MASONIC MEDICAL CENTER",
+"stories": 20,
+"units": 0,
+"year_built": 1974
+},
+"218326": {
+"name": "533 WEST BARRY",
+"stories": 17,
+"units": 0,
+"year_built": 1966
+},
+"219808": {
+"name": "336 WEST WELLINGTON",
+"stories": 26,
+"units": 120,
+"year_built": 1966
+},
+"219878": {
+"name": "",
+"stories": 18,
+"units": 0,
+"year_built": 1923
+},
+"219892": {
+"name": "",
+"stories": 20,
+"units": 109,
+"year_built": 1966
+},
+"222386": {
+"name": "",
+"stories": 19,
+"units": 125,
+"year_built": 1959
+},
+"222536": {
+"name": "",
+"stories": 15,
+"units": 409,
+"year_built": 1928
+},
+"222762": {
+"name": "",
+"stories": 15,
+"units": 130,
+"year_built": 1953
+},
+"223659": {
+"name": "THE HALLMARK",
+"stories": 38,
+"units": 340,
+"year_built": 1990
+},
+"224829": {
+"name": "",
+"stories": 21,
+"units": 56,
+"year_built": 1958
+},
+"224970": {
+"name": "",
+"stories": 14,
+"units": 150,
+"year_built": 1951
+},
+"226910": {
+"name": "",
+"stories": 22,
+"units": 253,
+"year_built": 1961
+},
+"226991": {
+"name": "",
+"stories": 14,
+"units": 216,
+"year_built": 1953
+},
+"227176": {
+"name": "441 WEST OAKDALE",
+"stories": 15,
+"units": 70,
+"year_built": 1965
+},
+"229048": {
+"name": "",
+"stories": 19,
+"units": 240,
+"year_built": 1956
+},
+"229214": {
+"name": "",
+"stories": 9,
+"units": 77,
+"year_built": 1934
+},
+"232028": {
+"name": "PARC LANE APARTMENTS",
+"stories": 12,
+"units": 208,
+"year_built": 1930
+},
+"232168": {
+"name": "SHERIDAN SURF",
+"stories": 11,
+"units": 139,
+"year_built": 1924
+},
+"232190": {
+"name": "",
+"stories": 11,
+"units": 0,
+"year_built": 1949
+},
+"232594": {
+"name": "",
+"stories": 8,
+"units": 0,
+"year_built": 1949
+},
+"234600": {
+"name": "COMMONWEALTH PROMENADE E",
+"stories": 27,
+"units": 0,
+"year_built": 1955
+},
+"235182": {
+"name": "COMMONWEALTH PROMENADE W",
+"stories": 27,
+"units": 0,
+"year_built": 0
+},
+"235774": {
+"name": "",
+"stories": 9,
+"units": 0,
+"year_built": 1893
+},
+"235835": {
+"name": "",
+"stories": 9,
+"units": 58,
+"year_built": 1985
+},
+"238451": {
+"name": "",
+"stories": 12,
+"units": 0,
+"year_built": 1924
+},
+"238463": {
+"name": "",
+"stories": 11,
+"units": 0,
+"year_built": 1926
+},
+"239962": {
+"name": "",
+"stories": 20,
+"units": 136,
+"year_built": 1974
+},
+"240058": {
+"name": "",
+"stories": 21,
+"units": 155,
+"year_built": 1974
+},
+"240926": {
+"name": "",
+"stories": 14,
+"units": 140,
+"year_built": 1929
+},
+"241398": {
+"name": "",
+"stories": 11,
+"units": 0,
+"year_built": 1965
+},
+"244025": {
+"name": "2650 NORTH LAKEVIEW",
+"stories": 44,
+"units": 328,
+"year_built": 1973
+},
+"244567": {
+"name": "2700 NORTH HAMPDEN",
+"stories": 25,
+"units": 95,
+"year_built": 1971
+},
+"245172": {
+"name": "",
+"stories": 19,
+"units": 130,
+"year_built": 1985
+},
+"245705": {
+"name": "2626 NORTH LAKEVIEW",
+"stories": 42,
+"units": 492,
+"year_built": 1968
+},
+"245873": {
+"name": "",
+"stories": 11,
+"units": 0,
+"year_built": 1968
+},
+"246938": {
+"name": "",
+"stories": 9,
+"units": 225,
+"year_built": 1926
+},
+"247447": {
+"name": "",
+"stories": 19,
+"units": 162,
+"year_built": 1988
+},
+"248924": {
+"name": "",
+"stories": 8,
+"units": 0,
+"year_built": 1949
+},
+"249013": {
+"name": "",
+"stories": 8,
+"units": 106,
+"year_built": 1974
+},
+"252007": {
+"name": "2500 NORTH LAKEVIEW",
+"stories": 35,
+"units": 0,
+"year_built": 1972
+},
+"254278": {
+"name": "",
+"stories": 10,
+"units": 120,
+"year_built": 1930
+},
+"254796": {
+"name": "",
+"stories": 15,
+"units": 138,
+"year_built": 1973
+},
+"257055": {
+"name": "",
+"stories": 19,
+"units": 107,
+"year_built": 1930
+},
+"258263": {
+"name": "",
+"stories": 18,
+"units": 36,
+"year_built": 1930
+},
+"259426": {
+"name": "",
+"stories": 20,
+"units": 0,
+"year_built": 1972
+},
+"259986": {
+"name": "2400 N LAKEVIEW",
+"stories": 29,
+"units": 264,
+"year_built": 1966
+},
+"261691": {
+"name": "",
+"stories": 18,
+"units": 0,
+"year_built": 1930
+},
+"261747": {
+"name": "",
+"stories": 18,
+"units": 68,
+"year_built": 1930
+},
+"261765": {
+"name": "",
+"stories": 17,
+"units": 276,
+"year_built": 1930
+},
+"269039": {
+"name": "GRANT HOSPITAL",
+"stories": 11,
+"units": 0,
+"year_built": 1975
+},
+"273108": {
+"name": "",
+"stories": 11,
+"units": 40,
+"year_built": 1930
+},
+"273574": {
+"name": "2130 N LINCOLN PARK WEST",
+"stories": 18,
+"units": 35,
+"year_built": 1929
+},
+"275293": {
+"name": "",
+"stories": 12,
+"units": 104,
+"year_built": 1919
+},
+"277387": {
+"name": "2000 N LINCOLN PARK WEST",
+"stories": 16,
+"units": 0,
+"year_built": 1974
+},
+"281085": {
+"name": "2020 NORTH LINCOLN PARK WEST",
+"stories": 39,
+"units": 0,
+"year_built": 1971
+},
+"283892": {
+"name": "LINCOLN PARK TOWER",
+"stories": 30,
+"units": 334,
+"year_built": 1967
+},
+"285069": {
+"name": "",
+"stories": 11,
+"units": 105,
+"year_built": 1929
+},
+"286521": {
+"name": "",
+"stories": 17,
+"units": 44,
+"year_built": 1974
+},
+"288655": {
+"name": "HEMINGWAY HOUSE",
+"stories": 29,
+"units": 280,
+"year_built": 1974
+},
+"49207": {
+"name": "HORIZON HOUSE",
+"stories": 30,
+"units": 112,
+"year_built": 1969
+},
+"49510": {
+"name": "",
+"stories": 18,
+"units": 74,
+"year_built": 1961
+},
+"49657": {
+"name": "",
+"stories": 9,
+"units": 90,
+"year_built": 1929
+},
+"50285": {
+"name": "HOLLYWOOD TOWERS, NORTH AND SOUTH",
+"stories": 30,
+"units": 541,
+"year_built": 1966
+},
+"50887": {
+"name": "",
+"stories": 8,
+"units": 75,
+"year_built": 1929
+},
+"50957": {
+"name": "HOLLYWOOD HOUSE",
+"stories": 12,
+"units": 198,
+"year_built": 1969
+},
+"52551": {
+"name": "",
+"stories": 9,
+"units": 0,
+"year_built": 1949
+},
+"52570": {
+"name": "",
+"stories": 21,
+"units": 161,
+"year_built": 1970
+},
+"54061": {
+"name": "",
+"stories": 13,
+"units": 480,
+"year_built": 1949
+},
+"54327": {
+"name": "",
+"stories": 9,
+"units": 80,
+"year_built": 1930
+},
+"55069": {
+"name": "",
+"stories": 8,
+"units": 80,
+"year_built": 1931
+},
+"55807": {
+"name": "",
+"stories": 22,
+"units": 96,
+"year_built": 1968
+},
+"55898": {
+"name": "LAKESHORE TOWER",
+"stories": 20,
+"units": 133,
+"year_built": 1962
+},
+"55971": {
+"name": "BRYN MAWR/BELLE SHORE",
+"stories": 8,
+"units": 6,
+"year_built": 1916
+},
+"56218": {
+"name": "",
+"stories": 8,
+"units": 144,
+"year_built": 1932
+},
+"56889": {
+"name": "",
+"stories": 20,
+"units": 285,
+"year_built": 1931
+},
+"57114": {
+"name": "",
+"stories": 12,
+"units": 0,
+"year_built": 1949
+},
+"60414": {
+"name": "",
+"stories": 38,
+"units": 400,
+"year_built": 1974
+},
+"65609": {
+"name": "THE METROPPOLITAN",
+"stories": 25,
+"units": 253,
+"year_built": 1985
+},
+"71547": {
+"name": "",
+"stories": 12,
+"units": 200,
+"year_built": 1931
+},
+"73095": {
+"name": "KENMORE PLAZA",
+"stories": 27,
+"units": 280,
+"year_built": 1974
+},
+"73655": {
+"name": "",
+"stories": 8,
+"units": 0,
+"year_built": 1949
+},
+"80117": {
+"name": "SHERIDAN LAKEVIEW APARTMENTS",
+"stories": 12,
+"units": 120,
+"year_built": 1930
+},
+"80764": {
+"name": "",
+"stories": 0,
+"units": 0,
+"year_built": 0
+},
+"815104": {
+"name": "3600 N LAKE SHORE DRIVE, I & II",
+"stories": 28,
+"units": 640,
+"year_built": 1959
+},
+"815106": {
+"name": "",
+"stories": 21,
+"units": 216,
+"year_built": 1972
+},
+"815893": {
+"name": "2120 NORTH LINCOLN PARK WEST",
+"stories": 23,
+"units": 0,
+"year_built": 2000
+},
+"824920": {
+"name": "PARVENU",
+"stories": 12,
+"units": 0,
+"year_built": 2004
+},
+"826365": {
+"name": "",
+"stories": 8,
+"units": 0,
+"year_built": 1922
+},
+"831891": {
+"name": "",
+"stories": 20,
+"units": 281,
+"year_built": 1974
+},
+"83388": {
+"name": "",
+"stories": 9,
+"units": 0,
+"year_built": 1923
+},
+"83629": {
+"name": "",
+"stories": 15,
+"units": 135,
+"year_built": 1925
+},
+"837166": {
+"name": "",
+"stories": 10,
+"units": 150,
+"year_built": 1955
+},
+"837167": {
+"name": "",
+"stories": 16,
+"units": 210,
+"year_built": 1955
+},
+"837168": {
+"name": "",
+"stories": 20,
+"units": 218,
+"year_built": 1959
+},
+"837170": {
+"name": "",
+"stories": 16,
+"units": 139,
+"year_built": 1931
+},
+"837268": {
+"name": "",
+"stories": 16,
+"units": 0,
+"year_built": 1926
+},
+"837269": {
+"name": "",
+"stories": 29,
+"units": 57,
+"year_built": 1978
+},
+"837922": {
+"name": "THE BARRY",
+"stories": 15,
+"units": 64,
+"year_built": 1925
+},
+"838070": {
+"name": "",
+"stories": 11,
+"units": 0,
+"year_built": 2003
+},
+"838194": {
+"name": "",
+"stories": 8,
+"units": 84,
+"year_built": 2000
+},
+"84240": {
+"name": "",
+"stories": 8,
+"units": 88,
+"year_built": 1953
+},
+"84251": {
+"name": "",
+"stories": 9,
+"units": 0,
+"year_built": 1974
+},
+"846096": {
+"name": "",
+"stories": 17,
+"units": 135,
+"year_built": 1930
+},
+"847107": {
+"name": "",
+"stories": 20,
+"units": 62,
+"year_built": 1973
+},
+"848747": {
+"name": "",
+"stories": 13,
+"units": 24,
+"year_built": 1929
+},
+"848748": {
+"name": "",
+"stories": 8,
+"units": 79,
+"year_built": 1930
+},
+"851862": {
+"name": "",
+"stories": 13,
+"units": 165,
+"year_built": 1924
+},
+"851863": {
+"name": "",
+"stories": 18,
+"units": 64,
+"year_built": 1929
+},
+"853686": {
+"name": "",
+"stories": 8,
+"units": 0,
+"year_built": 1929
+},
+"853753": {
+"name": "",
+"stories": 10,
+"units": 117,
+"year_built": 1925
+},
+"853754": {
+"name": "",
+"stories": 10,
+"units": 36,
+"year_built": 1925
+},
+"853755": {
+"name": "",
+"stories": 16,
+"units": 103,
+"year_built": 1929
+},
+"855524": {
+"name": "",
+"stories": 0,
+"units": 0,
+"year_built": 0
+},
+"856717": {
+"name": "",
+"stories": 8,
+"units": 56,
+"year_built": 1930
+},
+"857185": {
+"name": "",
+"stories": 14,
+"units": 129,
+"year_built": 1980
+},
+"857318": {
+"name": "",
+"stories": 8,
+"units": 112,
+"year_built": 1950
+},
+"857450": {
+"name": "",
+"stories": 10,
+"units": 0,
+"year_built": 1929
+},
+"85841": {
+"name": "",
+"stories": 14,
+"units": 0,
+"year_built": 1949
+},
+"861242": {
+"name": "",
+"stories": 8,
+"units": 112,
+"year_built": 1930
+},
+"861453": {
+"name": "",
+"stories": 15,
+"units": 144,
+"year_built": 1930
+},
+"861480": {
+"name": "",
+"stories": 14,
+"units": 53,
+"year_built": 1931
+},
+"861514": {
+"name": "",
+"stories": 12,
+"units": 44,
+"year_built": 1933
+},
+"86156": {
+"name": "",
+"stories": 22,
+"units": 201,
+"year_built": 1966
+},
+"861576": {
+"name": "",
+"stories": 13,
+"units": 48,
+"year_built": 1970
+},
+"861747": {
+"name": "",
+"stories": 8,
+"units": 45,
+"year_built": 1930
+},
+"861773": {
+"name": "",
+"stories": 15,
+"units": 58,
+"year_built": 1934
+},
+"861865": {
+"name": "",
+"stories": 23,
+"units": 222,
+"year_built": 1951
+},
+"861889": {
+"name": "",
+"stories": 15,
+"units": 248,
+"year_built": 1954
+},
+"861893": {
+"name": "",
+"stories": 21,
+"units": 313,
+"year_built": 1956
+},
+"861917": {
+"name": "",
+"stories": 15,
+"units": 28,
+"year_built": 1932
+},
+"861925": {
+"name": "",
+"stories": 15,
+"units": 28,
+"year_built": 1932
+},
+"861930": {
+"name": "",
+"stories": 13,
+"units": 0,
+"year_built": 1962
+},
+"862227": {
+"name": "",
+"stories": 23,
+"units": 80,
+"year_built": 1970
+},
+"862493": {
+"name": "",
+"stories": 13,
+"units": 195,
+"year_built": 1931
+},
+"862494": {
+"name": "",
+"stories": 13,
+"units": 200,
+"year_built": 1936
+},
+"866484": {
+"name": "",
+"stories": 26,
+"units": 90,
+"year_built": 1974
+},
+"866485": {
+"name": "",
+"stories": 16,
+"units": 200,
+"year_built": 1920
+},
+"875086": {
+"name": "",
+"stories": 19,
+"units": 34,
+"year_built": 1931
+},
+"882803": {
+"name": "",
+"stories": 38,
+"units": 465,
+"year_built": 1974
+},
+"883957": {
+"name": "",
+"stories": 0,
+"units": 0,
+"year_built": 0
+},
+"885698": {
+"name": "",
+"stories": 27,
+"units": 0,
+"year_built": 1969
+},
+"92304": {
+"name": "",
+"stories": 8,
+"units": 120,
+"year_built": 1950
+},
+"98877": {
+"name": "",
+"stories": 18,
+"units": 188,
+"year_built": 1971
+}
+},
+"note": "City of Chicago, Building Footprints (syp8-uezg), fetched by scripts/towers-dates.py. Keys are bldg_id."
+}

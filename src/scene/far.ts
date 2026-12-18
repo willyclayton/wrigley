@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import { hash } from './geom';
 import { NEAR } from './context';
 import { DAY } from './daylight';
+import { TOWERS } from '../data/towers';
 
 // The city beyond the modelled blocks, out to the haze: the land with its street grid, Lincoln Park and the lake; the
 // two- and three-flats, courtyard buildings, shops and garages of Lake View block by block, with their trees; the 'L'
 // embankment; the towers along the lake; and the downtown skyline five miles to the south-south-east.
-// None of it is modelled from photographs building by building. It follows the street grid (Sheffield, Addison and
-// the 323.5 ft by 656 ft blocks round the park), the Lake View building stock (25 ft lots, brick two- and three-flats,
-// frame cottages, courtyard apartments of the 1910s and '20s, shops along the arterials) and dated towers.
+// The low city is not modelled building by building. It follows the street grid (Sheffield, Addison and the 323.5 ft by
+// 656 ft blocks round the park) and the Lake View building stock (25 ft lots, brick two- and three-flats, frame cottages,
+// courtyard apartments of the 1910s and '20s, shops along the arterials). The high-rises are real: footprints and heights
+// from OpenStreetMap, dates and colours from documents and photographs (src/data/towers.ts, research/catalog/towers.md).
 // Everything here uses its own shader: the renderer's model-edge clipping does not apply to a ShaderMaterial, and the
 // far city must not be cut away there.
 
@@ -111,6 +113,20 @@ class FB {
       this.tri(corner(-1, -1, h), corner(1, -1, h), ridge(-1), wallK); this.tri(corner(1, 1, h), corner(-1, 1, h), ridge(1), wallK);
     }
   }
+  /** A block on a footprint (grid e,n pairs, counter-clockwise) from y0 to y1, with a flat roof. */
+  prism(p: number[], y0: number, y1: number, wallK: THREE.Color, roofK: THREE.Color, kind: number) {
+    const m = p.length / 2, base = y0 > 0 ? y0 : -1.5; let s = 0;
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m, len = Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]);
+      this.quad(P(p[2 * i], p[2 * i + 1], base), P(p[2 * j], p[2 * j + 1], base), P(p[2 * j], p[2 * j + 1], y1), P(p[2 * i], p[2 * i + 1], y1), wallK, s, s + len, base + 1.5, y1 + 1.5, kind);
+      s += len;
+    }
+    const pts = Array.from({ length: m }, (_, i) => new THREE.Vector2(p[2 * i], p[2 * i + 1]));
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(pts, [])) {
+      const A = P(pts[a].x, pts[a].y, y1), B = P(pts[b].x, pts[b].y, y1), Cc = P(pts[c].x, pts[c].y, y1);
+      if (new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(Cc, A)).y >= 0) this.tri(A, B, Cc, roofK); else this.tri(A, Cc, B, roofK);
+    }
+  }
   /** A tree crown: a lumpy icosahedron, its normals pointing out from the middle so it shades as one soft mass. */
   blob(x: number, y: number, z: number, rx: number, ry: number, k: THREE.Color, sd: number) {
     const g = BLOB, p = g.attributes.position, base = this.pos.length / 3;
@@ -151,7 +167,7 @@ const LEAF = [0x3f5a2e, 0x4a6534, 0x37522c, 0x51693a, 0x445e30].map(C);
 export function buildFar(year: number): THREE.Group {
   const g = new THREE.Group(); g.name = 'far-' + year;
   g.add(land(year)); ROOF = year >= 1975 ? ROOF_NEW : ROOF_OLD;
-  const bld = new FB(), trees = new FB(), R = LITE ? 3300 : 4800;
+  const bld = new FB(), trees = new FB(), hi = new FB(), R = LITE ? 3300 : 4800;
   const inNear = (e: number, n: number, pad: number) => e > NEAR.e0 - pad && e < NEAR.e1 + pad && n > NEAR.n0 - pad && n < NEAR.n1 + pad;
   const clark = (e: number, n: number) => Math.abs(e - clarkE(n)) * CLARK_K;
   const r2 = (e: number, n: number) => Math.hypot(e - PARK_C[0], n - PARK_C[1]);
@@ -164,17 +180,22 @@ export function buildFar(year: number): THREE.Group {
     const p = P(e, n, 0), sc = s * tS * (0.8 + 0.4 * hash(sd * 1.7)), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc;
     trees.trunk(p.x, p.z, h * 0.55, 0.9 * sc, trunkK); trees.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)], sd);
   };
-  // towers along the lake: apartment hotels of the 1920s, then the high-rises of the 1960s and '70s
-  const towers: [number, number, number, number, number, number, number][] = []; // e, n, w, d, h, colour, from
-  for (let i = 0; i < 46; i++) {
-    const n = -4400 + i * 190 + (hash(i * 3.3) - 0.5) * 80, e = PARK_E - 90 - hash(i * 5.7) * 380, from = hash(i * 7.1) < 0.28 ? 1924 + Math.floor(hash(i) * 8) : 1958 + Math.floor(hash(i * 2.3) * 22);
-    const h = from < 1940 ? 110 + hash(i * 1.9) * 90 : 190 + hash(i * 1.9) * 260, w = from < 1940 ? 90 + hash(i) * 60 : 70 + hash(i * 4.1) * 80;
-    const col = from < 1940 ? [0xc4ad86, 0xb08a64, 0xd2c3a0][i % 3] : [0xd8d4ca, 0xe6e2d6, 0x4c5866, 0x8a7a68, 0xc9c3b4, 0x6c7884][i % 6];
-    if (year >= from) towers.push([e, n, w, w * (0.7 + hash(i * 6.2) * 0.6), h, col, from]);
+  // the high-rises standing this year (src/data/towers.ts), hashed by 400 ft cells so the flats keep off their lots
+  const tall = TOWERS.filter(t => year >= t.from && (t.to === undefined || year <= t.to)), cells = new Map<string, [number, number, number][]>();
+  for (const t of tall) {
+    const m = t.p.length / 2; let e = 0, n = 0, r = 0;
+    for (let i = 0; i < m; i++) { e += t.p[2 * i] / m; n += t.p[2 * i + 1] / m; }
+    for (let i = 0; i < m; i++) r = Math.max(r, Math.hypot(t.p[2 * i] - e, t.p[2 * i + 1] - n));
+    const key = Math.floor(e / 400) + ',' + Math.floor(n / 400); if (!cells.has(key)) cells.set(key, []); cells.get(key)!.push([e, n, r * 0.85]);
   }
-  /** True where a footprint would sit on Clark, the 'L', the lake front or the modelled blocks. */
+  const nearTall = (e: number, n: number, rad: number) => {
+    const ci = Math.floor(e / 400), cj = Math.floor(n / 400);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const t of cells.get(i + ',' + j) ?? []) if (Math.hypot(e - t[0], n - t[1]) < t[2] + rad + 6) return true;
+    return false;
+  };
+  /** True where a footprint would sit on Clark, the 'L', the lake front, the modelled blocks or a high-rise's lot. */
   const blocked = (e: number, n: number, rad: number) => inNear(e, n, rad + 2) || clark(e, n) < 112 + rad || Math.abs(e - L_E) < 32 + rad || e > PARK_E - 140 - rad
-    || towers.some(t => Math.hypot(e - t[0], n - t[1]) < t[2] * 0.75 + rad + 10);
+    || nearTall(e, n, rad);
   let sd = 0;
   const k0 = Math.floor((PARK_C[0] - R - SHEFFIELD_E) / BLOCK_E) - 1, k1 = Math.ceil((PARK_C[0] + R - SHEFFIELD_E) / BLOCK_E);
   const j0 = Math.floor((PARK_C[1] - R - ADDISON_N) / BLOCK_N) - 1, j1 = Math.ceil((PARK_C[1] + R - ADDISON_N) / BLOCK_N);
@@ -228,21 +249,27 @@ export function buildFar(year: number): THREE.Group {
   const ang = Math.atan2(1, -0.569); // the street's direction measured from grid east: the shops' fronts run along it
   for (let n = -4600; n < 4600; n += 30) for (const s of [-1, 1]) {
     sd++; const off = s * (40 + 35), e = clarkE(n) + off / CLARK_K, h = 22 + Math.floor(hash(sd * 4.4) * 3) * 11;
-    if (inNear(e, n, 60) || r2(e, n) > R || Math.abs(e - L_E) < 70 || hash(sd * 2.9) < 0.08) continue;
+    if (inNear(e, n, 60) || r2(e, n) > R || Math.abs(e - L_E) < 70 || hash(sd * 2.9) < 0.08 || nearTall(e, n, 35)) continue;
     bld.box(e, n, 30, 70, h, ang, BRICK[Math.floor(hash(sd * 5.5) * BRICK.length)], ROOF[sd % 4], 2, 0, s > 0 ? 2 : 0);
   }
   // the 'L': an embankment with retaining walls, later the steel structure, past the modelled blocks
   for (const [a, b] of [[-4800, NEAR.n0 - 2], [NEAR.n1 + 2, 4800]]) {
     for (let n = a; n < b; n += 200) { const n2 = Math.min(b, n + 200), c = (n + n2) / 2; if (r2(L_E, c) > R) continue; bld.box(L_E, c, 34, n2 - n, 17, 0, C(0x6c6258), C(0x4e4a44), 0); bld.box(L_E, c, 30, n2 - n, 19.5, 0, C(0x3b3d3c), C(0x3a3836), 0); }
   }
-  for (const [e, n, w, d, h, col, from] of towers) {
-    const rot = (hash(e) - 0.5) * 0.1, k = C(col), old = from < 1940;
-    // the 1920s hotels step back near the top; later slabs carry a darker mechanical floor; some towers are two slabs
-    if (old) { bld.box(e, n, w, d, h * 0.82, rot, k, ROOF[1], 1); bld.box(e, n, w * 0.6, d * 0.6, h, rot, k, ROOF[1], 1); }
-    else if (hash(n) < 0.3) { bld.box(e - w * 0.22, n, w * 0.56, d, h, rot, k, ROOF[1], 3); bld.box(e + w * 0.22, n + d * 0.2, w * 0.56, d * 0.8, h * 0.8, rot, k, ROOF[1], 3); }
-    else { bld.box(e, n, w, d, h, rot, k, ROOF[1], 3); bld.box(e, n, w * 0.7, d * 0.7, h + 12, rot, C(0x55585a), ROOF[1], 0); }
+  // the high-rises: beyond 10,500 ft from the park (Uptown and Edgewater) they are drawn nearer and scaled about the park
+  // so each keeps its true size in the view, as the downtown skyline is: the camera sees no further than 12,000 ft.
+  // Checked against the photographs from the park with fitted cameras (research/catalog/towers.md): Park Place Tower behind
+  // the scoreboard and Gill Park to its right in 1988 and 1995, the four towers of 3550 and 3600 N Lake Shore Drive in 1970,
+  // and the row along the lake in the 2022 aerial.
+  for (const t of tall) {
+    const m = t.p.length / 2; let e = 0, n = 0; for (let i = 0; i < m; i++) { e += t.p[2 * i] / m; n += t.p[2 * i + 1] / m; }
+    const d = r2(e, n), s = d > 10500 ? 10500 / d : 1;
+    const q = s === 1 ? t.p : t.p.map((v, i) => (i % 2 ? PARK_C[1] + (v - PARK_C[1]) * s : PARK_C[0] + (v - PARK_C[0]) * s));
+    hi.prism(q, t.y0 * s, t.y1 * s, C(t.k), ROOF[1], t.y1 < 40 ? 0 : 3);
   }
   for (const m of [bld.mesh(farMaterial('bld')), trees.mesh(farMaterial('tree'))]) if (m) { m.updateMatrix(); g.add(m); }
+  // the high-rises can be picked for their note (features.ts: skyline)
+  const hm = hi.mesh(farMaterial('bld')); if (hm) { hm.updateMatrix(); hm.userData.feature = 'skyline'; hm.raycast = THREE.Mesh.prototype.raycast; g.add(hm); }
   const sky = skyline(year); if (sky) g.add(sky);
   return g;
 }

@@ -277,7 +277,7 @@ export class Engine {
     if (this.pinsVisible) { const ph = this.ray.intersectObjects(w.pins.children, false); if (ph.length) { this.onPick({ feature: 'photo', year, point: ph[0].point, photoId: ph[0].object.userData.photoId }); return; } }
     const hits = this.ray.intersectObjects(w.root.children.filter(c => c.name !== 'pins'), true).filter(h => { const m = (h.object as THREE.Mesh).material as THREE.Material; return !(m && (m.transparent || m.alphaTest > 0)); });
     if (!this.overlay) { // tap to stand there; roofs and light towers are looked through to the seats or street below
-      const hs = hits.filter(h => !/^(roof|lights|scoreboard|videoBoard|flag)/.test(h.object.userData.feature ?? ''));
+      const hs = hits.filter(h => !/^(roof|lights|scoreboard|videoBoard|flag|skyline)/.test(h.object.userData.feature ?? ''));
       if (hs.length && !this.tween) this.goTo(hs); return;
     }
     for (const h of hits) {
