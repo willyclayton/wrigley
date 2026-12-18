@@ -287,7 +287,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     {
       const underM = sharedMat('blUnder', () => new THREE.MeshStandardMaterial({ color: 0x5d5c57, map: T.concreteDetail('#d8d6cf', 'soffit'), roughness: 0.95 }));
       add('bleachers', ribbon(bl, (D, s) => prof(D, s).map(q => [q[0], q[1] - 0.9] as P2).reverse(), [10, 10]), underM, { cast: false });
-      add('bleachers', ribbon(bl, (D, s) => [[D - 1.3, 0], [D - 1.3, Math.max(topH(D, s), prof(D, s).at(-1)![1]) - 0.5]], [10, 10]), underM, { cast: false });
+      // (1937-2005 it stops at the wall top: above it the stand is open to the street, see the street-side wall below)
+      add('bleachers', ribbon(bl, (D, s) => { const t = Math.max(topH(D, s), prof(D, s).at(-1)![1]) - 0.5; return [[D - 1.3, 0], [D - 1.3, deckW ? t : Math.min(t, BRK)]]; }, [10, 10]), underM, { cast: false });
       // and the back of the outfield wall, so from inside the field is walled off rather than seen through a one-sided ribbon
       add('bleachers', ribbon(bl, (D, s) => [[1.2, prof(D, s)[0][1] - 0.9], [1.2, 0]], [10, 10]), underM, { cast: false });
       add('bleachers', ribbon(bl, D => [[1.2, 0.5], [D - 1.3, 0.5]], [10, 10]), concreteMat('#8f8b82', 0.95), { cast: false });
@@ -449,13 +450,58 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         }
       }
     } else {
-      // one-storey brick wall; above it the steel carrying the top rows, and a chain-link fence along the back
+      // One-storey brick wall. Above it the stand is open to the street (1977 photograph on Waveland just west of the scoreboard,
+      // research/img/p2/scoreboard/1977_end_sheffield_wall_winflag.jpg despite its name: the board's NATIONAL end is nearest and
+      // the wall runs away toward it; 2003 photograph from the L, 2003_back_from_L_train_crop.jpg): the concrete rim of the top
+      // row on pale steel posts and knee braces, the grey underside of the seating between them, and chain-link on posts along
+      // the rim, about 8 ft in 1977 and about 6 ft c.2000 (research/img/p2/scoreboard/2000c_front_oblique_waveland_wall.jpg),
+      // both on Waveland near the board: drawn 7 ft. Sheffield is not photographed from the street before 2006 and is assumed
+      // to match. No street-level photograph before 1977: that state is held back to 1937 as an assumption.
       const tall = (s: Station) => topH(dist(s.a, s.b), s) > BRK + 1;
-      for (const run of walled) for (const [sub, m] of [...splitRuns(run, isBrick).map(r => [r, outerMat] as const), ...splitRuns(run, s => !isBrick(s)).map(r => [r, oldConcM] as const)]) add('bleachers', ribbon(sub, (D, s) => { const t = topH(D, s), bh = tall(s) ? BRK : Math.max(t + 3.5, BRK); return [[D - 1.2, Math.min(t, bh)], [D - 1.2, bh], [D, bh], [D, 0]]; }, [8, 8]), m);
+      const wallTop = (D: number, s: Station) => (tall(s) ? BRK : Math.max(topH(D, s) + 3.5, BRK));
+      for (const run of walled) for (const [sub, m] of [...splitRuns(run, isBrick).map(r => [r, outerMat] as const), ...splitRuns(run, s => !isBrick(s)).map(r => [r, oldConcM] as const)]) add('bleachers', ribbon(sub, (D, s) => { const t = topH(D, s), bh = wallTop(D, s); return [[D - 1.2, Math.min(t, bh)], [D - 1.2, bh], [D, bh], [D, 0]]; }, [8, 8]), m);
+      const rimH = (D: number, s: Station) => Math.max(BRK + 0.2, topH(D, s));
+      const onWaveland = (s: Station) => sOf(s) < sGate;
+      // the tall screen on the Waveland wall: a chain-link net about 20 ft above the wall top on steel posts with rails, seen in a
+      // 1978 photograph of the left-field corner (public/photos/left-field-rooftops-1978.jpg) and about 2000, where it stands on the
+      // brick half and ends some way short of the scoreboard, a 6 ft fence running on from it (2000c_front_oblique_waveland_wall.jpg,
+      // right edge). Not in the 1951 aerial, so it went up between 1952 and 1978: it is drawn from 1978, the first photograph. It runs
+      // from the left-field end; its east end, 150 ft short of the corner gate (25 ft onto the brick), is an assumption.
+      const SCREEN_TO = 150, screen = (s: Station) => year >= 1978 && onWaveland(s) && sGate - sOf(s) > SCREEN_TO;
+      const rimM = concreteMat('#a7a399', 0.95);
+      const frameM = alphaMat('blBackFrame', T.canvasTex('blBackFrameTex', 256, 256, (c, w, h) => {
+        // one bay (9 ft) by 8 ft, drawn upside down: the ribbon runs down from the rim, and v = 0 lands on the bottom row
+        c.clearRect(0, 0, w, h); c.fillStyle = '#c4c6bf'; c.strokeStyle = '#c4c6bf';
+        c.fillRect(w * 0.46, 0, w * 0.08, h); // post
+        c.fillRect(0, h * 0.94, w, h * 0.06); // girt under the rim
+        c.lineWidth = 9; c.beginPath(); c.moveTo(w * 0.5, h * 0.56); c.lineTo(w * 0.2, h * 0.95); c.moveTo(w * 0.5, h * 0.56); c.lineTo(w * 0.8, h * 0.95); c.stroke(); // knee braces
+        c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(w * 0.52, 0, w * 0.02, h);
+      }), { roughness: 0.7, metalness: 0.3, depthWrite: true });
+      const fenceTex = (key: string, rails: number[]) => T.canvasTex(key, 160, 256, (c, w, h) => {
+        // one 10 ft bay: galvanised mesh, a post at the left, rails (fractions of the height from the top)
+        c.clearRect(0, 0, w, h); c.globalAlpha = 0.85; c.strokeStyle = '#9da19e'; c.lineWidth = 1.6;
+        for (let i = -16; i < 26; i++) { c.beginPath(); c.moveTo(i * 10, 0); c.lineTo(i * 10 + h, h); c.stroke(); c.beginPath(); c.moveTo(i * 10, 0); c.lineTo(i * 10 - h, h); c.stroke(); }
+        c.globalAlpha = 1; c.fillStyle = '#7e8380'; c.fillRect(0, 0, 7, h);
+        for (const r of rails) c.fillRect(0, Math.min(h - 6, r * h), w, 6);
+      });
       for (const run of splitRuns(bl, tall)) {
-        add('bleachers', ribbon(run, (D, s) => { const t = Math.max(BRK + 0.2, topH(D, s)); return [[D - 4, t - 0.12], [D - 0.6, t - 0.12], [D - 0.6, BRK]]; }, [12, 12]), backSteel);
-        add('bleachers', ribbon(run, (D, s) => { const t = Math.max(BRK + 0.2, topH(D, s)); return [[D - 0.7, t], [D - 0.7, t + 6]]; }, [1.6, 1.6]), alphaMat('basket', T.chainLinkTexture('#2f5a45', 0.95), { roughness: 0.5, metalness: 0.4 }), { cast: false });
+        // rim beam: the back edge of the top row, its face and underside
+        add('bleachers', ribbon(run, (D, s) => { const t = rimH(D, s); return [[D - 4, t - 0.12], [D - 0.6, t - 0.12], [D - 0.6, t - 1.7], [D - 4, t - 1.7]]; }, [10, 10]), rimM);
+        // posts and knee braces between the wall top and the rim, set back a little from the face of the wall
+        add('bleachers', ribbon(run, (D, s) => [[D - 1.8, rimH(D, s) - 1.7], [D - 1.8, BRK]], [9, 8]), frameM, { cast: false });
       }
+      // Inside the open frame of the centre-field corner, about level with the wall top: the curved cream outer wall of the
+      // entrance ramps, about 10 ft high (2003 photograph from the L; research/catalog/scoreboard.md 4.1). The photograph shows it
+      // across the corner gable, about 45 ft either side of the gate (scaled, +/- 10 ft); on Waveland west of the board the 1977
+      // and c.2000 photographs show only a dark gap under the rim, so it stops there. Only where the underside of the rows clears it.
+      const underAt = (D: number, s: Station, x: number) => { const p = prof(D, s); for (let i = 1; i < p.length; i++) if (x <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (x - p[i - 1][0]) / Math.max(1e-3, p[i][0] - p[i - 1][0])) - 0.9; return p[p.length - 1][1] - 0.9; };
+      for (const run of splitRuns(bl, s => { const D = dist(s.a, s.b); return tall(s) && Math.abs(sOf(s) - sGate) < 45 && underAt(D, s, D - 8) > BRK + 11; }))
+        add('bleachers', ribbon(run, D => [[D - 8, BRK + 10], [D - 8, BRK]], [10, 10]), concreteMat('#aaa395', 0.95));
+      // chain-link along the rim, except where the tall screen stands in front of it
+      for (const run of splitRuns(bl, s => tall(s) && !screen(s)))
+        add('bleachers', ribbon(run, (D, s) => [[D - 0.7, rimH(D, s)], [D - 0.7, rimH(D, s) + 7]], [10, 7]), alphaMat('blRimFence', fenceTex('blRimFenceTex', [0]), { roughness: 0.5, metalness: 0.4 }), { cast: false });
+      for (const run of splitRuns(bl, screen))
+        add('bleachers', ribbon(run, (D, s) => [[D - 0.5, wallTop(D, s)], [D - 0.5, wallTop(D, s) + 20]], [10, 20]), alphaMat('blScreen', fenceTex('blScreenTex', [0, 0.5, 0.97]), { roughness: 0.5, metalness: 0.4 }), { cast: false });
     }
     // what stands on the street line: the corner gate, wagon gates, piers, signs
     bleacherStreet(park, { year, op, sGate, gate, gated, lf, brickHalf: 175, lfBoardS: year >= 2015 ? op.nearest([150, 372]) : -1, topH: (s: Station) => topH(dist(s.a, s.b), s), brick: outerMat, soffit: soffitM, steel, add, ribbon });

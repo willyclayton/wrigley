@@ -40,6 +40,27 @@ the true brick and are given only for relative use.
   chain-link screen on steel posts (about 20 ft above the wall top) (pre2005 photo, right edge). On Sheffield the
   2005 upper-deck view shows a tall dark screen fence along the back of the RF bleachers
   (2005_bleachers_from_upper_deck_12490960514.jpg).
+- Dec 2026 re-read (batch 1 item 4):
+  - **The tall Waveland screen is already up in 1978.** `public/photos/left-field-rooftops-1978.jpg` shows it from the
+    grandstand behind the left-field corner: steel posts with a top rail, mesh, the three-flats across Waveland seen
+    through it, about 15-20 ft above the back of the stand. The 1951 aerial shows nothing tall, so it went up between 1952
+    and 1978. Its east end: in the c.2000 photo it stands on brick and a 6 ft fence runs on from it to the board.
+  - **`2003_bleacher_corner_sheffield_from_L_crop.jpg` shows Waveland, not Sheffield.** The full photo
+    (`2003_back_from_L_train_crop.jpg`) shows the back of the scoreboard (the CHICAGO CUBS pennant), so it was taken from the
+    north-east, from a train north of Addison. The long wall receding to the right of the corner gate is then the Waveland
+    wall going west: brick for about 14 bays from the corner, then the grey concrete. This gives the Waveland brick:concrete
+    split (about 130 ft of brick from the corner), close to the model's 175 ft from the gate centre.
+  - **`1977_end_sheffield_wall_winflag.jpg` shows Waveland, not Sheffield.** The end of the board nearest the camera is the
+    NATIONAL end, as in the c.2000 Waveland photo, and the wall runs away from the camera toward the board. From Sheffield
+    south of the board the AMERICAN end would be nearest and the board would stand to the right of the wall. So the camera
+    is on Waveland just west of the board, looking up south-east. So every street-level photo of the open back before 2006
+    is on Waveland or at the corner gate; Sheffield is not photographed and is assumed to match.
+  - In the 1977 photo, between the wall top and the rim there is only a dark gap with posts and a knee brace: no pale wall
+    behind. The cream ramp wall of the 2003 photo is seen only across the corner gable.
+  - **Open question, the height of the top rows.** In the c.2000 photo the 6 ft fence near the board stands on the wall
+    top, with the seats behind it at about its height. In the 1977 photo (Waveland, just west of the board) the rim is a few feet
+    over the wall top. The model's main tier tops out at 24 ft, about 12 ft over the 12 ft wall (`mainTop` in park.ts; features.ts says
+    "scaled from 1951 and 1990s photographs"). Check that against these two photos before changing it. Lowering it would change the bleacher views from inside; left for a later batch.
 - Behind/above: dark green steel bleacher framing, the green underside of the catwalk ramp, the scoreboard back.
 - Corner gate building (other agent's subject, noted only): one-storey curved building in pale grey painted
   concrete, flat canopy with a dark green fascia lettered in white capitals "...BLEACHER GATE" + one letter

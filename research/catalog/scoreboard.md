@@ -25,7 +25,7 @@ File names below are in that folder unless a path is given.
 | Face (front) | 75 ft wide x 27 ft high, flat | documented size; aspect measured 2.60:1 in `1997_front_cubswin.jpg` (630 x 242 px, slightly oblique), consistent with 2.78 |
 | Back | NOT flat: a shallow convex curve in plan (bowed toward the street corner), same 75 ft chord, same 27 ft height. Sagitta roughly 5-7 ft (top edge appears as an arc in every low view; drone view `2024_back_drone_night.jpg` shows the roof as a D / segment shape, flat side to the field) | `2012_back_sign_crop.jpg`, `2018_back_gate_axial_day.jpg`, `2024_back_drone_night.jpg`. Sagitta is an estimate |
 | Depth (front to back) | about 6-8 ft at the ends, about 12-14 ft at the centre of the bow | end views `1977_end_sheffield_wall_winflag.jpg`, `2007_back_oblique_Lflag.jpg`; estimate, +/- 2 ft |
-| Ends | vertical, flat, each with a vertical stack of louvred / shuttered openings: 7 panels visible on the Sheffield (south-east) end in 1977; 5 visible on the Waveland end in 2007 (top ones hidden). Each panel about 3 ft wide x 2.5 ft high | `1977_end_...jpg`, `2007_back_oblique_Lflag.jpg`, `2013_front_oblique_S_end.jpg` |
+| Ends | vertical, flat, each with a vertical stack of louvred / shuttered openings: 7 panels visible on the Waveland (north-west) end in 1977 (the NATIONAL end; the file name says Sheffield, see streetwalls.md 1a); 5 visible on the Waveland end in 2007 (top ones hidden). Each panel about 3 ft wide x 2.5 ft high | `1977_end_...jpg`, `2007_back_oblique_Lflag.jpg`, `2013_front_oblique_S_end.jpg` |
 | Back cladding | vertical sheet-steel panels with standing seams at about 2.5 ft centres (about 30 seams across the 75 ft), running full height | `2012_back_sign_crop.jpg` (seams countable on the left third), `2008_back_10000_flags.jpg` |
 | Underside | open; the board stands on steel columns rising from the bleacher frame. Between the board bottom and the top of the bleacher rake there is a one-storey open gallery (about 8-9 ft clear) ringed by a mesh/pipe rail: the operators' catwalk, reached by open steel stairs that climb both flanks along the bleacher rim | `2003_back_from_L_train_crop.jpg`, `2012_back_sign_crop.jpg` |
 | Legs seen from the front | 4 slender green columns under the face (at roughly 8 %, 36 %, 66 % and 92 % of the width) and the board bottom about 5-6 ft above the heads of the top bleacher row | `2025_front_sharp.jpg`, `1997_front_cubswin.jpg` |
@@ -273,9 +273,10 @@ in every colour photo 1977-2025. No numerals. Dial sampled #363e49 in 2025.
   brick piers about 1.3 ft wide, about 4 in proud. A small dark vent/weep opening near the top of each bay.
   Top finished with a slightly lighter coping course. (`2000c_front_oblique_waveland_wall.jpg`,
   `2003_back_from_L_train_crop.jpg`.)
-- 1977: on Sheffield near the board the wall shows horizontal recessed vent bands (3 courses apart) in buff-brown
+- 1977: on Waveland just west of the board (not Sheffield, despite the file name; streetwalls.md 1a) the wall shows horizontal recessed vent bands (3 courses apart) in buff-brown
   brick under a concrete bleacher rim, with white steel brackets above (`1977_end_...jpg`). Colour unreliable.
-- On top: chain-link fence about 8 ft, and on Waveland a much taller net/screen (about 25 ft) on steel posts.
+- On top: chain-link fence about 8 ft, and on Waveland a much taller net/screen (about 25 ft) on steel posts. The screen is
+  already in a 1978 photograph (`public/photos/left-field-rooftops-1978.jpg`, see streetwalls.md 1a).
 - 2004: Sheffield wall has brick bays with rounded-top piers and one corrugated-metal infill section
   (`2004_sheffield_wall_snow.jpg`).
 - Bond: not resolvable in these photos. UNKNOWN.

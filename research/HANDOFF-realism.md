@@ -187,7 +187,7 @@ See part 2 for full instructions. In brief:
    - Changing the year doesn't move the camera.
 2. **Street paint.** The 1951 aerial shows a solid white line on Addison, two crosswalk bars at Clark and Addison, and nothing on Sheffield or Waveland. **Done** (see part 2).
 3. **The 3701 N Kenmore turret:** engaged with the house, with windows, its cone rising from the eaves. **Done** (see part 2).
-4. **The 1937–2005 bleacher back:** open steel under a concrete rim, chain-link about 8 ft, and the tall Waveland screen of c.2000–05. This also covers the open pale frame under the centre-field tier (`sb/2003_back_from_L_train_crop.jpg`) and the roughly 25 ft Waveland net (`sb/2000c_front_oblique_waveland_wall.jpg`).
+4. **The 1937–2005 bleacher back:** open steel under a concrete rim, chain-link about 8 ft, and the tall Waveland screen of c.2000–05. This also covers the open pale frame under the centre-field tier (`sb/2003_back_from_L_train_crop.jpg`) and the roughly 25 ft Waveland net (`sb/2000c_front_oblique_waveland_wall.jpg`). **Done** (see part 2); the screen dates from 1978.
 5. **Video-board backs (optional):** light grey panels already; only small fixes.
 
 ---
@@ -692,6 +692,17 @@ node scripts/views.cjs /tmp/out/turret 2007 waveland
 
 ### Item 4: the back of the bleachers on Sheffield and Waveland, 1937–2005
 
+**Status, 18 Dec 2026: done** on `claude/vibrant-darwin-mx3ycz` (`park.ts`, the `else` branch of the street-side wall).
+- The solid `backSteel` sheet is gone. In its place are a concrete rim (1.5 ft face) along the top row; pale posts every 9 ft with knee braces and girts every 8 ft (an alpha texture, drawn upside down because the ribbon runs downward); and the grey underside of the seats seen between them. The inner face under the stands now stops at the wall top before 2006, so the underside shows.
+- Chain-link on posts along the rim, 7 ft on both streets: about 8 ft in 1977 and 6 ft c.2000, both on Waveland near the board. Sheffield has no street-level photo before 2006 and is assumed to match.
+- **The tall Waveland screen dates from 1978, not c.2000:** `public/photos/left-field-rooftops-1978.jpg` already shows it, behind the left-field corner. It is 20 ft high on the wall top, from the left-field end to 150 ft short of the corner gate. The east end is an assumption: the c.2000 photo shows it standing on brick.
+- The cream ramp wall, 10 ft, sits inside the frame within 45 ft of the corner gate: the gable in the 2003 photo. West of the board the 1977 photo shows only a dark gap there.
+- **Three catalog corrections** (streetwalls.md 1a):
+  - `2003_bleacher_corner_sheffield_from_L_crop.jpg` shows Waveland, not Sheffield. The full photo shows the back of the scoreboard, so it was taken from the north-east.
+  - `1977_end_sheffield_wall_winflag.jpg` shows Waveland just west of the board, not Sheffield: the NATIONAL end of the board is nearest, as in the c.2000 Waveland photo, and the wall runs away toward the board.
+  - The handoff's cameras for these photos sat inside buildings. Better ones are `2003:fromL3:560,500,45,378,332,26,40`, `1977:wav77:280,352,5.5,338,328,50,55` and `2003:wav3:195,364,5.5,345,318,40,50`.
+- **Open:** in the c.2000 photo the 6 ft fence near the board stands on the wall top with the seats at about its height, and in the 1977 photo the rim is only a few feet over the wall. The model's top row is about 12 ft over the wall (`mainTop` 24), and more near the board. This is left for a later batch, because it changes the bleacher views from inside.
+
 #### Problem
 Above the street wall the model shows a smooth, solid, sloping sheet (`backSteel`) from the wall top up to the back of the top row, with a 6 ft band of chain-link above. From the street in 1937–2005 it reads as a plain blue-grey slope. The photos show something different:
 - the rim of the raked concrete seating, carried on open steel brackets and columns, with the seating underside visible between them;
@@ -699,7 +710,7 @@ Above the street wall the model shows a smooth, solid, sloping sheet (`backSteel
 - on Waveland, near the scoreboard, a much taller chain-link screen.
 
 #### Evidence
-- **`research/img/p2/scoreboard/1977_end_sheffield_wall_winflag.jpg` (1977, Sheffield at the scoreboard):**
+- **`research/img/p2/scoreboard/1977_end_sheffield_wall_winflag.jpg` (1977; Waveland just west of the scoreboard, despite the name, see status above):**
   - the brick wall;
   - over it the concrete rim of the seating on pale steel brackets;
   - a tall chain-link fence on posts, about 8 ft, climbing with the rake to the scoreboard.
