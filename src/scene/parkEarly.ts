@@ -44,10 +44,12 @@ function standStations(): Station[] {
 /** Outfield boundary, left-field side round to the Sheffield wall at the right-field line. */
 function fence(year: number): P2[] {
   // 1914, as it stood from 28 April: board fence hard against the porch of Eliza Hall (its south wall is at y = 303 in this
-  // frame, the one-storey annex 9 ft in front of that), the scoreboard beside the hall, deeper in left-centre, then along the
-  // front of the president's house to the flagpole; jury-box bleachers against the Sheffield wall.
+  // frame, the one-storey annex 9 ft in front of that), the scoreboard beside the hall - about 100 ft long, so the fence runs
+  // straight along it before turning back to the president's house (May 1914 photograph, 1914_leftfield-may_wplfm.jpg; the
+  // turn is estimated) - then along the front of the president's house to the flagpole; jury-box bleachers against the
+  // Sheffield wall.
   if (year === 1914)
-    return [[-FRONT, 292], [42, 292], [52, 300], [112, 300], [150, 327], [SHEFF, 322], [SHEFF, 252], [SHEFF - 36, 252], [SHEFF - 36, 112], [SHEFF, 112], [SHEFF, -FRONT]];
+    return [[-FRONT, 292], [42, 292], [52, 300], [152, 300], [156, 327], [SHEFF, 322], [SHEFF, 252], [SHEFF - 36, 252], [SHEFF - 36, 112], [SHEFF, 112], [SHEFF, -FRONT]];
   return [[-FRONT, 327], [244, 327], [256, 346], [SHEFF - 4, 318], [SHEFF, 318], [SHEFF, -FRONT]]; // bleacher front, diagonal board, wall
 }
 
@@ -92,15 +94,20 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   crowd.flush(park, 'lowerDeck');
   // Street side: no masonry facade. The January 1923 photograph from Clark and Addison shows the back of the 1914 stand as
   // an open steel frame - columns to the ground, two lines of girts, the underside of the seating bank - with the sky
-  // visible between the last row and the roof (all three 1914 photographs), and a white office block under the curve.
+  // visible between the last row and the roof (all three 1914 photographs), and a white office block at the Addison end of
+  // the curve.
   add('facade', ribbon(st, () => [[DEPTH - 2, top - 0.6], [1, 3.3]], [12, 12]), sharedMat('soffitEarly', () => mat({ color: 0x5f5c53, roughness: 1, side: THREE.DoubleSide })));
   add('facade', ribbon(st, () => [[DEPTH - 1.4, 11.6], [DEPTH - 1.4, 12.8]], [8, 2]), steel2, { cast: false });
   add('facade', ribbon(st, () => [[DEPTH - 1.4, top - 1.5], [DEPTH - 1.4, top]], [8, 2]), steel2, { cast: false });
   add('facade', ribbon(st, () => [[DEPTH - 1.4, top], [DEPTH - 1.4, top + 3.6]], [6, 3.6]), alphaMat('rail-early', T.railTexture('#3b4a44')), { cast: false });
   {
-    const off = st.filter(s => s.t >= 0.62 && s.t <= 0.8);
-    add('facade', ribbon(off, () => [[DEPTH + 0.4, 0], [DEPTH + 0.4, 16]], [9, 16]), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
-    add('facade', ribbon(off, () => [[DEPTH + 0.4, 16], [DEPTH - 26, 16], [DEPTH - 26, 0]], [9, 13]), sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
+    // The office fills the storey between the two girt lines (about 12.8-27 ft) over four bays, with eight small upright
+    // windows, two to a bay; the ground storey under it is open frame (January 1923 photograph, Clark and Addison, taken
+    // during the move: research/catalog/facade-old.md 3). The 1914-22 office is assumed to be the same block in the same place.
+    // Its roof follows the underside of the seating bank back 24 ft.
+    const off = st.filter(s => s.t >= 0.62 && s.t <= 0.8), O0 = 12.8, O1 = 27, soffit = (d: number) => 3.3 + (d - 1) * (top - 0.6 - 3.3) / (DEPTH - 3);
+    add('facade', ribbon(off, () => [[DEPTH + 0.4, O0], [DEPTH + 0.4, O1]], [124 / 8, O1 - O0]), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
+    add('facade', ribbon(off, () => [[DEPTH + 0.4, O1], [DEPTH - 24, soffit(DEPTH - 24) - 0.5], [DEPTH - 24, O0], [DEPTH + 0.4, O0]], [9, 13]), sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
     // white one-storey building under the back of the stand at its Sheffield end, and the exit stair down the end (Rigot panorama)
     box('facade', 250, 285 + 8, -FRONT - DEPTH - 2, -FRONT - 66, 0, 11, sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
     const stair = new QuadList(), sx = 285.6;
@@ -112,14 +119,26 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   const roofUnder = sharedMat('roofEarlyUnder', () => new THREE.MeshStandardMaterial({ color: 0x3a3f3a, roughness: 1, side: THREE.DoubleSide }));
   const R0 = 30, RY = 43, RIDGE = 65, RH = 12, PF = (RH - 8) * 0.2, PB = (RH - 8) * 0.69; // roof front edge over the cross-aisle, about 43 ft up, ridge about 55 ("56 feet high"; eave/ridge ratio from the April 1914 construction photograph); low double pitch
   const underY = (d: number) => (d <= RIDGE ? RY - 2 + (d - R0) * (RH + 0.8) / (RIDGE - R0) : RY + RH - 1.2 - (d - RIDGE) * (RH - 1) / (DEPTH + 2 - RIDGE));
-  add('roof', ribbon(st, () => [[R0, RY], [RIDGE, RY + RH], [DEPTH + 2, RY + 1]], [28, 40]), roofTop);
-  add('roof', ribbon(st, () => [[R0, RY - 2], [RIDGE, RY + RH - 1.2], [DEPTH + 2, RY - 0.2]], [28, 40]), roofUnder, { cast: false });
-  add('roof', ribbon(st, () => [[R0 - 0.2, RY - 2.1], [R0 - 0.2, RY + 0.2]], [20, 3]), trim);
-  add('roof', ribbon(st, () => [[DEPTH + 2.1, RY - 0.3], [DEPTH + 2.1, RY + 1.1]], [20, 3]), trim, { cast: false });
+  // The roof stops about two bays (about 66 ft) short of the end of the seats on the first-base side: the last seats are open to
+  // the sky (research/img/p2/early/1914_kwf-pano_crop-1b-end-detail.jpg; 1915 photograph). It ends there in a light, battened
+  // gable (research/img/p2/early/1914_panorama-rigot_wppan14.jpg); the third-base end is hipped (1914_grandstand_wp1914png.png),
+  // the hip taken over the last bay.
+  const roofed = st.slice(0, st.length - 2), hipped = roofed.slice(1);
+  add('roof', ribbon(hipped, () => [[R0, RY], [RIDGE, RY + RH], [DEPTH + 2, RY + 1]], [28, 40]), roofTop);
+  add('roof', ribbon(hipped, () => [[R0, RY - 2], [RIDGE, RY + RH - 1.2], [DEPTH + 2, RY - 0.2]], [28, 40]), roofUnder, { cast: false });
+  {
+    const P = (s: Station, d: number, y: number) => { const D = dist(s.a, s.b); return V(s.a[0] + (s.b[0] - s.a[0]) * d / D, s.a[1] + (s.b[1] - s.a[1]) * d / D, y); };
+    const [s0, s1] = [roofed[0], roofed[1]], F0 = P(s0, R0, RY), B0 = P(s0, DEPTH + 2, RY + 1), F1 = P(s1, R0, RY), B1 = P(s1, DEPTH + 2, RY + 1), R1 = P(s1, RIDGE, RY + RH);
+    const g = new THREE.BufferGeometry().setFromPoints([F0, F1, R1, B1, B0, R1, B0, F0, R1]); g.computeVertexNormals();
+    add('roof', g, roofTop);
+  }
+  add('roof', ribbon(roofed, () => [[R0 - 0.2, RY - 2.1], [R0 - 0.2, RY + 0.2]], [20, 3]), trim);
+  add('roof', ribbon(roofed, () => [[DEPTH + 2.1, RY - 0.3], [DEPTH + 2.1, RY + 1.1]], [20, 3]), trim, { cast: false });
   const cols: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [], cloth: THREE.BufferGeometry[] = [], pennant: THREE.BufferGeometry[] = [], truss = new QuadList();
   st.forEach((s, i) => {
     const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
     const at = (d: number, y0: number, y1: number, r: number, into: THREE.BufferGeometry[]) => { const c = new THREE.CylinderGeometry(r, r, y1 - y0, 6); c.translate(s.a[0] + dir[0] * d, (y0 + y1) / 2, -(s.a[1] + dir[1] * d)); into.push(c); };
+    if (i >= roofed.length) { at(DEPTH - 2, 0, top, 0.45, cols); return; } // beyond the roof only the back row, up to the last seats
     // three column lines: behind the cross-aisle, mid-bank, and the back row carried down to the ground (1914 and 1923 photographs)
     at(42, deckY(42) - 0.5, underY(42), 0.42, cols); at(70, deckY(70) - 0.5, underY(70), 0.42, cols); at(DEPTH - 2, 0, underY(DEPTH - 2), 0.45, cols);
     { // roof trusses on every column line (1914 photograph shows the open web under the roof)
@@ -127,7 +146,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
       truss.quad(Pq(R0 + 1, RY - 5.2), Pq(RIDGE, RY + RH - 6.4), Pq(RIDGE, RY + RH - 1.4), Pq(R0 + 1, RY - 2.1), 0, 6, 0, 1);
       truss.quad(Pq(RIDGE, RY + RH - 6.4), Pq(DEPTH + 1, RY - 4.6), Pq(DEPTH + 1, RY - 0.3), Pq(RIDGE, RY + RH - 1.4), 0, 6, 0, 1);
     }
-    if (i > 0 && i < st.length - 1 && flags.length < 22) { // "twenty-two American flags on poles atop the roof"; pennants alternate with them in the photographs
+    if (i > 0 && i < roofed.length - 1 && flags.length < 22) { // "twenty-two American flags on poles atop the roof"; pennants alternate with them in the photographs
       at(R0 + 1, RY, RY + 12, 0.12, flags);
       const fl = new THREE.PlaneGeometry(4.5, 2.6); fl.rotateY(Math.atan2(dir[0], dir[1])); fl.translate(s.a[0] + dir[0] * (R0 + 1) + dir[1] * 2.3, RY + 10.6, -(s.a[1] + dir[1] * (R0 + 1) - dir[0] * 2.3)); (i % 2 ? cloth : pennant).push(fl);
     }
@@ -137,13 +156,17 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   add('roof', mergeGeometries(flags)!, white, { cast: false });
   add('roof', mergeGeometries(cloth)!, sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.flagTexture(), side: THREE.DoubleSide, roughness: 0.9 })), { cast: false });
   if (pennant.length) add('roof', mergeGeometries(pennant)!, alphaMat('pennant-early', TE.pennantTexture(), { roughness: 0.9 }), { cast: false });
-  // gable ends: a light-painted pediment and frieze under the roof only; the stand is open below it (Rigot panorama, April 1914 construction photograph)
-  for (const s of [st[0], st[st.length - 1]]) {
-    const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
+  // the gable at the first-base end: a light-painted pediment and frieze, panelled with vertical battens, under the roof only;
+  // the stand is open below it (Rigot panorama, April 1914 construction photograph)
+  {
+    const s = roofed[roofed.length - 1], D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
     const P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
     const a = P(R0, RY - 6), b = P(DEPTH + 2, RY - 6), c = P(DEPTH + 2, RY + 1), r = P(RIDGE, RY + RH), e = P(R0, RY);
     const g = new THREE.BufferGeometry().setFromPoints([a, b, c, a, c, r, a, r, e]);
-    g.computeVertexNormals(); add('roof', g, trim);
+    const uvOf = (q: THREE.Vector3) => { const d = Math.hypot(q.x - s.a[0], -q.z - s.a[1]); return [(d - R0) / 2.2, (q.y - (RY - 6)) / (RH + 6)]; };
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([a, b, c, a, c, r, a, r, e].flatMap(uvOf), 2));
+    g.computeVertexNormals();
+    add('roof', g, sharedMat('gableBattens', () => mat({ map: T.canvasTex('battens', 64, 64, (cx, w, h) => { cx.fillStyle = '#dcd8ca'; cx.fillRect(0, 0, w, h); cx.fillStyle = '#b9b5a6'; cx.fillRect(0, 0, 7, h); cx.fillStyle = 'rgba(255,255,255,0.25)'; cx.fillRect(7, 0, 3, h); }), roughness: 0.95, side: THREE.DoubleSide })));
   }
   // press box: a shed on top of the roof behind the plate, its roof tipped up toward the field like a visor
   const behind = st.filter(s => s.t >= 0.37 && s.t <= 0.63);
@@ -216,9 +239,10 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   };
   const pole = (p: P2, h: number) => { const m = add('oldScoreboard', new THREE.CylinderGeometry(0.4, 0.6, h, 8), white); m.position.copy(V(p[0], p[1], h / 2)); const fl = add('oldScoreboard', new THREE.PlaneGeometry(14, 8), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.flagTexture(), side: THREE.DoubleSide, roughness: 0.9 })), { cast: false }); fl.position.copy(V(p[0] + 7, p[1], h - 5)); };
 
-  // board fence closing the left-field corner between the end of the stand and the outfield boundary (position estimated;
-  // unpainted vertical boards in the opening-day panorama)
-  wall(line(y => [-FRONT - 0.4, y], WING3 - 8, f[0][1] + 0.5, 4), [-1, 0], year === 1914 ? 9 : 12, year === 1914 ? plankMat('#a99f88') : boards, 'oldFence', 0.6);
+  // closing the left-field corner between the end of the stand and the outfield boundary (position estimated): in 1914 a board
+  // fence (unpainted vertical boards in the opening-day panorama); from 1915 a low light-coloured wall, about 4-5 ft, with cars
+  // parked inside it (research/img/p2/early/1915_panorama_wppan15.jpg, a halftone: low confidence). Its curve is not drawn.
+  wall(line(y => [-FRONT - 0.4, y], WING3 - 8, f[0][1] + 0.5, 4), [-1, 0], year === 1914 ? 9 : 4.5, year === 1914 ? plankMat('#a99f88') : concreteMat('#d9d3c2'), 'oldFence', 0.6);
   if (year === 1914) {
     // board fence, 8-10 ft, running in front of Eliza Hall and the president's house to the Sheffield wall
     const fl = f.slice(0, 6);
@@ -226,7 +250,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     // "jury box" bleachers in right-centre against the Sheffield wall (removed before 1915)
     bank(add, 'oldBleachers', line(y => [SHEFF - 36, y], 252, 112, 14), line(y => [SHEFF - 1, y], 252, 112, 14), 3, 15, bench, brick, 12, { year, crowd, color: '#8f7d60', seed: 47 });
     crowd.flush(park, 'oldBleachers');
-    board([82, 300.4], 60, 25.5, 0, TE.board1914Texture()); // beside Eliza Hall on the fence line (from about 1 May; on opening day it stood ~25 ft further in)
+    board([102, 300.4], 100, 25.5, 0, TE.board1914Texture()); // one long board beside Eliza Hall on the fence line, about 100 x 25 ft (May 1914 photograph; from about 1 May - on opening day it stood ~25 ft further in)
     pole([288, 316], 78);
     // signs read in the April 1914 photographs: two boards on Eliza Hall facing the field, and a roof sign across Sheffield
     const sign = (key: string, x: number, y: number, h: number, w: number, hh: number, rot: number, lines: [string, number][]) => {

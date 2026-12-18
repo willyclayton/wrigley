@@ -17,10 +17,11 @@ function grime(c: CanvasRenderingContext2D, w: number, h: number, n: number, a: 
 }
 const PAINT = '#e6e2d2', BOARD = '#16211b';
 
-/** 1914 scoreboard, 60 ft x 25 ft: batter / ball-strike / out / umpire block at the left, a blank dark field, then the
- *  out-of-town column and a lighter inning grid (Rigot panorama, 23 April 1914; Daily News negative, May 1914). */
+/** 1914 scoreboard as rebuilt about 1 May, about 100 ft x 25 ft: batter / ball-strike / out / umpire block at the left,
+ *  a long blank dark field, then the out-of-town column and a lighter inning grid in the right third (Rigot panorama,
+ *  23 April 1914, for the lettering; May 1914 photograph 1914_leftfield-may_wplfm.jpg for the length and the layout). */
 export function board1914Texture(): THREE.CanvasTexture {
-  return tex('early-board14', 1200, 500, (c, w, h) => {
+  return tex('early-board14b', 2000, 500, (c, w, h) => {
     c.fillStyle = BOARD; c.fillRect(0, 0, w, h);
     c.fillStyle = PAINT; c.textAlign = 'center'; c.textBaseline = 'middle';
     const L = 150; // centre of the left block
@@ -32,7 +33,7 @@ export function board1914Texture(): THREE.CanvasTexture {
     for (let i = 0; i < 3; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(L - 120 + i * 38, 268, 30, 40); c.fillStyle = PAINT; c.fillText(String(i + 1), L - 105 + i * 38, 289); }
     c.fillStyle = '#0a0f0c'; c.fillRect(L + 40, 268, 30, 40); c.fillRect(L + 82, 268, 30, 40); c.fillRect(L - 60, 340, 30, 40);
     // out-of-town section: pitcher / catcher column, club list, inning grid
-    const X = 640; c.fillStyle = PAINT; c.font = '700 22px Arial, sans-serif'; c.fillText('P', X + 18, 30); c.fillText('C', X + 52, 30);
+    const X = w - 700; c.fillStyle = PAINT; c.font = '700 22px Arial, sans-serif'; c.fillText('P', X + 18, 30); c.fillText('C', X + 52, 30);
     const clubs = ['CHICAGO', 'KAN. CITY', "IND'PLIS", 'ST. LOUIS', 'BALTIMORE', 'BUFFALO', 'BROOKLYN', 'PITTSBURG', 'CUBS', 'CINCINNATI', 'SOX', 'CLEVELAND']; // read from the Rigot panorama, 23 April 1914
     c.textAlign = 'left'; c.font = '700 20px Arial, sans-serif';
     clubs.forEach((t, r) => { const y = 70 + r * 35; c.font = `700 ${t === 'CUBS' || t === 'SOX' ? 26 : 19}px Arial, sans-serif`; c.fillStyle = '#0a0f0c'; c.fillRect(X, y - 14, 30, 28); c.fillRect(X + 36, y - 14, 30, 28); c.fillStyle = PAINT; c.fillText(t, X + 76, y, 132); });
@@ -92,13 +93,18 @@ export function adWallTexture(): THREE.CanvasTexture {
   });
 }
 
-/** White one-storey office block tucked under the stand at Clark and Addison (January 1923 photograph). Tile = 9 ft x 13 ft. */
+/** White office block in the storey between the girt lines of the 1914 stand (January 1923 photograph): small upright
+ *  windows, two to a bay. Tile = one window, 15.5 ft along x 14.2 ft high (the block's full height). */
 export function officeTexture(): THREE.CanvasTexture {
-  return tex('early-office', 144, 208, (c, w, h) => {
+  return tex('early-office2', 124, 114, (c, w, h) => {
     c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#23282b'; c.fillRect(48, 52, 48, 92); c.strokeStyle = '#f2efe4'; c.lineWidth = 4; c.strokeRect(48, 52, 48, 92); c.beginPath(); c.moveTo(48, 98); c.lineTo(96, 98); c.moveTo(72, 52); c.lineTo(72, 144); c.stroke();
-    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 30, w, 30);
-    grime(c, w, h, 600, 0.05, 2);
+    // window about 2.6 x 6.2 ft, sill 1.8 ft above the floor line (14.6-20.8 ft above the street in the photograph)
+    const ww = 21, wh = 50, x = w / 2 - ww / 2, y = h - 15 - wh;
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x - 2, y - 2, ww + 4, wh + 4);
+    c.fillStyle = '#23282b'; c.fillRect(x, y, ww, wh); c.strokeStyle = '#f2efe4'; c.lineWidth = 3; c.strokeRect(x, y, ww, wh);
+    c.beginPath(); c.moveTo(x, y + wh / 2); c.lineTo(x + ww, y + wh / 2); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, 0, w, 14);
+    grime(c, w, h, 500, 0.05, 2);
   });
 }
 

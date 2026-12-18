@@ -86,10 +86,11 @@ export function bayOf(year: number, k: number): Bay {
     if (k >= 49 && k % 2 === 1) { b.ground = 'door'; b.awning = true; }
     return b;
   }
-  // 1923-26: an open steel frame with a white office block under it near the corner; at the Sheffield end the stucco
-  // entrance photographed in October 1923 - a wide gate under a tile pent roof with a tile-roofed ticket booth beside it
-  const b: Bay = { ground: k >= 22 && k <= 35 ? 'wall' : 'open', mezz: 'blank', upper: 'open' };
-  if (k >= 27 && k <= 30) b.ground = 'open';
+  // 1923-26: an open steel frame. The white office block fills the storey between the floor lines (about 12-27 ft) over
+  // four bays at the Addison end of the curve, two small windows to a bay, open frame under it and round the rest of the
+  // corner (January 1923 photograph, research/catalog/facade-old.md 3). At the Sheffield end the stucco entrance
+  // photographed in October 1923 - a wide gate under a tile pent roof with a tile-roofed ticket booth beside it
+  const b: Bay = { ground: 'open', mezz: k >= 31 && k <= 34 ? 'win' : 'blank', upper: 'open' };
   if (k === 54) { b.ground = 'open'; b.canopy = 3; } else if (k === 55 || k === 53) { b.ground = 'wall'; b.canopy = 3; if (k === 53) b.booth = 1; }
   return b;
 }
@@ -134,8 +135,9 @@ function mezzTex(era: FacadeEra, L: Look, wFt: number, hFt: number, kind: Mezz =
     stucco(c, w, h, kind === 'three' && era !== 'r' ? '#a39a8c' : L.stucco, 3);
     if (kind === 'three') { for (const f of [0.2, 0.5, 0.8]) windowAt(c, w * f - 1.1 * PX, h - 8.6 * PX, 2.2 * PX, 3.6 * PX, L.frame, [1, 2]); c.fillStyle = 'rgba(0,0,0,0.14)'; c.fillRect(0, 0, w, 10); return; }
     if (kind === 'six') { for (const f of [0.14, 0.28, 0.42, 0.58, 0.72, 0.86]) windowAt(c, w * f - 0.9 * PX, h - 8.4 * PX, 1.8 * PX, 3.6 * PX, L.frame, [1, 2]); return; }
-    const ww = (era === 'r' ? 3.1 : 2.6) * PX, wh = (era === 'r' ? 5.6 : 5) * PX, sill = h - (era === 'r' ? 4.2 : 4) * PX;
-    for (const f of [0.3, 0.7]) windowAt(c, w * f - ww / 2, sill - wh, ww, wh, L.frame, era === 'r' ? [1, 2] : [1, 2]);
+    const ww = (era === 'r' ? 3.1 : 2.6) * PX, wh = (era === 'r' ? 5.6 : era === 'o' ? 6.2 : 5) * PX, sill = h - (era === 'r' ? 4.2 : era === 'o' ? 2.6 : 4) * PX;
+    // 1923-26: the pairs sit at about 0.28 and 0.64 of each bay (January 1923 photograph)
+    for (const f of era === 'o' ? [0.28, 0.64] : [0.3, 0.7]) windowAt(c, w * f - ww / 2, sill - wh, ww, wh, L.frame, era === 'r' ? [1, 2] : [1, 2]);
     if (era === 'g') { c.fillStyle = '#c8502e'; c.fillRect(0, 0, w, 7); }
     if (era === 'c') { c.fillStyle = '#2f5a40'; c.fillRect(0, 0, w, 7); }
     c.fillStyle = 'rgba(0,0,0,0.14)'; c.fillRect(0, 0, w, 10);
@@ -294,6 +296,10 @@ export function buildFacade(x: Ctx): Path {
       }
       else kit.wall(path, a, z, L.ground, top, lit('M' + era + L.steel + b.mezz, mezzTex(era, L, inner, top - L.ground, b.mezz)), 0.02);
       if (L.brick && b.mezz !== 'grille') kit.wall(path, a, z, L.brick[0], L.brick[1], brickM, 0.02, [s0 / 8, L.brick[0] / 8, s1 / 8, L.brick[1] / 8]);
+    } else if (b.mezz === 'win') {
+      // 1923-26 office block between the floor beams at 11-12 ft and 27-28 ft (January 1923 photograph)
+      kit.wall(path, a, z, L.ground + 1, 27, lit('M' + era + L.steel + 'win', mezzTex(era, L, inner, 27 - L.ground - 1, 'win')), 0.02);
+      kit.box(path, sm, bw, 1, 0.9, 27, steel, -0.2);
     }
     // ---- tile canopies, tile skirt, awnings ----
     if (b.canopy) {

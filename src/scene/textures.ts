@@ -420,8 +420,10 @@ const WELCOME_LAMP: BoardMsg = { ink: AMBER, font: LAMP, rows: [['WELCOME TO', 0
 const WELCOME_LED: BoardMsg = { ink: '#f3f1ea', font: SERIF, rows: [['WELCOME TO', 0, 9.2, 70, 13.5], ['WRIGLEY FIELD', 0, 6.6, 110, 23.4]] };
 
 /** Face of the Clark and Addison sign, drawn at 40 px per foot on a 36 x 22.9 ft field (see `marquee()` for the outline).
- *  1934: green with gold trim, "Home of the Cubs"; about 1938: dark blue; 1960: red; 1982: lamp message board and a panel
- *  below; 2016: brighter red, LED board. Body colours are estimates from black-and-white and later colour photographs. */
+ *  1934: light green, "Home of the Cubs"; about 1938: dark blue; 1960: red; 1982: lamp message board and a panel
+ *  below; 2016: brighter red, LED board. Body colours are estimates from black-and-white and later colour photographs.
+ *  1934-37: "originally light green" (Pathy, research/catalog/early.md 4.5); #8fb79a is an estimate, no photograph before
+ *  1939 was found. The letters are held white as in the 1939 photograph (assumption). */
 export function marqueeTexture(year: number): THREE.CanvasTexture {
   const era = year >= 2016 ? 5 : year >= 1982 ? 4 : year >= 1960 ? 3 : year >= 1938 ? 2 : 1;
   // The changeable-letter board before 1982 carries words only in the two years a photograph reads it:
@@ -435,7 +437,7 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
   const board = era >= 4 ? BOARD_MSG[year] ?? (era === 5 ? WELCOME_LED : WELCOME_LAMP) : null;
   return canvasTex('marquee3' + era + (msg || BOARD_MSG[year] ? '-' + year : ''), 1440, 916, (c, w, h) => {
     const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
-    const body = ['', '#44724f', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = era === 1 ? '#e6cf8a' : '#f5f4f7';
+    const body = ['', '#8fb79a', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = '#f5f4f7';
     c.fillStyle = body; c.fillRect(0, 0, w, h);
     // speed-line stripes on the stepped shoulders
     c.fillStyle = ink; for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) c.fillRect(X(side * x0) - (side < 0 ? 44 : 0), Y(y + i * 0.45), 44, 5);

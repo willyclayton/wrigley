@@ -1423,7 +1423,7 @@ function marquee(year: number, steel: THREE.Material): THREE.Group {
   const sh = new THREE.Shape(); sh.moveTo(-18, y0);
   half.forEach(p => sh.lineTo(p[0], p[1])); half.slice(0, -1).reverse().forEach(p => sh.lineTo(-p[0], p[1])); sh.closePath();
   const body = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: false });
-  const back = year >= 2016 ? 0x285e3f : year >= 1960 ? 0x7a1820 : year >= 1938 ? 0x2b3a55 : 0x44724f;
+  const back = year >= 2016 ? 0x285e3f : year >= 1960 ? 0x7a1820 : year >= 1938 ? 0x2b3a55 : 0x8fb79a; // 1934-37 light green (Pathy; estimate)
   const b = new THREE.Mesh(body, mat({ color: back, roughness: 0.6 })); b.position.set(0, 19 - (year >= 1982 ? 0 : 0), -1.6);
   const fg = new THREE.ShapeGeometry(sh); const uv = fg.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + 18) / 36, uv.getY(i) / 22.9);
