@@ -141,6 +141,19 @@ The project never invents sign text. These signs show words no photo gives, or w
 | 0.11 | features.ts facade note: steel "gray", "no photo 1960–96" | West side cream 1938–59 (2C.1). A 1987 photo exists (Flickr 30124670243) | `src/data/features.ts:34-35` | Fix after the batch-2 colour change. |
 | 0.12 | features.ts parking notes | They put the car wash "on Clark" (it was on Waveland), and give lotShops an end year of 2004 while the corner shop draws to 2013 | `src/data/features.ts:53-54`, `context.ts:103-104` | Fix the notes. The corner shop is photographed in 2007 and drawn to 2013 (3F.12), so the 2004 end year is wrong. |
 
+**Status, 18 Dec 2026.** Done on `claude/vibrant-darwin-mx3ycz`, not yet on `main`:
+- 0.1 and 0.6–0.10 in commit 3865d5e (ballpark signs and the lights note).
+- 0.2–0.5 and 0.12 in commit 8317998 (neighbourhood signs and the parking notes), with a fix to the coal fence in 08f35bc.
+- 0.11 is half done: the 1987 photo is in the facade note; the colour sentence waits for 2C.1.
+
+What the work found, beyond the rows above:
+- **0.1:** the 1951 board reads "PITTSBURGH APRIL 2?-24". The LoC master TIFF is no sharper than the JPEG. Retrosheet has the Pirates at Wrigley on the 23rd and 24th only, so the model shows 23-24. Years with no photo show an empty board with faint letter rails.
+- **0.2:** the 2017 face is Toyota ("OFFICIAL VEHICLE OF THE" and a Cubs roundel). The 2022 aerial shows the board lit but unreadable, so 2019+ is a plain lit board.
+- **0.3:** the 1951 fence is a long light board whose own lettering is too faint to read, with a dark "SAHARA / COAL" panel at the south end by the tracks. Held to 1961 as an assumption.
+- **0.4 (Q.15 settled):** Sports World's frame had two faces. The north face showed Comcast in 2007, with the US Cellular board on a taller frame behind it (`957963902`). The west face toward Clark showed Jack Daniel's in 2007 (`957941254`, the same day) and xfinity "Go Cubs" in 2018. The Cubby Bear board is blank before 2010, Coors Light 2010–15 and Apple from 2016. Each face is held to the next photographed face, or to 2018, where the model still ends both frames (clark.md says the Sports World frame stood after 2018; not changed here).
+- **0.5:** W4's "773-248-ROOF" (2016) is a green "WRIGLEYROOFTOPS.COM" by 28 Sep 2024 (`m/c27_3b_stand_lf_corner_3840.jpg`). The 3617–21 banner is charcoal "www.WRIGLEYROOFTOPS.com" (2010); it is drawn on 3619 only (3617 has no mapped roof) and held after 2012 as an assumption.
+- **Q.8 settled in part:** the 2024 "Coca-Cola" neon stands on a frame above W5 (1040–42 W Waveland), and "NÜTRL" is on W3. Neither is on the Kenmore roof. Neither is built yet (3E). The Kenmore roof now has no words from 2013 (the 2022 aerial's plain colour); Horseshoe Casino 2009–12 still rests on text only.
+
 Also blocked on wording, so leave these plain until a photo is read:
 - the 1914 roof pennants and the 1915 scoreboard advertisement;
 - the 1919–22 Wilson sign;
@@ -148,7 +161,7 @@ Also blocked on wording, so leave these plain until a photo is read:
 - the 2014 fascia banner, door advertisements, the 2024 brick-wall sponsor marks;
 - the 1951 roof boards on the Kenmore house;
 - the 3631 billboard faces 1915–53 and 2010–24;
-- the Kenmore roof 2013–25. The model says "United" from text only, and the notes disagree on a 2024 "Coca-Cola" (Q.8).
+- the Kenmore roof 2009–25. "United" (2013+, text only) is gone; Horseshoe Casino (2009–12) is still drawn from text only.
 
 ---
 
@@ -415,14 +428,14 @@ An earlier request to add the Hall of Fame site from this session was rejected, 
 | Q.5 | Row counts and first years of the two-level rooftop stands; depth of W5's bays | the `ov_` series, `m/south_drone_1280.jpg` |
 | Q.6 | When the S5 turret and the S7 gable came off | the 1970 Bolinger photo at full resolution |
 | Q.7 | Whether 3627–3633 Sheffield stood through 2025 | `ph/grandstand-after-game-2025.jpg`, 2025 press |
-| Q.8 | The Kenmore roof 2013–25 ("United" from text only; a "Coca-Cola" reading in interior.md §2.4 conflicts with outfield.md) | `m/c27_3b_stand_lf_corner_3840.jpg` at full size |
+| Q.8 | The Kenmore roof 2009–25: any wording after Budweiser. (The 2024 Coca-Cola sign is on W5, settled in batch 0.) | 2009–24 photos from the third-base stand or Kenmore |
 | Q.9 | How far left of centre the batter's-eye box sits | `m/c26_scoreboard_bleachers_1280.jpg`, `sb/2025_front_sharp.jpg` |
 | Q.10 | The 2017+ RF bullpen and doors; the RF corner 2015–22; the LF corner 1988–2014 | 2017–24 outfield photos |
 | Q.11 | Dugout home-end distances and camera-well size | `m/fb_topdown_2024_1280.jpg` |
 | Q.12 | The scoreboard back before 2003; its 1923–36 face; the Doublemint figures; the temporary bleachers' size | Tribune and Chicago History Museum photos; LoC 1929 panorama master 2007663541 |
 | Q.13 | Storage warehouse footprint, years and full sign | 1923 and 1950 Sanborn sheets (not online); 1938–72 aerials |
 | Q.14 | Hotel Zachary: 6 or 7 storeys | `Wrigley_Field_NE.jpg`; Commons "Hotel_Zachary_Chicago.jpg" |
-| Q.15 | Sports World's 2007 board: Jack Daniel's or US Cellular/Comcast | `fl/957941254.jpg` against `957963902`; Commons "CubWorld.jpg" |
+| Q.15 | Settled in batch 0: two faces, Comcast north and Jack Daniel's west in 2007 | — |
 | Q.16 | Years of the Vines and Old Style buildings; lot frontages of the row south of Sports World | Commons 2016 "Crowd at Clark and Addison", 2008 "Salt and Pepper Diner", Jan 2025 "Frozen Confines" |
 | Q.17 | Lamp and signal types 1960–99; when Clark's track strip and brick were paved over | 1969 Commons photo at Addison and Sheffield; the 1958 aerial |
 | Q.18 | The street facade 1924–38; when the exterior was painted bright green | Commons 1920s–30s; LoC 2007663725; Pathy |
