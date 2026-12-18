@@ -208,7 +208,7 @@ const PARK_BLOCK: P2[] = [[362, -218], [362, 365], [-226, 365], [-226, -142], [-
 
 interface Road { name: string; kind: string; p: P2[]; hw: number; walk: number; main: boolean; service: boolean; green: boolean }
 interface Piece { r: Road; a: P2; b: P2; t: P2; n: P2; m: P2; L: number; s: number; clear: boolean; inNear: boolean; open: [boolean, boolean] }
-interface Net { roads: Road[]; segs: { a: P2; b: P2; r: Road }[]; pieces: Piece[]; nodes: { p: P2; r: Road; t: P2; other: number }[]; bld: Map<string, Ana> }
+interface Net { roads: Road[]; segs: { a: P2; b: P2; r: Road }[]; pieces: Piece[]; nodes: { p: P2; r: Road; t: P2; other: number; main: boolean }[]; bld: Map<string, Ana> }
 interface Ana { p: P2[]; face: boolean[]; front: number; rear: number; shop: boolean; area: number; c: P2 }
 const nets = new WeakMap<ContextData, Net>();
 
@@ -256,7 +256,7 @@ function network(data: ContextData): Net {
     if (new Set(list.map(x => x.r.name)).size < 2) continue;
     for (const { r, i } of list) for (const dI of [-1, 1]) {
       const q = r.p[i], o = r.p[i + dI]; if (!o) continue; const L = dist(q, o); if (L < 30) continue;
-      net.nodes.push({ p: q, r, t: [(o[0] - q[0]) / L, (o[1] - q[1]) / L], other: Math.max(...list.filter(x => x.r.name !== r.name).map(x => x.r.hw + (/Clark/.test(x.r.name) || /Clark/.test(r.name) ? 12 : 0))) });
+      net.nodes.push({ p: q, r, t: [(o[0] - q[0]) / L, (o[1] - q[1]) / L], other: Math.max(...list.filter(x => x.r.name !== r.name).map(x => x.r.hw + (/Clark/.test(x.r.name) || /Clark/.test(r.name) ? 12 : 0))), main: !!r.main && list.some(x => x.r.name !== r.name && x.r.main) });
     }
   }
   nets.set(data, net); return net;
@@ -386,19 +386,29 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       const a: P2 = [pc.a[0] + (pc.b[0] - pc.a[0]) * f0, pc.a[1] + (pc.b[1] - pc.a[1]) * f0], b: P2 = [pc.a[0] + (pc.b[0] - pc.a[0]) * f1, pc.a[1] + (pc.b[1] - pc.a[1]) * f1];
       const o = (q: P2, d: number) => [q[0] + pc.n[0] * d, py, -(q[1] + pc.n[1] * d)]; ring(paint, [o(a, off - wd / 2), o(b, off - wd / 2), o(b, off + wd / 2), o(a, off + wd / 2)], k, 8);
     };
+    // Centre lines. The 1951 aerial (research/img/neighborhood/loc_1951_aerial_grogan_full.jpg) shows one continuous white line
+    // along Addison, streetcar tracks and no line on Clark, and no line on Sheffield or Waveland. So before 1971: Addison a solid
+    // white line, Sheffield and Racine none (both held from 1951 over 1935-70, an assumption), Clark after the streetcars a dashed
+    // white line (no photograph). The 1935 start and the double yellow from 1971 are assumptions; no photograph dates them.
     if (year >= 1935) for (const pc of net.pieces) {
       const r = pc.r; if (!r.main || !pc.clear || !pc.inNear) continue;
       const tracks = /Clark/.test(r.name) && year <= FEATURES.streetcar.to!;
-      if (!tracks) { if (year < 1971) line(pc, 0, 0.45, white, 0.1, year < 1955 ? 0.9 : 0.6); else { line(pc, -0.45, 0.35, yellow); line(pc, 0.45, 0.35, yellow); } }
+      if (!tracks) {
+        if (year >= 1971) { line(pc, -0.45, 0.35, yellow); line(pc, 0.45, 0.35, yellow); }
+        else if (/Addison/.test(r.name)) line(pc, 0, 0.45, white);
+        else if (/Clark/.test(r.name)) line(pc, 0, 0.45, white, 0.1, 0.6);
+      }
       if (year >= 1985) for (const sg of [1, -1]) { line(pc, sg * (r.hw - 8), 0.35, white); if (year >= 2012 && !/Racine/.test(r.name)) line(pc, sg * (r.hw - 13), 0.35, white); }
     }
     if (year >= 1935) for (const nd of net.nodes) {
       if (!inNear(nd.p, -40)) continue;
       const r = nd.r, t = nd.t, n: P2 = [-t[1], t[0]], c0 = nd.other + 5, at = (d: number, o: number) => [nd.p[0] + t[0] * d + n[0] * o, py, -(nd.p[1] + t[1] * d + n[1] * o)];
       const bar = (d0: number, d1: number, o0: number, o1: number) => ring(paint, [at(d0, o0), at(d1, o0), at(d1, o1), at(d0, o1)], white, 8);
+      // Crosswalks: before 1990 two bars only where two main streets cross (the 1951 aerial shows them across Addison at Clark and
+      // nothing at Waveland and Kenmore); zebras on the main streets from 1990 and two bars elsewhere (no photograph dates either)
       if (year >= 1990 && r.main) { for (let o = -r.hw + 2; o < r.hw - 3; o += 4.2) bar(c0, c0 + 9, o, o + 2); }
-      else { bar(c0, c0 + 0.6, -r.hw + 1, r.hw - 1); bar(c0 + 8, c0 + 8.6, -r.hw + 1, r.hw - 1); }
-      if (year >= 1960) bar(c0 + 13, c0 + 14.2, year >= 1971 ? 0.8 : 0.3, r.hw - 1); // stop bar on the approach side
+      else if (year >= 1990 || nd.main) { bar(c0, c0 + 0.6, -r.hw + 1, r.hw - 1); bar(c0 + 8, c0 + 8.6, -r.hw + 1, r.hw - 1); }
+      if (year >= 1960) bar(c0 + 13, c0 + 14.2, year >= 1971 ? 0.8 : 0.3, r.hw - 1); // stop bar on the approach side (from 1960, an assumption)
     }
   }
 

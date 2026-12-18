@@ -185,7 +185,7 @@ See part 2 for full instructions. In brief:
    - 1914 Bleachers floats over the grass.
    - Rooftop is blocked by the Kenmore turret.
    - Changing the year doesn't move the camera.
-2. **Street paint.** The 1951 aerial shows a solid white line on Addison, two crosswalk bars at Clark and Addison, and nothing on Sheffield or Waveland.
+2. **Street paint.** The 1951 aerial shows a solid white line on Addison, two crosswalk bars at Clark and Addison, and nothing on Sheffield or Waveland. **Done** (see part 2).
 3. **The 3701 N Kenmore turret:** engaged with the house, with windows, its cone rising from the eaves. **Done** (see part 2).
 4. **The 1937–2005 bleacher back:** open steel under a concrete rim, chain-link about 8 ft, and the tall Waveland screen of c.2000–05. This also covers the open pale frame under the centre-field tier (`sb/2003_back_from_L_train_crop.jpg`) and the roughly 25 ft Waveland net (`sb/2000c_front_oblique_waveland_wall.jpg`).
 5. **Video-board backs (optional):** light grey panels already; only small fixes.
@@ -564,6 +564,11 @@ done
 ---
 
 ### Item 2: street paint by era
+
+**Status, 18 Dec 2026: done** on `claude/vibrant-darwin-mx3ycz` (`context.ts`, the paint block).
+- Before 1971: one solid white line on Addison, drawn the full length of each street piece; no line on Sheffield or Racine; Clark after the streetcars keeps its dashed white line (no photograph either way). Held 1935–70 from the 1951 aerial.
+- Before 1990: crosswalk bars only where two main streets cross (`nodes[].main`). Waveland and Kenmore, and every other residential corner, get none.
+- Kept, and marked as assumptions in the comments and in features.ts: the 1935 start, double yellow from 1971, stop bars from 1960, lane lines from 1985, zebras from 1990, and bike lanes from 2012. No photograph read so far dates any of them. The 2000s aerial of Sheffield and Addison (`2000s_aerial_sheffield_addison_corner.jpg`) is too soft to read paint.
 
 #### Problem
 Before 1971 the model paints a centre line on every main street (Clark without tracks, Addison, Sheffield, Racine) from 1935, drawn as short strips per street piece. It also paints two-bar crosswalks at every corner near the park from 1935, residential corners included. The 1951 aerial shows something different.
