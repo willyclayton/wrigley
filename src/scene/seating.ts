@@ -222,6 +222,35 @@ const CROWD_MOTION = `
   transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uT) * (1.0 - smoothstep(5.3, 6.6, uT));
   transformed.y += step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uT) * (1.0 - smoothstep(6.4, 7.6, uT));
 `;
+/** The city clock in seconds (engine.ts cityT); people on foot step to it. */
+export const walkClock = { value: 0 };
+/** People on foot. Each instance carries iGait = [phase, angular rate, swing]: legs swing about the hip and arms, the other way
+ *  and less, about the shoulder; the body rises a little at each step. A swing of 0 stands still. */
+const WALK_MOTION = `
+  float wA = iGait.x + uWalk * iGait.y, wS = iGait.z * sin(wA);
+  if (abs(limb.x) > 0.5) {
+    float side = sign(limb.x), arm = step(1.5, abs(limb.x)), ang = wS * side * mix(1.0, -0.75, arm);
+    float ry = transformed.y - limb.y, rz = transformed.z, c = cos(ang), s = sin(ang);
+    transformed.y = limb.y + ry * c - rz * s; transformed.z = ry * s + rz * c;
+  }
+  transformed.y += iGait.z * 0.11 * abs(cos(wA));
+`;
+let walkMat: THREE.MeshStandardMaterial | null = null;
+export function walkerMaterial(): THREE.MeshStandardMaterial {
+  if (walkMat) return walkMat;
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
+  // 16 vertex attributes at most on many GPUs: the leg and arm tags ride with the hair weight in one attribute (cwl: cw2, limb),
+  // and the colour is computed whole, so three.js's own vertex colour attribute is not read
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uWalk = walkClock;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWalk;\nattribute vec4 cw;\nattribute vec3 cwl;\nattribute vec3 iGait;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vec2 limb = cwl.yz;' + WALK_MOTION)
+      .replace('#include <color_vertex>', '\tvColor = vec4(cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cwl.x * iHair, 1.0);');
+  };
+  m.customProgramCacheKey = () => 'walker-v2';
+  walkMat = m; return m;
+}
 let crowdMat: THREE.MeshStandardMaterial | null = null;
 function crowdMaterial(): THREE.MeshStandardMaterial {
   if (crowdMat) return crowdMat;
@@ -260,20 +289,28 @@ export class Crowd {
    *  `drink` is the share of standing people holding a cup (in the park; few carry one on the street). */
   add(x: number, y: number, z: number, rot: number, h: number, standing = false, drink = 0.3) {
     for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < this.clear * this.clear) return;
+    const d = this.dress(h);
+    const pose: Pose = standing ? (hash(h * 23.7) < drink ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
+    const key = pose + '|' + d.head;
+    let g = this.groups.get(key); if (!g) this.groups.set(key, g = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
+    this.e.set((hash(h * 13.9) - 0.4) * 0.12, rot, (hash(h * 15.1) - 0.5) * 0.08, 'YXZ'); this.q.setFromEuler(this.e);
+    this.mtx.compose(this.tmpV.set(x, y, z), this.q, this.tmpS.set(d.s, d.sy, d.s)); g.m.push(...this.mtx.elements);
+    g.cloth.push(...d.cloth); g.skin.push(...d.skin); g.hat.push(...d.hat); g.pants.push(...d.pants); g.hair.push(...d.hair);
+  }
+  /** One person's headwear, build and colours (shirt, skin, hat, trousers, hair as linear RGB), from their number h. */
+  dress(h: number) {
     const hatted = hash(h * 43.1) < this.pal.hatShare, longHair = hash(h * 87.9) < (this.year < 1946 ? 0.08 : this.year < 1970 ? 0.2 : 0.36);
     const head: Head = hatted ? (this.pal.brim ? 'brim' : 'cap') : longHair ? 'long' : 'hair';
-    const pose: Pose = standing ? (hash(h * 23.7) < drink ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
-    const key = pose + '|' + head;
-    let g = this.groups.get(key); if (!g) this.groups.set(key, g = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
     const s = 0.88 + hash(h * 51.3) * 0.2, sy = s * (0.9 + hash(h * 77.7) * 0.18);
-    this.e.set((hash(h * 13.9) - 0.4) * 0.12, rot, (hash(h * 15.1) - 0.5) * 0.08, 'YXZ'); this.q.setFromEuler(this.e);
-    this.mtx.compose(this.tmpV.set(x, y, z), this.q, this.tmpS.set(s, sy, s)); g.m.push(...this.mtx.elements);
-    const push = (into: number[], hex: string, vary: number, salt: number) => { this.tmp.set(hex); const k = 1 - vary / 2 + hash(h * 33.3 + salt) * vary; into.push(this.tmp.r * k, this.tmp.g * k, this.tmp.b * k); };
-    push(g.cloth, pick(this.pal.cloth, hash(h * 19.9)), 0.25, 1);
-    push(g.skin, SKIN[Math.floor(hash(h * 29.3) * SKIN.length)], 0.12, 2);
-    push(g.hat, hatted ? pick(this.pal.hat, hash(h * 61.7)) : '#000000', 0.2, 3);
-    push(g.pants, pick(this.pantsPal, hash(h * 71.3)), 0.2, 4);
-    push(g.hair, HAIR[Math.floor(hash(h * 67.3) * HAIR.length)], 0.2, 5);
+    const col = (hex: string, vary: number, salt: number): [number, number, number] => { this.tmp.set(hex); const k = 1 - vary / 2 + hash(h * 33.3 + salt) * vary; return [this.tmp.r * k, this.tmp.g * k, this.tmp.b * k]; };
+    return {
+      head, s, sy,
+      cloth: col(pick(this.pal.cloth, hash(h * 19.9)), 0.25, 1),
+      skin: col(SKIN[Math.floor(hash(h * 29.3) * SKIN.length)], 0.12, 2),
+      hat: col(hatted ? pick(this.pal.hat, hash(h * 61.7)) : '#000000', 0.2, 3),
+      pants: col(pick(this.pantsPal, hash(h * 71.3)), 0.2, 4),
+      hair: col(HAIR[Math.floor(hash(h * 67.3) * HAIR.length)], 0.2, 5),
+    };
   }
   private tmpV = new THREE.Vector3(); private tmpS = new THREE.Vector3();
   flush(parent: THREE.Object3D, feature: string) {

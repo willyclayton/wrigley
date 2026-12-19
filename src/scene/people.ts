@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // that the crowd shader mixes with five per-person colours.
 // ---------------------------------------------------------------------------------------------
 
-export type Pose = 'lap' | 'drink' | 'crossed' | 'lean' | 'stand' | 'standDrink';
+export type Pose = 'lap' | 'drink' | 'crossed' | 'lean' | 'stand' | 'standDrink' | 'walk';
 export type Head = 'hair' | 'long' | 'cap' | 'brim';
 export const POSES: Pose[] = ['lap', 'lap', 'drink', 'crossed', 'lean'];
 /** Shirt, skin, hat, trousers, hair. */
@@ -68,7 +68,14 @@ const mix = (a: W, b: W, t: number): W => a.map((x, i) => x * (1 - t) + b[i] * t
 const sstep = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 const cache = new Map<string, THREE.BufferGeometry>();
-/** The figure for one pose and headwear. `sleeves`: long sleeves or jackets (before the war). `lite`: phones. */
+/** Swinging limbs for people on foot: each vertex carries [limb, pivot height], limb 1 or -1 a leg (left, right), 2 or -2 an
+ *  arm, 0 the rest; the walker shader (seating.ts walkerMaterial) turns the limbs about the hip or shoulder. */
+function limb(g: THREE.BufferGeometry, k: number, pivot: number): THREE.BufferGeometry {
+  const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = k; a[i * 2 + 1] = pivot; }
+  g.setAttribute('limb', new THREE.BufferAttribute(a, 2)); return g;
+}
+/** The figure for one pose and headwear. `sleeves`: long sleeves or jackets (before the war). `lite`: phones. 'walk' is the
+ *  standing figure with its limbs tagged for the walker shader. */
 export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: boolean): THREE.BufferGeometry {
   const key = [pose, head, sleeves, lite].join('|'); const hit = cache.get(key); if (hit) return hit;
   const parts: THREE.BufferGeometry[] = [];
@@ -100,27 +107,31 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     parts.push(tube([{ c: [0, hy + 0.1, hz], ru: 0.56, rv: 0.6 }, { c: [0, hy + 0.15, hz], ru: 0.56, rv: 0.6 }], lite ? 5 : 8, HAT));
   }
   // arms: shoulder, elbow, wrist
-  const fore: W = sleeves ? SHIRT : SKIN;
+  const fore: W = sleeves ? SHIRT : SKIN, walk = pose === 'walk';
   for (const sx of [-1, 1]) {
-    const sh: V3 = [sx * 0.6, 1.62, -0.02 + lean];
+    const sh: V3 = [sx * 0.6, 1.62, -0.02 + lean], armFrom = parts.length;
     let el: V3 = [sx * 0.66, 0.92, 0.24 + lean * 0.6], wr: V3 = [sx * 0.3, 0.7, 0.98];
     if (pose === 'drink' && sx === 1) { el = [0.68, 0.98, 0.32]; wr = [0.42, 1.72, 0.52 + lean]; }
     if (pose === 'crossed') { el = [sx * 0.64, 0.98, 0.28 + lean * 0.6]; wr = [-sx * 0.34, 1.12, 0.5 + lean * 0.6]; }
     if (pose === 'lean') { el = [sx * 0.62, 0.42, 0.88]; wr = [sx * 0.2, 0.62, 1.18]; }
-    if (pose === 'stand' || (pose === 'standDrink' && sx === -1)) { el = [sx * 0.7, 0.62, 0.04]; wr = [sx * 0.66, -0.2, 0.14]; } // arms at the sides
+    if (pose === 'stand' || walk || (pose === 'standDrink' && sx === -1)) { el = [sx * 0.7, 0.62, 0.04]; wr = [sx * 0.66, -0.2, 0.14]; } // arms at the sides
     if (pose === 'standDrink' && sx === 1) { el = [0.7, 0.66, 0.16]; wr = [0.44, 1.3, 0.52]; } // a cup or a hot dog in hand
-    if (lite) { parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }, { c: wr, ru: 0.1, rv: 0.1 }], 3, (p: V3) => p[1] < el[1] + 0.05 && !sleeves && (p[2] > el[2] - 0.05) ? SKIN : SHIRT, { capA: false })); continue; }
+    if (lite) { parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }, { c: wr, ru: 0.1, rv: 0.1 }], 3, (p: V3) => p[1] < el[1] + 0.05 && !sleeves && (p[2] > el[2] - 0.05) ? SKIN : SHIRT, { capA: false })); if (walk) limb(parts[parts.length - 1], 2 * sx, sh[1]); continue; }
     parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }], 4, SHIRT, { capA: false }));
     parts.push(tube([{ c: el, ru: 0.13, rv: 0.13 }, { c: wr, ru: 0.11, rv: 0.11 }], 3, fore, { capA: false }));
     if ((pose === 'drink' || pose === 'standDrink') && sx === 1) parts.push(tube([{ c: [wr[0], wr[1] - 0.1, wr[2] + 0.05], ru: 0.11, rv: 0.11 }, { c: [wr[0], wr[1] + 0.3, wr[2] + 0.05], ru: 0.13, rv: 0.13 }], 5, SHIRT));
+    if (walk) for (let i = armFrom; i < parts.length; i++) limb(parts[i], 2 * sx, sh[1]);
   }
   // legs: seated, thigh forward over the seat and shin down to the floor; standing, straight down 2.9 ft to the floor
-  const standing = pose === 'stand' || pose === 'standDrink';
+  const standing = pose === 'stand' || pose === 'standDrink' || walk;
   for (const sx of [-1, 1]) {
+    const legFrom = parts.length;
     const hip: V3 = [sx * 0.27, 0.22, 0.05], knee: V3 = standing ? [sx * 0.28, -1.3, 0.1] : [sx * 0.31, 0.3, 1.42], ankle: V3 = standing ? [sx * 0.29, -2.8, 0.02] : [sx * 0.33, -1.15, 1.5];
     parts.push(tube([{ c: hip, ru: 0.26, rv: 0.24 }, { c: knee, ru: 0.2, rv: 0.19 }], lite ? 3 : 4, PANTS, { capA: false }));
     if (!lite) parts.push(tube([{ c: knee, ru: 0.17, rv: 0.17 }, { c: ankle, ru: 0.13, rv: 0.13 }], 3, PANTS, { capA: false }));
+    if (walk) for (let i = legFrom; i < parts.length; i++) limb(parts[i], sx, hip[1]);
   }
+  if (walk) for (const p of parts) if (!p.attributes.limb) limb(p, 0, 0);
   const g = mergeGeometries(parts, false)!;
   cache.set(key, g); return g;
 }

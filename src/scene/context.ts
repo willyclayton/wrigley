@@ -7,7 +7,8 @@ import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import { Crowd } from './seating';
 import { viewSpots } from './park';
-import { Path, joinTracks, trains } from './city';
+import { Path, clipLine, joinLines, joinTracks, trains } from './city';
+import { StreetIn, Traffic, TransitSpec, buildTraffic } from './traffic';
 import { cubsRoundel } from './textures';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
@@ -337,6 +338,7 @@ export function walkShare(t: number, start: number, dur: number): number {
 }
 /** Show the street people of a built context for a time of day (engine.setTime). */
 export function showWalkers(ctx: THREE.Object3D, t: number) {
+  ctx.userData.clock = t;
   for (const o of ctx.userData.walkers as THREE.Object3D[] ?? []) {
     const k = o.userData.walk as number, { start, dur } = ctx.userData.game as { start: number; dur: number };
     o.visible = k < 0 ? t >= 420 && t <= 1410 : walkShare(t, start, dur) > k * 0.2 + 0.01;
@@ -367,6 +369,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const put = (o: THREE.Object3D | null) => { if (o) g.add(o); };
   /** Things that move on the city clock (engine.ts cityT): called with the time and the step, in seconds. */
   const cityTicks: ((t: number, dt: number) => void)[] = [];
+  let trainArrivals = (_t0: number, _t1: number) => 0;
   /** A flat or sloping four-cornered face given as three.js points in ring order, turned to face `want`. */
   const ring = (gb: GB, q: number[][], k: THREE.Color, uvFt: number, want: number[] = [0, 1, 0], uv?: number[]) => {
     const ax = q[1][0] - q[0][0], ay = q[1][1] - q[0][1], az = q[1][2] - q[0][2], bx = q[3][0] - q[0][0], by = q[3][1] - q[0][1], bz = q[3][2] - q[0][2];
@@ -1403,10 +1406,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const bodyGeo = bodyG.build(), frameGeo = frameG.build(), bodyM = CT.vehicleMat(liv), frameM = CT.mat('steel');
       const car = () => { const o = new THREE.Group(); const b = new THREE.Mesh(bodyGeo, bodyM), f = new THREE.Mesh(frameGeo, frameM); b.castShadow = true; o.add(b, f); o.traverse(m => { m.userData.feature = 'elevated'; }); return o; };
       const platEnd = island ? 200 : 150, nbPath = new Path(nb), sbPath = new Path(sb.slice().reverse());
-      cityTicks.push(trains(g, [
+      const tr = trains(g, [
         { path: nbPath, stop: nbPath.project(fromGrid(eNear(nb, -130 + platEnd - 8)!, -130 + platEnd - 8)), headway: 180, offset: 0, cars: carsN, pitch: 49.5, car, y: RAIL },
         { path: sbPath, stop: sbPath.project(fromGrid(eNear(sb, -130 - platEnd + 8)!, -130 - platEnd + 8)), headway: 180, offset: 95, cars: carsN, pitch: 49.5, car, y: RAIL },
-      ]));
+      ]);
+      cityTicks.push(tr.tick); trainArrivals = tr.arrivals;
     }
   }
 
@@ -1698,9 +1702,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           if (year >= 2008 && /Addison|Waveland/.test(r.name) && parkGap([pc.m[0] + pc.n[0] * sg * (r.hw + r.walk / 2), pc.m[1] + pc.n[1] * sg * (r.hw + r.walk / 2)]) < r.walk + 3) return;
           if (!pc.clear || !pc.open[si] || hash(seed * 7.7) > want) return;
           if (streetcar && /Clark/.test(r.name) && hash(seed) < 0.5) return;
-          const o = r.hw - 3.7; car(pc.m[0] + pc.n[0] * sg * o, pc.m[1] + pc.n[1] * sg * o, ang + (sg > 0 ? Math.PI : 0), seed);
+          // parked with the traffic on its side: on the left of the piece (sg 1) facing back along it. The car model's front is
+          // its -x end (props.ts carGeo), so the angle given points the tail
+          const o = r.hw - (streetcar && /Clark/.test(r.name) ? 3.4 : 3.7); car(pc.m[0] + pc.n[0] * sg * o, pc.m[1] + pc.n[1] * sg * o, ang + (sg > 0 ? 0 : Math.PI), seed);
         });
-        if (r.main && pc.clear && hash(pc.s * 0.37 + r.hw) < Math.min(0.09, share * 0.12)) { const sg = hash(pc.s) < 0.5 ? 1 : -1, o = streetcar && /Clark/.test(r.name) ? 13 : 6; car(pc.m[0] + pc.n[0] * sg * o, pc.m[1] + pc.n[1] * sg * o, ang + (sg > 0 ? Math.PI : 0), ++seed + 500); }
       }
     }
     for (const lot of lotCars) {
@@ -1754,7 +1759,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           // by the park the walk ends at its wall, the property line: keep a foot clear of it
           let top = w1; if (side) while (top > w0 && pointInPoly([pc.m[0] + pc.n[0] * sg * (top + 1.2), pc.m[1] + pc.n[1] * sg * (top + 1.2)], PARK_BLOCK)) top -= 1;
           const perB = side ? 2.5 : gap < 250 ? 10 : gap < 600 ? 35 : 0, perA = side ? 32 : gap < 250 ? 80 : gap < 600 ? 220 : 0;
-          if (perB) drop(pc, sg, pc.L * gate * kB / perB, w0, top, 0, j => 1 + Math.floor(hash(j * 9.9) * 5));
+          // standing and waiting, on the building side of the walk: the walkers (traffic.ts) carry the flow along it
+          if (perB) drop(pc, sg, 0.4 * pc.L * gate * kB / perB, w0 + 0.6 * (top - w0), top, 0, j => 1 + Math.floor(hash(j * 9.9) * 5));
           if (perA) drop(pc, sg, pc.L * kA / perA, w0, top, 0, () => 0);
           // 2008 on: the walk-in crowd spills off the walk into the park-side half of Waveland, its kerb kept clear (2009 photograph)
           if (year >= 2008 && side && /Waveland/.test(r.name)) drop(pc, sg, pc.L * kB / 5, 2, r.hw - 1.5, Y_ROAD, j => 1 + Math.floor(hash(j * 9.9) * 5));
@@ -1766,17 +1772,53 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     }
     g.userData.tick = (t: number, dt: number) => { for (const f of cityTicks) f(t, dt); };
 
-    // a streetcar on Clark, later a bus; a bus on Addison
-    const transit = (name: RegExp, near: P2, kind: string, len: number, off: number) => {
-      let best: Piece | null = null, bd = 1e9; for (const pc of net.pieces) if (name.test(pc.r.name) && pc.clear) { const d = dist(pc.m, near); if (d < bd) { bd = d; best = pc; } }
-      if (!best) return; const ang = Math.atan2(best.t[1], best.t[0]);
-      B(/car/.test(kind) ? 'streetcar' : 'streets', 'veh' + kind, CT.vehicleMat(kind)).box(best.m[0] + best.n[0] * off, best.m[1] + best.n[1] * off, Y_ROAD + 1, len, 9.6, 8.6, ang, WHITE, CT.VEH_UV);
-      B('streets', 'steel').box(best.m[0] + best.n[0] * off, best.m[1] + best.n[1] * off, Y_ROAD, len - 8, 1.6, 7.6, ang, K(0x151515));
-    };
-    const bus = year < 1976 ? 'busGreen' : year < 2000 ? 'busWhite' : 'busModern';
-    if (streetcar) { transit(/Clark/, [-330, 80], year < 1947 ? 'carRed' : 'carGreen', 46, 5.2); transit(/Clark/, [-470, 330], year < 1947 ? 'carRed' : 'carGreen', 46, -5.2); }
-    else transit(/Clark/, [-360, 150], bus, 40, 11);
-    if (year >= 1930) transit(/Addison/, [80, -250], year < 1958 ? 'busGreen' : bus, year < 1958 ? 33 : 40, -10);
+    // ---- moving traffic and people on foot (traffic.ts) ----------------------------------------------------------------
+    // Streets joined end to end by name and cut to the modelled area. Streetcars on Clark to September 1957 (FEATURES.streetcar),
+    // the Clark bus after; the Addison bus from 1930. Cars in the era's shapes and colours (props.ts fleet, carColors). How
+    // many and how fast are assumptions: about one car every 20 s each way on the main streets since the 1960s, far fewer before;
+    // streetcars every 4 minutes, buses every 7, on a game day.
+    {
+      const bus = year < 1976 ? 'busGreen' : year < 2000 ? 'busWhite' : 'busModern';
+      const byName = new Map<string, Road[]>(); for (const r of net.roads) if (!r.service) { if (!byName.has(r.name)) byName.set(r.name, []); byName.get(r.name)!.push(r); }
+      const streetsIn: StreetIn[] = [];
+      for (const [name, rs] of byName) for (const line of joinLines(rs.map(r => r.p))) for (const part of clipLine(line, toGrid, [NEAR.e0 + 6, NEAR.n0 + 6, NEAR.e1 - 6, NEAR.n1 - 6])) {
+        const r = rs[0], pw = r.green ? Math.min(8, r.walk * 0.42) : 0;
+        streetsIn.push({ name, p: part, hw: r.hw, w0: r.hw + 0.6 + pw + 1.4, w1: r.hw + r.walk - 1.2, main: r.main });
+      }
+      const era = year < 1920 ? 0.1 : year < 1930 ? 0.25 : year < 1946 ? 0.4 : year < 1960 ? 0.7 : 1;
+      const shared = new Map<string, THREE.BufferGeometry[]>();
+      const vehMake = (kind: string, len: number) => () => {
+        let gs = shared.get(kind + len);
+        if (!gs) { const a = new GB(); a.box(0, 0, 1, len, 9.6, 8.6, 0, WHITE, CT.VEH_UV); const b = new GB(); b.box(0, 0, 0, len - 8, 1.6, 7.6, 0, K(0x151515)); gs = [a.build(), b.build()]; shared.set(kind + len, gs); }
+        const o = new THREE.Group(); const body = new THREE.Mesh(gs[0], CT.vehicleMat(kind)), fr = new THREE.Mesh(gs[1], CT.mat('steel')); body.castShadow = true; o.add(body, fr);
+        o.traverse(m => { m.userData.feature = /car/.test(kind) ? 'streetcar' : 'streets'; m.raycast = () => {}; }); return o;
+      };
+      const transitSpecs: TransitSpec[] = [];
+      if (streetcar) transitSpecs.push({ street: /Clark/, stopsAt: /Addison|Waveland|Cornelia/, offset: 5.2, headway: 240, first: 20, len: 46, wid: 8.6, dwell: 20, make: vehMake(year < 1947 ? 'carRed' : 'carGreen', 46), tram: true });
+      else transitSpecs.push({ street: /Clark/, stopsAt: /Addison|Waveland|Cornelia/, offset: 0, headway: 420, first: 40, len: 40, wid: 8.6, dwell: 15, make: vehMake(bus, 40), tram: false });
+      if (year >= 1930) transitSpecs.push({ street: /Addison/, stopsAt: /Clark|Sheffield/, offset: 0, headway: 420, first: 200, len: year < 1958 ? 33 : 40, wid: 8.6, dwell: 15, make: vehMake(year < 1958 ? 'busGreen' : bus, year < 1958 ? 33 : 40), tram: false });
+      const fl = fleet(year), game0 = game.start ?? 800, dur = gameLength(year);
+      const traffic = buildTraffic(g, {
+        year, lite: LITE, seed: year * 7 + 3, streets: streetsIn,
+        rate: st => /Waveland/.test(st.name) ? (year >= 2008 ? 0 : 0.02 * era) : st.main ? 0.05 * era : 0.006 * era,
+        // lights where two main streets cross from 1930, and at Clark and Waveland from 2018. They are drawn only where a photograph
+        // shows them (below: Clark and Addison from 2000, Clark and Waveland from 2018); elsewhere they are not drawn but kept, as
+        // the corner would otherwise jam on a game day. The 1930 start is an assumption; before it the crossings are taken in
+        // turn, as at an all-way stop, and side streets always stop for the main one (assumptions)
+        signal: (a, b) => (year >= 1930 && a.main && b.main) || (year >= 2018 && [a.name, b.name].some(n => /Clark/.test(n)) && [a.name, b.name].some(n => /Waveland/.test(n))),
+        // with streetcars on Clark the cars keep between the 8 ft 7 in cars on the track (5.2 ft out) and the parked cars at the
+        // kerb, which stand a little closer to it there (below)
+        carLane: st => (/Clark/.test(st.name) && streetcar ? 13.3 : Math.max(5, st.hw - 14)),
+        speed: st => (st.main ? 40 : 30) * (year < 1930 ? 0.75 : 1),
+        cars: fl.map(([style, w]) => ({ geo: carGeo(style), mat: carMaterial(), len: CAR_LEN[style], wid: 6.4, weight: w })), colors: carColors(year),
+        transit: transitSpecs,
+        gates: [fromGrid(-205, -180), fromGrid(362, 365)], station: fromGrid(596, -226),
+        flow: min => ({ k: walkShare(min, game0, dur), arriving: min < game0 + 20 }),
+        share: game.share ?? 0.7, trainsIn: (a, b) => trainArrivals(a, b), people: LITE ? 450 : 1400,
+      });
+      cityTicks.push(t => traffic.tick(t, (g.userData.clock as number | undefined) ?? game0));
+      g.userData.sim = traffic.sim;
+    }
 
     // street trees: saplings in 1914, tall elms by mid-century, thinned by Dutch elm disease in the 1970s, replanted since
     const tScale = year < 1920 ? 0.42 : year < 1932 ? 0.7 : year < 1968 ? 1.08 : year < 1992 ? 0.72 : year < 2008 ? 0.88 : 1;
@@ -1851,7 +1893,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // photograph is 2006 and nothing earlier shows the corner's signals, so earlier years have none. Clark and Waveland from
     // 2018, black, with a green Waveland / 3700 N sign over Clark (research/img/p2/clark/42488124325.jpg), held to 2025. Clark's
     // heads show green, the cross street's red. The ADDISON sign is drawn from 2010, the year it is seen; its address line is
-    // too small to read and is left off.
+    // too small to read and is left off. The lamps change with the street simulation's cycle (traffic.ts light): green 30 s,
+    // amber 3.5 s, 2 s all red, each way in turn; the timings are assumptions. Without the simulation Clark shows green.
     {
       const legsAt = (X: P2) => {
         const out: { t: P2; r: Road }[] = [];
@@ -1865,28 +1908,36 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         });
         return out;
       };
-      const pl = B('streets', 'plain'), lit = B('streets', 'sigLit', litLensMat(), false), headK = K(0x121314);
+      const pl = B('streets', 'plain'), headK = K(0x121314);
       const lens = [K(0x3a1512), K(0x3a2c10), K(0x0f2e1c)], on = [K(0xff3a22), K(0xffb020), K(0x3dffa0)];
       const cyl = (u: number, v: number, y0: number, hh: number, r0: number, r1: number, k: THREE.Color) => { const c = new THREE.CylinderGeometry(r1, r0, hh, 10); c.translate(u, y0 + hh / 2, -v); pl.add(c, k); };
-      /** A three-lamp head with a back plate, its lenses facing f, bottom at y0; `go` lights the green lamp, else the red. */
-      const head = (p: P2, y0: number, f: P2, go: boolean) => {
+      /** Lit lamps, one mesh per crossing, street faced and lamp (0 red, 1 amber, 2 green), shown by the light's state. */
+      const lamps = new Map<string, GB>(), centres: P2[] = [];
+      /** A three-lamp head with a back plate, its lenses facing f (toward the traffic on `street`), bottom at y0. */
+      const head = (p: P2, y0: number, f: P2, street: string, xi: number) => {
         const ang = Math.atan2(f[0], -f[1]);
         pl.box(p[0], p[1], y0, 1.15, 3.7, 0.95, ang, headK); pl.box(p[0] - f[0] * 0.55, p[1] - f[1] * 0.55, y0 - 0.45, 2.1, 4.6, 0.08, ang, headK);
-        for (let k = 0; k < 3; k++) { const q: P2 = [p[0] + f[0] * 0.5, p[1] + f[1] * 0.5], y = y0 + 2.72 - k * 1.2, isOn = go ? k === 2 : k === 0; (isOn ? lit : pl).box(q[0], q[1], y, 0.78, 0.78, 0.12, ang, isOn ? on[k] : lens[k]); }
+        for (let k = 0; k < 3; k++) {
+          const q: P2 = [p[0] + f[0] * 0.5, p[1] + f[1] * 0.5], y = y0 + 2.72 - k * 1.2, key = xi + '|' + street + '|' + k;
+          pl.box(q[0], q[1], y, 0.78, 0.78, 0.12, ang, lens[k]);
+          if (!lamps.has(key)) lamps.set(key, new GB());
+          lamps.get(key)!.box(q[0] + f[0] * 0.04, q[1] + f[1] * 0.04, y, 0.78, 0.78, 0.12, ang, on[k]);
+        }
       };
       const signals = (Xg: P2, poleK: THREE.Color, sign: (A: { t: P2; r: Road }) => string[] | null) => {
+        const xi = centres.length; centres.push(fromGrid(Xg[0], Xg[1]));
         const X = fromGrid(Xg[0], Xg[1]), legs = legsAt(X); if (legs.length < 3) return;
         const best = (w: P2) => legs.reduce((b, l) => l.t[0] * w[0] + l.t[1] * w[1] > b.t[0] * w[0] + b.t[1] * w[1] ? l : b);
         for (const A of legs) {
           const d: P2 = [-A.t[0], -A.t[1]], O = best(d), R = best([d[1], -d[0]]);
           if (O === R || O === A || R === A || O.t[0] * d[0] + O.t[1] * d[1] < 0.7) continue;
           const s = Math.abs(O.t[0] * R.t[1] - O.t[1] * R.t[0]) || 1, P: P2 = [X[0] + (O.t[0] * (R.r.hw + 3) + R.t[0] * (O.r.hw + 3)) / s, X[1] + (O.t[1] * (R.r.hw + 3) + R.t[1] * (O.r.hw + 3)) / s];
-          const a: P2 = [-R.t[0], -R.t[1]], L = (O.r.hw * 1.4 + 3) / s, go = /Clark/.test(A.r.name);
+          const a: P2 = [-R.t[0], -R.t[1]], L = (O.r.hw * 1.4 + 3) / s;
           cyl(P[0], P[1], 0, 1.6, 0.75, 0.7, poleK); cyl(P[0], P[1], 0, 19.2, 0.42, 0.3, poleK);
           const ac: P2 = [P[0] + a[0] * L / 2, P[1] + a[1] * L / 2]; pl.box(ac[0], ac[1], 17.6, L, 0.5, 0.5, Math.atan2(a[1], a[0]), poleK);
-          for (const k of [L - 1.2, L * 0.55]) head([P[0] + a[0] * k, P[1] + a[1] * k], 13.6, A.t, go);
-          head([P[0] + A.t[0] * 0.95, P[1] + A.t[1] * 0.95], 8.8, A.t, go);
-          head([P[0] + R.t[0] * 0.95, P[1] + R.t[1] * 0.95], 8.8, R.t, /Clark/.test(R.r.name));
+          for (const k of [L - 1.2, L * 0.55]) head([P[0] + a[0] * k, P[1] + a[1] * k], 13.6, A.t, A.r.name, xi);
+          head([P[0] + A.t[0] * 0.95, P[1] + A.t[1] * 0.95], 8.8, A.t, A.r.name, xi);
+          head([P[0] + R.t[0] * 0.95, P[1] + R.t[1] * 0.95], 8.8, R.t, R.r.name, xi);
           const words = sign(A); if (!words) continue;
           const sc: P2 = [P[0] + a[0] * L * 0.3, P[1] + a[1] * L * 0.3], th = Math.atan2(A.t[0], -A.t[1]);
           const m = canvasMat('streetName' + words.join('|'), 384, 96, (c, w, h) => {
@@ -1902,6 +1953,15 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const fromSouth = (A: { t: P2 }) => toGrid(A.t)[1] < -0.5; // the leg south of the crossing, whose traffic comes north
       if (year >= 2000) signals([-194, -254], K(year >= 2015 ? 0x17191b : 0x22382c), A => year >= 2010 && /Clark/.test(A.r.name) && !fromSouth(A) ? ['ADDISON'] : null);
       if (year >= 2018) signals([-572, 407], K(0x17191b), A => /Clark/.test(A.r.name) && fromSouth(A) ? ['Waveland', '3700 N'] : null);
+      const sim = g.userData.sim as Traffic['sim'] | undefined, shown: { m: THREE.Mesh; k: number; ix: Traffic['sim']['ixs'][number] | undefined; name: string }[] = [];
+      for (const [key, gb] of lamps) {
+        const [xi, name, k] = key.split('|'), m = new THREE.Mesh(gb.build(), litLensMat()); m.userData.feature = 'streets'; m.raycast = () => {}; g.add(m);
+        const ix = sim?.ixs.find(x => x.sig && dist(x.c, centres[+xi]) < 40 && (x.a.name === name || x.b.name === name));
+        shown.push({ m, k: +k, ix, name }); m.visible = (+k === 2) === /Clark/.test(name);
+      }
+      if (sim && shown.length) cityTicks.push(() => {
+        for (const q of shown) if (q.ix) { const [st] = sim.light(q.ix, q.ix.a.name === q.name ? q.ix.a : q.ix.b, sim.t); q.m.visible = 'RYG'.indexOf(st) === q.k; }
+      });
 
       // The south-east corner of Clark and Addison in 2010 (research/img/p2/clark/4515963344.jpg, looking south from Sports
       // World's door): at the kerb a black post with a round foot and a white sign, TURNING TRAFFIC MUST YIELD TO PEDESTRIANS,

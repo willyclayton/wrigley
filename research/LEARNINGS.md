@@ -143,6 +143,19 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - Densities read from the 2007-09 photographs (about one person per foot at the gates) and held for every year: an assumption before 2007. From 2008 the park-side kerbs of Addison and Waveland are clear (tow zone; Waveland given to the crowd). From 1946 every kerb within about 300 ft of the park is parked, as in the 1951 aerial.
 - Street people are standing `Crowd` figures with the stands' clothes, kept 14 ft from every camera station (`viewSpots`). About 1,150 (1914) to 1,850 (2016, 2024) per year in all, a fifth of the walk-in crowd plus the all-day scatter (about 400) at the first pitch; halved on a phone. No ballhawks yet: no dated photograph found.
 
+### Moving streets: trains, traffic and people on foot (D1, D2)
+- **A city clock** (`engine.cityT`, seconds) drives everything that moves outside the park; `k=<sec>` in the link (`%<sec>` in shot.cjs) freezes it for renders. The context group's `userData.tick(t, dt)` runs the `cityTicks`.
+- **Trains** (`city.ts trains`): a closed-form stop profile per train, so any moment can be drawn without stepping. They run on the two tracks beside the Addison platforms; `arrivals(t0, t1)` feeds riders to the street model.
+- **Traffic and walkers** (`traffic.ts`): the streets are joined by name and clipped to the modelled area. Crossings come from segment intersections; the walk network is corner nodes where walk lines meet, sidewalks along each side, and crosswalks between a crossing's corners where the other street has a leg. Walkers route by next hop (Dijkstra per destination). Cars use the Intelligent Driver Model with stop lines, lights, stop signs, crosswalk yielding and box clearing. The sim catches up from the last city time, at most 15 minutes, and warms up 8 minutes on load.
+- **`scripts/simcheck.cjs` checks the rules**: people in a roadway off a crosswalk, people within a foot of a vehicle, vehicles overlapping, red lights run, cars stuck and removed, walkers who gave up. Run it for several eras (1914, 1935 streetcars, 1951, 2016, 2024) and with `after` for the crowd leaving. A clean run is all zeros except a few gave-ups.
+- Things that broke the rules and how they were fixed:
+  - **A bent street's sidewalk drawn as one chord** ran through its roadway (Patterson). Sidewalks now get a node at each bend.
+  - **Skewed crossings:** a crosswalk over Clark spans several feet more of the lane than its centre suggests. Each lane measures, by sampling, the stretch every crosswalk covers for its widest vehicle (`lane.cw`), and stop lines and yielding use that.
+  - **Vehicles appearing inside a crossing** where the model clips a street: they start past any crossing too near to stop for.
+  - **Riders off a streetcar walking through a car alongside:** they wait until the lane beside it is clear, and cars hold behind the streetcar's rear.
+  - **A green into an occupied crossing:** cars check the box on green too.
+  - **Starvation:** without lights, a steady stream of cars blocked walkers at Addison and Sheffield for minutes, and walker streams held cars. Main-street crossings have lights from 1930. At unsignalled corners, whoever has waited longer goes first. A car standing behind a streetcar is not "coming" for a side street's gap.
+
 ### Lakefront skyline (towers.md)
 - **The white slab behind the scoreboard is Park Place Tower** (1971, 56 storeys); the white one to its right is Gill Park Cooperative (1969), only its south-east block a tower. The 1970 photograph's four towers are two pairs: **3550 and 3600 N Lake Shore Drive are each "I & II"** in the city's records (1961, 1959).
 - **The City of Chicago's Building Footprints carry `year_built`**, and OpenStreetMap's `chicago:building_id` joins them: 209 of 217 ids dated. Newer towers come from the building permits (`ydr8-5enu`). Both are on data.cityofchicago.org, now allowed in this environment.
@@ -179,6 +192,8 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **Night:** materials that glow use `nightGlow(mat, day, night, key, 'flood'|'street')`; light banks carry `userData.lamp`. Glare is additive `Points` with `glowTexture()` (no post-processing): one sprite per lamp row, a 150-ft halo per bank.
 - **Crowd:** every seat goes through `Crowd.seat(…, p)`; a seat is taken when `hash < p^g`, with `g` from the share (`GAMMA` table in `seating.ts`, solved against the model's seat likelihoods). Re-solve it if the fills in `park.ts` change much.
 - **Towers:** never edit `src/data/towers.ts`; change `research/catalog/towers.json` and run `python3 -I scripts/build-towers.py`. Slabs are fractions of the outline's minimum-area rectangle (`frame()`).
+- **The car model's front is its `-x` end** (`props.ts carGeo`): a car placed with angle `a` points its tail along `a`. Moving cars use `ang + π`; parked cars on the left of a street piece (sg 1) take the piece's angle, on the right `+ π`. Until D2 the parked cars faced against the traffic.
+- **16 vertex attributes at most:** instanced people already use 13 or more (position, normal, cw, cw2, five colours, the 4-slot instance matrix). The walker shader packs the limb tags with the hair weight (`cwl`) and computes `vColor` whole, so three.js's `color` attribute is not read. Otherwise the shader fails with "Too many attributes" and the walkers vanish. In this three.js `vColor` is a `vec4`.
 - **Fitted cameras** from `research/tools/resect.py` can sit inside the model's stands (1995, 1970). For far objects, move the camera forward along its view by 40-60 ft; the towers barely shift.
 
 ## 5. Render and deploy workflow

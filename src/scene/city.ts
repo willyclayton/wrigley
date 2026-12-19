@@ -78,7 +78,7 @@ export interface TrainSpec {
 
 /** Trains running on a fixed timetable: each one's place is a function of the clock alone, so the same moment always looks
  *  the same (renders) and nothing needs stepping. */
-export function trains(parent: THREE.Object3D, specs: TrainSpec[]): (t: number) => void {
+export function trains(parent: THREE.Object3D, specs: TrainSpec[]): { tick: (t: number) => void; arrivals: (t0: number, t1: number) => number } {
   const V = 55, ACC = 3.3, DEC = 4, DWELL = 30; // about 37 mph between stations; 2.2 mph/s up, 2.7 down; half a minute at Addison
   const lines = specs.map(sp => {
     const prof = stopProfile(sp.stop, V, ACC, DEC, DWELL), len = sp.cars * sp.pitch;
@@ -90,9 +90,15 @@ export function trains(parent: THREE.Object3D, specs: TrainSpec[]): (t: number) 
       for (let c = 0; c < sp.cars; c++) { const o = sp.car(); o.visible = false; parent.add(o); set.push(o); }
       pool.push(set);
     }
-    return { sp, prof, span, pool, len };
+    const sb = Math.max(0, sp.stop - V * V / (2 * DEC)), arrive = sb / V + V / DEC; // when the train comes to a stand
+    return { sp, prof, span, pool, len, arrive };
   });
-  return (t: number) => {
+  /** How many trains come to a stand at the platform between two times. */
+  const arrivals = (t0: number, t1: number) => {
+    let n = 0; for (const L of lines) { const k0 = Math.ceil((t0 - L.sp.offset - L.arrive) / L.sp.headway), k1 = Math.ceil((t1 - L.sp.offset - L.arrive) / L.sp.headway); n += Math.max(0, k1 - k0); }
+    return n;
+  };
+  const tick = (t: number) => {
     for (const L of lines) {
       const { sp, prof, span, pool } = L;
       const first = Math.floor((t - sp.offset - span) / sp.headway) + 1;
@@ -108,4 +114,47 @@ export function trains(parent: THREE.Object3D, specs: TrainSpec[]): (t: number) 
       }
     }
   };
+  return { tick, arrivals };
+}
+
+/** Cut a polyline to the parts inside a test region, given in some 2-D frame `f` with bounds [x0, y0, x1, y1]. */
+export function clipLine(p: P2[], f: (q: P2) => P2, box: [number, number, number, number]): P2[][] {
+  const out: P2[][] = []; let cur: P2[] = [];
+  const inside = (q: P2) => { const g = f(q); return g[0] >= box[0] && g[0] <= box[2] && g[1] >= box[1] && g[1] <= box[3]; };
+  for (let i = 0; i < p.length; i++) {
+    const q = p[i];
+    if (i > 0) {
+      const a = p[i - 1], ina = inside(a), inb = inside(q);
+      if (ina !== inb) { // find the crossing by halving
+        let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2, x: P2 = [a[0] + (q[0] - a[0]) * m, a[1] + (q[1] - a[1]) * m]; if (inside(x) === ina) lo = m; else hi = m; }
+        const x: P2 = [a[0] + (q[0] - a[0]) * lo, a[1] + (q[1] - a[1]) * lo];
+        if (ina) { cur.push(x); out.push(cur); cur = []; } else cur.push(x);
+      }
+    }
+    if (inside(q)) cur.push(q);
+  }
+  if (cur.length) out.push(cur);
+  return out.filter(c => c.length > 1);
+}
+
+/** Join polylines that meet end to end (either way round). */
+export function joinLines(ways: P2[][], tol = 2): P2[][] {
+  const pool = ways.filter(w => w.length > 1).map(w => w.slice()), out: P2[][] = [];
+  while (pool.length) {
+    let cur = pool.shift()!;
+    for (let grew = true; grew;) {
+      grew = false;
+      for (let i = 0; i < pool.length; i++) {
+        const w = pool[i], a = cur[0], b = cur[cur.length - 1];
+        if (dist(b, w[0]) < tol) cur = cur.concat(w.slice(1));
+        else if (dist(b, w[w.length - 1]) < tol) cur = cur.concat(w.slice(0, -1).reverse());
+        else if (dist(a, w[w.length - 1]) < tol) cur = w.slice(0, -1).concat(cur);
+        else if (dist(a, w[0]) < tol) cur = w.slice(1).reverse().concat(cur);
+        else continue;
+        pool.splice(i, 1); grew = true; break;
+      }
+    }
+    out.push(cur);
+  }
+  return out;
 }

@@ -6,7 +6,7 @@ import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
-import { crowdClock } from './seating';
+import { crowdClock, walkClock } from './seating';
 import { V } from './geom';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
@@ -366,7 +366,7 @@ export class Engine {
     if (this.animOn && !document.hidden && now - this.lastAnim > 33) {
       const dt = Math.min(0.25, (now - this.lastAnim) / 1000);
       this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t;
-      this.cityT = this.cityFreeze ?? this.cityT + dt;
+      this.cityT = this.cityFreeze ?? this.cityT + dt; walkClock.value = this.cityT;
       for (const y of [this.yearA, this.yearB]) { const c = y !== null ? this.worlds.get(y)?.ctx : undefined; (c?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, dt); }
       this.worlds.get(this.yearA)?.tick?.(t); if (this.yearB !== null) this.worlds.get(this.yearB)?.tick?.(t);
       this.dirty = true;
