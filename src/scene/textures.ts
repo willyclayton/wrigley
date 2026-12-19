@@ -22,11 +22,16 @@ export function speckle(c: CanvasRenderingContext2D, w: number, h: number, n: nu
 export const FIELD_MIN = -100, FIELD_SPAN = 560;
 
 /** Dirt and grass colours by era (shared with the mound and bullpen geometry). */
+/** Grass and dirt by era. The grass is matched to the turf in colour photographs, measured over the green pixels of each
+ *  (research/LEARNINGS.md, S6): on screen it is a yellow-green, hue 80-95 degrees with red at 0.8-0.9 of green (c.1954
+ *  postcard 0.75; sandberg-at-bat-1988 0.89; outfield-from-home-1995 0.90; junipers-2005 0.80; first-base-grandstand-2012
+ *  0.76; upper-deck-panorama-2018 0.88; rooftop-view-sheffield-2024 0.83), where the model drew it a blue-green (hue
+ *  100-120). No colour photograph shows the turf before 1937: drawn like 1937-69 a little drier, an assumption. */
 export function fieldColors(year: number) {
-  if (year < 1937) return { dirt: '#a78b68', grass: '#617f3d', grass2: '#57753a' };
-  if (year < 1970) return { dirt: '#b79a72', grass: '#55803a', grass2: '#4d7836' };
-  if (year < 2008) return { dirt: '#c2a57c', grass: '#4a7f36', grass2: '#427632' };
-  return { dirt: '#b3845c', grass: '#3f7c33', grass2: '#35702c' };
+  if (year < 1937) return { dirt: '#a78b68', grass: '#758042', grass2: '#6b763c' };
+  if (year < 1970) return { dirt: '#b79a72', grass: '#708044', grass2: '#66773e' };
+  if (year < 2008) return { dirt: '#c2a57c', grass: '#737f45', grass2: '#6a7640' };
+  return { dirt: '#b3845c', grass: '#6d7d42', grass2: '#62713b' };
 }
 
 /** Top-down painting of the playing surface, drawn directly in field feet. Chalk lines are geometry (see `diamond`),
