@@ -466,6 +466,12 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 
 **Peak season by default, 19 Dec 2026** (the user's request: "show peak season game condition"; 6389389, build c61fb6a, on `main` since c61fb6a). A year with no hand-picked game (every year but 1938) now shows its best-attended July or August day game instead of its home opener: the second game of a doubleheader is left out, and where at least half of those games have a recorded sky (most seasons from 1962) only those count. Crowd, sun, sky, first pitch and line-ups all follow that game. The season panel says which game it is and why. S12 (bare April trees, brown ivy) matters less now: the default is midsummer, when the model's green ivy and full trees are right; it still applies to 1938's late-September game and to any game picked later.
 
+**Status, 19 Dec 2026 (later).** S6, S7, S10 and S11 are done on `claude/vibrant-darwin-mx3ycz`: a1ca341 (S6), 996ee7e (S7), aa692b1 (S10/S11). The build follows them (71dd5e4).
+- **S6.** The grass is drawn yellow-green, as in every colour photograph (hue 80–95°, red 0.75–0.90 of green), not blue-green. Before 1937 no colour photograph exists: drawn like 1937–69, a little drier (an assumption). The dirt is unchanged.
+- **S7.** Crowd colours toned down to the photographs: about 1% strongly coloured clothing in 1970 and 1988, 0–2% in 2012–25 (the model had 6–11%). The 1966–89 palette is now mostly whites, pale blues, tans and greys.
+- **S11.** People on the streets come and go with the featured game's clock: a thin scatter all day; the walk-in crowd builds over the two hours before the first pitch, is down to a fifth at the first pitch (the default view), and returns after the last out. Densities come from the 2007 and 2009 Waveland and 2008 Addison photographs and are held for every year (an assumption before 2007); game lengths are era averages. Not done: ballhawks (no dated photograph), vendors, police, and the crowd on Gallagher Way.
+- **S10, parking only.** From 1946 every kerb within about 300 ft of the park is parked (1951 aerial, held to 2007). From 2008 the park-side kerbs of Addison and Waveland are clear (2008 tow-zone photograph, 2009 Waveland), and the crowd fills that half of Waveland. Not done: better car shapes by era, taxis, police cars.
+
 ---
 
 ## Batch 6. Research needed before building
