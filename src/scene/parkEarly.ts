@@ -110,6 +110,13 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     add('facade', ribbon(off, () => [[DEPTH + 0.4, O1], [DEPTH - 24, soffit(DEPTH - 24) - 0.5], [DEPTH - 24, O0], [DEPTH + 0.4, O0]], [9, 13]), sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
     // white one-storey building under the back of the stand at its Sheffield end, and the exit stair down the end (Rigot panorama)
     box('facade', 250, 285 + 8, -FRONT - DEPTH - 2, -FRONT - 66, 0, 11, sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
+    // its 2-over-2 sash windows, about 3 x 5 ft (research/catalog/early.md 1.2): three on the Sheffield face, four on the south
+    {
+      const win = new QuadList(), wy = 3.5, wh = 5, ww = 3, xE = 293.06, yS = -FRONT - DEPTH - 2.06;
+      for (const y of [-FRONT - 92, -FRONT - 81, -FRONT - 70]) win.quad(p3(xE, y + ww / 2, wy), p3(xE, y - ww / 2, wy), p3(xE, y - ww / 2, wy + wh), p3(xE, y + ww / 2, wy + wh), 0, 1, 0, 1);
+      for (const x of [256, 265, 274, 283]) win.quad(p3(x - ww / 2, yS, wy), p3(x + ww / 2, yS, wy), p3(x + ww / 2, yS, wy + wh), p3(x - ww / 2, yS, wy + wh), 0, 1, 0, 1);
+      add('facade', win.build()!, sharedMat('sashEarly', () => mat({ map: TE.sashWindowTexture(), roughness: 0.5, side: THREE.DoubleSide })), { cast: false });
+    }
     const stair = new QuadList(), sx = 285.6;
     stair.quad(p3(sx, -FRONT - 84, deckY(84)), p3(sx + 8, -FRONT - 84, deckY(84)), p3(sx + 8, -FRONT - 30, 9), p3(sx, -FRONT - 30, 9), 0, 1, 0, 7);
     stair.quad(p3(sx + 8, -FRONT - 30, 9), p3(sx + 16, -FRONT - 30, 9), p3(sx + 16, -FRONT - 62, 0.3), p3(sx + 8, -FRONT - 62, 0.3), 0, 1, 0, 4);
@@ -218,10 +225,13 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
       box('streetWall', SHEFF - 0.35, SHEFF + 1.65, y - 1, y + 1, 0, hS + 1, brickE); box('streetWall', SHEFF - 0.6, SHEFF + 1.9, y - 1.25, y + 1.25, hS + 1, hS + 1.7, capM);
     }
     for (const dx of [-0.08, 1.38]) { const q = new QuadList(); q.quad(p3(SHEFF + dx, GATE - 5, 0), p3(SHEFF + dx, GATE + 5, 0), p3(SHEFF + dx, GATE + 5, 8), p3(SHEFF + dx, GATE - 5, 8), 0, 1, 0, 1); add('streetWall', q.build()!, doorM, { cast: false }); }
-    // street face of the north part: pilasters and three arched openings to the bay, with a larger arched gate
-    const q = new QuadList(), n = Math.round((WAVE - NORTH) / 14);
-    q.quad(p3(SHEFF + 1.36, NORTH, 0), p3(SHEFF + 1.36, WAVE, 0), p3(SHEFF + 1.36, WAVE, hN), p3(SHEFF + 1.36, NORTH, hN), 0, n, 0, 1);
-    add('streetWall', q.build()!, sharedMat('archWallEarly', () => mat({ map: TE.archedWallTexture(), side: THREE.DoubleSide, roughness: 0.95 })), { cast: false });
+    // street face of the north part: pilasters and three arched openings to the bay, with a larger arched gate with X-braced
+    // doors in one bay (Rigot panorama, 1914_panorama-rigot_crop-sheffield-wall.jpg: the fourth bay from the south end of the
+    // brick; its place along the wall is read off a foreshortened view, about one bay either way)
+    const q = new QuadList(), qg = new QuadList(), n = Math.round((WAVE - NORTH) / 14), bw = (WAVE - NORTH) / n, GBAY = 3;
+    for (let k = 0; k < n; k++) (k === GBAY ? qg : q).quad(p3(SHEFF + 1.36, NORTH + k * bw, 0), p3(SHEFF + 1.36, NORTH + (k + 1) * bw, 0), p3(SHEFF + 1.36, NORTH + (k + 1) * bw, hN), p3(SHEFF + 1.36, NORTH + k * bw, hN), 0, 1, 0, 1);
+    add('streetWall', q.build()!, sharedMat('archWallEarly2', () => mat({ map: TE.archedWallTexture(), side: THREE.DoubleSide, roughness: 0.95 })), { cast: false });
+    add('streetWall', qg.build()!, sharedMat('archWallEarlyG', () => mat({ map: TE.archedWallTexture(true), side: THREE.DoubleSide, roughness: 0.95 })), { cast: false });
     for (let k = 0; k <= n; k++) box('streetWall', SHEFF + 1.2, SHEFF + 1.75, NORTH + k * (WAVE - NORTH) / n - 0.9, NORTH + k * (WAVE - NORTH) / n + 0.9, 0, hN, brickE);
     // field face from 1919-20: the Wilson sign painted along the wall (Pathy); bare brick before that
     if (year >= 1919) { const a = new QuadList(); a.quad(p3(SHEFF - 0.06, 0, 0), p3(SHEFF - 0.06, 318, 0), p3(SHEFF - 0.06, 318, hS), p3(SHEFF - 0.06, 0, hS), 0, 8, 0, 1); add('streetWall', a.build()!, sharedMat('adWallEarly', () => mat({ map: TE.adWallTexture(), side: THREE.DoubleSide })), { cast: false }); }
@@ -265,6 +275,17 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     wall(line(x => [x, WAVE], -FRONT - 60, SHEFF), [0, 1], 12, brick);
     bank(add, 'oldBleachers', line(x => [x, 327], -FRONT, 244, 26), line(x => [x, WAVE - 1], -FRONT, 244, 26), 3, 17, bench, brick, 12, { year, crowd, color: '#8f7d60', seed: 47 });
     crowd.flush(park, 'oldBleachers');
+    // its front on the field: a dark board fence about 4 ft high, posts at about 8 ft carrying wire mesh up to about 8 ft under a
+    // top rail (1915 photograph, research/img/p2/early/1915_park_wp1915.jpg); held to the 1922 rebuild
+    {
+      const fy = 326.2, xs = line(x => [x, fy], -FRONT, 244, 4);
+      wall(xs, [0, 1], 4, boards, 'oldBleachers', 0.35);
+      add('oldBleachers', ribbon(xs.map((a, i) => ({ a, b: [a[0], a[1] + 1] as P2, t: i / (xs.length - 1) })), () => [[0.15, 4], [0.15, 7.9]], [2, 2]), alphaMat('lfbMeshEarly', T.meshTexture('lfb', '#3f443e', 6, 2, 0.85), { roughness: 0.8 }), { cast: false });
+      const posts: THREE.BufferGeometry[] = [];
+      for (let x = -FRONT; x <= 244; x += 8) { const g = new THREE.BoxGeometry(0.45, 8.3, 0.45); g.translate(x, 4.15, -(fy - 0.1)); posts.push(g); }
+      const rail = new THREE.BoxGeometry(244 + FRONT, 0.3, 0.3); rail.translate((244 - FRONT) / 2, 8.1, -(fy - 0.1)); posts.push(rail);
+      add('oldBleachers', mergeGeometries(posts)!, plankMat('#3a3a33'));
+    }
     board([268, 333], 66, 26, Math.atan2(-277, 334), TE.board1915Texture(o.home, o.vis), 7); // three panels set diagonally in the corner, facing the plate, above a board fence (c.1920 photograph)
     pole([284, 298], 78); // flagpole in play in deep centre, just right of the board as seen from first base (c.1920 photograph)
   }

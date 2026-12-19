@@ -269,11 +269,15 @@ export function archWallTexture(year: number): THREE.CanvasTexture {
   });
 }
 
-/** White capitals on a dark board, for the pre-1934 roof-edge sign. */
-export function signTexture(text: string): THREE.CanvasTexture {
-  return canvasTex('sign' + text, 1024, 64, (c, w, h) => {
-    c.fillStyle = '#20302a'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#f2efe4'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 34px Arial, sans-serif'; c.fillText(text, w / 2, h / 2 + 2, w - 30);
+/** The 1923-33 roof sign: open capitals standing on a light frame of two rails, with the sky between the letters
+ *  (1923 photograph research/img/p2/facade-old/1923_relocation_clark_addison_popmech.jpg). The canvas is 10:1; the
+ *  letters fill about 70% of its height. The letter face is not legible in the photograph: plain block capitals are an
+ *  assumption. */
+export function openSignTexture(text: string): THREE.CanvasTexture {
+  return canvasTex('opensign' + text, 1024, 102, (c, w, h) => {
+    c.fillStyle = '#3b3e3a'; for (const y of [h * 0.3, h * 0.72]) c.fillRect(0, y, w, 3);
+    c.fillStyle = '#efebdf'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 96px Arial, sans-serif';
+    c.fillText(text, w / 2, h / 2 + 4, w - 16);
   }, false);
 }
 

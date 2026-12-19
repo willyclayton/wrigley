@@ -67,18 +67,51 @@ export function board1915Texture(home: string, vis: string): THREE.CanvasTexture
   }, false);
 }
 
-/** Street face of the Sheffield wall: common brick, piers, a segmental-arched recessed panel per bay. One tile = one 14-ft bay, full height. */
-export function archedWallTexture(): THREE.CanvasTexture {
-  return tex('early-archwall', 256, 224, (c, w, h) => {
+/** Street face of the north part of the Sheffield wall, 1914-22, one bay (about 14 ft between pilasters) by 14.5 ft: three
+ *  segmental-arched openings about 3 ft wide by 4 ft high, sills about 5 ft up, dark, under a corbelled brick band
+ *  (research/catalog/early.md 1.4; research/img/p2/early/1914_panorama-rigot_crop-sheffield-wall.jpg). `gate`: the one bay
+ *  with an arched gate about 8 ft wide, its plank doors X-braced, in place of the openings. */
+export function archedWallTexture(gate = false): THREE.CanvasTexture {
+  return tex('early-archwall2' + (gate ? 'g' : ''), 256, 266, (c, w, h) => {
+    const F = w / 14, Y = (ft: number) => h - ft * F; // feet up from the foot of the wall
     c.fillStyle = '#7d5a48'; c.fillRect(0, 0, w, h);
-    for (let r = 0; r < 28; r++) for (let k = 0; k < 9; k++) { const d = hash(r * 31 + k * 7); c.fillStyle = `rgba(${d > 0.5 ? '150,100,80' : '60,40,32'},${0.25 + 0.3 * Math.abs(d - 0.5)})`; c.fillRect(k * 30 + (r % 2) * 15 - 15, r * 8, 28, 6.5); }
-    c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, 0, 26, h); c.fillRect(w - 26, 0, 26, h); // piers read darker at their edges
-    c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(4, 0, 18, h); c.fillRect(w - 22, 0, 18, h);
-    c.fillStyle = '#4d3a30'; c.beginPath(); c.moveTo(52, 150); c.lineTo(52, 86); c.quadraticCurveTo(w / 2, 52, w - 52, 86); c.lineTo(w - 52, 150); c.closePath(); c.fill();
-    c.strokeStyle = '#9b7662'; c.lineWidth = 7; c.beginPath(); c.moveTo(48, 88); c.quadraticCurveTo(w / 2, 50, w - 48, 88); c.stroke();
-    c.fillStyle = '#a79b88'; c.fillRect(46, 150, w - 92, 7); c.fillStyle = '#8f8676'; c.fillRect(0, 0, w, 9);
+    for (let r = 0; r < 34; r++) for (let k = 0; k < 9; k++) { const d = hash(r * 31 + k * 7); c.fillStyle = `rgba(${d > 0.5 ? '150,100,80' : '60,40,32'},${0.22 + 0.3 * Math.abs(d - 0.5)})`; c.fillRect(k * 30 + (r % 2) * 15 - 15, r * 8, 29, 7); }
+    c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, 0, 14, h); c.fillRect(w - 14, 0, 14, h); // shadow beside the pilasters
+    // the corbelled band: three stepped courses near the top
+    for (let k = 0; k < 3; k++) { c.fillStyle = k === 1 ? '#8e6853' : '#6a4a3b'; c.fillRect(0, Y(12.2 + k * 0.45), w, 0.4 * F); }
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, Y(12.1), w, 3);
+    const X = (ft: number) => ft * F;
+    const arch = (x0: number, x1: number, y0: number, y1: number, rise: number) => { c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x0), Y(y1)); c.quadraticCurveTo(X((x0 + x1) / 2), Y(y1 + rise * 2), X(x1), Y(y1)); c.lineTo(X(x1), Y(y0)); c.closePath(); };
+    if (!gate) for (const cx of [3.5, 7, 10.5]) {
+      // a header of soldier bricks over each opening, then the dark opening
+      c.fillStyle = '#6b4636'; arch(cx - 1.85, cx + 1.85, 4.8, 9, 0.55); c.fill();
+      c.fillStyle = '#211c19'; arch(cx - 1.5, cx + 1.5, 5, 9, 0.45); c.fill();
+      c.fillStyle = '#a79b88'; c.fillRect(X(cx - 1.75), Y(5), 3.5 * F, 0.3 * F); // sill
+    } else {
+      c.fillStyle = '#6b4636'; arch(2.6, 11.4, 0, 8.6, 0.9); c.fill();
+      c.fillStyle = '#3b3328'; arch(3, 11, 0, 8.4, 0.8); c.fill();
+      // two plank leaves, each X-braced inside a frame
+      c.strokeStyle = '#5c5242'; c.lineWidth = 0.35 * F;
+      for (const [a, b] of [[3, 7], [7, 11]]) {
+        c.strokeRect(X(a) + 3, Y(8.2), X(b) - X(a) - 6, 8.1 * F);
+        c.beginPath(); c.moveTo(X(a) + 4, Y(0.2)); c.lineTo(X(b) - 4, Y(8.1)); c.moveTo(X(b) - 4, Y(0.2)); c.lineTo(X(a) + 4, Y(8.1)); c.stroke();
+      }
+      c.fillStyle = 'rgba(0,0,0,0.2)'; for (let x = X(3); x < X(11); x += 7) c.fillRect(x, Y(8.3), 1, 8.3 * F); // plank joints
+    }
+    c.fillStyle = '#8f8676'; c.fillRect(0, 0, w, 6);
     grime(c, w, h, 1800, 0.06, 4);
   });
+}
+
+/** A 2-over-2 sash window about 3 x 5 ft in a white frame: two sashes, each of two upright panes (research/catalog/early.md
+ *  1.2, the stuccoed building at the Sheffield end of the stand, 1914). */
+export function sashWindowTexture(): THREE.CanvasTexture {
+  return tex('early-sash22', 96, 160, (c, w, h) => {
+    c.fillStyle = '#efece2'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#26292a'; c.fillRect(9, 9, w - 18, h - 18);
+    const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(200,210,215,0.28)'); g.addColorStop(0.6, 'rgba(200,210,215,0)'); c.fillStyle = g; c.fillRect(9, 9, w - 18, h - 18);
+    c.fillStyle = '#efece2'; c.fillRect(0, h / 2 - 5, w, 10); c.fillRect(w / 2 - 3, 0, 6, h);
+  }, false);
 }
 
 /** Field face of the right-field wall from 1916: painted advertising panels (generic - no real lettering). One tile = 40 ft x 12 ft. */

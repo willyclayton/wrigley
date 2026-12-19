@@ -110,9 +110,10 @@ export function bayOf(year: number, k: number): Bay {
   // 1923-26: an open steel frame. The white office block fills the storey between the floor lines (about 12-27 ft) over
   // four bays at the Addison end of the curve, two small windows to a bay, open frame under it and round the rest of the
   // corner (January 1923 photograph, research/catalog/facade-old.md 3). At the Sheffield end the stucco entrance
-  // photographed in October 1923 - a wide gate under a tile pent roof with a tile-roofed ticket booth beside it
+  // photographed in October 1923 - a wide gate under a tile pent roof with a tile-roofed ticket booth beside it; the gate
+  // closes with an iron picket gate (research/img/p2/early/1923_sheffield-ticket-booths-bomb_wpbomb.png)
   const b: Bay = { ground: 'open', mezz: k >= 31 && k <= 34 ? 'win' : 'blank', upper: 'open' };
-  if (k === 54) { b.ground = 'open'; b.canopy = 3; } else if (k === 55 || k === 53) { b.ground = 'wall'; b.canopy = 3; if (k === 53) b.booth = 1; }
+  if (k === 54) { b.ground = 'gate'; b.canopy = 3; } else if (k === 55 || k === 53) { b.ground = 'wall'; b.canopy = 3; if (k === 53) b.booth = 1; }
   return b;
 }
 
@@ -336,7 +337,7 @@ export function buildFacade(x: Ctx): Path {
     const westG = (k: number) => era === 'g' && k <= WEST_END;
     const creamSteel = steelMat(0xe6ddc4), railCream = alphaMat('fMeshRail#e6ddc4', meshRailTex('#e6ddc4'), { roughness: 0.6, metalness: 0.3 }), bandG = steelMat(0xb8442e);
     const brickM = sharedMat('fBrickBand', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), normalMap: brickBondNormal('running'), roughness: 0.92 }));
-    const ironM = alphaMat('fIron' + era, ironTex(era === 'r' ? '#2c5c42' : '#2f5544', era === 'r' ? 'gate3' : 'bars'), { roughness: 0.6, metalness: 0.15, depthWrite: true, transparent: false, alphaTest: 0.5 });
+    const ironM = alphaMat('fIron' + era, ironTex(era === 'r' ? '#2c5c42' : '#2f5544', era === 'r' ? 'gate3' : era === 'o' ? 'picket' : 'bars'), { roughness: 0.6, metalness: 0.15, depthWrite: true, transparent: false, alphaTest: 0.5 });
 
     const tileM = sharedMat('fTileRoof' + L.tile, () => mat({ map: T.tileTexture(L.tile || '#b4502f'), roughness: 0.8, side: THREE.DoubleSide }));
     const awnM = sharedMat('fAwning', () => mat({ color: 0x2b3a33, roughness: 0.8, side: THREE.DoubleSide }));
@@ -351,6 +352,11 @@ export function buildFacade(x: Ctx): Path {
     for (let k = k0; k <= k1; k++) {
       const s0 = k * bw, s1 = s0 + bw, sm = s0 + bw / 2, b = bayOf(year, k), a = s0 + colW / 2, z = s1 - colW / 2;
       const steel = westG(k) ? creamSteel : steelAll, railM = westG(k) ? railCream : railAll, G = b.gy ?? L.ground;
+      // 1923-26, over the Sheffield entrance: a band of diagonal lattice grillwork between the posts above the pent roof
+      // (October 1923 photograph research/img/p2/early/1923_sheffield-ticket-booths-bomb_wpbomb.png). The photograph cuts it
+      // off at the top: 4.5 ft is an estimate. Pathy's "stucco and wrought iron grillwork" on every bay is not drawn, as no
+      // photograph shows the rest of the street wall finished.
+      if (era === 'o' && k >= 53) kit.wall(path, a, z, L.ground + 0.4, L.ground + 4.9, alphaMat('fLat23', latticeTex('#2f4a3a'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), 0.1, [0, 0, (z - a) / 12.5, 1]);
       // ---- ground storey ----
       if (b.ground === 'gate' || b.ground === 'roll' || b.ground === 'open') {
         const g0 = s0 + pierW / 2, g1 = s1 - pierW / 2, gh = L.ground - 1.3;

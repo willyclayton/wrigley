@@ -709,12 +709,21 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   {
     const f = old ? fenceLine(year) : null;
     const poles: P2[] = f ? [[-0.5, f[0][1] + 0.5], [f[f.length - 1][0] + 0.5, -0.5]] : [[-0.5, 355.5], [353.5, -0.5]];
-    const H = old ? 40 : 100; // about 100 ft today by three photo methods; "ninety-foot" in the 1950s (Shea)
+    // about 100 ft today by three photo methods; "ninety-foot" in the 1950s (Shea). In the July 1929 panorama
+    // (research/img/p2/early/1929_kf-pano_crowd-july27_loc2007663541.jpg) each pole stands at the outfield end of the stand
+    // and rises above the roof, about 1.2-1.3 times its height, with a flag at the top: drawn 100 ft from the 1927 rebuilding,
+    // an assumption either side of 1929 (no photograph shows the poles 1923-28 or 1930-36). The flags are too small to read
+    // and are drawn plain.
+    const tallOld = old && year >= 1927, H = old && !tallOld ? 40 : 100;
     // cream until 1969 (c.1954 postcard), yellow from 1970 (1970 and 1978 photographs)
     const cream = year < 1970;
     const poleM = sharedMat('pole' + cream, () => mat({ color: cream ? 0xf2efe4 : 0xf2c230, roughness: 0.45, metalness: 0.2 }));
     for (const [u, v] of poles) {
       const pole = add('foulPoles', new THREE.CylinderGeometry(0.35, 0.5, H, 10), poleM); pole.position.copy(V(u, v, H / 2));
+      if (tallOld) {
+        const fl = add('foulPoles', new THREE.PlaneGeometry(9, 5.5), sharedMat('endFlag29', () => mat({ color: 0x2a2f3a, roughness: 0.9, side: THREE.DoubleSide })), { cast: false });
+        fl.position.copy(V(u, v, H - 3.5)); fl.rotation.y = Math.PI / 4; fl.translateX(4.8);
+      }
       if (!old) {
         // the screen: about 2.2 ft wide, from 21 to 58 ft, on the fair side of the pole and facing home, with "Hey Hey" and the
         // distance on it; above it the bare pole to a gold ball (2006, 2008, 2023, 2024 photographs)
@@ -1551,11 +1560,63 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const g = marquee(year, steel); g.position.copy(V(-162, -162, 0)); g.rotation.y = -Math.PI / 4; // on the chord of the corner, facing Clark & Addison
     park.add(g);
   } else {
-    // before the marquee: a sign along the top of the stand at the corner. The January 1923 photograph
-    // (research/img/exterior/1923_relocation_clark_addison.jpg) confirms only "NATIONAL LEAGUE" in the middle of a longer line;
-    // the rest (a Wikipedia caption gives "...BASEBALL CLUB") is not readable, so only the confirmed words are drawn.
-    // Held to 1933 as an assumption.
-    const sign = box('facade', 60, 4, 0.6, V(-160, -160, CONC + 3), -Math.PI / 4, mat({ map: T.signTexture('NATIONAL LEAGUE'), roughness: 0.8 })); void sign;
+    // Before the marquee: an open-letter sign on the roof at the corner. The January 1923 photograph
+    // (research/img/p2/facade-old/1923_relocation_clark_addison_popmech.jpg; research/catalog/facade-old.md section 3) shows
+    // pale letters about 3 ft high standing on the street edge of the roof, between two small gabled dormers about 70 ft
+    // apart (scaled from the column bays). Only "NATIONAL LEAGUE" is legible there; the words either side (a caption gives
+    // "...BASEBALL CLUB") are not drawn. Centred on the corner chord, an assumption. Held to the 1934 marquee, an assumption.
+    // The upper deck replaced the 1923 roof at the corner in 1928: from then the letters are held standing on the ramp
+    // roof at the foot of the deck's rear wall and the dormers, which belonged to the old roof, are gone (no photograph
+    // 1928-33).
+    const isCorner = (s: Station) => s.a[0] < 0 && s.a[1] < 0;
+    const ci = st.reduce((bi, s, i) => (isCorner(s) && Math.abs(s.a[0] - s.a[1]) < Math.abs(st[bi].a[0] - st[bi].a[1]) ? i : bi), st.findIndex(isCorner));
+    const deck = hasDeck(st[ci]);
+    // the line the letters stand on, and the roof height there, at each station
+    const edge = (s: Station) => {
+      const { D, dir } = sdir(s);
+      if (deck) { const b = upB(D, s), d = b + 3; return { p: [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d] as P2, y: CONC + 9 - (d - b) * 8.5 / (D + 1.5 - b), dir }; }
+      const d = lowL(D, s) + 1; return { p: [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d] as P2, y: lowTop(D, s) + 17 + 1 + 1 * 4 / 92, dir };
+    };
+    const pts = st.slice(Math.max(0, ci - 14), ci + 15).map(edge);
+    const k0 = ci - Math.max(0, ci - 14), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1].p, pts[i].p));
+    // arc length measured from the corner, positive to the right of someone in the street facing the stand
+    const out = pts[k0].dir, right: P2 = [-out[1], out[0]];
+    const sgn = Math.sign((pts[k0 + 1].p[0] - pts[k0].p[0]) * right[0] + (pts[k0 + 1].p[1] - pts[k0].p[1]) * right[1]) || 1;
+    const at = (x: number) => {
+      const c = cum[k0] + sgn * x; let i = 0; while (i < cum.length - 2 && cum[i + 1] < c) i++;
+      const f = Math.min(1, Math.max(0, (c - cum[i]) / ((cum[i + 1] - cum[i]) || 1)));
+      return { p: lerp2(pts[i].p, pts[i + 1].p, f), y: lerp(pts[i].y, pts[i + 1].y, f), t: [(pts[i + 1].p[0] - pts[i].p[0]) * sgn, (pts[i + 1].p[1] - pts[i].p[1]) * sgn] as P2 };
+    };
+    // letters: 46 ft long, 4.4 ft frame, front toward the street; their backs are bare dark metal from the field side
+    const HALF = 23, q = new QuadList(), N = 12;
+    for (let i = 0; i < N; i++) {
+      const x0 = -HALF + (2 * HALF * i) / N, x1 = -HALF + (2 * HALF * (i + 1)) / N, A = at(x0), B = at(x1);
+      const P = (e: { p: P2; y: number }, h: number) => [e.p[0], e.y + h, -e.p[1]];
+      q.quad(P(A, 0.6), P(B, 0.6), P(B, 5), P(A, 5), i / N, (i + 1) / N, 0, 1);
+    }
+    const lg = q.build()!, tex = T.openSignTexture('NATIONAL LEAGUE');
+    add('facade', lg, sharedMat('openSignF', () => new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.FrontSide, roughness: 0.7 })), { cast: false });
+    add('facade', lg, sharedMat('openSignB', () => new THREE.MeshStandardMaterial({ map: tex, color: 0x4a4a46, alphaTest: 0.4, side: THREE.BackSide, roughness: 0.8 })), { cast: false });
+    if (!deck) {
+      // the dormers: about 10 ft wide and 9 ft deep, a gable to the street; a dark window in the gable wall
+      const walls: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = [], wins: THREE.BufferGeometry[] = [];
+      const hB = 4.6, rise = 2.6, W = 5;
+      const house = new THREE.Shape([new THREE.Vector2(-W, -0.6), new THREE.Vector2(W, -0.6), new THREE.Vector2(W, hB), new THREE.Vector2(0, hB + rise), new THREE.Vector2(-W, hB)]);
+      const sl = rise / W, yA = hB + rise + 0.3, xL = W + 0.6, yL = yA - xL * sl;
+      const chev = new THREE.Shape([new THREE.Vector2(-xL, yL), new THREE.Vector2(0, yA), new THREE.Vector2(xL, yL), new THREE.Vector2(xL, yL - 0.4), new THREE.Vector2(0, yA - 0.4), new THREE.Vector2(-xL, yL - 0.4)]);
+      for (const x of [-36, 36]) {
+        const e = at(x), tl = Math.hypot(e.t[0], e.t[1]) || 1;
+        // outward normal: the tangent turned toward the street
+        let n: P2 = [e.t[1] / tl, -e.t[0] / tl]; if (n[0] * out[0] + n[1] * out[1] < 0) n = [-n[0], -n[1]];
+        const m = new THREE.Matrix4().makeRotationY(Math.atan2(n[0], -n[1])).setPosition(e.p[0], e.y, -e.p[1]);
+        walls.push(new THREE.ExtrudeGeometry(house, { depth: 9, bevelEnabled: false }).translate(0, 0, -9).applyMatrix4(m));
+        roofs.push(new THREE.ExtrudeGeometry(chev, { depth: 10, bevelEnabled: false }).translate(0, 0, -9.6).applyMatrix4(m));
+        wins.push(new THREE.PlaneGeometry(2.6, 2.4).translate(0, 2.6, 0.06).applyMatrix4(m));
+      }
+      add('facade', mergeGeometries(walls)!, sharedMat('dormer23', () => mat({ color: 0xbdb8aa, roughness: 0.9 })));
+      add('facade', mergeGeometries(roofs)!, sharedMat('dormer23r', () => mat({ color: 0x3d403c, roughness: 0.95 })));
+      add('facade', mergeGeometries(wins)!, dark, { cast: false });
+    }
   }
   return park;
 }
@@ -1743,6 +1804,19 @@ function oldOutfield(park: THREE.Group, year: number, o: ParkOpts, add: Adder, c
   const corner: P2 = [SHE(336), 336]; // where the two street walls meet
   wallAlong(line(u => [u, WAV(u)], -6, corner[0]), [0.084, 1]);
   wallAlong(line(v => [SHE(v), v], -6, WAV(corner[0])), [1, -0.07]);
+  if (year >= 1929) {
+    // By July 1929 the Sheffield wall carries a ridged tile coping, and in front of it, between the grandstand and the right-field
+    // bleacher, a line of posts about 8 ft high at about 8 ft centres, 2-3 ft out from the brick, strung with wire
+    // (research/img/p2/early/1929_kf-pano_crop-rf-corner-sheffield-wall.jpg). The coping reads lighter than the brick in the
+    // photograph; its colour is an estimate. 1923-28 has no photograph of the wall top and is drawn without it.
+    const sh = line(v => [SHE(v), v], -6, WAV(corner[0]));
+    add('streetWall', ribbon(sh.map((a, i) => ({ a, b: [a[0] + 1.4, a[1] - 0.098] as P2, t: i / (sh.length - 1) })), () => [[-0.25, WALLH - 0.2], [-0.25, WALLH], [0.7, WALLH + 0.55], [1.65, WALLH], [1.65, WALLH - 0.2]], [3, 3]),
+      sharedMat('copingEarly', () => mat({ map: T.tileTexture('#b08a6e'), roughness: 0.85 })));
+    const posts: THREE.BufferGeometry[] = [], P = (v: number, h: number) => V(SHE(v, 2.5), v, h);
+    for (let v = -2; v <= RF_BLEACHER[0] - 4; v += 8) { const g = new THREE.BoxGeometry(0.35, 8, 0.35), p = P(v, 4); g.translate(p.x, p.y, p.z); posts.push(g); }
+    for (const h of [7.8, 4.2]) { const a = P(-2, h), b = P(RF_BLEACHER[0] - 4, h), g = new THREE.CylinderGeometry(0.04, 0.04, a.distanceTo(b), 4); g.rotateX(Math.PI / 2); g.lookAt(new THREE.Vector3().subVectors(b, a)); g.translate((a.x + b.x) / 2, h, (a.z + b.z) / 2); posts.push(g); }
+    add('streetWall', mergeGeometries(posts)!, sharedMat('postsEarly', () => mat({ color: 0x3a3833, roughness: 0.8 })));
+  }
   const [l0, l1] = lfBleacherRange(year);
   // bare wood planks on concrete (Engineering News-Record, 1923)
   const seat = { year, crowd, color: '#9a8566' };

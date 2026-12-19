@@ -85,11 +85,11 @@ const LOOK: Record<number, { style?: Style; face?: 'red' | 'brown' | 'stone' | '
 type Style = 'flat' | 'shop' | 'frame' | 'plain' | 'ware' | 'inst' | 'glass' | 'nbrick' | 'panel' | 'mid';
 /** Mean brick colour of each face, for gable ends drawn without the atlas. */
 const FACE_K = { red: 0x8f3f2f, brown: 0x6a4334, stone: 0xb9b2a2, buff: 0xc2a676 } as const;
-interface Lost { feature: string; from: number; to: number; p: P2[]; storeys: number; roof?: 'hip' | 'flat'; color: number; style?: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; roofK?: number }
+interface Lost { feature: string; from: number; to: number; p: P2[]; storeys: number; roof?: 'hip' | 'flat'; color: number; style?: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; roofK?: number; pitch?: number }
 /** Buildings that stood near the park and are gone, or stood before today's replaced them. Footprints of the 1951 buildings are read
  *  from the Grogan aerial (Library of Congress), those of 1965-2014 from the c.2002 USGS orthophoto; both are good to about 15 ft. */
 const LOST: Lost[] = [
-  { feature: 'seminary', from: 1893, to: 1914, p: [[73, 342], [136, 336], [132, 294], [69, 300]], storeys: 3, roof: 'hip', color: 0x8a4a3a, style: 'inst', roofK: 0x8f9396 }, // Eliza Hall: three storeys under a light slate hip roof (April 1914 photographs)
+  { feature: 'seminary', from: 1893, to: 1914, p: [[73, 342], [136, 336], [132, 294], [69, 300]], storeys: 3, roof: 'hip', color: 0x8a4a3a, style: 'inst', roofK: 0x8f9396, pitch: 1 }, // Eliza Hall: three storeys under a light slate hip roof (April 1914 photographs); the roof rises about 20 ft, some 0.6 of the wall height, in the May 1914 photograph (1914_leftfield-may_wplfm.jpg)
   { feature: 'seminary', from: 1892, to: 1914, p: [[252, 339], [321, 333], [318, 303], [250, 309]], storeys: 2.5, roof: 'hip', color: 0x6e4638, style: 'inst', roofK: 0x3f3d3b }, // president's house: dark brick, 2½ storeys, steep dark roof (1914 photographs)
   // 3627, 3631 and 3633 N Sheffield, three-flats demolished 2025-26 (greystone and brick fronts in the 2007 photographs)
   ...([[47, 74, 'stone'], [77, 112, 'stone'], [114, 137, 'buff']] as [number, number, 'stone' | 'buff'][]).map(([n0, n1, face]): Lost => ({ feature: 'sheffieldFlats', from: 1905, to: 2024, p: G(449, n0, 540, n1), storeys: 3, color: 0x9a5a44, style: 'flat', face })),
@@ -452,7 +452,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   const soot = year < 1920 ? 0.94 : year < 1962 ? 0.8 : year < 1985 ? 0.9 : 1;
   const ROOFS = [0x3b3937, 0x45423f, 0x57544f, 0x6f6b63, 0x4d4a46].concat(year >= 1975 ? [0x8d8f8e, 0x9c9e9c] : [], year >= 2005 ? [0xc9cac6, 0xd6d7d2, 0xb7b9b6] : []);
   const FRAME_PAINT = [0xe8e4d8, 0xd9d2bc, 0xc9ccc0, 0xb7a98c, 0xa7b0a4, 0xe0d8c4, 0x8f8676, 0xd8c9a0];
-  interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; glassSouth?: boolean; paint?: number; roofK?: number }
+  interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; glassSouth?: boolean; paint?: number; roofK?: number; pitch?: number }
   const emit = (s: Spec) => {
     const A = analyse(net, s.key, s.p), p = A.p, h0 = hash(s.id * 1.7), h1 = hash(s.id * 3.1 + 7), h2 = hash(s.id * 5.3 + 2);
     const n = Math.max(1, Math.round(s.storeys)), modern = s.style === 'glass' || s.style === 'nbrick' || s.style === 'panel' || s.style === 'mid';
@@ -496,7 +496,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     // roof
     const o = obb(p);
     if (s.style === 'frame' || s.hip || s.gable) {
-      const rise = s.hip ? o.hs * 0.62 : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
+      const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
       const P = (ka: number, kb: number, y: number) => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, y, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
       const T3 = (q: number[]) => [q[0], q[1], -q[2]], ov = 1.2, sg = B(s.feat, 'shingle'), r1 = P(-(o.hl - inset), 0, h + rise), r2 = P(o.hl - inset, 0, h + rise), L2 = (o.hl * 2) / 12;
       const c00 = P(-o.hl - ov, -o.hs - ov, h - 0.6), c01 = P(-o.hl - ov, o.hs + ov, h - 0.6), c10 = P(o.hl + ov, -o.hs - ov, h - 0.6), c11 = P(o.hl + ov, o.hs + ov, h - 0.6);
@@ -631,8 +631,48 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   LOST.forEach((l, i) => {
     if (year < l.from || year > l.to || year < FEATURES[l.feature].from) return;
     const feat = l.feature === 'seminary' && year > 1914 ? 'frameHouse' : l.feature;
-    emit({ key: 'L' + i, id: 9000 + i * 37, p: l.p, storeys: l.storeys, feat, style: l.style ?? 'plain', face: l.face ?? (['red', 'brown', 'stone', 'buff'] as const)[i % 4], hip: l.roof === 'hip', color: l.color, roofK: l.roofK });
+    emit({ key: 'L' + i, id: 9000 + i * 37, p: l.p, storeys: l.storeys, feat, style: l.style ?? 'plain', face: l.face ?? (['red', 'brown', 'stone', 'buff'] as const)[i % 4], hip: l.roof === 'hip', color: l.color, roofK: l.roofK, pitch: l.pitch });
     const o = obb(l.p);
+    if (l.feature === 'seminary' && year <= 1914) {
+      // April and May 1914 photographs (research/img/p2/early/1914_outfield-april_wpout.jpg, 1914_leftfield-may_wplfm.jpg;
+      // research/catalog/early.md 2): Eliza Hall has three gabled dormers on each long slope of its hip roof, about 7-8 ft wide
+      // and 16-17 ft apart (scaled from the 63 ft front in the May photograph), and a chimney stack at the centre. The open
+      // porch of April was torn off when the fence was moved back (Tribune via the oldFence note); the model shows the park
+      // from 28 April, so it draws what the May photograph shows in front of the hall: a one-storey block about 32 ft wide,
+      // centred, with a pale cornice and windows. The president's house has a cross-gable on each long side and tall
+      // chimneys. Same eaves and pitch as the hip roof drawn by emit().
+      const h = l.storeys * 11.5 + 3, rise = o.hs * (l.pitch ?? 0.62), ov = 1.2, ang = Math.atan2(o.ax[1], o.ax[0]), pl = B(feat, 'plain');
+      const at = (ka: number, kb: number): P2 => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
+      const P3 = (ka: number, kb: number, y: number) => { const q = at(ka, kb); return [q[0], y, q[1]]; };
+      const roofAt = (kb: number) => h + rise - (rise + 0.6) * Math.abs(kb) / (o.hs + ov);
+      const trimK = K(0xd9d5c8), slateK = K(l.roofK ?? 0x8f9396), chimK = K(0x6e3b2e).multiplyScalar(soot), south = o.bx[1] < 0 ? 1 : -1;
+      // a small gable roof over a box from kb0 (at the main slope) to kb1 (its front), wa wide, eaves at yt, apex at ya
+      const gableRoof = (ka: number, kb0: number, kb1: number, wa: number, yt: number, ya: number, face: THREE.Color, roofK: THREE.Color) => {
+        pl.tri(P3(ka - wa / 2, kb1, yt), P3(ka + wa / 2, kb1, yt), P3(ka, kb1, ya), face);
+        for (const sd of [-1, 1]) { const e0 = P3(ka + sd * (wa / 2 + 0.3), kb1 + Math.sign(kb1 - kb0) * 0.3, yt - 0.2), e1 = P3(ka + sd * (wa / 2 + 0.3), kb0, yt - 0.2), a0 = P3(ka, kb1 + Math.sign(kb1 - kb0) * 0.3, ya + 0.1), a1 = P3(ka, kb0, ya + 0.1); pl.tri(e0, e1, a1, roofK); pl.tri(e0, a1, a0, roofK); }
+      };
+      if (i === 0) {
+        for (const sg of [-1, 1]) for (const ka of [-15.5, 0, 15.5]) {
+          // 8 ft deep, so that its ridge meets the steep main slope
+          const kf = sg * (o.hs * 0.48 + 2.2), kb = kf - sg * 4, y0 = roofAt(kf) - 0.3, p = at(ka, kb);
+          pl.box(p[0], p[1], y0, 7, 5, 8, ang, trimK);
+          gableRoof(ka, kf - sg * 8, kf, 7, y0 + 5, y0 + 7.6, trimK, slateK);
+          const wq = at(ka, kf + sg * 0.05); pl.box(wq[0], wq[1], y0 + 1.2, 3.6, 2.8, 0.1, ang, K(0x23262a));
+        }
+        const c = at(0, 0); pl.box(c[0], c[1], h + rise - 5, 5, 12, 4, ang, chimK);
+        // the one-storey block on the field side: red brick like the hall, a pale cornice, three windows
+        const pc = at(0, south * (o.hs + 4.5)); pl.box(pc[0], pc[1], 0, 32, 11.4, 9, ang, K(l.color).multiplyScalar(soot));
+        pl.box(pc[0], pc[1], 11.4, 33, 1, 10, ang, trimK);
+        for (const ka of [-10, 0, 10]) { const q = at(ka, south * (o.hs + 9.05)); pl.box(q[0], q[1], 3.5, 3.4, 5, 0.1, ang, K(0x23262a)); }
+      } else {
+        for (const sg of [-1, 1]) {
+          const kb1 = sg * (o.hs + 0.6), ya = h + rise * 0.95, w = 16;
+          pl.tri(P3(-w / 2, kb1, h - 0.6), P3(w / 2, kb1, h - 0.6), P3(0, kb1, ya), K(0x6a4334).multiplyScalar(soot));
+          gableRoof(0, sg * o.hs * 0.2, kb1, w, h - 0.6, ya, K(0x6a4334).multiplyScalar(soot), K(l.roofK ?? 0x3f3d3b));
+        }
+        for (const ka of [-o.hl * 0.45, o.hl * 0.45]) { const q = at(ka, o.hs * 0.15); pl.box(q[0], q[1], h + rise - 6, 3, 15, 3, ang, chimK); }
+      }
+    }
     if (l.feature === 'gasStation') { // canopy over the pump island, toward the street
       const q = nearest(net, o.c), dl = q.d || 1, dx = (q.c[0] - o.c[0]) / dl, dy = (q.c[1] - o.c[1]) / dl, c: P2 = [o.c[0] + dx * (o.hs + 14), o.c[1] + dy * (o.hs + 14)], ang = Math.atan2(o.ax[1], o.ax[0]);
       const pl = B(feat, 'plain'); pl.box(c[0], c[1], 12, o.hl * 1.5, 1.2, 20, ang, K(0xe9e6dc)); pl.box(c[0], c[1], -0.5, 2.5, 12.5, 2.5, ang, K(0xd9d6cc));
