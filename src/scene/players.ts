@@ -703,7 +703,17 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   // Timing from an ordinary big-league pitch: about 0.45 s from the hand to the mitt at 90 mph over 55 ft.
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.6 }));
   ball.userData.feature = 'players'; ball.visible = false; ball.castShadow = false; g.add(ball);
-  const show = (set: THREE.Group[], i: number) => set.forEach((f, k) => { f.visible = k === i; });
+  // Kept at least two pixels across. A ball in the air 300 ft away is about 3 minutes of arc, which the eye picks out from the
+  // stands, but on a screen it is under a pixel and vanishes. Scaled at draw time, from the camera that draws it.
+  const ballAt = new THREE.Vector3(), camAt = new THREE.Vector3();
+  ball.onBeforeRender = (r, _s, cam) => {
+    if (!(cam as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+    const c = cam as THREE.PerspectiveCamera, h = r.getContext().drawingBufferHeight || 600;
+    const d = camAt.setFromMatrixPosition(c.matrixWorld).distanceTo(ball.getWorldPosition(ballAt)), px = 2 * d * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2) / h;
+    const k = Math.max(1, px / 0.16);
+    if (Math.abs(ball.scale.x - k) > 1e-3) { ball.scale.setScalar(k); ball.updateMatrixWorld(); }
+  };
+  const show =(set: THREE.Group[], i: number) => set.forEach((f, k) => { f.visible = k === i; });
   const base = new Map<THREE.Object3D, THREE.Vector3>(), at = (o: THREE.Object3D) => { let b = base.get(o); if (!b) base.set(o, b = o.position.clone()); return b; };
   const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   const lerpV = (a: THREE.Vector3, b: THREE.Vector3, k: number, arc = 0) => new THREE.Vector3().lerpVectors(a, b, k).add(new THREE.Vector3(0, arc * 4 * k * (1 - k), 0));

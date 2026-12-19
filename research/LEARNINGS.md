@@ -207,6 +207,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 
 - **The crowd's lean-in follows the pitch, not the loop:** `crowdPitch` (uniform uP, 4.6 at the release) and `crowdCheer` (uCheer) are set by the engine from the game frame; `crowdClock` (uT) only drives the sway. The program cache key is 'crowd-v4'.
 - **A live texture must not go into the canvas cache:** `canvasTex(..., keep = false)` for the video board's changing line score, and dispose the one it replaces.
+- **The ball needs a minimum size on screen:** at its true size it is under a pixel beyond about 150 ft (60° view, 600 px), so a home run vanishes off the bat. `players.ts` scales it in `onBeforeRender` to two pixels across, from the camera drawing it; it has to call `updateMatrixWorld()` itself, as the world matrices are already computed by then.
 - **A world is built before the sun moves to its year** (`engine.setYear` builds, then calls `setSunDate`): anything read while building, such as the street crowd's game times, passes the date to `sunsetMinute(date)`. Without it 1938's crowd ran on the previous year's sunset, two hours off.
 
 ## 5. Render and deploy workflow
