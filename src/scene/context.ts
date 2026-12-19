@@ -126,9 +126,9 @@ const LOST: Lost[] = [
   { feature: 'pipeYard', from: 1890, to: 1929, p: gridRect(-455, -160, 28, 110), storeys: 1, color: 0x77695a },
   { feature: 'pipeYard', from: 1890, to: 1929, p: gridRect(-410, -150, 26, 100), storeys: 1, color: 0x77695a },
   // the triangle and the Clark frontage in the c.2002 orthophoto: a restaurant set square to Clark, a long car wash on Waveland, a small shop
-  { feature: 'mcdonalds', from: 1980, to: 2015, p: rotBox(-407, -47, 60, 86, CLARK_BEARING), storeys: 1.2, color: 0xd8d2c4 },
+  { feature: 'mcdonalds', from: 1980, to: 2015, p: rotBox(-407, -47, 60, 86, CLARK_BEARING), storeys: 0.7, color: 0xeeebe2 },
   { feature: 'lotShops', from: 1965, to: 2004, p: G(-455, 316, -321, 351), storeys: 1, color: 0xc7bfae }, // the car wash: bought by the Cubs in 2005, its site open paving by c.2007
-  { feature: 'lotShops', from: 1965, to: 2013, p: rotBox(-332, 102, 50, 50, CLARK_BEARING), storeys: 1, color: 0x8f8f8a },
+  { feature: 'lotShops', from: 1965, to: 2013, p: rotBox(-332, 102, 50, 50, CLARK_BEARING), storeys: 0.6, color: 0xe2dccb },
 ];
 /** Open lots that photographs show: [feature, from, to, polygon]. */
 const LOTS: [string, number, number, P2[]][] = [
@@ -558,6 +558,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     else style = 'flat';
     if (b.id === W2_ID && year >= 2006) { style = 'frame'; hip = true; paint = W2_SIDING; } // sided from 2006 (2006-08, 2022 photographs)
     if (b.id === 31136054 && year >= 2007) face = 'buff'; // Murphy's: buff brick on Waveland (2007, 2018 photographs)
+    if (b.id === 445947685) face = year <= 1972 ? 'stone' : year < 2018 ? 'buff' : 'brown'; // E2: light stucco in 1935, tan brick in 2010, brown in 2018 (research/catalog/clark.md E2); the stucco is held to 1972 with its gables, an assumption
     heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, gable, color, paint, glassSouth: feat === 'gallagher' }));
   }
   // ---- fronts of the buildings across Waveland and Sheffield (research/catalog/outfield.md B6, B12, B15) ----
@@ -685,6 +686,54 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     board(-250, -350, 40, GE, cubby);
     board(-85, -312, 46, GE, swN);
     board(-118, -311, 46, GN, swW); // along GN, so it faces west
+    // 1031-35 W Addison: a third truss frame on its roof, its face a dark picture, nothing legible, in July 2018 (research/img/
+    // p2/clark/42488204465.jpg). Drawn in 2018 only: no other photograph shows this roof.
+    if (year === 2018) board(-20, -312, 50, GN, 'dark');
+  }
+  // The pole billboard in the lot on the east side of Clark north of the corner shop (2007: research/img/p2/clark/957976020.jpg,
+  // and beyond the shop in research/img/p2/flickr/957966722.jpg): one steel column, a 48 by 14 ft face with a catwalk, turned to
+  // face south-south-west, toward the Clark sidewalk and down the street (seen face-on from the sidewalk, obliquely from the south); Bud Light with a Cubs panel, Always Worth It, and the Clear Channel plate. Drawn from 2007 to 2014, when the
+  // lot was cleared for the plaza works (the end year is an assumption).
+  if (year >= 2007 && year <= 2014) {
+    const stl = B('parking', 'steel'), sk = K(0x3c3d3f), q = fromGrid(-385, 215), f0 = fromGrid(-0.45, -0.89), L = Math.hypot(f0[0], f0[1]), fN: P2 = [f0[0] / L, f0[1] / L], along: P2 = [fN[1], -fN[0]];
+    const col = new THREE.CylinderGeometry(1.2, 1.4, 34, 12); col.translate(q[0], 17, -q[1]); stl.add(col, sk);
+    stl.box(q[0], q[1], 32.6, 49, 0.4, 3.2, Math.atan2(along[1], along[0]), sk); stl.box(q[0] - fN[0] * 1.2, q[1] - fN[1] * 1.2, 33, 46, 14, 1, Math.atan2(along[1], along[0]), sk);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(48, 14), billboardMat('budlight')); m.position.set(q[0] + fN[0] * 0.2, 40.2, -(q[1] + fN[1] * 0.2)); m.rotation.y = Math.atan2(fN[0], -fN[1]); m.userData.feature = 'parking'; g.add(m);
+    const pt = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.2), canvasMat('clearChannel', 256, 34, c => { c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, 256, 34); c.fillStyle = '#1a1a1a'; c.font = '700 22px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CLEAR CHANNEL', 128, 18); }));
+    pt.position.set(q[0] + fN[0] * 1.7, 32.2, -(q[1] + fN[1] * 1.7)); pt.rotation.y = Math.atan2(fN[0], -fN[1]); pt.userData.feature = 'parking'; g.add(pt);
+  }
+  /** A mansard round an obb footprint: sloping faces from the outer edge (`out` beyond the walls) at yLow up to an inner
+   *  edge (`inset` inside them) at yHigh, a flat top, and optional trim on the outer edge, the hips and ribs every `ribEvery`
+   *  feet. Returns the four sides (outward normal, tangent, half-length) and the slope angle. */
+  const mansardRoof = (gb: GB, o: ReturnType<typeof obb>, yLow: number, yHigh: number, out: number, inset: number, k: THREE.Color, topK: THREE.Color, trimK?: THREE.Color, ribEvery = 0) => {
+    const P3 = (q: P2, y: number) => [q[0], y, -q[1]], at = (n: P2, a: number, t: P2, b: number): P2 => [o.c[0] + n[0] * a + t[0] * b, o.c[1] + n[1] * a + t[1] * b];
+    const neg = (q: P2): P2 => [-q[0], -q[1]], rise = yHigh - yLow, run = out + inset, beta = Math.atan2(rise, run);
+    const sides: { n: P2; t: P2; hn: number; ht: number }[] = [{ n: o.ax, t: o.bx, hn: o.hl, ht: o.hs }, { n: neg(o.ax), t: neg(o.bx), hn: o.hl, ht: o.hs }, { n: o.bx, t: neg(o.ax), hn: o.hs, ht: o.hl }, { n: neg(o.bx), t: o.ax, hn: o.hs, ht: o.hl }];
+    for (const s of sides) {
+      const b0 = at(s.n, s.hn + out, s.t, -(s.ht + out)), b1 = at(s.n, s.hn + out, s.t, s.ht + out), t0 = at(s.n, s.hn - inset, s.t, -(s.ht - inset)), t1 = at(s.n, s.hn - inset, s.t, s.ht - inset);
+      gb.quad(P3(b0, yLow), P3(b1, yLow), P3(t0, yHigh), P3(t1, yHigh), [0, 0, 1, 1], k);
+      if (!trimK) continue;
+      const ang = Math.atan2(s.t[1], s.t[0]), e = at(s.n, s.hn + out, s.t, 0); gb.box(e[0], e[1], yLow - 0.9, 2 * (s.ht + out) + 0.3, 0.9, 0.3, ang, trimK);
+      const lift = (q: P2, y: number, d: number) => [q[0] + s.n[0] * Math.sin(beta) * d, y + Math.cos(beta) * d, -(q[1] + s.n[1] * Math.sin(beta) * d)];
+      const rib = (tb: number, tt: number) => { // tb, tt: tangent positions at the bottom and top edges
+        const a0 = at(s.n, s.hn + out, s.t, tb - 0.4), a1 = at(s.n, s.hn + out, s.t, tb + 0.4), c0 = at(s.n, s.hn - inset, s.t, tt - 0.4), c1 = at(s.n, s.hn - inset, s.t, tt + 0.4);
+        gb.quad(lift(a0, yLow, 0.12), lift(a1, yLow, 0.12), lift(c0, yHigh, 0.12), lift(c1, yHigh, 0.12), [0, 0, 1, 1], trimK);
+      };
+      rib(-(s.ht + out) + 0.4, -(s.ht - inset) + 0.4); rib(s.ht + out - 0.4, s.ht - inset - 0.4);
+      if (ribEvery > 0) { const m = Math.floor((s.ht - inset) * 2 / ribEvery); for (let j = 1; j < m + 1; j++) { const tk = -(s.ht - inset) + j * (s.ht - inset) * 2 / (m + 1); rib(tk, tk); } }
+      gb.box(at(s.n, s.hn - inset, s.t, 0)[0], at(s.n, s.hn - inset, s.t, 0)[1], yHigh - 0.1, 2 * (s.ht - inset), 0.35, 0.5, ang, trimK);
+    }
+    gb.box(o.c[0], o.c[1], yHigh - 0.3, (o.hl - inset) * 2, 0.3, (o.hs - inset) * 2, Math.atan2(o.ax[1], o.ax[0]), topK);
+    return { sides, beta };
+  };
+  // The parking lot at the north-west corner of Clark and Addison in 1951 and 1958: a small kiosk with a polygonal roof near the
+  // corner (1951 aerial; 1958 aerial research/img/p2/facade-old/1958_aerial_clark_addison_14892326362.jpg; research/catalog/
+  // clark.md). Drawn as an octagon about 12 ft across, 8.5 ft to the eaves, a window band, a low pointed roof; its place in the
+  // lot, about 10 ft back from both sidewalks, is estimated. Held from 1951 to 1960, before the lot changed in 1961.
+  if (year >= 1951 && year <= 1960) {
+    const pl = B('parking', 'plain'), q = fromGrid(-273, -202), part = (ge: THREE.BufferGeometry, y: number, k: number) => { ge.translate(q[0], y, -q[1]); pl.add(ge, K(k)); };
+    part(new THREE.CylinderGeometry(6, 6, 8.5, 8), 4.25, 0xd5cfbf); part(new THREE.CylinderGeometry(6.06, 6.06, 2.6, 8), 5.4, 0x2a2e30);
+    part(new THREE.ConeGeometry(7.2, 4.4, 8), 8.5 + 2.2, 0x4a4844); part(new THREE.CylinderGeometry(0.15, 0.15, 1.6, 6), 13.5, 0x4a4844);
   }
   LOST.forEach((l, i) => {
     if (year < l.from || year > l.to || year < FEATURES[l.feature].from) return;
@@ -747,8 +796,91 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       for (const k of [-7, 7]) pl.box(c[0] + o.ax[0] * k, c[1] + o.ax[1] * k, -0.4, 1.6, 5.2, 1.6, ang, K(0xb33a2c));
       B(feat, 'flatlot', CT.groundMat('rd' + roadRes, () => CT.paving(roadRes as 'old'), 3, 0.7), false).poly(gridRect(c[0] - GE[0] * 45 - GN[0] * 32, c[1] - GE[1] * 45 - GN[1] * 32, 90, 64), Y_FLAT, WHITE, flatUV(64));
     }
-    if (l.feature === 'mcdonalds') { // red mansard band round a pale flat roof (c.2002 orthophoto, c.2010 aerial)
-      const pl = B(feat, 'plain'), ang = Math.atan2(o.ax[1], o.ax[0]); pl.box(o.c[0], o.c[1], 13, o.hl * 2 + 3, 4.5, o.hs * 2 + 3, ang, K(0x9a3a2a)); pl.box(o.c[0], o.c[1], 17.5, o.hl * 2 - 12, 0.4, o.hs * 2 - 12, ang, K(0xd9d6cc));
+    if (l.feature === 'mcdonalds') {
+      // McDonald's, 1980-2015, as photographed in 2006-09 (research/img/p2/clark/3703236272.jpg, 2009, from across Clark;
+      // research/img/p2/flickr/957966722.jpg, 2007, up Clark; research/img/p2/clark/169916610.jpg, 2006): a big red shingle
+      // mansard with yellow trim at its foot, on its hips and in ribs across each face, white McDonald's letters on the Clark
+      // face; white walls with a red band and dark windows; a red-and-white striped awning over the windows at the north end of
+      // the Clark front and a patio behind a red rail, with white red-banded pillars at its corners. Its footprint and flat
+      // roof are from the c.2002 orthophoto. The 2006-09 fabric is held for every year it stands, an assumption.
+      // The pylon at the kerb north of it (2006, 2007): a red pole, a red box sign McDonald's over BILLIONS AND BILLIONS SERVED
+      // in yellow, the golden arches on top and a DRIVE-THRU panel under it; about 45 ft to the top of the arches (scaled from
+      // the davit lamps beside it). The changeable promotion panel lower on the pole is left off.
+      const pl = B(feat, 'plain'), red = K(0xcf2a2b), yel = K(0xf2c21b);
+      const { sides, beta } = mansardRoof(pl, o, 9.6, 18, 3, 3, red, K(0xd9d6cc), yel, 18);
+      const q = nearest(net, o.c), dl = q.d || 1, toC: P2 = [(q.c[0] - o.c[0]) / dl, (q.c[1] - o.c[1]) / dl];
+      const front = sides.reduce((b, s) => s.n[0] * toC[0] + s.n[1] * toC[1] > b.n[0] * toC[0] + b.n[1] * toC[1] ? s : b);
+      const tN: P2 = toGrid(front.t)[1] > 0 ? front.t : [-front.t[0], -front.t[1]], th = Math.atan2(front.n[0], -front.n[1]);
+      const at = (s: { n: P2; t: P2 }, a: number, b: number): P2 => [o.c[0] + s.n[0] * a + s.t[0] * b, o.c[1] + s.n[1] * a + s.t[1] * b];
+      const wallM = canvasMat('mcdWall', 256, 192, (c, w, h) => {
+        c.fillStyle = '#f3f1ea'; c.fillRect(0, 0, w, h); const g0 = c.createLinearGradient(0, 30, 0, 150); g0.addColorStop(0, '#2b3238'); g0.addColorStop(1, '#151a1e');
+        c.fillStyle = g0; c.fillRect(44, 22, 168, 118); c.fillStyle = '#c8262a'; c.fillRect(0, 140, w, 14); c.fillRect(44, 22, 168, 6); c.fillRect(124, 22, 8, 118);
+        c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(48, 30, 70, 10);
+      });
+      const wt = (wallM as THREE.MeshStandardMaterial).map!; wt.wrapS = THREE.RepeatWrapping; wt.needsUpdate = true;
+      const wb = B(feat, 'mcdWall', wallM);
+      for (const s of sides) wb.wall(at(s, s.hn + 0.08, -s.ht), at(s, s.hn + 0.08, s.ht), 0, 9.7, 0, Math.max(1, Math.round(s.ht * 2 / 12)), 0, 1, WHITE);
+      // the letters on the Clark face, a little over half way up the slope
+      const f = 0.52, lp = at(front, front.hn + 3 - 6 * f + Math.sin(beta) * 0.2, 0), letters = new THREE.Mesh(new THREE.PlaneGeometry(27, 3.6), canvasMat('mcdLetters', 1024, 136, (c, w, h) => {
+        c.clearRect(0, 0, w, h); c.font = '700 118px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.lineWidth = 9; c.strokeStyle = '#3a1a14'; c.strokeText("McDonald's", w / 2, h / 2 + 4, w * 0.96); c.fillStyle = '#ffffff'; c.fillText("McDonald's", w / 2, h / 2 + 4, w * 0.96);
+      }, 0, true));
+      letters.position.set(lp[0], 9.6 + 8.4 * f + Math.cos(beta) * 0.2, -lp[1]); letters.rotation.set(-(Math.PI / 2 - beta), th, 0, 'YXZ'); letters.userData.feature = feat; g.add(letters);
+      // striped awning and patio at the north end of the Clark front
+      const sN = tN === front.t ? 1 : -1, aC = sN * front.ht * 0.35, aL = front.ht * 1.1;
+      const stripes = canvasMat('mcdAwn', 64, 16, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#d0262b'; c.fillRect(0, 0, w / 2, h); });
+      const st = (stripes as THREE.MeshStandardMaterial).map!; st.wrapS = THREE.RepeatWrapping; st.needsUpdate = true;
+      const awnTop = new THREE.PlaneGeometry(aL, 3.9), awnVal = new THREE.PlaneGeometry(aL, 1.1);
+      for (const ge of [awnTop, awnVal]) { const uv = ge.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * aL / 1.6); }
+      const ab = 0.42, ac = at(front, front.hn + 1.8, aC), av = at(front, front.hn + 3.6, aC);
+      const m1 = new THREE.Mesh(awnTop, stripes); m1.position.set(ac[0], 9.2 - 1.8 * Math.tan(ab), -ac[1]); m1.rotation.set(-(Math.PI / 2 - ab), th, 0, 'YXZ');
+      const m2 = new THREE.Mesh(awnVal, stripes); m2.position.set(av[0], 9.2 - 3.6 * Math.tan(ab) - 0.55, -av[1]); m2.rotation.y = th;
+      for (const m of [m1, m2]) { (m.material as THREE.Material).side = THREE.DoubleSide; m.userData.feature = feat; m.castShadow = true; g.add(m); }
+      const railK = K(0xc0201e), white = K(0xf2f0ea), ang = Math.atan2(front.t[1], front.t[0]), r0 = aC - aL / 2, r1 = aC + aL / 2, rd = front.hn + Math.min(9, Math.max(3, q.d - front.hn - ((q.r?.hw ?? 23) + 10.4) - 1.4)); // the patio ends at the sidewalk
+      const rm = at(front, rd, aC); pl.box(rm[0], rm[1], 3.0, aL, 0.25, 0.25, ang, railK); pl.box(rm[0], rm[1], 0.9, aL, 0.15, 0.15, ang, railK);
+      for (let k = 0; k <= Math.round(aL / 0.6); k++) { const pk = at(front, rd, r0 + aL * k / Math.round(aL / 0.6)); pl.box(pk[0], pk[1], 0, 0.12, 3.1, 0.12, ang, railK); }
+      for (const tk of [r0 - 1.4, r1 + 1.4]) { const pp = at(front, rd, tk); pl.box(pp[0], pp[1], 0, 2.4, 7.6, 2.4, ang, white); pl.box(pp[0], pp[1], 6.1, 2.5, 0.7, 2.5, ang, railK); pl.box(pp[0], pp[1], 7.6, 2.7, 0.3, 2.7, ang, white); }
+      // the pylon
+      const road = q.r, yP = 30, py: P2 = [q.c[0] + tN[0] * (front.ht + 25) - toC[0] * ((road?.hw ?? 23) + 3), q.c[1] + tN[1] * (front.ht + 25) - toC[1] * ((road?.hw ?? 23) + 3)];
+      const pth = Math.atan2(tN[0], -tN[1]), poleC = new THREE.CylinderGeometry(0.85, 0.95, yP + 0.5, 12); poleC.translate(py[0], (yP + 0.5) / 2, -py[1]); pl.add(poleC, K(0xc62b22));
+      const boxSign = (w: number, hh: number, d: number, y0: number, m: THREE.Material, edge: THREE.Material) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), [edge, edge, edge, edge, m, m]); b.position.set(py[0], y0 + hh / 2, -py[1]); b.rotation.y = pth; b.userData.feature = feat; b.castShadow = true; g.add(b);
+      };
+      boxSign(18.5, 6.7, 2.2, yP, canvasMat('mcdPylon', 512, 186, (c, w, h) => {
+        c.fillStyle = '#d42a1f'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#ffffff'; c.font = '700 92px Arial, Helvetica, sans-serif'; c.fillText("McDonald's", w / 2, 74, w * 0.92);
+        c.fillStyle = '#f6c516'; c.font = '700 26px Arial, Helvetica, sans-serif'; c.fillText('BILLIONS AND BILLIONS SERVED', w / 2, 150, w * 0.9);
+      }), flatMat(0xb8241b));
+      boxSign(6.2, 1.7, 0.5, yP - 3.6, canvasMat('mcdDrive', 256, 70, (c, w, h) => { c.fillStyle = '#c8262a'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.font = '700 44px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DRIVE-THRU', w / 2, h / 2 + 2, w * 0.92); }), flatMat(0xc8262a));
+      const arch = (cx: number) => {
+        const sh = new THREE.Shape(); const N = 14;
+        for (let k = 0; k <= N; k++) { const x = -4 + 8 * k / N; sh[k ? 'lineTo' : 'moveTo'](cx + x, 13.6 * (1 - (x / 4) ** 2)); }
+        for (let k = N; k >= 0; k--) { const x = -2.5 + 5 * k / N; sh.lineTo(cx + x, 11.6 * (1 - (x / 2.5) ** 2)); }
+        return new THREE.ExtrudeGeometry(sh, { depth: 1.2, bevelEnabled: false });
+      };
+      for (const cx of [-3.4, 3.4]) { const ge = arch(cx); ge.translate(0, 0, -0.6); const m = new THREE.Mesh(ge, flatMat(0xf6c516)); m.position.set(py[0], yP + 6.7, -py[1]); m.rotation.y = pth; m.userData.feature = feat; m.castShadow = true; g.add(m); }
+    }
+    if (l.feature === 'lotShops' && o.hl <= 40) {
+      // the shop at the lot's Clark side, 2007 (research/img/p2/flickr/957966722.jpg): cream walls on a tan brick base under a
+      // grey-green shingle mansard in two stages, a sloping skirt and a taller shingled upper block; at the kerb in front of it
+      // a white two-post sign, CHICAGO / CUBS / PARKING and RED LOT / ENTRANCE in white on dark green (a line of small print
+      // under them is not legible and is left plain). Held for every year the shop is drawn, an assumption.
+      const pl = B(feat, 'plain'), sh = K(0x6d8d77);
+      mansardRoof(pl, o, 9.4, 12.9, 2, 2, sh, K(0x5f7766));
+      mansardRoof(pl, { ...o, hl: o.hl - 4, hs: o.hs - 4 }, 12.6, 19.5, 0, 0.8, sh, K(0x8a8f8a));
+      const q = nearest(net, o.c), dl = q.d || 1, toC: P2 = [(q.c[0] - o.c[0]) / dl, (q.c[1] - o.c[1]) / dl];
+      let tS: P2 = [toC[1], -toC[0]]; if (toGrid(tS)[1] > 0) tS = [-tS[0], -tS[1]];
+      const off = (q.r?.hw ?? 23) + 10.4 + 1.5, sp: P2 = [q.c[0] - toC[0] * off + tS[0] * 30, q.c[1] - toC[1] * off + tS[1] * 30];
+      const ang = Math.atan2(toC[1], toC[0]), white = K(0xeeece4);
+      for (const k of [-2.6, 2.6]) pl.box(sp[0] + toC[0] * k, sp[1] + toC[1] * k, 0, 0.5, 14.2, 0.5, ang, white);
+      pl.box(sp[0], sp[1], 13.9, 6.2, 0.5, 0.6, ang, white);
+      const m = canvasMat('cubsRedLot', 200, 240, (c, w, h) => {
+        c.fillStyle = '#123f2c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f2f0e8'; c.lineWidth = 4; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '700 30px Arial, Helvetica, sans-serif'; c.fillText('CHICAGO', w / 2, 38, w - 24); c.fillText('CUBS', w / 2, 74, w - 24); c.fillText('PARKING', w / 2, 110, w - 24);
+        c.fillRect(24, 132, w - 48, 3); c.font = '700 26px Arial, Helvetica, sans-serif'; c.fillText('RED LOT', w / 2, 158, w - 24); c.fillText('ENTRANCE', w / 2, 190, w - 24); c.fillRect(60, 212, w - 120, 4);
+      });
+      for (const sg of [1, -1]) { const pm = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 5.5), m); pm.position.set(sp[0] + tS[0] * 0.3 * sg, 8.2 + 2.75, -(sp[1] + tS[1] * 0.3 * sg)); pm.rotation.y = Math.atan2(tS[0] * sg, -tS[1] * sg); pm.userData.feature = feat; g.add(pm); }
+      pl.box(sp[0], sp[1], 8.0, 4.9, 5.9, 0.5, ang, K(0x123f2c));
     }
     if (l.feature === 'lotShops' && o.hl > 40) B(feat, 'plain').box(o.c[0], o.c[1], 14.6, o.hl * 2 + 2, 0.5, o.hs * 2 + 2, Math.atan2(o.ax[1], o.ax[0]), K(0x4a4845)); // the car wash's dark flat roof (c.2002 orthophoto)
     if (l.style === 'ware') {
@@ -878,6 +1010,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       }, 0.25, true);
       for (const dir of [E, N]) {
         const f = faceOf(210328542, dir); if (!f) continue;
+        { const q = f.at(0.5, 0.25), tq: P2 = [-f.n[1], f.n[0]]; B('blockOld', 'plain').box(q[0], q[1], f.h + 1.9, f.L + 0.6, 1.4, 1.1, Math.atan2(tq[1], tq[0]), K(0x7c989b)); } // green sheet-metal coping (2010, 2016)
         plate('blockOld', f.at(0.5), f.n, 11.6, f.L * 0.96, 2.6, flat('#1c1d20'), false);
         tiled('blockOld', f, 0.2, 11.4, glassFront('#1e3529'), 12, 11.4); // dark-framed windows, no awnings, in both photographs
         const kd = dir === E ? 0.3 : 0.62; // Clark: south of the corner; Addison: west of it (viewer's left to right)
@@ -924,6 +1057,53 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       } else {
         awning('blockOld', f, 0.35, Math.min(18, f.L * 0.4), 11, '#c1272d', "Cane's"); awning('blockOld', f, 0.75, Math.min(18, f.L * 0.4), 11, '#c1272d', dir === E ? '3700 N. Clark St.' : 'ONE LOVE');
         if (dir === E) plate('blockOld', f.at(0.1, 2.5), f.n, 13, 4.2, 2.8, canvasMat('canesOval', 256, 170, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#c1272d'; c.beginPath(); c.ellipse(w / 2, h / 2, w / 2 - 3, h / 2 - 3, 0, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 700 70px Georgia, serif'; c.fillText("Cane's", w / 2, h / 2, w * 0.8); }, 0.4, true), false);
+      }
+    }
+    /** A unit map direction from a direction on the street grid. */
+    const gdir = (e: number, n: number): P2 => { const q = fromGrid(e, n), L = Math.hypot(q[0], q[1]); return [q[0] / L, q[1] / L]; };
+    // 3700 N Clark: a square corner tower toward the crossing, its top storey above the parapet with three narrow upper windows on
+    // each face, under a pyramid roof with a finial, about 40 ft to the top; buff brick (2018 research/img/p2/clark/
+    // 42488124325.jpg; the pointed roof is also seen far up Clark in 2007, research/img/p2/flickr/957966722.jpg). Drawn for every
+    // year the building stands, an assumption before 2007. The upper windows are arched in the photograph; drawn square-headed.
+    {
+      const f = faceOf(210329969, E);
+      if (f) {
+        const pl = B('blockOld', 'plain'), cn = fromGrid(-634, 450), ob = gdir(0.865, -0.502), c: P2 = [cn[0] - ob[0] * 6.2, cn[1] - ob[1] * 6.2];
+        const ang = Math.atan2(ob[0], -ob[1]), yT = f.h + 2.6 + 4.6, bk = K(0xb39668).multiplyScalar(soot), rf = K(0x4c4a47), win = K(0x1d2226), W = 12.5;
+        pl.box(c[0], c[1], f.h - 3, W, yT - f.h + 3, W, ang, bk); pl.box(c[0], c[1], yT - 0.3, W + 1.6, 0.6, W + 1.6, ang, K(0xcdbf9f).multiplyScalar(soot));
+        const tq: P2 = [Math.cos(ang), Math.sin(ang)], nq: P2 = [-tq[1], tq[0]];
+        for (const [nx, tx] of [[nq, tq], [tq, nq], [[-nq[0], -nq[1]], tq], [[-tq[0], -tq[1]], nq]] as [P2, P2][]) for (const k of [-3.2, 0, 3.2]) {
+          const w: P2 = [c[0] + nx[0] * (W / 2 + 0.04) + tx[0] * k, c[1] + nx[1] * (W / 2 + 0.04) + tx[1] * k]; pl.box(w[0], w[1], f.h + 0.4, 0.1, 5.2, 1.7, Math.atan2(nx[1], nx[0]), win);
+        }
+        const yA = yT + 9.5, h2 = W / 2 + 1.1, corner = (i: number, j: number) => [c[0] + tq[0] * h2 * i + nq[0] * h2 * j, yT + 0.3, c[1] + tq[1] * h2 * i + nq[1] * h2 * j];
+        const apex = [c[0], yA, c[1]], ring = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+        for (let k = 0; k < 4; k++) pl.tri(ring[k], ring[(k + 1) % 4], apex, rf);
+        pl.box(c[0], c[1], yA - 0.3, 0.3, 2.4, 0.3, ang, rf);
+      }
+    }
+    // 3662 N Clark (research/catalog/bars.md; the address is probable): a projecting Quizno's / SUBS sign, Quizno's in white on
+    // blue over SUBS in white on red, 2007 (research/img/p2/flickr/957966722.jpg). Held to 2025, an assumption.
+    if (year >= 2007) {
+      const f = faceOf(158622322, gdir(0.867, 0.498));
+      if (f) blade('blockOld', f, 0.5, 12.5, 5, 2.8, canvasMat('quiznos', 200, 112, (c, w, h) => {
+        c.fillStyle = '#1d3f8c'; c.fillRect(0, 0, w, h); c.fillStyle = '#c8202e'; c.fillRect(w * 0.45, h * 0.64, w * 0.55, h * 0.36);
+        c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 700 42px Georgia, serif'; c.fillText("Quizno's", w / 2, h * 0.34, w * 0.92);
+        c.font = '700 26px Arial, Helvetica, sans-serif'; c.fillText('SUBS', w * 0.72, h * 0.83);
+      }));
+    }
+    // E2, south of Sports World on Clark (research/catalog/clark.md E2): in 1935 a one-storey front of light stucco with three
+    // stepped, curved gables between capped piers (research/img/p2/flickr/33922350116.jpg); tan brick in 2010, brown in 2018
+    // (the face colour is set with the building). The gables are drawn from 1914 to 1972: the building's first year is an
+    // assumption, and 1972 is the midpoint of 1935 and the 2010 photograph that shows a plain parapet.
+    if (year <= 1972) {
+      const f = faceOf(445947685, gdir(-0.881, -0.474));
+      if (f) {
+        const pl = B('blockOld', 'plain'), st = K(0xd9d2bf).multiplyScalar(soot), y0 = f.h + 2.4, th = Math.atan2(f.n[0], -f.n[1]); // turns the shape's x onto the face
+        for (const [k, w, r] of [[1 / 6, 7.4, 3.4], [0.5, 8.2, 5.4], [5 / 6, 7.4, 3.4]]) {
+          const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); for (let j = 0; j <= 12; j++) { const x = -w / 2 + w * j / 12; sh.lineTo(x, r * Math.sqrt(Math.max(0, 1 - (2 * x / w) ** 2))); } sh.lineTo(w / 2, 0);
+          const ge = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 4 }); ge.deleteAttribute('uv'); ge.translate(0, 0, -0.5); ge.rotateY(th); const q = f.at(k, 0.1); ge.translate(q[0], y0, -q[1]); pl.add(ge, st);
+        }
+        for (const k of [0, 1 / 3, 2 / 3, 1]) { const q = f.at(Math.min(0.97, Math.max(0.03, k)), 0.2); pl.box(q[0], q[1], f.h, 1.3, 2.4 + (k % 1 ? 4.6 : 3), 1.3, Math.atan2(f.n[0], -f.n[1]), st); }
       }
     }
     // Sports Corner, the north-east corner of Addison and Sheffield, its cream banded building standing by June 2010
@@ -1469,6 +1649,95 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       const gl = lampGlows(heads, year < 1956 ? 0xfff0d0 : year < 2008 ? 0xffc98a : 0xfff4e6, 9); if (gl) g.add(gl);
     }
     put(instances(poleGeo('utility'), CT.mat('props'), poles, 'streets')); put(instances(poleGeo('trolley'), CT.mat('props'), spanPoles, 'streetcar'));
+
+    // Traffic signals. Clark and Addison: a pole at each corner with a mast arm over the far side of the crossing for the
+    // traffic coming the other way, two heads on the arm and heads on the pole, black heads with back plates (2006 research/img/
+    // p2/clark/169916610.jpg; 2010 research/img/p2/gallagher/4515957620.jpg, the south-west pole with its arm over Clark and a
+    // green ADDISON sign; 2014 research/img/p2/clark/13719418594.jpg for the heads). Poles dark Chicago green to 2014, black from
+    // 2015 (research/catalog/clark.md, street by era). Drawn from 2000, the start of the era the green poles belong to: the first
+    // photograph is 2006 and nothing earlier shows the corner's signals, so earlier years have none. Clark and Waveland from
+    // 2018, black, with a green Waveland / 3700 N sign over Clark (research/img/p2/clark/42488124325.jpg), held to 2025. Clark's
+    // heads show green, the cross street's red. The ADDISON sign is drawn from 2010, the year it is seen; its address line is
+    // too small to read and is left off.
+    {
+      const legsAt = (X: P2) => {
+        const out: { t: P2; r: Road }[] = [];
+        for (const r of net.roads) if (!r.service) r.p.forEach((q, i) => {
+          if (dist(q, X) > 2) return;
+          for (const dI of [-1, 1]) {
+            let j = i + dI; while (r.p[j] && dist(r.p[j], X) < 20) j += dI; const o = r.p[j]; if (!o) continue;
+            const L = dist(o, X), t: P2 = [(o[0] - X[0]) / L, (o[1] - X[1]) / L];
+            if (!out.some(l => l.t[0] * t[0] + l.t[1] * t[1] > 0.98)) out.push({ t, r });
+          }
+        });
+        return out;
+      };
+      const pl = B('streets', 'plain'), lit = B('streets', 'sigLit', litLensMat(), false), headK = K(0x121314);
+      const lens = [K(0x3a1512), K(0x3a2c10), K(0x0f2e1c)], on = [K(0xff3a22), K(0xffb020), K(0x3dffa0)];
+      const cyl = (u: number, v: number, y0: number, hh: number, r0: number, r1: number, k: THREE.Color) => { const c = new THREE.CylinderGeometry(r1, r0, hh, 10); c.translate(u, y0 + hh / 2, -v); pl.add(c, k); };
+      /** A three-lamp head with a back plate, its lenses facing f, bottom at y0; `go` lights the green lamp, else the red. */
+      const head = (p: P2, y0: number, f: P2, go: boolean) => {
+        const ang = Math.atan2(f[0], -f[1]);
+        pl.box(p[0], p[1], y0, 1.15, 3.7, 0.95, ang, headK); pl.box(p[0] - f[0] * 0.55, p[1] - f[1] * 0.55, y0 - 0.45, 2.1, 4.6, 0.08, ang, headK);
+        for (let k = 0; k < 3; k++) { const q: P2 = [p[0] + f[0] * 0.5, p[1] + f[1] * 0.5], y = y0 + 2.72 - k * 1.2, isOn = go ? k === 2 : k === 0; (isOn ? lit : pl).box(q[0], q[1], y, 0.78, 0.78, 0.12, ang, isOn ? on[k] : lens[k]); }
+      };
+      const signals = (Xg: P2, poleK: THREE.Color, sign: (A: { t: P2; r: Road }) => string[] | null) => {
+        const X = fromGrid(Xg[0], Xg[1]), legs = legsAt(X); if (legs.length < 3) return;
+        const best = (w: P2) => legs.reduce((b, l) => l.t[0] * w[0] + l.t[1] * w[1] > b.t[0] * w[0] + b.t[1] * w[1] ? l : b);
+        for (const A of legs) {
+          const d: P2 = [-A.t[0], -A.t[1]], O = best(d), R = best([d[1], -d[0]]);
+          if (O === R || O === A || R === A || O.t[0] * d[0] + O.t[1] * d[1] < 0.7) continue;
+          const s = Math.abs(O.t[0] * R.t[1] - O.t[1] * R.t[0]) || 1, P: P2 = [X[0] + (O.t[0] * (R.r.hw + 3) + R.t[0] * (O.r.hw + 3)) / s, X[1] + (O.t[1] * (R.r.hw + 3) + R.t[1] * (O.r.hw + 3)) / s];
+          const a: P2 = [-R.t[0], -R.t[1]], L = (O.r.hw * 1.4 + 3) / s, go = /Clark/.test(A.r.name);
+          cyl(P[0], P[1], 0, 1.6, 0.75, 0.7, poleK); cyl(P[0], P[1], 0, 19.2, 0.42, 0.3, poleK);
+          const ac: P2 = [P[0] + a[0] * L / 2, P[1] + a[1] * L / 2]; pl.box(ac[0], ac[1], 17.6, L, 0.5, 0.5, Math.atan2(a[1], a[0]), poleK);
+          for (const k of [L - 1.2, L * 0.55]) head([P[0] + a[0] * k, P[1] + a[1] * k], 13.6, A.t, go);
+          head([P[0] + A.t[0] * 0.95, P[1] + A.t[1] * 0.95], 8.8, A.t, go);
+          head([P[0] + R.t[0] * 0.95, P[1] + R.t[1] * 0.95], 8.8, R.t, /Clark/.test(R.r.name));
+          const words = sign(A); if (!words) continue;
+          const sc: P2 = [P[0] + a[0] * L * 0.3, P[1] + a[1] * L * 0.3], th = Math.atan2(A.t[0], -A.t[1]);
+          const m = canvasMat('streetName' + words.join('|'), 384, 96, (c, w, h) => {
+            c.fillStyle = '#0d6b3c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f4f4f0'; c.lineWidth = 4; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#ffffff'; c.textBaseline = 'middle';
+            c.font = '700 54px Arial, Helvetica, sans-serif'; c.textAlign = words.length > 1 ? 'left' : 'center'; c.fillText(words[0], words.length > 1 ? 22 : w / 2, h / 2 + 2, w * 0.62);
+            if (words[1]) { c.font = '700 28px Arial, Helvetica, sans-serif'; c.textAlign = 'right'; c.fillText(words[1], w - 20, h / 2 + 2); }
+          });
+          for (const [sg, mm] of [[1, m], [-1, flatMat(0x0d6b3c)]] as const) {
+            const pm = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), mm); pm.position.set(sc[0] + A.t[0] * 0.3 * sg, 16.3, -(sc[1] + A.t[1] * 0.3 * sg)); pm.rotation.y = th + (sg < 0 ? Math.PI : 0); pm.userData.feature = 'streets'; g.add(pm);
+          }
+        }
+      };
+      const fromSouth = (A: { t: P2 }) => toGrid(A.t)[1] < -0.5; // the leg south of the crossing, whose traffic comes north
+      if (year >= 2000) signals([-194, -254], K(year >= 2015 ? 0x17191b : 0x22382c), A => year >= 2010 && /Clark/.test(A.r.name) && !fromSouth(A) ? ['ADDISON'] : null);
+      if (year >= 2018) signals([-572, 407], K(0x17191b), A => /Clark/.test(A.r.name) && fromSouth(A) ? ['Waveland', '3700 N'] : null);
+
+      // The south-east corner of Clark and Addison in 2010 (research/img/p2/clark/4515963344.jpg, looking south from Sports
+      // World's door): at the kerb a black post with a round foot and a white sign, TURNING TRAFFIC MUST YIELD TO PEDESTRIANS,
+      // and beyond it a grey pole with the CTA stop sign for the 22 Clark bus (the cta mark, 22 / Clark; its small print is not
+      // legible and is drawn as grey lines). Both face north. Held to 2025.
+      if (year >= 2010) {
+        const X = fromGrid(-194, -254), S = legsAt(X).find(l => /Clark/.test(l.r.name) && toGrid(l.t)[1] < 0);
+        if (S) {
+          let nE: P2 = [S.t[1], -S.t[0]]; if (toGrid(nE)[0] < 0) nE = [-nE[0], -nE[1]];
+          const at = (k: number): P2 => [X[0] + S.t[0] * k + nE[0] * (S.r.hw + 1.8), X[1] + S.t[1] * k + nE[1] * (S.r.hw + 1.8)], f: P2 = [-S.t[0], -S.t[1]], th = Math.atan2(f[0], -f[1]);
+          const panel = (p: P2, y0: number, w: number, hh: number, m: THREE.Material) => {
+            for (const [sg, mm] of [[1, m], [-1, flatMat(0xc9cbc8)]] as const) { const pm = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), mm); pm.position.set(p[0] + f[0] * 0.16 * sg, y0 + hh / 2, -(p[1] + f[1] * 0.16 * sg)); pm.rotation.y = th + (sg < 0 ? Math.PI : 0); pm.userData.feature = 'streets'; g.add(pm); }
+          };
+          const y = at(34), cta = at(42);
+          cyl(y[0], y[1], 0, 0.25, 0.75, 0.7, K(0x151515)); cyl(y[0], y[1], 0, 10.2, 0.13, 0.13, K(0x151515));
+          panel(y, 7.4, 2.1, 2.7, canvasMat('yieldPeds', 168, 216, (c, w, h) => {
+            c.fillStyle = '#f6f6f2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#111'; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#111'; c.textAlign = 'center'; c.textBaseline = 'middle';
+            ([['TURNING', 22, 34], ['TRAFFIC', 22, 66], ['MUST', 34, 104], ['YIELD TO', 22, 142], ['PEDESTRIANS', 20, 176]] as const).forEach(([t, s, yy]) => { c.font = `700 ${s}px Arial, Helvetica, sans-serif`; c.fillText(t, w / 2, yy, w - 24); });
+          }));
+          cyl(cta[0], cta[1], 0, 10.6, 0.17, 0.17, K(0x8d9294));
+          panel(cta, 7.6, 1.5, 2.4, canvasMat('cta22', 120, 192, (c, w, h) => {
+            c.fillStyle = '#f7f7f4'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d5fae'; c.fillRect(8, 8, 40, 30); c.fillRect(0, h - 14, w, 14);
+            c.fillStyle = '#ffffff'; c.font = '700 18px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('cta', 28, 24);
+            c.fillStyle = '#111111'; c.textAlign = 'left'; c.font = '700 30px Arial, Helvetica, sans-serif'; c.fillText('22', 10, 62); c.font = '700 22px Arial, Helvetica, sans-serif'; c.fillText('Clark', 10, 90);
+            c.fillStyle = '#9a9c9a'; for (let k = 0; k < 6; k++) c.fillRect(10, 112 + k * 10, k % 2 ? 70 : 96, 4);
+          }));
+        }
+      }
+    }
   }
 
   for (const b of buckets.values()) if (!b.gb.empty) add(b.feat, b.gb.build(), b.m, b.cast);
@@ -1476,6 +1745,12 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
 }
 
 const wireMat = new THREE.LineBasicMaterial({ color: 0x1c1c1c, transparent: true, opacity: 0.7 });
+/** Unlit vertex-coloured material for the lamps of traffic signals that are on. */
+let litLens: THREE.Material | null = null;
+const litLensMat = () => litLens ??= new THREE.MeshBasicMaterial({ vertexColors: true });
+/** A plain one-colour material, shared by colour. */
+const flatMats0 = new Map<number, THREE.Material>();
+const flatMat = (hex: number) => { let m = flatMats0.get(hex); if (!m) flatMats0.set(hex, m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.85 })); return m; };
 const canvasMats = new Map<string, THREE.Material>();
 function canvasMat(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, glow = 0, alpha = false): THREE.Material {
   let m = canvasMats.get(key); if (m) return m;
@@ -1560,6 +1835,15 @@ function billboardMat(face: string): THREE.Material {
       c.fillStyle = '#b98a6c'; c.beginPath(); c.ellipse(w * 0.16, h * 0.72, w * 0.07, h * 0.34, -0.5, 0, 7); c.fill();
       c.save(); c.translate(w * 0.19, h * 0.45); c.rotate(0.35); c.fillStyle = '#2b2d31'; c.fillRect(-26, -90, 52, 150); c.fillStyle = '#4a4d52'; for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) c.fillRect(-18 + k * 14, -70 + r * 22, 8, 8); c.restore();
       c.textAlign = 'center'; T('“Go Cubs”', w * 0.6, h * 0.5, '500 66px Arial, sans-serif', '#ffffff'); c.textAlign = 'right'; T('xfinity', w * 0.95, h * 0.88, '600 20px Arial, sans-serif', '#ffffff');
+    } else if (face === 'dark') { // a dark picture with nothing legible (2018, 1031-35 W Addison)
+      const g = c.createRadialGradient(w * 0.3, h * 0.45, 10, w * 0.3, h * 0.45, w * 0.6); g.addColorStop(0, '#3a3c40'); g.addColorStop(1, '#101113'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    } else if (face === 'budlight') { // the 2007 pole board: Bud Light beside a Cubs panel, Always Worth It (research/img/p2/clark/957976020.jpg)
+      const g = c.createLinearGradient(0, 0, w * 0.45, h); g.addColorStop(0, '#5a1a0c'); g.addColorStop(0.5, '#c4531c'); g.addColorStop(1, '#7a2a10'); c.fillStyle = g; c.fillRect(0, 0, w * 0.42, h);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(w * 0.2, h * 0.42, w * 0.18, h * 0.3, -0.08, 0, 7); c.fill(); c.fillStyle = '#1c3d8f'; c.beginPath(); c.ellipse(w * 0.2, h * 0.42, w * 0.168, h * 0.26, -0.08, 0, 7); c.fill();
+      c.textAlign = 'center'; T('BUD', w * 0.2, h * 0.3, '900 52px Arial, sans-serif', '#ffffff'); T('LIGHT', w * 0.2, h * 0.52, '900 52px Arial, sans-serif', '#ffffff'); T('BEER', w * 0.2, h * 0.66, '700 16px Arial, sans-serif', '#ffffff');
+      c.fillStyle = '#16306e'; c.fillRect(w * 0.42, 0, w * 0.58, h); c.fillStyle = '#0d1f4c'; c.fillRect(w * 0.42, h * 0.66, w * 0.58, h * 0.34);
+      c.fillStyle = '#f2f0ec'; c.fillRect(w * 0.74, h * 0.08, w * 0.2, h * 0.52); c.strokeStyle = '#c8202e'; c.lineWidth = 16; c.beginPath(); c.arc(w * 0.56, h * 0.36, h * 0.2, 0.75, 5.53); c.stroke();
+      T('Always Worth It', w * 0.71, h * 0.83, 'italic 700 34px Arial, sans-serif', '#ffffff');
     } else {
       c.fillStyle = '#d6d7d3'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,0.06)'; for (let x = 0; x < w; x += 96) c.fillRect(x, 0, 2, h);
     }
