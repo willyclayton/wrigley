@@ -801,6 +801,18 @@ export function railTexture(color: string): THREE.CanvasTexture {
     c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(0, 0, w, 2);
   });
 }
+/** A guard rail with a woven steel mesh infill: top and bottom rails and a post per tile, the mesh a fine diagonal weave,
+ *  half see-through. One tile = one panel. */
+export function meshRailTexture(color: string): THREE.CanvasTexture {
+  return canvasTex('meshRail' + color, 256, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    c.strokeStyle = color; c.globalAlpha = 0.5; c.lineWidth = 1.6;
+    for (let k = -h; k < w + h; k += 9) { c.beginPath(); c.moveTo(k, 12); c.lineTo(k + (h - 20), h - 8); c.stroke(); c.beginPath(); c.moveTo(k, h - 8); c.lineTo(k + (h - 20), 12); c.stroke(); }
+    c.globalAlpha = 1; c.fillStyle = color;
+    c.fillRect(0, 0, w, 12); c.fillRect(0, h - 9, w, 9); c.fillRect(0, 0, 9, h);
+    c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(0, 0, w, 3);
+  });
+}
 /** Open steel truss seen from the side: chords, posts and diagonals on a transparent ground. One tile = one panel. */
 export function trussTexture(color: string): THREE.CanvasTexture {
   return canvasTex('truss' + color, 128, 128, (c, w, h) => {

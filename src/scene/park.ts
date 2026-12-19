@@ -520,7 +520,22 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         }
         add('bleachers', ribbon(bl, (D, s) => [[D - 2.4, 13.2], [D - 2.4, fb(D, s)]], [10, 10]), sharedMat('blDarkIn', () => new THREE.MeshStandardMaterial({ color: 0x1a2020, roughness: 1, side: THREE.DoubleSide })), { cast: false });
         add('bleachers', ribbon(bl, (D, s) => [[D - 1.2, topH(D, s) - 0.12], [D - 1.2, topH(D, s) + 1], [D, topH(D, s) + 1], [D, fb(D, s)], [D - 2.4, fb(D, s)]], [8, 8]), steelMat(0x1f3a34));
-        add('bleachers', ribbon(bl, (D, s) => [[D - 0.6, topH(D, s) + 1], [D - 0.6, topH(D, s) + 4.2]], [6, 3.2]), greenRail, { cast: false });
+        // The rail over the fascia is filled with a woven steel mesh between posts about 4-5 ft apart, and the overhang's
+        // underside carries round downlights about every 20 ft (2016 Waveland photograph,
+        // research/img/p2/streetwalls/2016_waveland_wall_lf_videoboard_IMG2281.jpg; 2018 Sheffield photograph,
+        // 2018_sheffield_cantilever_rf_board_back.jpg)
+        add('bleachers', ribbon(bl, (D, s) => [[D - 0.6, topH(D, s) + 1], [D - 0.6, topH(D, s) + 4.2]], [4.5, 3.2]), alphaMat('rail-gm', T.meshRailTexture('#27503b')), { cast: false });
+        const dl: THREE.BufferGeometry[] = [];
+        for (const run of walled) {
+          let next = 8, acc = 0;
+          for (let i = 0; i < run.length; i++) {
+            if (i > 0) acc += dist(run[i - 1].b, run[i].b);
+            if (acc < next) continue; next = acc + 20;
+            const s = run[i], { D, dir } = sdir(s), d = D - 1.2, g = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10);
+            g.translate(s.a[0] + dir[0] * d, fb(D, s) - 0.15, -(s.a[1] + dir[1] * d)); dl.push(g);
+          }
+        }
+        if (dl.length) add('bleachers', mergeGeometries(dl)!, sharedMat('blDownlight', () => nightGlow(mat({ color: 0xe9e6dc, roughness: 0.4, emissive: 0xfff2d8, emissiveIntensity: 0.1 }), 0.1, 2.2)), { cast: false });
       } else {
         // 2006-14 (2006 Waveland and 2007 Sheffield photographs; research/catalog/streetwalls.md 1b): orange-red brick about
         // 14 ft high on a pale base course about 1 ft high, its face about 1 ft outside the 1923 line; the walkway deck
@@ -624,7 +639,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     }
     // what stands on the street line: the corner gate, wagon gates, piers, signs
     bleacherStreet(park, { year, op, sGate, gate, gated, lf, brickHalf: 175, lfBoardS: year >= 2015 ? op.nearest([150, 372]) : -1, topH: (s: Station) => topH(dist(s.a, s.b), s),
-      set: SET, walk: (sd: number) => { const i = op.cum.findIndex(c => c >= sd), st0 = bl[i < 0 ? bl.length - 1 : i]; return WKs(dist(st0.a, st0.b), st0); }, brick: outerMat, soffit: soffitM, steel, add, ribbon });
+      set: SET, walk: (sd: number) => { const i = op.cum.findIndex(c => c >= sd), st0 = bl[i < 0 ? bl.length - 1 : i]; return WKs(dist(st0.a, st0.b), st0); },
+      wallOut: (sd: number) => { const i = op.cum.findIndex(c => c >= sd), st0 = bl[i < 0 ? bl.length - 1 : i], { D, dir } = sdir(st0), p0 = op.pos(sd, 0, 0), p1 = op.pos(sd, 1, 0), d = D - SET;
+        return (st0.a[0] + dir[0] * d - p0.x) * (p1.x - p0.x) + (-(st0.a[1] + dir[1] * d) - p0.z) * (p1.z - p0.z); }, brick: outerMat, soffit: soffitM, steel, add, ribbon });
     for (const s of [bl[0], bl[bl.length - 1]]) {
       const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D], t = Math.max(topH(D, s), BRK - 3.5);
       const pts = ([[0, 0], [0, WALL], [D, t + 3.5], [D, 0]] as P2[]).map(p => V(s.a[0] + dir[0] * p[0], s.a[1] + dir[1] * p[0], p[1]));

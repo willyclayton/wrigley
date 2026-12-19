@@ -19,6 +19,9 @@ interface Ctx {
   year: number; op: Path; sGate: number; gate: GateSpec; gated: Station[][]; lf: Path | null; brickHalf: number; lfBoardS: number; topH: (s: Station) => number;
   /** 2006-14: how far the brick wall stands in from the street line, and the walkway level at a distance along it. */
   set: number; walk: (sd: number) => number;
+  /** 2006-14: where the brick face actually stands, as an offset from the street line along the path's normal (the stations
+   *  run obliquely to the street, so the face is a little less than `set` in). */
+  wallOut: (sd: number) => number;
   brick: THREE.Material; soffit: THREE.Material; steel: THREE.Material;
   add: (feature: string, geo: THREE.BufferGeometry, material: THREE.Material, opts?: { cast?: boolean; receive?: boolean }) => THREE.Mesh;
   ribbon: (st: Station[], profile: (D: number, s: Station, i: number) => P2[], uvScale?: P2, flip?: boolean) => THREE.BufferGeometry;
@@ -261,7 +264,14 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     if (year >= 2015) {
       // ticket windows in the brick either side of the gate, under a TICKETS band
       for (const sg of [-1, 1]) { const s = sGate + sg * (gate.half + 14); kit.panel(op, s, 14, 1.7, 9.4, lit('ticketsBand', ticketsTex()), 0.12); for (let k = -1; k <= 1; k++) kit.panel(op, s + k * 4.2, 3.2, 5, 3.4, lit('tktWin', ticketWindowTex()), 0.12); }
-      kit.panel(op, sGate, 9, 1.3, x.topH(x.gated[0]?.[Math.floor((x.gated[0]?.length ?? 1) / 2)] ?? ({ a: [0, 0], b: [0, 0], t: 0 } as Station)) - 1.4, lit('platform14', signTex('platform14', { w: 512, h: 72, bg: '#1f2f5e', border: '#e9e6da', borderW: 3, lines: [], extra: (c, w, h) => { blockText(c, 'PLATFORM 14', w / 2, h / 2, h * 0.5, { gap: 0.35 }); } })), 0.2);
+      const yP14 = x.topH(x.gated[0]?.[Math.floor((x.gated[0]?.length ?? 1) / 2)] ?? ({ a: [0, 0], b: [0, 0], t: 0 } as Station)) - 1.4;
+      kit.panel(op, sGate, 9, 1.3, yP14, lit('platform14', signTex('platform14', { w: 512, h: 72, bg: '#1f2f5e', border: '#e9e6da', borderW: 3, lines: [], extra: (c, w, h) => { blockText(c, 'PLATFORM 14', w / 2, h / 2, h * 0.5, { gap: 0.35 }); } })), 0.2);
+      // the concession stands' names on smaller blue boards along the same fascia either side, as read from outside in the
+      // 2018 photograph (research/img/p2/scoreboard/2018_back_gate_axial_day.jpg): left PULLED PORK, BAR-B-QUE, SANDWICHES,
+      // BAR-B-QUE; right MEATBALLS, ITALIAN, SANDWICHES. Spacing scaled from it (+-20%); held back to 2015 with PLATFORM 14.
+      const stand = (t: string) => lit('stand' + t, signTex('stand' + t, { w: 384, h: 64, bg: '#1f2f5e', border: '#e9e6da', borderW: 3, lines: [], extra: (c, w, h) => { blockText(c, t, w / 2, h / 2, h * 0.42, { gap: 0.25 }); } }));
+      ([[-13, 'PULLED PORK'], [-25, 'BAR-B-QUE'], [-36, 'SANDWICHES'], [-46, 'BAR-B-QUE'], [13, 'MEATBALLS'], [25, 'ITALIAN'], [36, 'SANDWICHES']] as [number, string][])
+        .forEach(([k, t]) => kit.panel(op, side(k), 6.5, 1.1, yP14 + 0.1, stand(t), 0.2));
     }
     // Harry Caray, moved here from Addison and Sheffield in 2010
     if (year >= 2010) { const st = statue('caller'), p = op.pos(sGate, 13, 0); st.position.copy(p); st.rotation.y = op.yaw(sGate); park.add(st); }
@@ -274,7 +284,7 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     const ventM = sharedMat('blVent', () => mat({ color: 0x141414, roughness: 1 }));
     for (let s = gap / 2; s < op.len - 2; s += gap) {
       const dg = Math.abs(s - sGate); if (dg < reach || (era === 0 && dg > x.brickHalf)) continue;
-      kit.box(op, s, pw, ph, era === 1 ? 0.35 : 0.7, 0, x.brick, era === 2 ? -0.35 : era === 1 ? -x.set : 0.1, 8);
+      kit.box(op, s, pw, ph, era === 1 ? 0.35 : 0.7, 0, x.brick, era === 2 ? -0.35 : era === 1 ? x.wallOut(s) + 0.1 : 0.1, 8);
       if (era === 0) kit.panel(op, s + gap / 2, 1.35, 0.7, 8.6, ventM, 0.05);
       if (era === 1 && Math.round(s / gap) % 2 === 0) {
         // tapered built-up steel bracket at every second pilaster, about 26 ft apart: about 5 ft deep at the wall head,
@@ -286,7 +296,12 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     }
     // 2006-14: one recessed service doorway, about 7 ft wide and 9 ft high with dark green leaves, in the Sheffield wall about
     // 60% of the way from the corner gate to the grandstand (2007 photograph); no other opening is photographed
-    if (era === 1) { const sd = sGate + gate.half + 0.6 * (op.len - sGate - gate.half); kit.panel(op, sd, 7.6, 9.4, 0, dark, 0.02 - x.set); kit.panel(op, sd, 7, 9, 0, sharedMat('blSvcDoor2', () => mat({ color: 0x1d3a2c, roughness: 0.7, metalness: 0.2 })), 0.05 - x.set); }
+    // (centred between two pilasters, on the brick face)
+    if (era === 1) { const sd = Math.round((sGate + gate.half + 0.6 * (op.len - sGate - gate.half)) / gap) * gap, wo = x.wallOut(sd); kit.panel(op, sd, 7.6, 9.4, 0, dark, wo + 0.03); kit.panel(op, sd, 7, 9, 0, sharedMat('blSvcDoor2', () => mat({ color: 0x1d3a2c, roughness: 0.7, metalness: 0.2 })), wo + 0.06);
+      // by 2011 it is GATE R with a teal "VIP ENTRANCE" plate over it, white capitals (2011 photograph,
+      // research/img/p2/scoreboard/2011_vip_gate_R_sheffield.jpg; taken to be this doorway, the only one photographed on Sheffield);
+      // held to 2014
+      if (year >= 2011) kit.panel(op, sd, 5.2, 1.1, 10.1, lit('vipEntrance', signTex('vipEntrance', { w: 384, h: 80, bg: '#1f7076', border: '#e9e6da', borderW: 2, lines: [], extra: (c, w, h) => { blockText(c, 'VIP ENTRANCE', w / 2, h / 2, h * 0.45, { gap: 0.18, maxW: w - 30 }); } })), wo + 0.1); }
     if (era === 0) kit.panel(op, sGate - 70, 6, 7, 0, sharedMat('blOldDoor', () => mat({ color: 0xa9adab, roughness: 0.7 })), 0.06); // pale grey flush doors near the scoreboard on Waveland
     const lattice = alphaMat('ironLFG', ironTex('#1d3a2c', 'lattice'), { roughness: 0.5, metalness: 0.5, depthWrite: true, transparent: false, alphaTest: 0.5 });
     const tile = sharedMat('blCoping', () => mat({ map: T.tileTexture('#a8492f'), roughness: 0.8 }));

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import * as T from './textures';
 import { blockText, sheetTex } from './texturesExt';
 import { mat, sharedMat, steelMat } from './park';
+import { nightGlow } from './daylight';
+import { hash } from './geom';
 
 /** How the street side of the board is finished in a given year. */
 export function boardBackEra(_year: number): 'plain' | 'drum' { return 'drum'; }
@@ -16,10 +18,16 @@ const SAG = 6, W = 75, H = 27, D = 7;
 
 /** The pennant on the street side: navy field edged in red, white staff, CHICAGO over CUBS in white block capitals.
  *  75 x 27 ft at 27.3 px per foot. Laid out from 2012 and 2018 photographs taken at Waveland and Sheffield. */
-function pennantTexture(year: number): THREE.CanvasTexture {
+function pennantTexture(year: number, glow = false): THREE.CanvasTexture {
   const [pale, field] = backPaint(year), old = year < 2006;
-  return T.canvasTex('sbPennant' + pale + field, 2048, 738, (c, w, h) => {
+  return T.canvasTex('sbPennant' + pale + field + (glow ? 'G' : ''), 2048, 738, (c, w, h) => {
     const F = w / 75;
+    if (glow) { // the neon alone, for the night: the letters' tubes burn orange with a red edge (2017 night photograph)
+      c.fillStyle = '#000000'; c.fillRect(0, 0, w, h); const x0 = 15.5 * F;
+      c.save(); c.translate(x0 + 18.2 * F, 7.6 * F); c.rotate(0.03); blockText(c, 'CHICAGO', 0, 0, 3.2 * F, { gap: 0.5, weight: 0.2, color: '#ff8a2a' }); c.restore();
+      c.save(); c.translate(x0 + 18.4 * F, 15.4 * F); blockText(c, 'CUBS', 0, 0, 9.5 * F, { gap: 0.12, weight: 0.25, slab: true, aspect: 0.66, color: '#ffb046', outline: '#ff3a1c', outlineW: F * 0.22 }); c.restore();
+      return;
+    }
     c.fillStyle = pale; c.fillRect(0, 0, w, h);
     // standing-seam cladding
     for (let x = 0; x < w; x += F * 2.5) { c.fillStyle = 'rgba(0,0,0,0.10)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + 2, 0, 2, h); }
@@ -70,10 +78,27 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
   const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), plate); body.position.set(0, Y0 + H / 2, -D / 2);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ map: T.scoreboardTexture(year, o.home, o.vis), roughness: 0.65, metalness: 0.15 })); face.position.set(0, Y0 + H / 2, 0.06);
   sb.add(body, face);
+  // Each end of the box is a panel of stacked louvres, seven of about 3 x 2.5 ft down from the top (1977 photograph,
+  // research/img/p2/scoreboard/1977_end_sheffield_wall_winflag.jpg): light grey then, dark green by about 2000
+  // (2000c_front_oblique_waveland_wall.jpg). The change is put at the 1988 works, an assumption; the 1977 state is held back.
+  {
+    const grey = year < 1988, endT = T.canvasTex('sbEnd' + grey, 64, 256, (c, w, h) => {
+      const ft = h / H; c.fillStyle = grey ? '#b7b8b1' : '#2c4a3d'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 7; i++) { const y = (1.2 + i * 3.1) * ft, x0 = (D - 3) / 2 * w / D;
+        c.fillStyle = grey ? (i % 2 ? '#3b3d3a' : '#8e908a') : '#1a2a22'; c.fillRect(x0, y, 3 * w / D, 2.5 * ft);
+        c.fillStyle = grey ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)'; for (let k = 1; k < 6; k++) c.fillRect(x0, y + k * 2.5 * ft / 6, 3 * w / D, 1); }
+    }, false);
+    const endM = sharedMat('sbEndM' + grey, () => mat({ map: endT, roughness: 0.7, metalness: 0.2 }));
+    for (const sg of [-1, 1]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(D, H), endM); e.position.set(sg * (W / 2 + 0.05), Y0 + H / 2, -D / 2); e.rotation.y = sg * Math.PI / 2; sb.add(e); }
+  }
 
   if (back === 'drum') {
     // The street side is a shallow bowed wall of standing-seam sheet steel carrying the pennant sign.
-    const skin = sharedMat('sbDrum' + backPaint(year).join(''), () => mat({ map: pennantTexture(year), roughness: 0.55, metalness: 0.25 }));
+    // The letters are outlined in neon tubes (seen in daylight from 2003) that burn orange-red after dark (2017 night photograph,
+    // research/img/p2/scoreboard/2017_back_night_neon.jpg); lit at night from 2003, an assumption before 2017.
+    const neon = year >= 2003;
+    const skin = sharedMat('sbDrum' + backPaint(year).join('') + neon, () => { const m = mat({ map: pennantTexture(year), roughness: 0.55, metalness: 0.25 });
+      if (!neon) return m; m.emissive = new THREE.Color(0xffffff); m.emissiveMap = pennantTexture(year, true); return nightGlow(m, 0, 1.6, 'emissiveIntensity', 'street'); });
     const capM = sharedMat('sbDrumCap', () => new THREE.MeshStandardMaterial({ color: 0x8f918b, roughness: 0.8, side: THREE.DoubleSide }));
     sb.add(new THREE.Mesh(bowed(W, SAG, -D, Y0 - 1.5, TOP + 0.6), skin));
     sb.add(new THREE.Mesh(bowCap(W, SAG, -D, TOP + 0.5, true), capM), new THREE.Mesh(bowCap(W, SAG, -D, Y0 - 1.4, false), capM));
@@ -123,7 +148,35 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
     for (const y of [Y0 + 1.6, Y0 + 3.0]) { const r = new THREE.Mesh(new THREE.BoxGeometry(W + 2, 0.2, 0.2), railM); r.position.set(0, y, 3.8); sb.add(r); }
     for (let x = -W / 2 - 1; x <= W / 2 + 1.01; x += (W + 2) / 12) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 0.2), railM); p.position.set(x, Y0 + 1.3, 3.8); sb.add(p); }
   }
-  if (year >= 1982 && year <= 2014) { const msg = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 1.5), mat({ color: 0x14110d })); msg.position.set(0, Y0 - 2.9, -0.8); sb.add(msg); }
+  if (year >= 1982 && year <= 2014) {
+    // the message board hung under the face (research/catalog/scoreboard.md 172-174). 1982-87: an amber lamp matrix between two
+    // lit ad panels, red with white "Budweiser" script and white with "BUD LIGHT" in a dark frame; scaled off the 75 ft face in
+    // research/img/p2/scoreboard/1983_front_buckner_msgboard.jpg the three fill its width, about 22 + 28.5 + 22 ft by 5.8 ft
+    // (the catalog's 14 ft panels are too small). 1988-2005: the matrix alone, about 30 x 5 ft (1995, 1997 photographs). From
+    // 2006 a colour LED strip about 62 x 6 ft (2006 and 2009 photographs: 2006_batters-eye-lounge_169955527.jpg,
+    // 2009_front_underarmour.jpg), a Cubs roundel at each end in 2009, held 2009-14. Its messages are not copied.
+    const era = year <= 1987 ? 'bud' : year <= 2005 ? 'amber' : year >= 2009 ? 'led9' : 'led';
+    const [mw, mh] = era === 'bud' ? [73, 5.8] : era === 'amber' ? [30, 5] : [62, 6];
+    const tex = T.canvasTex('sbMsg' + era, 1024, Math.round(1024 * mh / mw / 2) * 2 || 64, (c, w, h) => {
+      const ft = w / mw; c.fillStyle = '#0d0c0b'; c.fillRect(0, 0, w, h);
+      const dots = (x0: number, x1: number, col: string) => { c.fillStyle = col; for (let x = x0 + 3; x < x1 - 2; x += 4) for (let y = 3; y < h - 2; y += 4) if (hash(x * 7.3 + y * 13.1) < 0.06) c.fillRect(x, y, 2, 2); };
+      if (era === 'bud') {
+        const a = 22 * ft, b = (22 + 28.5) * ft;
+        c.fillStyle = '#c8202e'; c.fillRect(2, 2, a - 6, h - 4); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = `italic 700 ${Math.round(h * 0.6)}px Georgia, serif`; c.fillText('Budweiser', a / 2, h / 2 + 2, a * 0.86);
+        c.fillStyle = '#f6f5f0'; c.fillRect(b + 4, 2, w - b - 6, h - 4); c.strokeStyle = '#1b1b1f'; c.lineWidth = h * 0.08; c.strokeRect(b + 4 + h * 0.12, h * 0.12, w - b - 6 - h * 0.24, h * 0.76);
+        c.fillStyle = '#1b1b1f'; c.font = `800 ${Math.round(h * 0.52)}px Arial, sans-serif`; c.fillText('BUD LIGHT', (b + w) / 2 + 2, h / 2 + 2, (w - b) * 0.8);
+        dots(a, b, 'rgba(255,170,40,0.55)');
+      } else if (era === 'amber') dots(0, w, 'rgba(255,170,40,0.5)');
+      else {
+        c.fillStyle = '#121a33'; c.fillRect(2, 2, w - 4, h - 4);
+        if (era === 'led9') for (const x of [h * 0.7, w - h * 0.7]) { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, h / 2, h * 0.34, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#c8202e'; c.lineWidth = h * 0.08; c.beginPath(); c.arc(x, h / 2, h * 0.26, 0, Math.PI * 2); c.stroke(); c.fillStyle = '#0e3386'; c.font = `800 ${Math.round(h * 0.2)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CUBS', x, h / 2 + 1); }
+      }
+    }, false);
+    const glowM = sharedMat('sbMsgM' + era, () => nightGlow(mat({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4, roughness: 0.5 }), 0.4, 1.0, 'emissiveIntensity', 'street'));
+    const msg = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 1.5), [mat({ color: 0x14110d }), mat({ color: 0x14110d }), mat({ color: 0x14110d }), mat({ color: 0x14110d }), glowM, mat({ color: 0x14110d })]);
+    msg.position.set(0, Y0 - 0.4 - mh / 2, -0.8); sb.add(msg);
+  }
   sb.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'scoreboard'; m.castShadow = true; } });
 
   if (year >= 1941) {
