@@ -7,6 +7,7 @@ import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import { Crowd } from './seating';
 import { viewSpots } from './park';
+import { Path, joinTracks, trains } from './city';
 import { cubsRoundel } from './textures';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
@@ -364,6 +365,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     return b.gb;
   };
   const put = (o: THREE.Object3D | null) => { if (o) g.add(o); };
+  /** Things that move on the city clock (engine.ts cityT): called with the time and the step, in seconds. */
+  const cityTicks: ((t: number, dt: number) => void)[] = [];
   /** A flat or sloping four-cornered face given as three.js points in ring order, turned to face `want`. */
   const ring = (gb: GB, q: number[][], k: THREE.Color, uvFt: number, want: number[] = [0, 1, 0], uv?: number[]) => {
     const ax = q[1][0] - q[0][0], ay = q[1][1] - q[0][1], az = q[1][2] - q[0][2], bx = q[3][0] - q[0][0], by = q[3][1] - q[0][1], bz = q[3][2] - q[0][2];
@@ -1386,14 +1389,24 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       pl.box(cc[0], cc[1], RAIL + 13.5, w + 3, 0.7, island ? 250 : 150, ANG_E, canK);
       for (let n = -240; n <= 0; n += 30) { if (!island && (n < -225 || n > -75)) continue; const q = fromGrid(e, n); st.box(q[0], q[1], RAIL + 3.8, 0.6, 9.8, 0.6, ANG_E, steelK); }
     }
-    // trains, in the colours of the day
-    const liv = year < 1950 ? 'lWood' : year < 1976 ? 'lGreen' : year < 1993 ? 'lBicent' : 'lSteel', tm = B('elevated', 'veh' + liv, CT.vehicleMat(liv)), carsN = year < 1950 ? 3 : year < 1976 ? 4 : 6;
-    const long = ways.slice().sort((a, b) => b.length - a.length);
-    for (const [w, nStart] of [[long[0], 190], [long[2] ?? long[0], -300]] as [P2[], number][]) for (let k = 0; k < carsN; k++) {
-      const n = nStart + k * 49.5, e = eAt(w, n), e2 = eAt(w, n + 10); if (e === null || e2 === null) continue;
-      const c = fromGrid(e, n), d = fromGrid(e2, n + 10);
-      tm.box(c[0], c[1], RAIL + 1.5, 47.5, 9.4, 9.3, Math.atan2(d[1] - c[1], d[0] - c[0]), WHITE, CT.VEH_UV);
-      st.box(c[0], c[1], RAIL + 0.3, 40, 1.3, 7, Math.atan2(d[1] - c[1], d[0] - c[0]), K(0x1c1c1c));
+    // trains, in the colours of the day, running on a timetable (city.ts trains): right-hand running, northbound on the east track
+    // of the pair beside the platforms, every three minutes each way on a game day, half a minute at Addison. The headway and the
+    // dwell are assumptions; the cars and their colours are as the static trains were drawn.
+    const liv = year < 1950 ? 'lWood' : year < 1976 ? 'lGreen' : year < 1993 ? 'lBicent' : 'lSteel', carsN = year < 1950 ? 3 : year < 1976 ? 4 : 6;
+    const tracks = joinTracks(data.rails.filter(r => r.bridge).map(r => r.p), q => toGrid(q)[1]);
+    const eNear = (w: P2[], n: number) => eAt(w.map(toGrid), n);
+    const pick = (want: number) => tracks.map(w => ({ w, e: eNear(w, -130) })).filter(x => x.e !== null).sort((a, b) => Math.abs(a.e! - want) - Math.abs(b.e! - want))[0]?.w;
+    const nb = pick(island ? 607 : 619), sb = pick(island ? 580 : 569);
+    if (nb && sb && nb !== sb) {
+      const bodyG = new GB(); bodyG.box(0, 0, 1.5, 47.5, 9.4, 9.3, 0, WHITE, CT.VEH_UV);
+      const frameG = new GB(); frameG.box(0, 0, 0.3, 40, 1.3, 7, 0, K(0x1c1c1c));
+      const bodyGeo = bodyG.build(), frameGeo = frameG.build(), bodyM = CT.vehicleMat(liv), frameM = CT.mat('steel');
+      const car = () => { const o = new THREE.Group(); const b = new THREE.Mesh(bodyGeo, bodyM), f = new THREE.Mesh(frameGeo, frameM); b.castShadow = true; o.add(b, f); o.traverse(m => { m.userData.feature = 'elevated'; }); return o; };
+      const platEnd = island ? 200 : 150, nbPath = new Path(nb), sbPath = new Path(sb.slice().reverse());
+      cityTicks.push(trains(g, [
+        { path: nbPath, stop: nbPath.project(fromGrid(eNear(nb, -130 + platEnd - 8)!, -130 + platEnd - 8)), headway: 180, offset: 0, cars: carsN, pitch: 49.5, car, y: RAIL },
+        { path: sbPath, stop: sbPath.project(fromGrid(eNear(sb, -130 - platEnd + 8)!, -130 - platEnd + 8)), headway: 180, offset: 95, cars: carsN, pitch: 49.5, car, y: RAIL },
+      ]));
     }
   }
 
@@ -1751,6 +1764,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       tiers.forEach((c, k) => { const grp = new THREE.Group(); grp.name = 'walkers'; grp.userData.walk = k - 1; c.flush(grp, 'streets'); g.add(grp); walkers.push(grp); });
       g.userData.walkers = walkers; g.userData.game = { start: game.start ?? 800, dur: gameLength(year) };
     }
+    g.userData.tick = (t: number, dt: number) => { for (const f of cityTicks) f(t, dt); };
 
     // a streetcar on Clark, later a bus; a bus on Addison
     const transit = (name: RegExp, near: P2, kind: string, len: number, off: number) => {

@@ -35,6 +35,9 @@ export class Engine {
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true; private coarse = false;
   animOn = true; animFreeze: number | null = null; private lastAnim = 0;
+  /** The city clock, seconds since the page opened: trains, traffic and people on foot (context.ts, city.ts). `cityFreeze` holds
+   *  it at one moment (renders and the k= link parameter). */
+  cityT = 0; cityFreeze: number | null = null;
   pad = { right: 0, bottom: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
 
@@ -361,7 +364,10 @@ export class Engine {
     // the game loop: one pitch every ten seconds, players and crowd moving with it; drawn at most 30 times a second, and not
     // at all in a hidden tab. `animFreeze` holds it at one moment (renders and the g= link parameter).
     if (this.animOn && !document.hidden && now - this.lastAnim > 33) {
+      const dt = Math.min(0.25, (now - this.lastAnim) / 1000);
       this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t;
+      this.cityT = this.cityFreeze ?? this.cityT + dt;
+      for (const y of [this.yearA, this.yearB]) { const c = y !== null ? this.worlds.get(y)?.ctx : undefined; (c?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, dt); }
       this.worlds.get(this.yearA)?.tick?.(t); if (this.yearB !== null) this.worlds.get(this.yearB)?.tick?.(t);
       this.dirty = true;
     }

@@ -532,6 +532,7 @@ if (hash.get('c')) setCompare(+hash.get('c')!);
 if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); }
 if (hash.get('t')) { ownClock = true; engine.setTime(+hash.get('t')!); }
 if (['sunny', 'cloudy', 'overcast'].includes(hash.get('w') ?? '')) { ownSky = true; engine.setSky(hash.get('w') as Sky); }
+if (hash.get('k') !== null) engine.cityFreeze = Math.max(0, +hash.get('k')!); // hold the city (trains, traffic, people) at one moment
 if (hash.get('g') !== null) engine.animFreeze = Math.max(0, Math.min(9.99, +hash.get('g')!)); // hold the game loop at one moment
 renderTime();
 if (hash.get('acc')) $('#t-accuracy').click();
