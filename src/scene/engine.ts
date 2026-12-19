@@ -178,7 +178,7 @@ export class Engine {
       const names = this.namesFor(year);
       const park = buildPark(year, names);
       const players = buildPlayers(year, this.lineupFor(year), year >= 1923 ? (park.userData.bench as number[][] | undefined) : [], (park.userData.pens as PenSpot[] | undefined) ?? []); if (year < 1923) placeEarly(players);
-      const ctx = buildContext(this.ctxData, year, { share: names.crowd, start: names.start }); showWalkers(ctx, this.time);
+      const ctx = buildContext(this.ctxData, year, { share: names.crowd, start: names.start, dur: names.dur }); showWalkers(ctx, this.time);
       root.add(park, ctx, players, buildFar(year));
       const pins = new THREE.Group(); pins.name = 'pins';
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }

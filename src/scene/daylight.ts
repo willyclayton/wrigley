@@ -31,18 +31,22 @@ export function chicagoDST(y: number, m: number, d: number): boolean {
 }
 /** Put the sun on a date (YYYYMMDD): its declination, and solar noon on that day's clock (equation of time; 4 min per degree
  *  east of 90 W; an hour later in summer time). Without a date, back to late August. */
-export function setSunDate(date: string | null | undefined) {
-  if (!date || !/^\d{8}$/.test(date)) { DEC = THREE.MathUtils.degToRad(11.8); NOON = 720 + (87.656 - 75) * 4 + 3.3; return; }
+export function setSunDate(date: string | null | undefined) { ({ dec: DEC, noon: NOON } = sunOn(date)); }
+function sunOn(date: string | null | undefined): { dec: number; noon: number } {
+  if (!date || !/^\d{8}$/.test(date)) return { dec: THREE.MathUtils.degToRad(11.8), noon: 720 + (87.656 - 75) * 4 + 3.3 };
   const y = +date.slice(0, 4), m = +date.slice(4, 6), d = +date.slice(6, 8);
   const doy = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 864e5), B = 2 * Math.PI * (doy - 81) / 364;
-  DEC = THREE.MathUtils.degToRad(23.44) * Math.sin(2 * Math.PI * (284 + doy) / 365);
   const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-  NOON = 720 - (90 - 87.656) * 4 - eot + (chicagoDST(y, m, d) ? 60 : 0);
+  return { dec: THREE.MathUtils.degToRad(23.44) * Math.sin(2 * Math.PI * (284 + doy) / 365), noon: 720 - (90 - 87.656) * 4 - eot + (chicagoDST(y, m, d) ? 60 : 0) };
 }
 const GE = [0.9964, -0.0842], GN = [0.0842, 0.9964];
 
-/** Sunset on the clock (minutes after midnight) for the date set by setSunDate. */
-export function sunsetMinute(): number { return NOON + THREE.MathUtils.radToDeg(Math.acos(-Math.tan(LAT) * Math.tan(DEC))) * 4; }
+/** Sunset on the clock (minutes after midnight) on a date (YYYYMMDD), or for the date set by setSunDate. A world is built
+ *  before the engine moves the sun to its year, so anything read while building it passes the date. */
+export function sunsetMinute(date?: string): number {
+  const { dec, noon } = date ? sunOn(date) : { dec: DEC, noon: NOON };
+  return noon + THREE.MathUtils.radToDeg(Math.acos(-Math.tan(LAT) * Math.tan(dec))) * 4;
+}
 /** Unit vector toward the sun (three.js frame) and its height in degrees, at `min` minutes after midnight. */
 export function sunAt(min: number): { dir: THREE.Vector3; elev: number } {
   const H = THREE.MathUtils.degToRad((min - NOON) / 4);

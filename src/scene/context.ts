@@ -324,8 +324,9 @@ const nearestEdge = (q: P2, p: P2[]) => Math.min(...p.map((a, i) => segDist(q, a
 const CHIM = { side: [0, 0.52, 0.12, 0.62], end: [0, 0.52, 0.12, 0.62], roof: [0, 0.52, 0.02, 0.54] };
 const WHITE = K(0xffffff);
 
-/** The game a context is built for: how full the park is (0-1, main.ts crowdShare) and its first pitch (minutes after midnight). */
-export interface GameOpts { share?: number; start?: number }
+/** The game a context is built for: how full the park is (0-1, main.ts crowdShare), its first pitch (minutes after midnight)
+ *  and how long it ran (minutes, Retrosheet's time of game; left out, the era's average, gameLength). */
+export interface GameOpts { share?: number; start?: number; dur?: number }
 /** How long a game ran, in minutes, for when the crowd leaves: league averages by era, rounded (about 1:55 in the 1920s,
  *  2:30 by the 1950s, near 3:00 in the 2000s, 2:40 once the pitch clock came in 2023). An assumption for any one game. */
 export const gameLength = (year: number) => year < 1930 ? 115 : year < 1950 ? 135 : year < 1975 ? 150 : year < 2023 ? 175 : 160;
@@ -1768,7 +1769,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
       const walkers: THREE.Object3D[] = [];
       tiers.forEach((c, k) => { const grp = new THREE.Group(); grp.name = 'walkers'; grp.userData.walk = k - 1; c.flush(grp, 'streets'); g.add(grp); walkers.push(grp); });
-      g.userData.walkers = walkers; g.userData.game = { start: game.start ?? 800, dur: gameLength(year) };
+      g.userData.walkers = walkers; g.userData.game = { start: game.start ?? 800, dur: game.dur ?? gameLength(year) };
     }
     g.userData.tick = (t: number, dt: number) => { for (const f of cityTicks) f(t, dt); };
 
@@ -1797,7 +1798,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       if (streetcar) transitSpecs.push({ street: /Clark/, stopsAt: /Addison|Waveland|Cornelia/, offset: 5.2, headway: 240, first: 20, len: 46, wid: 8.6, dwell: 20, make: vehMake(year < 1947 ? 'carRed' : 'carGreen', 46), tram: true });
       else transitSpecs.push({ street: /Clark/, stopsAt: /Addison|Waveland|Cornelia/, offset: 0, headway: 420, first: 40, len: 40, wid: 8.6, dwell: 15, make: vehMake(bus, 40), tram: false });
       if (year >= 1930) transitSpecs.push({ street: /Addison/, stopsAt: /Clark|Sheffield/, offset: 0, headway: 420, first: 200, len: year < 1958 ? 33 : 40, wid: 8.6, dwell: 15, make: vehMake(year < 1958 ? 'busGreen' : bus, year < 1958 ? 33 : 40), tram: false });
-      const fl = fleet(year), game0 = game.start ?? 800, dur = gameLength(year);
+      const fl = fleet(year), game0 = game.start ?? 800, dur = game.dur ?? gameLength(year);
       const traffic = buildTraffic(g, {
         year, lite: LITE, seed: year * 7 + 3, streets: streetsIn,
         rate: st => /Waveland/.test(st.name) ? (year >= 2008 ? 0 : 0.02 * era) : st.main ? 0.05 * era : 0.006 * era,

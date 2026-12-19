@@ -69,7 +69,14 @@ async function season(y: number): Promise<Season> {
 let ownClock = false;
 function gameClock(y: number): number {
   const g = featured(y); if (!g) return 800;
-  if (FEATURED_GAME[y]?.dusk && FEATURED_GAME[y].date === g.date) return Math.round(sunsetMinute());
+  if (FEATURED_GAME[y]?.dusk && FEATURED_GAME[y].date === g.date) return Math.round(sunsetMinute(g.date));
+  return firstPitch(g);
+}
+/** When the featured game began, for the crowd on the streets: its first pitch, but for a game shown at dusk (1938) counted
+ *  back from sunset by its time of game, as the play by play ends it there (engine anchor 'last'); the last turn at bat
+ *  starts about three minutes before the end. */
+function gameStart(y: number, g: Game): number {
+  if (FEATURED_GAME[y]?.dusk && FEATURED_GAME[y].date === g.date) return Math.round(sunsetMinute(g.date) - (g.mins ?? 135) + 3);
   return firstPitch(g);
 }
 /** A game's first pitch: Retrosheet's where it is plausible for a day or night game, otherwise 1:20 pm or 7:05 pm. */
@@ -122,7 +129,7 @@ const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
   (y) => { const g = featured(y), h = sums[String(y)]?.hitter ?? null;
     return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor', year: y, hitter: h,
       line: g ? { vis: g.vis, home: g.home, vline: g.vline, hline: g.hline, vs: g.vs, hs: g.hs, hlu: g.hlu } : null,
-      crowd: g ? crowdShare(y, g.att) : undefined, start: g ? firstPitch(g) : undefined }; },
+      crowd: g ? crowdShare(y, g.att) : undefined, start: g ? gameStart(y, g) : undefined, dur: g?.mins ?? undefined }; },
   pinsFor);
 (window as any).engine = engine;
 /** The featured game's plays, from Retrosheet's event files (scripts/build-plays.mjs), where the file is for the same game. */
@@ -132,7 +139,7 @@ engine.playsFor = async y => {
   if (!playsFiles.has(y)) playsFiles.set(y, json<PlaysFile | null>(`${BASE}data/plays/${y}.json`, null));
   const f = await playsFiles.get(y)!; if (!f || f.id !== `${g.home}${g.date}${g.dh || 0}`) return null;
   const dusk = !!FEATURED_GAME[y]?.dusk && FEATURED_GAME[y].date === g.date;
-  return { file: f, minutes: g.mins, minute: dusk ? Math.round(sunsetMinute()) : firstPitch(g), at: dusk ? 'last' : 'first' };
+  return { file: f, minutes: g.mins, minute: dusk ? Math.round(sunsetMinute(g.date)) : firstPitch(g), at: dusk ? 'last' : 'first' };
 };
 /** The caption over the game: inning, outs, count, bases, score, and the last play in words. */
 let gameKey = '';

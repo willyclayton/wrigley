@@ -18,8 +18,10 @@ export interface BoardLine { vis: string; home: string; vline: string; hline: st
 export interface ParkOpts { home: string; vis: string; year?: number; hitter?: BoardHitter | null; line?: BoardLine | null;
   /** Share of the seats taken, 0-1, from the featured game (main.ts crowdShare); left out, the park is about 70% full. */
   crowd?: number;
-  /** The featured game's first pitch, minutes after midnight (main.ts firstPitch): when the crowd walks in (context.ts walkShare). */
-  start?: number }
+  /** The featured game's first pitch, minutes after midnight (main.ts gameStart): when the crowd walks in (context.ts walkShare). */
+  start?: number;
+  /** How long the featured game ran, in minutes (Retrosheet's time of game): when the crowd walks out. */
+  dur?: number }
 
 // ---------------------------------------------------------------------------------------------
 // Plan geometry (feet, field coordinates). Traced from the OpenStreetMap outline of the park and
