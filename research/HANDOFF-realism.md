@@ -341,6 +341,15 @@ All are "not drawn yet". Sizes as in batch 2. Wording only where the photo reads
 | 3C.10 | Sportsbook and Right Field Gate: a bare 2-storey frame in June 2022; then green steel, grey glass, curved glass corner, about 32 ft, "DRAFTKINGS / SPORTSBOOK"; the "WINTRUST / RIGHT FIELD GATE" pavilion north of it. Code: `context.ts:47, 486` | `FN/2025_addison-sheffield-corner-sportsbook_4921.jpg`, `FN/2025_sportsbook-rightfield-gate_4923.jpg`, `FN/2025_sportsbook-sign_4929.jpg` | M |
 | 3C.11 | Statues 2008–25: Banks on the Clark plaza 2008–15 (granite cube, brick planter, wood fence), on the west curve Aug 2016, from 2018 a taller black plinth lettered "ERNIE BANKS 'MR. CUB'"; Sandberg from 2024 at the north-east of the lawn. Code: `context.ts:1037`, `bleacherStreet.ts:151` | `FO/2008_banks_statue_clark_2597917956.jpg`, `ga/42488184315.jpg`, `FN/2024_west-north-end-sandberg_54288845405.jpg` | M |
 
+**Status, 19 Dec 2026.** 3A–3C are done on `claude/vibrant-darwin-mx3ycz`, one commit per area: 46bc9f4 (3A), daade28 (3B), 90742fc (3C); the notes, catalogs and this status follow, then the build. Not yet on `main`. Done: 3A.1–3A.4, 3A.6–3A.10; 3B.1, 3B.3, 3B.4, 3B.7, 3B.9, part of 3B.8; 3C.1 (not the 1951 open arches), 3C.3, 3C.6, 3C.8, 3C.9 (not the poles), 3C.11. Left for later: 3A.5, 3A.11 (moved to 3E with the 2016 Kenmore turret and the nuveen/NUTRL letters), 3B.2, 3B.5, 3B.6, 3B.10, 3C.2, 3C.4, 3C.5, 3C.7, 3C.10, and the marquee poles of 3C.9 (where they stand is not settled). Where the photos disagreed with this plan:
+- The catalog's "Bud Light Bleachers" is not borne out: where the 2006–14 bleacher dressing can be read it says Budweiser, a band on the upper tier from 2012 only (green in 2006).
+- Banks's 2008 plinth reads "LETS PLAY TWO", without the apostrophe the catalog gives; copied as photographed.
+- Williams and Santo stand at Gate D to 2021, not 2014: their plinths are still at the corner in a September 2021 photograph (facade-new.md).
+- The 1997 tarp roll is 40–50 ft, not 28; before 2017 it stops short of the pen bench at 156 ft.
+- Press box 2011: "comcast SPORTSNET / CSNCHICAGO.COM" and "WGN RADIO 720". 2015–16 the radio panel is drawn blank (no photograph), plain from 2017.
+- 3B.8: no condenser units show in the 2018 Sheffield photograph. Drawn: the mesh-filled rail and the downlights. The second, glazed fascia level on Waveland near the LF board (2016) is not.
+- Two bugs found on the way: the 2006–14 Sheffield service door was buried inside the brick (the bleacher stations run obliquely to the street, so `-set` along the path's normal is behind the face); and from 2008 a 9 ft grey strip ran along the edge of the brick apron (the sidewalk's run-off band, now brick on the park side).
+
 ### 3D. The park before 1937
 
 | # | Subject, years | Evidence | Size |

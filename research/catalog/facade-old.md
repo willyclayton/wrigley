@@ -283,8 +283,8 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 - Street lamps: black fluted cast posts 14 ft high with a single white acorn globe, at about 40 ft spacing.
 - **Ernie Banks statue (2008)**: on the Clark Street plaza **north of the ticket windows, in front of the open ramp
   frame**, not under the marquee. Bronze figure about 7 ft, batting stance, on a **black polished granite plinth
-  about 4.5 ft cube**, inscribed "ERNIE BANKS / "MR. CUB"" on the west face and ""LET'S PLAY TWO"" on the south
-  face. Behind it a **curved red-brick planter/seat wall** 2 ft high (running bond, dark red `#7A3A2E` `[EST]`,
+  about 4.5 ft cube**, inscribed "ERNIE BANKS / "MR. CUB"" on the west face and ""LETS PLAY TWO"" on the south
+  face (so spelt on the stone, without an apostrophe, as photographed). Behind it a **curved red-brick planter/seat wall** 2 ft high (running bond, dark red `#7A3A2E` `[EST]`,
   limestone-coloured cap), then a natural **wood board fence** 6 ft high screening the base of the ramps
   (`2008_banks_statue_*`, `2012_banks_statue_*`).
 - West side further north (`2007_aerial_west_side_towpilot.jpg`): surface parking lot (about 60 cars) between

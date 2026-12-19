@@ -139,7 +139,7 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
   108-133 against 123-139; white frame houses 177), so the house is not light-toned; the spire reads lighter (155) than every
   roof around it (109-128).
 - 2022: light off-white siding (about 90% of the white roof next door), a plain gabled roof, no turret.
-  - 2009 on: other sponsors (text); 2022: light purple/blue painted roof sign, not legible.
+  - 2009 on: other sponsors (text). 2016 (`research/img/p2/interior/2016_lf-board-wintrust_img2431.jpg`, over the left-field bleachers): the turret still stands, its spire pale grey-white, and the red roof slope reads "ADVERTISE HERE" in white capitals on two lines. 2022: light purple/blue painted roof sign, not legible.
 - **W3**: buff 3-storey over a raised basement (2006: limestone bands, 6 windows per upper floor).
   - 1951: flagpole in front.
   - 1978: people on the bare roof.

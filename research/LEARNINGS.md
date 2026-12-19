@@ -157,6 +157,9 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **Canvas textures on ribbons run upside down when the profile runs downward:** `CanvasTexture` flips Y, so v = 0 (the first profile point) is the bottom row of the canvas. The 1937–2005 bleacher frame is drawn that way on purpose.
 - **Game loop:** `players.ts` builds each animated figure once per pose (`alt()`), and `tick(t)` shows one. The crowd moves in the vertex shader (`CROWD_MOTION` in `seating.ts`) on `crowdClock`, using whole multiples of 0.1 Hz so the 10 s loop closes. `engine.animOn` / `animFreeze`; the `g=` link parameter or `G=` env for `shot.cjs` freezes a moment for renders.
 - **Thin alpha-tested bars vanish at a distance.** Mipmapping averages the alpha below the cut-off. Thicken the bars, or paint the gaps opaque in the colour of whatever is behind (the Gate F grille).
+- **A ribbon with a negative `uvScale[0]` needs a repeating texture.** With clamping, every u falls off the edge and the band shows one edge colour (the plain grey press-box parapet). `canvasTex(..., repeat = true)` is the default; don't pass `false` for a ribbon texture.
+- **Bleacher stations run obliquely to the street.** An offset of `set` along a station's direction is less than `set` along the street path's normal, so things placed at `-x.set` on the 2006–14 wall were inside the brick. Place them with `x.wallOut(s)` (`bleacherStreet.ts`).
+- **Sidewalk run-off:** each sidewalk band in `context.ts` is followed by a 13 ft band sloping down to the base. On the park side it lies over the apron, so it must match the apron's paving.
 - **`canvasMat` in context.ts clamps its texture.** For a tiled use, set `RepeatWrapping` on the map, as the sheathing does.
 - **Splitting one file's changes across commits:** a `git diff -U0` hunk can hold parts of two items. Before committing, check the staged tree on its own: `git checkout-index -a --prefix=<dir>/`, link `node_modules`, run `tsc`.
 - **Cameras near Clark:** Clark runs on a diagonal. Work from `clarkE(n)` and `scripts/buildings.py`, or the camera lands inside a building.
@@ -180,6 +183,8 @@ npx tsc --noEmit
 npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages)
 ```
 
+- To rebuild a snapshot that is being served, build to a new folder, empty the served folder (`find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +`) and `cp -a` the new build in; there is no `rsync` here.
+- Check a street camera's first frame before queueing more: a camera a few feet off the kerb can land inside a building (Gate D at (430,-240), the corner terrace at (-300,-280)).
 - Each shot takes 1-3 minutes (software WebGL). Run one shot per command in a loop in the background, logging to a file. **Never run two batches into the same folder.**
 - After `npm run deploy` and a push to `main`, Pages updates in about a minute. To confirm, compare `sha1sum assets/app.js` with `curl https://willyclayton.github.io/wrigley/assets/app.js?nc=$RANDOM | sha1sum`.
 - Edit `app.html` and `src/`, never `index.html`.

@@ -147,7 +147,7 @@ So the track was tan dirt through the 1980s and crushed red brick by the 2000s. 
 ### 2.1 Seating
 
 - Eras A-C (1937-2005): backless bench rows on concrete steps. Bench colour green: `#434226` (c.1954, shade), `#788585` on `#7a8388` concrete risers (1988 faded print), `#6a6b6b` (2005 distant). Suggested model value: bench dark green `#3a4a3a` (estimate), risers bare concrete grey. (`1954_outfield-colour-postcard_nby10175.jpg`, `1988_cf-wall-door-basket_reagan1.jpg`, `2005_outfield-junipers_20050828-16.jpg`)
-- Era D (2006-2014): rebuilt and enlarged bleachers, still benches; red awning band lettered "Bud Light Bleachers" above the back rows in left and centre; open patio in right field with red tables and a red Budweiser sign (`2006_batters-eye-lounge_169955527.jpg`, `2006_pano-rf_169877822.jpg`, `2012_outfield-from-upper_7812031760.jpg`).
+- Era D (2006-2014): rebuilt and enlarged bleachers, still benches. 2012: a red band with white "Budweiser" script alternating with small white panels (wording unreadable) along the front of the upper tier, from left field to about 10 degrees right of the scoreboard; a red "Budweiser" sign on two posts over the back of the right-field seats near the corner, people at tables under it (`2012_outfield-from-upper_7812031760.jpg`, crops checked 2026). Neither shows in the 2006 photographs (`2006_batters-eye-lounge_169955527.jpg`: the centre upper-tier front is green; `2006_pano-rf_169877822.jpg`: no sign). The "Bud Light Bleachers" wording given here earlier is not read in any of these photographs. The red roof with a pointed peak over the left-field corner in the 2006 photograph is the painted roof of 3701 N Kenmore across Waveland (outfield.md B3), not an awning on the bleachers.
 - Era E (2015-): bleachers rebuilt again under the video boards; benches `#343f39` (shade, 2016) (`research/img/measure/booth_outfield_2015_1280.jpg`, `2016_lf-bleachers_img2437.jpg`).
 - Row count and tread depth: UNKNOWN from these photos.
 
@@ -178,7 +178,7 @@ Position (Dec 2026 re-measure of `1995_outfield-from-home_19950904-05.jpg`): the
 - Left field: large video board. On top, sign "WINTRUST" in blue capitals (`#6b7bbc` at dusk; use a stronger blue by day). A speaker stack on its right side. (`2016_lf-board-wintrust_img2431.jpg`, `2017_lf-board-well-bullpen_20170915-39.jpg`, `2023_outfield-sunset_53062284403.jpg`)
 - Right field: smaller video board. On top, sign "Budweiser" in red script (`#aa3c3b` at dusk). Green frame; patio beneath; LED ribbon below that. (`2015_rf-videoboard-budweiser_20150920-12.jpg`, `2015_rf-videoboard_rfvb2015.jpg`)
 - Board faces when dark: `#1c1f23` (`research/img/measure/booth_outfield_2015_1280.jpg`).
-- Other outfield signs: "NUVEEN" in white capitals in left field (2016: `2016_lf-board-wintrust_img2431.jpg`), lower-case "nuveen" by 2017-2021 (`2017_lf-board-well-bullpen_20170915-39.jpg`, `2021_fascia-nuveen_51331256578.jpg`); "Juicy Fruit" (2017, same photo).
+- Other outfield signs: big white lower-case serif letters "nuveen" over the left-field corner in 2016 (`research/img/p2/park25/ov_32795428898.jpg`, dated 2016 in park25.md) and 2017 (`2017_lf-board-well-bullpen_20170915-39.jpg`); "NUTRL" in the same place on 28 Sep 2024 (`research/img/measure/c27_3b_stand_lf_corner_3840.jpg`). The letters stand in front of the tan face of a rooftop building across Waveland, under its dark WRIGLEYROOFTOPS.COM band, not on the bleachers. `2016_lf-board-wintrust_img2431.jpg` does not show them (checked 2026), so the capital "NUVEEN" of 2016 is not confirmed. `2021_fascia-nuveen_51331256578.jpg` shows "nuveen" on the upper-deck fascia ribbon, not these letters. "Juicy Fruit" (2017) is on the TV booth over the batter's eye.
 - Centre-field bleacher fascia advertising, 2023-2024, left to right: "tastytrade", "Advocate", "GRAINGER", "Budweiser" (`2023_outfield-sunset_53062284403.jpg`, `research/img/measure/c26_scoreboard_bleachers_1280.jpg`).
 - Left-field ribbon under the board, 28 Sep 2024: "Jim Beam | Reds | Cubs | WRIGLEY FIELD | Reds | Cubs | BOSCH"; in 2017 "CUBS WIN!" (`research/img/measure/c27_3b_stand_lf_corner_3840.jpg`, `2017_lf-board-well-bullpen_20170915-39.jpg`).
 - Left-field board content 2024: "Welcome to THE FRIENDLY CONFINES WRIGLEY FIELD 2024" (same c27 photo).
@@ -287,7 +287,7 @@ Photographers' wells: a camera well beside the dugout on the home side in 2010 (
 
 ### 4.5 Auxiliary and ribbon boards on the grandstand
 
-- Hanging auxiliary scoreboard under the upper deck, 2011 (`2011_aux-scoreboard_20110807-08.jpg`); 2016 with headings "AT BAT / GUEST / CUBS / INNING" (`2016_grandstand_img2419.jpg`).
+- Hanging auxiliary scoreboard under the upper deck, 2011 (`2011_aux-scoreboard_20110807-08.jpg`): black, about 6.5 x 3.5 ft against the fans, white headings AT BAT / BALL / STRIKE / OUT, amber digits, VISITORS (amber) and CUBS over INNING; it hangs below the walkway at the suites' level and faces up the stand, for the back rows of the lower deck. `2016_grandstand_img2419.jpg` does not show one (checked 2026): it shows the press box from below, its white fascia with speaker boxes and the Comcast SportsNet banner at its right end; the "AT BAT / GUEST / CUBS / INNING" reading given here earlier is not in that file.
 - Fascia LED ribbon on the upper-deck front, 2012: "StubHub ... FINAL SCORE ... Liberty Mutual Auto. Home. Life."; and "valspar paint", "United", "freecreditscore.com" on the left-field side; a board reading "THANK YOU, FANS" (`2012_1b-grandstand_7812063764.jpg`, `2012_lf-fascia-ribbon_ribbon2012.jpg`). An "Audi" sign in the same view.
 - 2021: "nuveen" on fascia ribbons (`2021_fascia-nuveen_51331256578.jpg`).
 - 2024: "Welcome to WRIGLEY FIELD" in script, "HOMESTAND 13 SERIES 1" (`research/img/measure/c33_stand_behind_plate_1280.jpg`).
@@ -344,7 +344,7 @@ Dates marked (seen) are bounded by dated photographs I looked at; dates marked (
 - 2015: left-field and right-field video boards with "WINTRUST" and "Budweiser" signs; bleachers rebuilt (seen 2015-16).
 - 2015-2016: bullpens still in foul ground (seen 2015).
 - By Sept 2017: bullpens under the bleachers; left-field well planted (seen).
-- 2016 to 2017: "NUVEEN" sign changes to lower-case "nuveen" (seen).
+- 2016-17: lower-case "nuveen" letters on the rooftop building over the left-field corner; "NUTRL" there in 2024 (seen).
 - 2023-2024: wall and door advertising "Gallagher", "Sloan", "DraftKings Sportsbook", "TOYOTA"; centre fascia "tastytrade | Advocate | GRAINGER | Budweiser" (seen).
 
 ## Open questions
