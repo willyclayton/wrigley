@@ -3,8 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, ParkOpts, viewAt } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge } from './context';
-import { buildFar, FOG_DENSITY, HAZE_LIN } from './far';
-import { DAY, dayLight, MOON, setSunDate, untone } from './daylight';
+import { buildFar, HAZE_LIN } from './far';
+import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
 import { crowdClock } from './seating';
 import { V } from './geom';
@@ -70,9 +70,9 @@ export class Engine {
   private light() {
     const sky = new THREE.Mesh(new THREE.SphereGeometry(7000, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sun: DAY.sun, zen: DAY.zen, low: DAY.low, haze: DAY.haze, sunSky: DAY.sunSky, cloud: DAY.cloud, gnd: DAY.gnd, night: DAY.night, dusk: DAY.dusk },
+      uniforms: { sun: DAY.sun, zen: DAY.zen, low: DAY.low, haze: DAY.haze, sunSky: DAY.sunSky, cloud: DAY.cloud, gnd: DAY.gnd, night: DAY.night, dusk: DAY.dusk, cover: DAY.cover, ovc: DAY.ovc },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 d; uniform vec3 sun, zen, low, haze, sunSky, cloud, gnd; uniform float night, dusk;
+      fragmentShader: `varying vec3 d; uniform vec3 sun, zen, low, haze, sunSky, cloud, gnd, ovc; uniform float night, dusk, cover;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
         float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -82,17 +82,22 @@ export class Engine {
           vec3 c = mix(low, zen, pow(h, 0.5));
           // the sunset band on the sun's side of the sky
           float side = max(dot(normalize(sun.xz + vec2(1e-4)), normalize(n.xz + vec2(1e-4))), 0.0);
-          c = mix(c, sunSky, dusk * pow(side, 3.0) * pow(1.0 - h, 5.0) * 0.85);
-          float sd = max(dot(n, sun), 0.0), up = smoothstep(-0.02, 0.02, sun.y) * (1.0 - night);
+          float deck = smoothstep(0.55, 1.0, cover);
+          c = mix(c, sunSky, dusk * pow(side, 3.0) * pow(1.0 - h, 5.0) * 0.85 * (1.0 - 0.85 * deck));
+          float sd = max(dot(n, sun), 0.0), up = smoothstep(-0.02, 0.02, sun.y) * (1.0 - night) * (1.0 - deck);
           c += sunSky * (pow(sd, 6.0) * 0.12 + pow(sd, 320.0) * 1.2) * up;
           // a few stars over the city glow
           if (night > 0.01) { vec3 p = n * 340.0, i = floor(p); float s = h3(i); vec3 f = fract(p) - 0.5;
-            c += vec3(0.85, 0.88, 1.0) * night * step(0.9972, s) * smoothstep(0.32, 0.05, length(f)) * smoothstep(0.08, 0.35, n.y) * (0.35 + 0.65 * h3(i + 7.0)); }
-          // fair-weather cumulus on a flat layer overhead
+            c += vec3(0.85, 0.88, 1.0) * night * (1.0 - cover) * step(0.9972, s) * smoothstep(0.32, 0.05, length(f)) * smoothstep(0.08, 0.35, n.y) * (0.35 + 0.65 * h3(i + 7.0)); }
+          // cumulus on a flat layer overhead: fair-weather puffs, more and greyer on a cloudy day
           vec2 q = n.xz / (n.y + 0.12) * 1.4;
-          float cl = smoothstep(0.52, 0.78, fbm(q + 3.0)) * smoothstep(0.02, 0.22, n.y);
+          float th = 0.52 - 0.17 * min(cover * 2.0, 1.0);
+          float cl = smoothstep(th, th + 0.26, fbm(q + 3.0)) * smoothstep(0.02, 0.22, n.y);
           float lit = 0.78 + 0.22 * fbm(q * 2.3 + sun.xz * 4.0);
-          c = mix(c, cloud * lit, cl * 0.82);
+          c = mix(c, cloud * lit * (1.0 - 0.16 * min(cover * 2.0, 1.0) * (1.0 - fbm(q * 1.7 + 5.0))), cl * 0.82);
+          // an overcast deck: grey, darker where it is thick, paler toward the horizon
+          vec3 o = ovc * (0.80 + 0.40 * fbm(q * 0.55 + 11.0));
+          c = mix(c, mix(o, haze, pow(1.0 - h, 3.0) * 0.85), deck);
           c = mix(c, haze, smoothstep(0.07, 0.0, n.y));
           c = mix(c, gnd, smoothstep(0.0, -0.45, n.y));
           gl_FragColor = vec4(c, 1.0); }`,
@@ -125,7 +130,7 @@ export class Engine {
     d.intensity = sunUp ? L.sunI : L.moonI; d.color.copy(sunUp ? L.sunColor : new THREE.Color(0.62, 0.72, 1.0));
     this.hemi.intensity = L.hemiI; this.hemi.color.copy(L.hemiSky); this.hemi.groundColor.copy(L.hemiGnd);
     this.renderer.toneMappingExposure = L.exposure; this.flood = L.flood;
-    untone(DAY.haze.value, L.exposure, (this.scene.fog as THREE.FogExp2).color);
+    const fog = this.scene.fog as THREE.FogExp2; untone(DAY.haze.value, L.exposure, fog.color); fog.density = DAY.fogD.value;
     this.scene.environmentIntensity = L.envI;
     // the sky, blurred, lights every surface from all directions and gives glass and steel something to reflect; rebuilt
     // once the time has settled
@@ -134,6 +139,8 @@ export class Engine {
     if (now) env(); else this.envTimer = window.setTimeout(env, 220);
     this.dirty = true;
   }
+  /** Set the sky over the game (daylight.ts WX): cloud, haze and how much sun gets through. */
+  setSky(s: Sky) { setSky(s); this.setTime(this.time); }
   /** 0 in daylight, 1 once it is dark enough to need lights. */
   darkness() { return this.flood; }
   /** Point the rig at a year's light banks, or switch it off for years without them. Strengths set against

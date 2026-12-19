@@ -34,7 +34,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/players.ts` | Posed figures in era uniforms, placed from a real line-up |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
-| `public/data/schedule/` | Home games by season, one file per decade (generated) |
+| `public/data/schedule/` | Home games by season, one file per decade, with each game's sky, temperature and first pitch where Retrosheet has them (generated: `build-schedules.mjs`, then `build-weather.mjs`) |
 | `public/data/context.json` | Block geometry in field coordinates (generated) |
 | `scripts/` | Generators for the two data sets above |
 
@@ -43,7 +43,7 @@ Coordinates are in feet with home plate at the origin, `+u` along the right-fiel
 ## Data and credits
 
 - Map outlines: © OpenStreetMap contributors, ODbL.
-- Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
+- Schedules, results, line-ups, first pitches and the weather at each game: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 - Photographs: public domain or Creative Commons, credited individually in `public/data/photos.json`.
 
 An independent personal project, not affiliated with the Chicago Cubs or Major League Baseball.

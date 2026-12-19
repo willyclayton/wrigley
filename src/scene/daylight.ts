@@ -79,12 +79,39 @@ const SUNCOL: Key[] = [[30, 1.0, 0.945, 0.863], [12, 1.0, 0.87, 0.72], [4, 1.0, 
 const HEMI_SKY: Key[] = [[20, 0.84, 0.90, 1.0], [2, 0.86, 0.84, 0.92], [-6, 0.55, 0.60, 0.85], [-14, 0.42, 0.48, 0.80]];
 const HEMI_GND: Key[] = [[20, 0.478, 0.455, 0.40], [0, 0.48, 0.40, 0.33], [-10, 0.42, 0.32, 0.24]];
 
+// An overcast deck as it reaches the screen, by sun height: its middle and its paler edge at the horizon. Matched to
+// video-board-and-ivy-2024.jpg (an overcast April afternoon: the deck about #c4c8d2, no shadows); after dark the deck takes
+// a little of the city's light.
+const OVC: Key[] = [[30, 0.78, 0.795, 0.83], [8, 0.70, 0.71, 0.74], [0, 0.48, 0.47, 0.49], [-4, 0.25, 0.23, 0.25], [-9, 0.095, 0.085, 0.09], [-16, 0.055, 0.047, 0.045]];
+const OVC_HZ: Key[] = [[30, 0.84, 0.85, 0.87], [8, 0.77, 0.77, 0.78], [0, 0.56, 0.53, 0.53], [-4, 0.30, 0.27, 0.28], [-9, 0.11, 0.10, 0.10], [-16, 0.062, 0.054, 0.05]];
+
+/** Haze: light falls off exponentially with distance. On a fair day, Chicago summer air, about 10 miles' visibility: 7% at
+ *  1,000 ft, a third at a mile, five sixths at downtown's five miles (outfield-from-home-1995.jpg and the 1988 photograph:
+ *  pale distance even under a blue sky). The sky multiplies it (WX). */
+export const FOG_DENSITY = 0.000072;
+
+/** The sky over the game: Retrosheet's three words for it. Where the record has none, fair weather (`sunny`). */
+export type Sky = 'sunny' | 'cloudy' | 'overcast';
+/** cover: cloud from none to a full deck; sun: the share of direct sun that gets through; hemi, env: the extra skylight a
+ *  bright cloud deck gives; fog: haze density against a fair day; pale: how far the blue sky pales toward the deck. */
+const WX: Record<Sky, { cover: number; sun: number; hemi: number; env: number; fog: number; pale: number }> = {
+  sunny: { cover: 0, sun: 1, hemi: 1, env: 1, fog: 1, pale: 0 },
+  cloudy: { cover: 0.5, sun: 0.8, hemi: 1.08, env: 1.12, fog: 1.35, pale: 0.25 },
+  overcast: { cover: 1, sun: 0.06, hemi: 1.22, env: 1.35, fog: 2.1, pale: 1 },
+};
+let SKY: Sky = 'sunny';
+/** Set the sky; the next dayLight() applies it. */
+export function setSky(s: Sky) { SKY = WX[s] ? s : 'sunny'; }
+export const skyNow = (): Sky => SKY;
+
 /** Uniforms shared by every shader that draws its own light (sky, far city, land). The engine updates them. */
 export const DAY = {
   sun: { value: sunAt(900).dir }, zen: { value: kf(99, ZEN) }, low: { value: kf(99, LOW) }, haze: { value: kf(99, HZ) },
   sunSky: { value: kf(99, SUNSKY) }, cloud: { value: kf(99, CLOUD) }, gnd: { value: new THREE.Color(0.50, 0.58, 0.67) },
   /** Ambient and direct-sun factors for the far city, the sun's colour, how dark it is (0 day, 1 night), the sunset band. */
   amb: { value: 1 }, sunK: { value: 1 }, sunCol: { value: kf(99, SUNCOL) }, night: { value: 0 }, dusk: { value: 0 },
+  /** Cloud cover (0 clear, 1 a full deck), the deck's colour, and the haze density. */
+  cover: { value: 0 }, ovc: { value: kf(99, OVC) }, fogD: { value: FOG_DENSITY },
 };
 
 /** A material whose glow follows the dark: `key` goes from `day` to `night` as the lights come on. */
@@ -106,16 +133,22 @@ export function dayLight(min: number): DayLight {
   const { dir, elev: e } = sunAt(min);
   const night = ss(-2, -14, e) ;
   const flood = 1 - ss(-5, 7, e), street = 1 - ss(-4, 4, e);
+  const w = WX[SKY], day = 1 - night;
   const out: DayLight = {
-    elev: e, sunDir: dir, sunI: 2.7 * ss(-1, 14, e), sunColor: kf(e, SUNCOL), moonI: 0.2 * night,
-    hemiI: kn(e, [[20, 1.2], [5, 0.95], [0, 0.66], [-4, 0.36], [-8, 0.17], [-14, 0.085]]), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
-    envI: kn(e, [[20, 0.55], [0, 0.36], [-6, 0.09], [-14, 0.03]]), exposure: 0.62 + 0.2 * night, night, flood, street,
+    elev: e, sunDir: dir, sunI: 2.7 * ss(-1, 14, e) * w.sun, sunColor: kf(e, SUNCOL), moonI: 0.2 * night * (1 - w.cover * 0.8),
+    hemiI: kn(e, [[20, 1.2], [5, 0.95], [0, 0.66], [-4, 0.36], [-8, 0.17], [-14, 0.085]]) * (1 + (w.hemi - 1) * day), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
+    envI: kn(e, [[20, 0.55], [0, 0.36], [-6, 0.09], [-14, 0.03]]) * (1 + (w.env - 1) * day), exposure: 0.62 + 0.2 * night, night, flood, street,
   };
+  // under a deck the skylight is grey, not blue
+  out.hemiSky.lerp(new THREE.Color(0.90, 0.91, 0.93), w.pale * 0.85 * day);
   DAY.sun.value.copy(dir);
   kf(e, ZEN, DAY.zen.value); kf(e, LOW, DAY.low.value); kf(e, HZ, DAY.haze.value); kf(e, SUNSKY, DAY.sunSky.value); kf(e, CLOUD, DAY.cloud.value);
+  kf(e, OVC, DAY.ovc.value); const ovcHz = kf(e, OVC_HZ);
+  DAY.zen.value.lerp(DAY.ovc.value, w.pale); DAY.low.value.lerp(ovcHz, w.pale); DAY.haze.value.lerp(ovcHz, w.pale);
   DAY.gnd.value.copy(DAY.low.value).multiply(new THREE.Color(0.71, 0.71, 0.72));
   DAY.amb.value = kn(e, [[20, 1], [4, 0.82], [0, 0.6], [-4, 0.3], [-9, 0.1], [-16, 0.045]]);
-  DAY.sunK.value = ss(-1, 14, e); DAY.sunCol.value.copy(out.sunColor); DAY.night.value = night; DAY.dusk.value = Math.exp(-(((e - 1) / 8) ** 2));
+  DAY.sunK.value = ss(-1, 14, e) * w.sun; DAY.sunCol.value.copy(out.sunColor); DAY.night.value = night; DAY.dusk.value = Math.exp(-(((e - 1) / 8) ** 2));
+  DAY.cover.value = w.cover; DAY.fogD.value = FOG_DENSITY * w.fog;
   floodNow = flood; streetNow = street; glows.forEach(setGlow);
   return out;
 }

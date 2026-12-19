@@ -30,9 +30,7 @@ const ART_E = new Set([4, -4, -8, -12]); // Halsted, Racine, Southport, Ashland
 const ART_N = new Set([0, 4, -4, 8, -8]); // Addison, Irving Park, Belmont, Montrose, Diversey
 /** Horizon colour as the sky draws it, and as linear light before tone mapping (exposure 0.62, ACES). */
 export const HAZE = new THREE.Color(0.80, 0.87, 0.93), HAZE_LIN = new THREE.Color(0.771, 1.404, 2.538);
-/** Haze: light falls off exponentially with distance, as in clear summer air (about 16 miles' visibility): 4% at 1,000 ft,
- *  a fifth at a mile, two thirds at downtown's five miles. */
-export const FOG_DENSITY = 0.000045;
+// The haze's density is set by the sky (daylight.ts FOG_DENSITY and WX), through DAY.fogD.
 // three's exponential fog squares the distance; make it the plain exponential of real haze, for every material
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )', 'exp( - fogDensity * vFogDepth )');
 
@@ -43,7 +41,7 @@ const common = /* glsl */`
 
 function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { sun: DAY.sun, haze: DAY.haze, fogD: { value: FOG_DENSITY }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol },
+    uniforms: { sun: DAY.sun, haze: DAY.haze, fogD: DAY.fogD, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol },
     vertexShader: /* glsl */`
       attribute vec3 color; attribute vec3 wall; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
       void main() { vec4 p = modelMatrix * vec4(position, 1.0); vW = p.xyz; vN = normalize(mat3(modelMatrix) * normal); vC = color; vWall = wall;
@@ -330,7 +328,7 @@ function skyline(year: number): THREE.Mesh | null {
 function land(year: number): THREE.Mesh {
   const g = new THREE.CircleGeometry(11000, 128); g.rotateX(-Math.PI / 2);
   const m = new THREE.ShaderMaterial({
-    uniforms: { haze: DAY.haze, fogD: { value: FOG_DENSITY }, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 } },
+    uniforms: { haze: DAY.haze, fogD: DAY.fogD, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 } },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: common + /* glsl */`
       varying vec3 w; uniform float early, lamps;

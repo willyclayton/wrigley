@@ -457,6 +457,13 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 - **S3.** The first pitches (1:20 pm day, 7:05 pm night) are assumptions until a source gives each game's time. Daylight saving follows the tz database rules for Chicago.
 - **S4.** The bloom is glow and halo sprites, not a post-process pass. The city sky glow is not done.
 
+**Status, 19 Dec 2026.** S5 is done on `claude/vibrant-darwin-mx3ycz`. The build follows it.
+- **The sky comes from the game.** Retrosheet's event files give each game's sky (sunny, cloudy or overcast), rain, temperature and first pitch; `scripts/build-weather.mjs` adds them to the schedule files (Q.20). Coverage: 6% of games before 1960, 63% in 1960–79, 46% in 1980–91, 87% from 1992. Of the 112 featured games, 24 were sunny, 18 cloudy and 16 overcast; 2009's had rain and no sky, drawn overcast; the other 53 have no record and are drawn in fair weather (an assumption).
+- **Three skies,** next to the time control: Sunny (fair-weather cumulus, as before), Cloudy (more and greyer cumulus, a paler sky, four fifths of the sun) and Overcast (a grey deck, almost no direct sun, the skylight grey). "Game" goes back to the game's sky. Overcast is matched to `video-board-and-ivy-2024.jpg` (sky about #c4c8d2; the grass's brightness within 2%).
+- **Haze** is thicker than before in every sky: about 10 miles' visibility on a fair day (16 before), 7.5 under cloud, under 5 under overcast. The 1988, 1995, 2003 and 2024 featured games were all overcast, which is why those photographs are pale.
+- **S3 follow-up:** the clock now opens at the game's real first pitch where Retrosheet has it (most games 1967–75 and from 1988, except 1991, 1992 and 2002; few otherwise); 1:20 pm and 7:05 pm remain the assumption elsewhere.
+- Not done: rain itself (falling rain, wet surfaces), wind, and the grass's colour (S6), which the 2024 comparison shows is too blue-green.
+
 ---
 
 ## Batch 6. Research needed before building
@@ -491,7 +498,7 @@ An earlier request to add the Hall of Fame site from this session was rejected, 
 | Q.17 | Lamp and signal types 1960–99; when Clark's track strip and brick were paved over | 1969 Commons photo at Addison and Sheffield; the 1958 aerial |
 | Q.18 | The street facade 1924–38; when the exterior was painted bright green | Commons 1920s–30s; LoC 2007663725; Pathy |
 | Q.19 | Gate numbers (1/2, 4/5, the Gallagher Way gate) and Gate K's position on the facade | the Cubs gate map; 2005–13 Commons photos |
-| Q.20 | Weather per featured game (sky, temperature, wind) | Retrosheet event files (`info,sky`, `info,temp`, `info,winddir`) |
+| Q.20 | Weather per featured game (sky, temperature, wind). Done for sky, rain, temperature and first pitch (S5); wind is not used | Retrosheet event files (`info,sky`, `info,temp`, `info,winddir`) |
 | Q.21 | When NL umpires switched from the outside to the inside chest protector | written sources (SABR) |
 | Q.22 | Bay counts of the grandstand facade (code 22/13/21; 1951 counts 22/13/17 ±2) and the building at the north end of the west wall | `path.len` in `facade.ts`; 2007 and 2024 aerials |
 | Q.23 | The old Starbucks at 1023 W Addison: which footprint | an address-to-lot map; `ga/3163896166.jpg` |
@@ -870,6 +877,6 @@ These need a decision rather than research:
 - **Item 5** is cosmetic: do it or drop it?
 - **The featured game drives the scene (S2, S3, S12):** should picking a game set the crowd, the time of day and the season, with the user's clock still able to override?
 - **2020:** empty stands, or the cardboard cut-outs where a photo shows them?
-- **Weather (S5):** add a clear / hazy / overcast choice, or keep one fixed look per era?
+- **Weather (S5):** answered: a sunny / cloudy / overcast choice, opening on the featured game's recorded sky.
 - **Sound (S13):** wanted at all? It needs licensed recordings or synthesis.
 - **Blocked sources (batch 6):** allow the City of Chicago data portal, the Cook County Assessor, the ISGS and USGS aerials and the Hall of Fame site in the environment's network settings?
