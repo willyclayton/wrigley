@@ -496,13 +496,21 @@ type Line = { vis: string; home: string; vline: string; hline: string; vs: numbe
 /** The LED ribbon on the bleacher front over the outfield corners (2012 on). The August 2012 and 2023 photographs show it giving a
  *  batter's season line in lit blocks with a sponsor panel between: here the season's best hitter, with the sponsor panel left
  *  plain green (its wording changed by season and is not invented). */
-export function wallRibbonTexture(year: number, hitter: Hitter | null): THREE.CanvasTexture {
-  return canvasTex('wallRib' + year + JSON.stringify(hitter), 2048, 160, (c, w, h) => {
+export function wallRibbonTexture(year: number, hitter: Hitter | null, sponsor: '' | 'State Farm' | 'Jim Beam' = ''): THREE.CanvasTexture {
+  return canvasTex('wallRib' + year + sponsor + JSON.stringify(hitter), 2048, 160, (c, w, h) => {
     c.fillStyle = '#06100b'; c.fillRect(0, 0, w, h);
     const third = w / 3;
     for (const x of [0, 2 * third]) { c.fillStyle = '#0d2a1c'; c.fillRect(x + 8, 10, third - 16, h - 20); }
     c.fillStyle = '#2c6e43'; c.fillRect(third + 8, 10, third - 16, h - 20);
     c.strokeStyle = '#4f9a66'; c.lineWidth = 4; c.strokeRect(third + 20, 22, third - 40, h - 44);
+    // the sponsor panel where a photograph reads it (left field only): "State Farm" in 2016, white on green beside the batter
+    // (research/img/p2/interior/2016_lf-board-wintrust_img2431.jpg); "Jim Beam" in white on black on 28 Sep 2024
+    // (research/img/measure/c27_3b_stand_lf_corner_3840.jpg, c36_3b_stand_side_1280.jpg)
+    if (sponsor) {
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (sponsor === 'Jim Beam') { c.fillStyle = '#0b0b0b'; c.fillRect(third + 8, 10, third - 16, h - 20); c.fillStyle = '#f4f1e8'; c.font = '700 74px Georgia, serif'; c.fillText('Jim Beam', w / 2, h / 2 + 4, third - 80); }
+      else { c.fillStyle = '#f4f1e8'; c.font = '700 68px Arial, sans-serif'; c.fillText('State Farm', w / 2, h / 2 + 2, third - 80); }
+    }
     if (!hitter) return;
     c.textBaseline = 'middle'; c.textAlign = 'left';
     const sans = (wt: number, px: number) => `${wt} ${px}px "Arial Narrow", Arial, sans-serif`;
@@ -1014,8 +1022,11 @@ export function dugoutRoofTexture(year: number, homeAt = 0, aspect = 6.3, cubs =
   // The lettering reads upright for the fans seated behind the dugout, so from the field it is upside down. `homeAt` 0 or 1:
   // which end of the tile is nearer home plate. `aspect`: the roof's length over its depth, so the letters are not stretched.
   const era = year < 1978 ? 'o' : cubs ? (year >= 2009 ? 'cc' : year === 2008 ? 'c08' : 'p') : (year >= 2010 ? 'w2' : year >= 2005 ? 'w1' : 'p');
+  // 2008-14, the Cubs' roof only: along its front edge a thin red stripe and white "State Farm" and "cubs.com" in turn
+  // (2008, 2012 and 2014 photographs, details-2026.md section 1; the visitors' roof shows none in 2010)
+  const band = cubs && year >= 2008 && year <= 2014;
   const W = 2048, H = Math.max(160, Math.round(W / aspect));
-  return canvasTex('dugRoof6' + era + homeAt + H + (year >= 2018 ? 'n' : ''), W, H, (c, w, h) => {
+  return canvasTex('dugRoof7' + era + homeAt + H + (year >= 2018 ? 'n' : '') + (band ? 'b' : ''), W, H, (c, w, h) => {
     c.fillStyle = era === 'o' ? '#9a9c97' : era === 'p' ? '#2c4a37' : cubs ? '#2f6b3f' : year >= 2018 ? '#26503b' : '#2e6656'; c.fillRect(0, 0, w, h);
     speckle(c, w, h, 6000, 0.06, 7);
     if (era === 'o' || era === 'p') return;
@@ -1037,8 +1048,86 @@ export function dugoutRoofTexture(year: number, homeAt = 0, aspect = 6.3, cubs =
       c.fillText('WELCOME TO THE FRIENDLY', cx, h * 0.31, w * 0.66); c.fillText('CONFINES OF WRIGLEY FIELD', cx, h * 0.69, w * 0.66);
       cubsRoundel(c, w * homeX, h / 2, r);
     }
+    if (band) { // y = 0 is the front edge in this turned frame; the roof is about 11.6 ft deep
+      const ft = h / 11.6;
+      c.fillStyle = '#c8202e'; c.fillRect(0, 0, w, 0.18 * ft);
+      c.fillStyle = '#f4f2ea'; c.font = `700 ${Math.round(0.42 * ft)}px Arial, Helvetica, sans-serif`; spaced(0);
+      const n = Math.max(4, Math.round(aspect * 11.6 / 9));
+      for (let i = 0; i < n; i++) c.fillText(i % 3 === 1 ? 'cubs.com' : 'State Farm', w * (i + 0.5) / n, 0.5 * ft, w / n * 0.8);
+    }
     c.restore();
   });
+}
+
+/** The padded top rail along a dugout front, 2008+: green, with white "State Farm" every few feet on the Cubs' rail 2008-14
+ *  (2008, 2012, 2014 photographs). One tile is 10 ft of the rail's field face, 0.65 ft high. */
+export function dugoutPadTexture(color: string, stateFarm: boolean): THREE.CanvasTexture {
+  return canvasTex('dugPad' + color + stateFarm, 512, 34, (c, w, h) => {
+    c.fillStyle = color; c.fillRect(0, 0, w, h); speckle(c, w, h, 300, 0.05, 3);
+    c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(0, 0, w, 3);
+    if (!stateFarm) return;
+    c.fillStyle = '#f4f2ea'; c.font = `700 ${Math.round(h * 0.62)}px Arial, Helvetica, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('State Farm', w / 2, h * 0.55, w * 0.4);
+  });
+}
+
+/** The white fascia under the Cubs' dugout roof, 2008-14: red "State Farm" in two staggered rows (2008 and 2012 photographs).
+ *  One tile is 12 ft by 1.5 ft. */
+export function dugoutFasciaTexture(): THREE.CanvasTexture {
+  return canvasTex('dugFascia', 512, 64, (c, w, h) => {
+    c.fillStyle = '#e8e7e1'; c.fillRect(0, 0, w, h); speckle(c, w, h, 400, 0.04, 5);
+    c.fillStyle = '#c8202e'; c.font = `700 ${Math.round(h * 0.26)}px Arial, Helvetica, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('State Farm', w * 0.25, h * 0.3, w * 0.32); c.fillText('State Farm', w * 0.75, h * 0.72, w * 0.32);
+  });
+}
+
+/** The white parapet across the foot of the press box (1989+), L feet long, with the broadcasters' banners where a photograph
+ *  shows them: 1997 "WGN SPORTS" (blue WGN box, red SPORTS) and "WGN 720 AM" (research/img/p2/interior/1997_upper-pressbox_19970905-09.jpg);
+ *  2011 "comcast SPORTSNET / CSNCHICAGO.COM" and "WGN RADIO 720" (2011_pressbox_20110807-11.jpg). `state` picks the set; 'plain'
+ *  leaves white panels where no photograph gives the wording. The banners sit either side of the middle, about 14 x 3 ft. */
+export function pressFrontTexture(state: 'none' | 'wgn97' | 'csn11' | 'csn15' | 'plain', L: number): THREE.CanvasTexture {
+  const F = 12, w0 = Math.min(2048, Math.round(L * F) & ~1);
+  // the strip is 7.6 ft tall: the banners sit in its upper part, above the heads in the last rows
+  return canvasTex('pressFront' + state + Math.round(L), w0, Math.round(7.6 * w0 / L), (c, w, h) => {
+    const ft = w / L;
+    c.fillStyle = '#e3e0d6'; c.fillRect(0, 0, w, h); speckle(c, w, h, 900, 0.05, 6);
+    c.fillStyle = 'rgba(0,0,0,0.12)'; for (let x = 0; x < w; x += 10 * ft) c.fillRect(x, 0, 1.5, h); // panel joints
+    if (state === 'none') return;
+    const bw = 14 * ft, bh = 2.7 * ft, y0 = 0.4 * ft;
+    const banner = (cx: number, draw: (x: number, y: number) => void) => {
+      const x = cx - bw / 2; c.fillStyle = '#fbfbf8'; c.fillRect(x, y0, bw, bh); c.strokeStyle = '#c9c7c0'; c.lineWidth = 1; c.strokeRect(x + 0.5, y0 + 0.5, bw - 1, bh - 1);
+      if (state !== 'plain') { c.save(); draw(x, y0); c.restore(); }
+    };
+    c.textBaseline = 'middle'; c.textAlign = 'center';
+    const left = w * 0.36, right = w * 0.64;
+    if (state === 'wgn97' || state === 'plain') {
+      banner(left, (x, y) => { c.fillStyle = '#2f5fb3'; c.fillRect(x + bw * 0.04, y + bh * 0.18, bw * 0.4, bh * 0.64); c.fillStyle = '#ffffff'; c.font = `800 ${Math.round(bh * 0.5)}px Arial, sans-serif`; c.fillText('WGN', x + bw * 0.24, y + bh / 2, bw * 0.36);
+        c.fillStyle = '#d6262e'; c.fillText('SPORTS', x + bw * 0.71, y + bh / 2, bw * 0.5); });
+      banner(right, (x, y) => { c.fillStyle = '#1f3f8f'; c.font = `700 ${Math.round(bh * 0.62)}px "Arial Narrow", Arial, sans-serif`; c.fillText('WGN 720 AM', x + bw / 2, y + bh / 2, bw * 0.9); });
+    } else {
+      banner(left, (x, y) => { c.strokeStyle = '#2b5fb4'; c.lineWidth = bh * 0.07; c.beginPath(); c.ellipse(x + bw * 0.5, y + bh * 0.5, bw * 0.4, bh * 0.36, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+        c.fillStyle = '#2a2a2a'; c.font = `500 ${Math.round(bh * 0.34)}px Arial, sans-serif`; c.fillText('comcast', x + bw * 0.46, y + bh * 0.38, bw * 0.6);
+        c.fillStyle = '#1c2f6b'; c.font = `italic 800 ${Math.round(bh * 0.24)}px Arial, sans-serif`; c.fillText('SPORTSNET', x + bw * 0.5, y + bh * 0.64, bw * 0.55);
+        c.font = `700 ${Math.round(bh * 0.12)}px Arial, sans-serif`; c.fillText('CSNCHICAGO.COM', x + bw * 0.56, y + bh * 0.85, bw * 0.4); });
+      // 2015-16: the radio rights left WGN after 2014, and no photograph shows what replaced the banner: a plain panel
+      banner(right, state === 'csn15' ? () => undefined : (x, y) => { c.fillStyle = '#1f3270'; c.font = `700 ${Math.round(bh * 0.5)}px "Arial Narrow", Arial, sans-serif`; c.fillText('WGN RADIO 720', x + bw / 2, y + bh / 2, bw * 0.9); });
+    }
+  }); // repeat wrapping: the ribbon mirrors u (negative scale) so the text reads from the field
+}
+
+/** The auxiliary scoreboard hung under the upper deck for the back rows of the lower deck (2011 photograph,
+ *  research/img/p2/interior/2011_aux-scoreboard_20110807-08.jpg): black, white headings, amber digits. */
+export function auxScoreTexture(): THREE.CanvasTexture {
+  return canvasTex('auxScore', 256, 128, (c, w, h) => {
+    c.fillStyle = '#0c0c0d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#3a3b3d'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
+    c.textBaseline = 'middle'; c.textAlign = 'center';
+    c.fillStyle = '#e9e9e4'; c.font = '700 15px Arial, sans-serif';
+    ['AT BAT', 'BALL', 'STRIKE', 'OUT'].forEach((t, i) => c.fillText(t, w * (0.15 + i * 0.235), 20, w * 0.22));
+    c.fillStyle = '#ffae2a'; c.font = '700 34px "Courier New", monospace';
+    ['13', '0', '0', '0'].forEach((t, i) => c.fillText(t, w * (0.15 + i * 0.235), 50, w * 0.22));
+    c.font = '700 17px Arial, sans-serif'; c.fillStyle = '#ffae2a'; c.fillText('VISITORS', w * 0.3, 84); c.fillStyle = '#e9e9e4'; c.fillText('CUBS', w * 0.3, 108); c.fillText('INNING', w * 0.82, 84);
+    c.fillStyle = '#ffae2a'; c.font = '700 22px "Courier New", monospace'; c.fillText('0', w * 0.6, 84); c.fillText('0', w * 0.6, 108); c.fillText('1', w * 0.82, 108);
+  }, false);
 }
 
 /** A retired-number flag: white with blue pinstripes, the number in Cubs blue edged in red. */
