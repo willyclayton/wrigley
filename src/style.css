@@ -255,6 +255,9 @@ details.game summary:hover { background: rgba(255, 255, 255, 0.04); }
 .tb-presets button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.12); }
 .tb-presets button.on { color: var(--ink); background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.35); }
 .tb-sky { margin: 12px 0 0; } .tb-sky b { font: 600 14px/1.1 var(--display); }
+/* Between phone and wide screens the centred bar would run into the year or the buttons: it sits under the buttons instead,
+   below the compare bar when that shows, and gives way to the side panel. */
+@media (min-width: 821px) and (max-width: 1100px) { #gamebar { left: auto; right: var(--edge); transform: none; top: 66px; min-width: 0; max-width: none; width: min(380px, calc(100vw - var(--edge) - 330px)); } #comparebar:not([hidden]) ~ #gamebar { top: 118px; } body.panel-open #gamebar { display: none; } }
 @media (max-width: 820px) { #gamebar { top: auto; bottom: calc(var(--tl-h) + 64px + var(--sab, 0px)); left: 10px; right: 10px; transform: none; min-width: 0; max-width: none; padding: 6px 10px; } .gb-src { display: none; } }
 @media (max-width: 820px) { #timebox { top: calc(58px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); width: min(300px, calc(100vw - 20px)); } #q-time-label { display: none; } #q-time { padding: 0 10px !important; } }
 @media (max-width: 390px) { .yearrow button:not(#year) { display: none; } #year { font-size: 34px; } }
