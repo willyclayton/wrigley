@@ -10,6 +10,7 @@ import { viewSpots } from './park';
 import { Path, clipLine, joinLines, joinTracks, trains } from './city';
 import { StreetIn, Traffic, TransitSpec, buildTraffic } from './traffic';
 import { cubsRoundel } from './textures';
+import { registerCache } from './cache';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
 const GE: P2 = [0.9964, -0.0842], GN: P2 = [0.0842, 0.9964];
@@ -2005,7 +2006,7 @@ const litLensMat = () => litLens ??= new THREE.MeshBasicMaterial({ vertexColors:
 /** A plain one-colour material, shared by colour. */
 const flatMats0 = new Map<number, THREE.Material>();
 const flatMat = (hex: number) => { let m = flatMats0.get(hex); if (!m) flatMats0.set(hex, m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.85 })); return m; };
-const canvasMats = new Map<string, THREE.Material>();
+const canvasMats = registerCache(new Map<string, THREE.Material>());
 function canvasMat(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, glow = 0, alpha = false): THREE.Material {
   let m = canvasMats.get(key); if (m) return m;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!, w, h);

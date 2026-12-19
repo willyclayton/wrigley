@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { hash } from './geom';
 import type { Style } from './uniforms';
 import type { Mark } from '../data/uniforms';
+import { registerCache } from './cache';
 
 // Canvas textures for the figures on the field. All body parts are lofted tubes whose u runs around the
 // limb with the front at u = 0.25 and the back at u = 0.75 (the seam sits under one arm), and whose v runs
 // from the bottom (0) to the top (1), so the top of each canvas is the top of the garment.
 
-const cache = new Map<string, THREE.CanvasTexture>();
+const cache = registerCache(new Map<string, THREE.CanvasTexture>());
 type Ctx = CanvasRenderingContext2D;
 function tex(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void, logo?: string): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit;

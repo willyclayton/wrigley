@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { registerCache } from './cache';
 
 // ---------------------------------------------------------------------------------------------
 // Seated spectators: one low-poly figure per pose and headwear, smooth-shaded, coloured per person.
@@ -67,7 +68,7 @@ function finish(pos: number[], wt: number[], wt2: number[], idx: number[]): THRE
 const mix = (a: W, b: W, t: number): W => a.map((x, i) => x * (1 - t) + b[i] * t) as W;
 const sstep = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-const cache = new Map<string, THREE.BufferGeometry>();
+const cache = registerCache(new Map<string, THREE.BufferGeometry>());
 /** Swinging limbs for people on foot: each vertex carries [limb, pivot height], limb 1 or -1 a leg (left, right), 2 or -2 an
  *  arm, 0 the rest; the walker shader (seating.ts walkerMaterial) turns the limbs about the hip or shoulder. */
 function limb(g: THREE.BufferGeometry, k: number, pivot: number): THREE.BufferGeometry {

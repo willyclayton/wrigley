@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, hash } from './geom';
+import { registerCache } from './cache';
 
 /** Accumulates quads, polygons and whole geometries into one buffer with position, uv and vertex colour. */
 export class GB {
@@ -81,7 +82,7 @@ const CARS: Record<CarStyle, CarSpec> = {
   sedan: { L: 15.6, W: 5.9, wheel: 1.1, axles: [2.9, 12.6], body: [[0, 0.9], [0.2, 2.4], [1, 2.8], [4.2, 3.15], [12.6, 3.3], [15.4, 3.05], [15.6, 0.9]], glass: [[4.4, 3.16], [6.7, 4.6], [10.6, 4.6], [13.1, 3.3]], roof: [[6.5, 4.6], [6.9, 4.78], [10.4, 4.78], [10.8, 4.6]] },
   suv: { L: 15.6, W: 6.2, wheel: 1.25, axles: [2.9, 12.5], body: [[0, 1.1], [0.1, 3.1], [0.9, 3.5], [3.8, 3.75], [15.3, 3.8], [15.6, 1.1]], glass: [[4, 3.76], [5.6, 5.45], [14.3, 5.45], [15, 3.8]], roof: [[5.4, 5.45], [5.8, 5.7], [14.1, 5.7], [14.4, 5.45]] },
 };
-const protos = new Map<string, THREE.BufferGeometry>();
+const protos = registerCache(new Map<string, THREE.BufferGeometry>());
 const proto = (key: string, make: () => THREE.BufferGeometry) => { let g = protos.get(key); if (!g) { g = make(); protos.set(key, g); } return g; };
 
 /** Lowest and highest point of a closed profile at x, or null where the profile does not reach. */

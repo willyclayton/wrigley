@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { P2, hash } from './geom';
+import { registerCache } from './cache';
 
-const cache = new Map<string, THREE.Texture>();
+const cache = registerCache(new Map<string, THREE.Texture>());
 export function canvasTex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true, keep = true): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit as THREE.CanvasTexture;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;

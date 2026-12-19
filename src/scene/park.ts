@@ -10,6 +10,7 @@ import { Path } from './exterior';
 import { BAYS, bayOf, bayYear, buildFacade, facadeEra } from './facade';
 import { bleacherGateSpec, bleacherStreet, endPanelTex, statue, streetEnds2006 } from './bleacherStreet';
 import { brickBond, brickBondNormal } from './texturesExt';
+import { registerCache } from './cache';
 
 /** Board hitter: the season's best hitter, shown on the right-field video board (2015 on). */
 export interface BoardHitter { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null }
@@ -159,7 +160,7 @@ export const mat = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshSt
 export function rep(t: THREE.Texture, x: number, y: number) { const c = t.clone(); c.repeat.set(x, y); c.needsUpdate = true; return c; }
 
 /** Materials shared by every year that is alive (up to five worlds at once). */
-const shared = new Map<string, THREE.Material>();
+const shared = registerCache(new Map<string, THREE.Material>());
 export function sharedMat<M extends THREE.Material>(key: string, make: () => M): M { let m = shared.get(key); if (!m) { m = make(); shared.set(key, m); } return m as M; }
 /** Brick at true scale: use with ribbon uvScale [8, 8]. */
 export const brickMat = (tone: 'wall' | 'red' | 'old' | 'new') => sharedMat('brick' + tone, () => mat({ map: T.brickDetail(tone), normalMap: T.brickNormal(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.93 }));

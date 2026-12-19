@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerCache } from './cache';
 
 // Time of day. The sun is placed for Wrigley Field (41.948 N, 87.656 W) on the date of the year's featured game (setSunDate),
 // on Chicago's clock of that date; with no game, a late-August afternoon in Central Daylight Time. The sky, the haze, the
@@ -183,7 +184,7 @@ export function glowTexture(): THREE.Texture {
   c.fillStyle = g; c.fillRect(0, 0, 64, 64);
   glowTex = new THREE.CanvasTexture(cv); glowTex.colorSpace = THREE.SRGBColorSpace; return glowTex;
 }
-const glowMats = new Map<string, THREE.PointsMaterial>();
+const glowMats = registerCache(new Map<string, THREE.PointsMaterial>());
 /** Glows at the given lamp heads (three.js points), for street lamps after dark. */
 export function lampGlows(heads: THREE.Vector3[], color: number, size: number): THREE.Points | null {
   if (!heads.length) return null;

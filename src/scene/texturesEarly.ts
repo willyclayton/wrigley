@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { hash } from './geom';
+import { registerCache } from './cache';
 
 // Canvas textures used only by the 1914-1922 park (parkEarly.ts). Everything is drawn; no photograph pixels.
 
-const cache = new Map<string, THREE.CanvasTexture>();
+const cache = registerCache(new Map<string, THREE.CanvasTexture>());
 function tex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;

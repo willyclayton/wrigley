@@ -3,6 +3,7 @@ import { V, hash } from './geom';
 import { Style, GearEra, styleFor, gearFor } from './uniforms';
 import * as PT from './playerTextures';
 import { ActorState, Frame, Game, PlaysFile } from './plays';
+import { registerCache } from './cache';
 
 // ---------------------------------------------------------------------------------------------
 // People on the field. Each figure is a six-foot body posed by a small inverse-kinematics rig
@@ -323,7 +324,7 @@ function loft(rings: Ring[], o: LoftOpt = {}): THREE.BufferGeometry {
   return g;
 }
 
-const geos = new Map<string, THREE.BufferGeometry>();
+const geos = registerCache(new Map<string, THREE.BufferGeometry>());
 const G = (k: string, f: () => THREE.BufferGeometry) => { let g = geos.get(k); if (!g) geos.set(k, g = f()); return g; };
 const stripesFor = (r: number) => Math.max(4, Math.round((2 * Math.PI * r) / 0.115)) / 4;
 
@@ -389,7 +390,7 @@ const geo = {
 
 // ---- materials -------------------------------------------------------------------------------
 
-const mats = new Map<string, THREE.Material>();
+const mats = registerCache(new Map<string, THREE.Material>());
 const M = (k: string, f: () => THREE.Material) => { let m = mats.get(k); if (!m) mats.set(k, m = f()); return m; };
 const flat = (color: string, roughness = 0.9, metalness = 0) => M(`flat${color}|${roughness}|${metalness}`, () => new THREE.MeshStandardMaterial({ color, roughness, metalness }));
 const mapped = (key: string, map: () => THREE.Texture, roughness = 1, extra: THREE.MeshStandardMaterialParameters = {}) => M(key, () => new THREE.MeshStandardMaterial({ map: map(), roughness, ...extra }));

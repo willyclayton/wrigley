@@ -1,12 +1,13 @@
 import * as THREE from 'three';
+import { registerCache } from './cache';
 
 /**
  * Canvas-drawn textures and cached materials for the neighbourhood (context.ts).
  * Everything is cached by key so up to five year-worlds share one copy.
  */
 type Ctx = CanvasRenderingContext2D;
-const cache = new Map<string, THREE.CanvasTexture>();
-const mats = new Map<string, THREE.Material>();
+const cache = registerCache(new Map<string, THREE.CanvasTexture>());
+const mats = registerCache(new Map<string, THREE.Material>());
 
 export const rng = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

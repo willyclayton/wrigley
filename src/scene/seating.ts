@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { P2, Station, dist, hash, lerp } from './geom';
 import * as T from './textures';
 import { Head, POSES, Pose, personGeometry } from './people';
+import { registerCache } from './cache';
 
 // ---------------------------------------------------------------------------------------------
 // Stepped seating and the people in it.
@@ -36,7 +37,7 @@ export interface SeatSpec {
   seed?: number;
 }
 
-const matCache = new Map<string, THREE.Material>();
+const matCache = registerCache(new Map<string, THREE.Material>());
 function seatMaterial(kind: 'chair' | 'bench', color: string, tread: string): THREE.Material {
   const k = kind + color + tread; let m = matCache.get(k);
   if (!m) { m = new THREE.MeshStandardMaterial({ map: T.seatAtlas(kind, color, tread), roughness: 0.82, metalness: 0 }); matCache.set(k, m); }

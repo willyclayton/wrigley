@@ -10,6 +10,7 @@ import { crowdCheer, crowdClock, crowdPitch, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
 import { videoBoardTexture } from './textures';
 import { V } from './geom';
+import { forget } from './cache';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
@@ -76,6 +77,9 @@ export class Engine {
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
     this.resize();
     this.renderer.setAnimationLoop(() => this.frame());
+    // A phone short of graphics memory can take the WebGL context away. three.js keeps everything to upload again when it comes
+    // back, but the sky's lighting map was drawn on the card itself: draw it again.
+    canvas.addEventListener('webglcontextrestored', () => { this.setTime(this.time, true); this.dirty = true; });
   }
 
   private sunLight!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private sky!: THREE.Mesh;
@@ -173,6 +177,7 @@ export class Engine {
 
   private world(year: number): World {
     let w = this.worlds.get(year);
+    if (w) { this.worlds.delete(year); this.worlds.set(year, w); } // most recently shown last, so the oldest is dropped first
     if (!w) {
       const root = new THREE.Group();
       const names = this.namesFor(year);
@@ -193,15 +198,28 @@ export class Engine {
         const g = (players.userData.setPlays as (f: PlaysFile, m: number | null) => Game)(p.file, p.minutes);
         nw.game = g; nw.anchorMin = p.minute; nw.anchor = p.at === 'first' ? g.firstPitch - 8 : g.lastTurn + 1; this.dirty = true;
       }).catch(e => console.warn('plays', year, e));
-      if (this.worlds.size > 5) { // drop the oldest world that is not on screen
-        for (const [y, old] of this.worlds) if (y !== this.yearA && y !== this.yearB && y !== year) { this.scene.remove(old.root); disposeTree(old.root); this.worlds.delete(y); break; }
-      }
+      // Keep the years on screen and the last one or two shown, so stepping back is instant; drop the rest. Each year costs
+      // 40-65 MB, and five kept made phones reload the page (one kept there, two elsewhere).
+      const spare = matchMedia('(pointer: coarse), (max-width: 820px)').matches ? 1 : 2;
+      const off = [...this.worlds.keys()].filter(y => y !== this.yearA && y !== this.yearB && y !== year);
+      for (const y of off.slice(0, Math.max(0, off.length - spare))) this.dropWorld(y);
       this.applyOverlay(w);
     }
     return w;
   }
   /** Rebuild a year (used when its line-up data arrives after first paint). */
-  invalidate(year: number) { const w = this.worlds.get(year); if (w) { this.scene.remove(w.root); disposeTree(w.root); this.worlds.delete(year); this.dirty = true; } }
+  invalidate(year: number) { if (this.worlds.has(year)) { this.dropWorld(year); this.dirty = true; } }
+  /** Take a year out of the scene and free what only it used: geometries, materials and textures on the graphics card, and
+   *  their entries in the module caches (cache.ts). Anything still drawn elsewhere in the scene is kept. */
+  private dropWorld(year: number) {
+    const w = this.worlds.get(year); if (!w) return;
+    this.scene.remove(w.root); this.worlds.delete(year);
+    const keep = resourcesOf(this.scene), dead = new Set<object>();
+    for (const r of resourcesOf(w.root)) if (!keep.has(r)) dead.add(r);
+    for (const r of dead) (r as { dispose?: () => void }).dispose?.();
+    w.root.traverse(o => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); }); // the per-instance buffers
+    forget(dead);
+  }
 
   /** Show a year. The sun moves to the date of its featured game (daylight.ts setSunDate); the clock is main.ts's to set. */
   setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; }
@@ -443,6 +461,15 @@ function makePin(): THREE.Sprite {
   s.scale.setScalar(matchMedia('(max-width: 820px)').matches ? 0.034 : 0.04); s.renderOrder = 20; return s;
 }
 
-function disposeTree(root: THREE.Object3D) {
-  root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+/** Everything a subtree draws with: geometries, materials and the textures in them (shader uniforms included). */
+function resourcesOf(root: THREE.Object3D, out = new Set<object>()): Set<object> {
+  root.traverse(o => {
+    const m = o as THREE.Mesh; if (m.geometry) out.add(m.geometry);
+    for (const mat of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) {
+      out.add(mat);
+      for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) out.add(v as THREE.Texture);
+      const u = (mat as THREE.ShaderMaterial).uniforms; if (u) for (const x of Object.values(u)) if ((x?.value as THREE.Texture | null)?.isTexture) out.add(x.value as THREE.Texture);
+    }
+  });
+  return out;
 }
