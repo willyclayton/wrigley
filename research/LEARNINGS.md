@@ -135,6 +135,9 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 ### Turf (S6)
 - **The grass is yellow-green, not green.** Measured over the green pixels of the colour photographs, the turf on screen has a hue of 80–95° with red at 0.75–0.90 of green: c.1954 postcard 0.75, 1988 0.89, 1995 0.90, 1997 0.91, 2005 0.80, 2012 0.76, 2018 0.88, 2024 0.83. The model drew it at hue 100–120 (red 0.5–0.7 of green), bluer in each later era. Since 19 Dec 2026 it renders at hue 81–87, red 0.82–0.86, in sunny midsummer light. The infield dirt already sat within the photos' spread (hue 25–38°) and was left alone.
 
+### Crowd clothing (S7)
+- **Crowds read pale and muted, not confetti.** Over the stands, strongly coloured pixels (HSL saturation above 0.45) are about 1% of the crowd in the 1970 and 1988 photographs and 0–2% in 2012, 2018 and 2025, against 6–11% in the model before 19 Dec 2026. The 1970 and 1988 stands are mostly white and pale shirts with dark hair. `left-field-rooftops-1978.jpg` is a faded print (57% "saturated" from its colour cast) and cannot be used for this. The 1966–89 palette is now mostly whites, pale blues, tans and greys, and every colour from 1966 is toned down (30% before 1990, 45% after). Measured again: 1970 at 1–5%; 2018 at 4–5%, most of it the green fascia, signs and seats rather than the crowd.
+
 ### Lakefront skyline (towers.md)
 - **The white slab behind the scoreboard is Park Place Tower** (1971, 56 storeys); the white one to its right is Gill Park Cooperative (1969), only its south-east block a tower. The 1970 photograph's four towers are two pairs: **3550 and 3600 N Lake Shore Drive are each "I & II"** in the city's records (1961, 1959).
 - **The City of Chicago's Building Footprints carry `year_built`**, and OpenStreetMap's `chicago:building_id` joins them: 209 of 217 ids dated. Newer towers come from the building permits (`ydr8-5enu`). Both are on data.cityofchicago.org, now allowed in this environment.

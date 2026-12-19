@@ -162,7 +162,12 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
 
 interface Palette { cloth: [string, number][]; hat: [string, number][]; hatShare: number; brim: boolean }
 /** Clothing by era. Before the war: dark suits, white shirts, straw boaters and felt hats. 1950s-60s: shirt sleeves.
- *  From the 1970s: colour, and more and more blue. */
+ *  From the 1970s: colour, and more and more blue. Measured against the stands in colour photographs (research/LEARNINGS.md,
+ *  S7): strong colours are about 1% of a crowd's pixels in cubs-reds-1970.jpg and sandberg-at-bat-1988.jpg and 0-2% in
+ *  first-base-grandstand-2012.jpg, upper-deck-panorama-2018.jpg and grandstand-after-game-2025.jpg, against 6-11% in the
+ *  model. The 1966-89 crowd is mostly white and pale shirts with muted colours; from 1966 every colour is toned down
+ *  (`mute`), as fabric reads in the shade of the stands and at a distance. */
+const mute = (list: [string, number][], k: number): [string, number][] => list.map(([c, w]) => { const hsl = { h: 0, s: 0, l: 0 }; new THREE.Color(c).getHSL(hsl); return ['#' + new THREE.Color().setHSL(hsl.h, hsl.s * (1 - k), hsl.l).getHexString(), w]; });
 function palette(year: number): Palette {
   if (year < 1946) return {
     cloth: [['#26272b', 20], ['#1f2531', 12], ['#3a3029', 10], ['#4b4c50', 12], ['#5f5a50', 8], ['#e8e4d8', 22], ['#d2cbb6', 8], ['#7a7466', 5], ['#8a2f2a', 1], ['#c9c2b0', 2]],
@@ -173,12 +178,12 @@ function palette(year: number): Palette {
     hat: [['#d8c79a', 30], ['#55524a', 26], ['#ece8dc', 24], ['#2c2a28', 20]], hatShare: year < 1956 ? 0.45 : 0.25, brim: true,
   };
   if (year < 1990) return {
-    cloth: [['#efece4', 26], ['#1f4fa0', 12], ['#c62a2f', 9], ['#e6c341', 7], ['#e0813a', 4], ['#4a8a55', 5], ['#7fb2dc', 8], ['#3a4c6e', 8], ['#b99872', 6], ['#8a5a3c', 4], ['#d9a3b4', 3], ['#2a2a2e', 5], ['#a8a8a8', 3]],
-    hat: [['#1d3f8f', 50], ['#f0ede4', 22], ['#c2202a', 12], ['#d8c79a', 16]], hatShare: 0.22, brim: false,
+    cloth: mute([['#ece9e0', 30], ['#d9d4c6', 10], ['#a9bdd2', 9], ['#b5b2aa', 7], ['#b39a78', 8], ['#7d6450', 6], ['#3a465e', 7], ['#2f5aa0', 5], ['#b8403c', 4], ['#d6be5e', 3], ['#c98a58', 2], ['#5f8a68', 3], ['#d0a6b2', 2], ['#2a2a2e', 4]], 0.3),
+    hat: mute([['#1d3f8f', 40], ['#f0ede4', 22], ['#c2202a', 10], ['#d8c79a', 16], ['#8a8a86', 12]], 0.3), hatShare: 0.22, brim: false,
   };
   return {
-    cloth: [['#0e3386', 30], ['#f1eee6', 20], ['#cc3433', 9], ['#9aa3ad', 9], ['#23262c', 8], ['#6fa0d8', 7], ['#1b2a4e', 6], ['#3f7a4d', 2], ['#e3c24a', 2], ['#d98a3a', 2], ['#b58aa8', 2], ['#7a5a40', 3]],
-    hat: [['#0e3386', 62], ['#f1eee6', 14], ['#cc3433', 10], ['#1b1d22', 14]], hatShare: 0.4, brim: false,
+    cloth: mute([['#0e3386', 30], ['#f1eee6', 20], ['#cc3433', 9], ['#9aa3ad', 9], ['#23262c', 8], ['#6fa0d8', 7], ['#1b2a4e', 6], ['#3f7a4d', 2], ['#e3c24a', 2], ['#d98a3a', 2], ['#b58aa8', 2], ['#7a5a40', 3]], 0.45),
+    hat: mute([['#0e3386', 62], ['#f1eee6', 14], ['#cc3433', 10], ['#1b1d22', 14]], 0.45), hatShare: 0.4, brim: false,
   };
 }
 const HAIR = ['#2a2018', '#3c2c1c', '#151312', '#5a4630', '#8a6a3e', '#b9a98a', '#9a9a98', '#70401e'];
