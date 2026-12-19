@@ -293,6 +293,18 @@ function latticeTex(color: string): THREE.CanvasTexture {
 interface Ctx { year: number; st: Station[]; add: (feature: string, geo: THREE.BufferGeometry, material: THREE.Material, opts?: { cast?: boolean; receive?: boolean }) => THREE.Mesh }
 
 /** Build the street wall. Returns the wall line so other things (marquee, statues) can be placed on it. */
+/** A 2014 centenary wrap: mesh-blue field, the numeral in red with a broad white edge, nearly filling the width. */
+function wrap2014Tex(d: string): THREE.CanvasTexture {
+  return T.canvasTex('wrap2014' + d, 256, 600, (c, w, h) => {
+    c.fillStyle = '#26459a'; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) { c.fillStyle = 'rgba(255,255,255,0.04)'; c.fillRect(0, y, w, 1); }
+    c.font = `900 ${Math.round(h * 0.6)}px "Arial Black", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const sx = Math.min(1.25, (w * 0.84) / c.measureText(d).width);
+    c.save(); c.translate(w / 2, h * 0.5); c.scale(sx, 1.15); c.lineJoin = 'round';
+    c.strokeStyle = '#f3f1ec'; c.lineWidth = w * 0.1 / sx; c.strokeText(d, 0, 0); c.fillStyle = '#d23a2f'; c.fillText(d, 0, 0); c.restore();
+  }, false);
+}
+
 export function buildFacade(x: Ctx): Path {
   const { st, add } = x, kit = new Kit();
   const path = new Path(st.map(s => s.b), [-700, -700]), bw = path.len / BAYS;
@@ -456,6 +468,19 @@ export function buildFacade(x: Ctx): Path {
         const roof = new THREE.ConeGeometry(6.4, 2.6, 4); roof.rotateY(Math.PI / 4); kit.put(path, c, roof, tileM, 3.2, 9.7);
       }
     }
+  }
+  // 2014, the park's hundredth season: a tall blue wrap in each of four bays either side of the marquee's bay, a red numeral
+  // outlined in white on each, "1914" on the Clark side ending at the bay beside the marquee and "2014" beginning on the Addison
+  // side beyond it; each runs from the top of the ground storey to under the cornice, the mezzanine beam across it
+  // (research/img/p2/facade-old/2014_marquee_wraps_wide_14503890848.jpg and 2014_marquee_100years_14667520656.jpg; bays 23-26
+  // and 29-32 read off the wide photograph, where the G beam and the windowed bay sit under the sign)
+  if (x.year === 2014) {
+    const lo = 11, m0 = 24.6, m1 = 25.6, hi = 44.2, H = hi - lo;
+    ([[23, '1'], [24, '9'], [25, '1'], [26, '4'], [29, '2'], [30, '0'], [31, '1'], [32, '4']] as [number, string][]).forEach(([k, d]) => {
+      const m = lit('wrap' + d, wrap2014Tex(d)), s = (k + 0.5) * bw;
+      kit.panel(path, s, inner - 0.3, m0 - lo, lo, m, 1.2, [0, 0, 1, (m0 - lo) / H]);
+      kit.panel(path, s, inner - 0.3, hi - m1, m1, m, 1.2, [0, (m1 - lo) / H, 1, 1]);
+    });
   }
   // wayfinding boards on the corner: first photographed in 2019 (research/img/p2/facade-new/2019_marquee-corner-from-clark_
   // 47996783347.jpg); none in the August 2016 photographs, and 2017-18 are held in that state (an assumption)

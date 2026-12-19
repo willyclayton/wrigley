@@ -231,9 +231,12 @@ export function facadeTexture(year: number): THREE.CanvasTexture {
 
 /** Rear wall of the upper deck: light, with a blind segmental arch in each bay. */
 export const archWallKey = (year: number) => (year >= 2016 ? '#d9d2bc' : year >= 1959 ? '#c4c1ba' : year >= 1938 ? '#d9d6cc' : '#e9dfc2');
+/** Which finish the upper deck's rear wall has: 'r' since the 2016 rebuild, 'b' blind arches under a window strip as in 2007,
+ *  'a' blind arches with paired windows as in 1951. The 'a'-'b' change is put at the 1988 roof works, an assumption. */
+export const archWallEra = (year: number) => (year >= 2016 ? 'r' : year >= 1988 ? 'b' : 'a');
 export function archWallTexture(year: number): THREE.CanvasTexture {
-  const wall = archWallKey(year);
-  return canvasTex('arch' + wall, 256, 256, (c, w, h) => {
+  const wall = archWallKey(year), era = archWallEra(year);
+  return canvasTex('arch' + wall + era, 256, 256, (c, w, h) => {
     c.fillStyle = wall; c.fillRect(0, 0, w, h);
     const arch = () => { c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 110); c.quadraticCurveTo(w / 2, 40, w - 48, 110); c.lineTo(w - 48, h - 30); c.closePath(); };
     if (year >= 2016) {
@@ -245,7 +248,22 @@ export function archWallTexture(year: number): THREE.CanvasTexture {
       c.lineWidth = 5; c.beginPath(); for (const x of [101, 155]) { c.moveTo(x, 70); c.lineTo(x, h - 30); } c.moveTo(48, 110); c.lineTo(w - 48, 110); c.moveTo(48, 170); c.lineTo(w - 48, 170); c.stroke();
       c.fillStyle = green; c.fillRect(0, 14, w, 30); c.fillStyle = glass(18, 40); for (let x = 4; x < w; x += 64) c.fillRect(x + 6, 18, 52, 22);
       c.fillStyle = green; c.fillRect(0, 0, 12, h); c.fillRect(0, h - 30, w, 6);
-    } else { c.fillStyle = 'rgba(40,48,46,0.82)'; arch(); c.fill(); }
+    } else if (era === 'b') {
+      // 2007 photograph (research/img/p2/facade-old/2007_upperdeck_rearwall_terrace_highsm64239.jpg; research/catalog/facade-old.md
+      // 7.7): blind segmental arches, the stucco carried across them under a dark green hood line, and over them a strip of
+      // sliding aluminium windows, two lights a bay and about 4.5 ft high, under a dark green eave
+      const green = '#1f3a2c';
+      c.strokeStyle = green; c.lineWidth = 6; c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 120); c.quadraticCurveTo(w / 2, 62, w - 48, 120); c.lineTo(w - 48, h - 30); c.stroke();
+      c.fillStyle = 'rgba(0,0,0,0.06)'; c.beginPath(); c.moveTo(51, h - 30); c.lineTo(51, 121); c.quadraticCurveTo(w / 2, 66, w - 51, 121); c.lineTo(w - 51, h - 30); c.fill();
+      c.fillStyle = green; c.fillRect(0, 0, w, 9);
+      const g = c.createLinearGradient(0, 12, 0, 46); g.addColorStop(0, '#5d7480'); g.addColorStop(1, '#1d282c');
+      for (const x of [6, w / 2 + 2]) { c.fillStyle = '#b4b8b6'; c.fillRect(x, 11, w / 2 - 8, 37); c.fillStyle = g; c.fillRect(x + 3, 14, w / 2 - 14, 31); c.fillStyle = '#b4b8b6'; c.fillRect(x + (w / 2 - 8) / 2 - 2, 14, 4, 31); }
+    } else {
+      // 1951 aerial (research/img/p2/facade-old/1951_marquee_corner_booths_crop_grogan.jpg): blind arches with a pair of small
+      // windows in each (the arches left open where the ramps land are not drawn: they fall in only some bays)
+      c.fillStyle = 'rgba(0,0,0,0.08)'; arch(); c.fill();
+      for (const x of [w / 2 - 36, w / 2 + 8]) { c.fillStyle = '#26302d'; c.fillRect(x, 132, 28, 46); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x, 154, 28, 2); }
+    }
     c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, w, 14); c.fillRect(0, 0, 5, h);
     speckle(c, w, h, 2000, 0.05);
   });
@@ -438,7 +456,7 @@ const WELCOME_LED: BoardMsg = { ink: '#f3f1ea', font: SERIF, rows: [['WELCOME TO
  *  below; 2016: brighter red, LED board. Body colours are estimates from black-and-white and later colour photographs.
  *  1934-37: "originally light green" (Pathy, research/catalog/early.md 4.5); #8fb79a is an estimate, no photograph before
  *  1939 was found. The letters are held white as in the 1939 photograph (assumption). */
-export function marqueeTexture(year: number): THREE.CanvasTexture {
+export function marqueeTexture(year: number, glow = false): THREE.CanvasTexture {
   const era = year >= 2016 ? 5 : year >= 1982 ? 4 : year >= 1960 ? 3 : year >= 1938 ? 2 : 1;
   // The changeable-letter board before 1982 carries words only in the two years a photograph reads it:
   //  1939 "PLAYING HERE / CINCINNATI SEPT. 9-10" (public/photos/marquee-snapshot-1939.jpg; Retrosheet has the Reds at Wrigley
@@ -449,9 +467,15 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
   // Every other year before 1982 the board is left empty: no photograph reads it.
   const msg: [string, string] | null = year === 1939 ? ['PLAYING HERE', 'CINCINNATI SEPT. 9-10'] : year === 1951 ? ['BUY YOUR TICKETS EARLY', 'PITTSBURGH APRIL 23-24'] : null;
   const board = era >= 4 ? BOARD_MSG[year] ?? (era === 5 ? WELCOME_LED : WELCOME_LAMP) : null;
-  return canvasTex('marquee3' + era + (msg || BOARD_MSG[year] ? '-' + year : ''), 1440, 916, (c, w, h) => {
+  // glow: the night map, black but for what is lit. 1982-2015 the letters, stripes and border are red-orange neon tubes and the
+  // board burns in its own colour (2010 night photograph, research/img/p2/facade-old/2010_marquee_night_neon_4784636571.jpg)
+  const neon = glow && era === 4, c100 = year === 2014;
+  const v5 = era === 5 ? (year >= 2024 ? 'c' : year >= 2019 ? 'b' : 'a') : '';
+  return canvasTex('marquee3' + era + v5 + (msg || BOARD_MSG[year] || c100 ? '-' + year : '') + (neon ? 'N' : ''), 1440, 916, (c, w, h) => {
     const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
-    const body = ['', '#8fb79a', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = '#f5f4f7';
+    // 2024-25 the red has faded to a salmon (2024 and November 2025 photographs, research/img/p2/facade-new/
+    // 2024_marquee-cubs-win_54300316640.jpg, 2025_marquee-corner-front_nov25.jpg)
+    const body = neon ? '#000000' : era === 5 && year >= 2024 ? '#e8605c' : ['', '#8fb79a', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = neon ? '#ff4f24' : '#f5f4f7';
     c.fillStyle = body; c.fillRect(0, 0, w, h);
     // speed-line stripes on the stepped shoulders
     c.fillStyle = ink; for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) c.fillRect(X(side * x0) - (side < 0 ? 44 : 0), Y(y + i * 0.45), 44, 5);
@@ -469,12 +493,26 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
     c.font = '900 64px "Arial Black", Arial, sans-serif'; c.fillText('H O M E   O F', w / 2, Y(16.2), 12 * F);
     c.font = '900 120px "Arial Black", Arial, sans-serif'; c.fillText(era === 1 ? 'THE CUBS' : 'CHICAGO CUBS', w / 2, Y(13.3), (era === 1 ? 19 : 28) * F);
     // message board, 31.2 x 6.6 ft
-    c.fillStyle = era >= 4 ? '#111216' : '#1a1d22'; c.fillRect(X(-15.6), Y(11.4), 31.2 * F, 6.6 * F);
+    c.fillStyle = neon ? '#000000' : era >= 4 ? '#111216' : '#1a1d22'; c.fillRect(X(-15.6), Y(11.4), 31.2 * F, 6.6 * F);
+    // 2014: the panel under the board reads "CELEBRATING 100 YEARS" in white capitals (research/img/p2/facade-old/
+    // 2014_marquee_100years_14667520656.jpg and 2014_marquee_wraps_wide_14503890848.jpg); unlit at night (no photograph)
+    // 2016 on, the panel under the board carries Toyota: the oval emblem in white line and "TOYOTA" in white capitals in August
+    // 2016 (research/img/exterior/2017_marquee_grandstand_IMG_2339.jpg); the emblem red on a white square from 2019 (handoff 3C.9;
+    // 2024 and 2025 photographs). 2017-18 held as 2016 (an assumption).
+    if (era === 5) {
+      const ex = X(-5.6), ey = Y(2.3), sq = year >= 2019;
+      if (sq) { c.fillStyle = '#f7f6f2'; c.fillRect(ex - 1.5 * F, ey - 1.5 * F, 3 * F, 3 * F); }
+      c.strokeStyle = sq ? body : ink; c.lineWidth = 0.17 * F;
+      for (const [rx, ry, oy] of [[1.15, 0.75, 0], [0.42, 0.68, 0.03], [0.85, 0.3, -0.32]]) { c.beginPath(); c.ellipse(ex, ey + oy * F, rx * F, ry * F, 0, 0, Math.PI * 2); c.stroke(); }
+      c.fillStyle = ink; c.font = '700 70px Arial, sans-serif'; c.fillText('TOYOTA', X(1.4), Y(2.25), 9 * F);
+    }
+    if (c100 && !neon) { c.font = '800 92px "Arial Narrow", Arial, sans-serif'; c.fillStyle = ink; c.fillText('CELEBRATING 100 YEARS', w / 2, Y(2.2), 30 * F); }
     if (board) {
       c.fillStyle = board.ink;
       for (const [s, x, y, px, mw] of board.rows) { c.font = board.font.replace('#', String(px)); c.fillText(s, X(x), Y(y), mw * F); }
       if (era === 4) { c.fillStyle = 'rgba(17,18,22,0.35)'; for (let i = 0; i < 80; i++) c.fillRect(X(-15.6) + i * 15.6, Y(11.4), 4, 6.6 * F); for (let j = 0; j < 17; j++) c.fillRect(X(-15.6), Y(11.4) + j * 15.6, 31.2 * F, 4); }
       c.fillStyle = ink; c.fillRect(X(-18), Y(4.7), 36 * F, 6); c.fillRect(X(-18), Y(4.3), 36 * F, 6); // two neon tubes
+      if (neon) { c.fillRect(X(-18), Y(0.5), 36 * F, 6); c.fillRect(X(-18), Y(0.9), 36 * F, 6); } // and two more along the foot (2010 night)
     } else {
       // two rows of changeable letters: each row a pair of thin rails the letter plates hang on
       c.fillStyle = 'rgba(245,244,247,0.13)'; for (const y of [11.0, 8.5, 7.8, 5.3]) c.fillRect(X(-15.2), Y(y), 30.4 * F, 3);
@@ -483,7 +521,7 @@ export function marqueeTexture(year: number): THREE.CanvasTexture {
         c.font = '700 80px Arial, sans-serif'; c.fillText(msg[1], w / 2, Y(6.5), 27 * F);
       }
     }
-    speckle(c, w, h, 3000, 0.03);
+    if (!neon) speckle(c, w, h, 3000, 0.03);
   }, false);
 }
 

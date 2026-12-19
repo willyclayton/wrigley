@@ -370,7 +370,10 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
   {
     B('streets', 'lot', gLot, false).poly(gridBox(NEAR.e0, NEAR.n0, NEAR.e1, NEAR.n1), Y_BASE, WHITE, flatUV(96));
     // the ballpark's own block is paved wherever the park does not cover it
-    B('streets', 'apron', CT.groundMat('apron2' + (year < 1930), () => CT.paving(year < 1930 ? 'alleyDirt' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : year >= 2017 ? 0xc79a86 : 0xd0cec8), flatUV(64)); // brick-red walks round the park since the 2010s works
+    // red clay pavers inside the property line from 2008: the Clark plaza and Gate D by 2008-10, the corner by 2010-14
+    // (research/catalog/facade-old.md; the corner is paved with the rest from 2008, an assumption)
+    if (year >= 2008) B('streets', 'apronBrick', CT.groundMat('apronBrick', CT.brickPavers, 0, 0.5), false).poly(PARK_BLOCK, -0.45, WHITE, flatUV(64));
+    else B('streets', 'apron', CT.groundMat('apron2' + (year < 1930), () => CT.paving(year < 1930 ? 'alleyDirt' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : 0xd0cec8), flatUV(64));
     // the model stops at the edge of the surrounding blocks and stands on a plain base, like a site model
     const base = B('streets', 'plain', undefined, false), bk = K(0x23272c), c4 = gridBox(NEAR.e0 + 0.75, NEAR.n0 + 0.75, NEAR.e1 - 0.75, NEAR.n1 - 0.75); // just inside the cut, so the cut never grazes these faces
     for (let w = 0; w < 4; w++) { const a = c4[w], b = c4[(w + 1) % 4]; base.wall(b, a, -22, Y_BASE, 0, 1, 0, 1, bk); }
@@ -390,6 +393,12 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     // Seminary Avenue beside the park's west wall, a street until it was vacated in 2014
     if (year <= 2014) B('streets', 'res', gRes, false).poly(gridBox(-306, -150, -226, 372), Y_ROAD, WHITE, flatUV(64));
 
+    // the park-side sidewalks are red pavers: Waveland and Sheffield from the 2006 bleacher rebuild (2006-07 street-wall
+    // photographs), Clark and Addison from 2015 (handoff 3C.6; research/catalog/facade-old.md)
+    const pavers = B('streets', 'walkBrick', CT.groundMat('walkBrick', CT.brickPavers, 1, 0.5), false);
+    const parkSide = (pc: Piece, sg: number, d: number) => pointInPoly([pc.m[0] + pc.n[0] * sg * d, pc.m[1] + pc.n[1] * sg * d], PARK_BLOCK);
+    const parkWalk = (pc: Piece, sg: number, d: number) => parkSide(pc, sg, d)
+      && (/Waveland|Sheffield/.test(pc.r.name) ? year >= 2006 : /Clark|Addison/.test(pc.r.name) ? year >= 2015 : false);
     const walk = B('streets', 'walk', gWalk, false), grass = B('streets', 'grass', gGrass, false), conc = K(0xcfcdc6), curbK = K(year < 1950 ? 0xb9b4a8 : 0xc4c2bc), green = K(year < 1930 ? 0xd8d0a8 : 0xffffff);
     for (const pc of net.pieces) {
       const r = pc.r; if (r.service || !pc.inNear || !inNear(pc.m, 60)) continue;
@@ -400,8 +409,10 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         const pw = r.green ? Math.min(8, r.walk * 0.42) : 0, d0 = r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = d0 + r.walk;
         band(walk, d0, Y_ROAD, d0, 0, curbK, [-pc.n[0] * sg, 0.2, pc.n[1] * sg]); band(walk, d0, 0, d1, 0, curbK);
         if (pw) band(grass, d1, 0, d2, 0, green);
-        band(walk, d2, 0, d3, 0, conc);
-        band(r.green ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green ? green : conc);
+        if (parkWalk(pc, sg, d3 + 4)) band(pavers, d2, 0, d3, 0, WHITE); else band(walk, d2, 0, d3, 0, conc);
+        // the run-off beyond the sidewalk lies over the park's apron on the park side: brick with it from 2008
+        if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pavers, d3, 0, d3 + 13, Y_BASE, WHITE);
+        else band(r.green ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green ? green : conc);
       }
     }
     // paint: centre lines, parking and bicycle lanes, crosswalks
@@ -1215,7 +1226,13 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     // the video board on the plaza face and the "Gallagher" name on the penthouse band (2018, 2022)
     { const c = fromGrid(-330, 255.5), m = new THREE.Mesh(new THREE.PlaneGeometry(40, 23), plazaBoardMat(year)); m.position.set(c[0], 22 + 11.5, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]); m.userData.feature = 'gallagher'; g.add(m);
       const fr = fromGrid(-330, 256.5); B('gallagher', 'steel').box(fr[0], fr[1], 21, 42, 25, 1.4, ANG_E, K(0x1c1d1f)); }
-    if (year >= 2018) { const q = fromGrid(-345, 135), b = statue('batter'); b.position.set(q[0], Y_BASE, -q[1]); b.rotation.y = Math.atan2(-GN[0], GN[1]); put(b); } // Ernie Banks, moved to the plaza
+    // Ernie Banks on the plaza from 2018, facing south, on a black plinth about 5 ft high lettered ERNIE BANKS / "MR. CUB" over a
+    // small DEDICATED MARCH 31, 2008 (photograph research/img/p2/gallagher/42488184315.jpg). Ryne Sandberg from 2024 at the
+    // lawn's north-east edge, facing the lawn, on a wider black plinth lettered RYNE SANDBERG / "RYNO" over a paragraph too
+    // small to read, not drawn (research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg; the spot is read from
+    // that photograph, about +-20 ft). Both figures are generic; Sandberg's is a fielder, without a bat.
+    if (year >= 2018) { const q = fromGrid(-345, 135), b = statue('batter', { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 5, pw: 4.8 }); b.position.set(q[0], Y_BASE, -q[1]); b.rotation.y = Math.atan2(-GN[0], GN[1]); put(b); }
+    if (year >= 2024) { const q = fromGrid(-270, 204), r = statue('batter', { lines: ['RYNE SANDBERG', '\u201cRYNO\u201d'], bat: false, ph: 4.6, pw: 6 }); r.position.set(q[0], Y_BASE, -q[1]); r.rotation.y = Math.atan2(-GE[0], GE[1]); put(r); }
     // brick planters along the Clark edge, and the Gallagher Way pylon by the lawn's south-west corner
     { const pk = B('gallagher', 'plain'), bk = K(0xa96844);
       for (const n of [-80, -50, 10, 40, 100, 130, 190, 230]) { const q = fromGrid(clarkEdge(n) + 7, n + 12); pk.box(q[0], q[1], Y_BASE, 6, 3, 24, ANG_E + Math.atan(0.569), bk); }

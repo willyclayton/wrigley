@@ -177,17 +177,37 @@ function carayStatue(): THREE.Group {
   return g;
 }
 
-export function statue(kind: 'caller' | 'batter' = 'caller'): THREE.Group {
+/** A bronze player on a plinth. `lines`: a black granite plinth lettered in white serif capitals on its front (+z), as the
+ *  Williams (2010) and Santo (2011) statues stand at Gate D (photographs research/img/p2/streetwalls/
+ *  2010s_gate_d_billy_williams_221e86e0.jpg and 2011_sheffield_addison_santo_statue_beeb5f12.jpg); `bat`: false for a fielder. */
+export function statue(kind: 'caller' | 'batter' = 'caller', o: { lines?: string[]; bat?: boolean; side?: string[]; foot?: string; black?: boolean; ph?: number; pw?: number } = {}): THREE.Group {
   if (kind === 'caller') return carayStatue();
-  const g = new THREE.Group();
-  const bronze = sharedMat('bronze', () => mat({ color: 0x5a4632, roughness: 0.45, metalness: 0.75 })), stone = sharedMat('plinth', () => concreteMat('#4a4744', 0.6));
+  const g = new THREE.Group(), lines = o.lines;
+  const bronze = sharedMat('bronze', () => mat({ color: 0x5a4632, roughness: 0.45, metalness: 0.75 }));
+  const stone = lines || o.black ? sharedMat('plinthBlack', () => mat({ color: 0x161617, roughness: 0.22, metalness: 0.15 })) : sharedMat('plinth', () => concreteMat('#4a4744', 0.6));
   const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rz = 0, rx = 0) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.rotation.set(rx, 0, rz); k.castShadow = true; g.add(k); return k; };
-  part(new THREE.BoxGeometry(4.4, 3.4, 4.4), stone, 0, 1.7, 0);
-  const y0 = 3.4;
+  // the lettered plinths are about as high as a man's chest and a little wider than tall (both photographs)
+  const ph = o.ph ?? (lines || o.black ? 4.2 : 3.4), pw = o.pw ?? (lines || o.black ? 4.6 : 4.4);
+  part(new THREE.BoxGeometry(pw, ph, pw), stone, 0, ph / 2, 0);
+  // lettered faces: the front (+z) and, given `side`, the face to its right as one stands before it (+x)
+  const face = (ls: string[], foot: string | undefined, rot: number) => {
+    const key = ls.join('|') + (foot ?? ''), tex = T.canvasTex('plinthTxt' + key, 512, Math.round(512 * ph / pw), (c, w, h) => {
+      c.fillStyle = '#161617'; c.fillRect(0, 0, w, h); c.fillStyle = '#ecebe6'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = `600 ${Math.round(w * 0.072)}px Georgia, "Times New Roman", serif`;
+      ls.forEach((t, i) => c.fillText(t, w / 2, h * (0.4 + (i - (ls.length - 1) / 2) * 0.1), w * 0.84));
+      if (foot) { c.font = `500 ${Math.round(w * 0.03)}px Georgia, "Times New Roman", serif`; c.fillText(foot, w / 2, h * 0.88, w * 0.7); }
+    }, false);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), sharedMat('plinthFace' + key, () => mat({ map: tex, roughness: 0.22, metalness: 0.15 })));
+    m.rotation.y = rot; m.position.set(Math.sin(rot) * (pw / 2 + 0.02), ph / 2, Math.cos(rot) * (pw / 2 + 0.02)); g.add(m);
+  };
+  if (lines) face(lines, o.foot, 0);
+  if (o.side) face(o.side, undefined, Math.PI / 2);
+  const y0 = ph;
   for (const sx of [-0.55, 0.55]) part(new THREE.CylinderGeometry(0.36, 0.3, 3.3, 8), bronze, sx, y0 + 1.65, 0);
   part(new THREE.CylinderGeometry(0.78, 0.62, 2.7, 10), bronze, 0, y0 + 4.55, 0);
   part(new THREE.SphereGeometry(0.52, 12, 10), bronze, 0, y0 + 6.55, 0);
-  part(new THREE.CylinderGeometry(0.2, 0.18, 2.2, 6), bronze, 0.7, y0 + 5.2, 0.5, 0.9); part(new THREE.CylinderGeometry(0.2, 0.18, 2.2, 6), bronze, -0.7, y0 + 5.2, 0.5, -0.9); part(new THREE.CylinderGeometry(0.09, 0.13, 3.6, 6), bronze, 0.5, y0 + 7.2, 0.7, 0.35);
+  part(new THREE.CylinderGeometry(0.2, 0.18, 2.2, 6), bronze, 0.7, y0 + 5.2, 0.5, 0.9); part(new THREE.CylinderGeometry(0.2, 0.18, 2.2, 6), bronze, -0.7, y0 + 5.2, 0.5, -0.9);
+  if (o.bat !== false) part(new THREE.CylinderGeometry(0.09, 0.13, 3.6, 6), bronze, 0.5, y0 + 7.2, 0.7, 0.35);
   g.traverse(m => { m.userData.feature = 'statues'; });
   return g;
 }

@@ -217,6 +217,18 @@ export function stallTex(): THREE.CanvasTexture {
   });
 }
 
+/** Red clay pavers round the park (2008 on, and the park-side sidewalks; research/catalog/facade-old.md, #91766E sampled under
+ *  an overcast sky). Laid herringbone with some grey ones in the 2008 photograph (research/img/p2/facade-old/
+ *  2008_banks_statue_clark_2597917956.jpg); too fine to draw here, so a mottled running bond of about that mean colour. */
+export function brickPavers(): THREE.CanvasTexture {
+  return tex('brickPavers', 512, 512, (c, w, h) => {
+    const r = rng(9157); c.fillStyle = '#6a574f'; c.fillRect(0, 0, w, h);
+    const pal = ['#9a7466', '#a17a6a', '#8e6c5f', '#a6806e', '#957769', '#8a8580'];
+    for (let y = 0; y < h; y += 4) for (let x = -(y / 4 % 2) * 4; x < w; x += 8) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x + 0.5, y + 0.5, 7, 3); }
+    blotch(c, w, h, 16, 20, 80, '50,40,36', 0.1, r); grain(c, w, h, 5000, 0.05, r);
+  });
+}
+
 export function plazaTex(): THREE.CanvasTexture {
   return tex('plaza', 512, 512, (c, w, h) => {
     const r = rng(61); c.fillStyle = '#8d877c'; c.fillRect(0, 0, w, h);

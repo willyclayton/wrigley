@@ -921,6 +921,35 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   // 1999 until it moved to the bleacher gate in 2010 (2005 photograph research/img/exterior/2005_harry_caray_statue.jpg,
   // ribbed precast panels of the right-field end behind it; research/exterior.md). Distance out from the wall: assumption.
   if (year >= 1999 && year < 2010) { const k = fPath.len * 54 / BAYS, c = statue('caller'); c.position.copy(fPath.pos(k, 10, 0)); c.rotation.y = fPath.yaw(k); park.add(c); }
+  // Ernie Banks, 2008: on the Clark Street plaza north of the ticket windows, in front of the open ramps, on a black granite
+  // plinth about 4.5 ft square lettered ERNIE BANKS / "MR. CUB" on its west face and "LETS PLAY TWO" (so spelt) on its south,
+  // a low red-brick planter wall behind it (photograph research/img/p2/facade-old/2008_banks_statue_clark_2597917956.jpg, read
+  // in research/catalog/facade-old.md); held to 2015. August 2016: on the west curve in front of the ticket windows on a black
+  // plinth whose lettering is not read (research/catalog/facade-new.md, B16), held for 2017. From 2018 on the plaza (context.ts).
+  if (year >= 2008 && year <= 2017) {
+    const k = fPath.len * (year <= 2015 ? 20.5 : 22.5) / BAYS, b = year <= 2015 ? statue('batter', { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], side: ['\u201cLETS PLAY TWO\u201d'] }) : statue('batter', { black: true });
+    b.position.copy(fPath.pos(k, year <= 2015 ? 18 : 13, 0)); b.rotation.y = fPath.yaw(k); park.add(b);
+    if (year <= 2015) { // the planter wall, about 2 ft high in running bond under a pale cap, some 6 ft behind
+      const p = fPath.pos(k, 12, 0), wl = new THREE.Mesh(new THREE.BoxGeometry(18, 2, 1.3), sharedMat('banksWall', () => mat({ color: 0x7a3a2e, roughness: 0.85 })));
+      wl.position.set(p.x, 1, p.z); wl.rotation.y = fPath.yaw(k); wl.userData.feature = 'statues'; wl.castShadow = true; park.add(wl);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.25, 1.6), sharedMat('banksCap', () => mat({ color: 0xd6d0c2, roughness: 0.8 })));
+      cap.position.set(p.x, 2.12, p.z); cap.rotation.y = fPath.yaw(k); cap.userData.feature = 'statues'; park.add(cap);
+    }
+  }
+  // Billy Williams took the plaza in front of Gate D in 2010, on a black granite plinth about 4.5 ft square lettered
+  // "SWEET SWINGING" / BILLY WILLIAMS, about 25 ft south-west of the Gate D opening, its face square to the street like the
+  // gate's; Ron Santo joined in 2011, "RON SANTO", on the Sheffield side of the corner about 20 ft north of the Addison kerb,
+  // a lamp post beside it (photographs research/img/p2/streetwalls/2010s_gate_d_billy_williams_221e86e0.jpg and
+  // 2011_sheffield_addison_santo_statue_beeb5f12.jpg, read in research/catalog/streetwalls.md "2010-2014"). Their plinths are
+  // still at the corner in September 2021, before the sportsbook took it (research/catalog/facade-new.md), so both are held at
+  // the same spots to 2021: where they stood during the 2015-16 works is not photographed (an assumption). The bronze figures
+  // are the generic batter, without the bat for Santo, who is throwing.
+  if (year >= 2010 && year <= 2021) {
+    const k = fPath.len * 54.5 / BAYS, g = fPath.pos(k, 0, 0), w = statue('batter', { lines: ['\u201cSWEET SWINGING\u201d', 'BILLY WILLIAMS'] });
+    w.position.set(g.x - 17.7, 0, g.z + 17.7); w.rotation.y = fPath.yaw(k); park.add(w);
+    // grid (east 376, north -212) in field feet (context.ts: the Addison kerb about north -232, Sheffield's about east 384)
+    if (year >= 2011) { const r = statue('batter', { lines: ['RON SANTO'], bat: false }); r.position.copy(V(356.8, -242.9, 0)); r.rotation.y = Math.atan2(-0.0842, 0.9964); park.add(r); }
+  }
   {
     const fe = facadeEra(year);
     if (fe === 'r' || fe === 'p') add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
@@ -1126,7 +1155,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     crowd.flush(park, 'upperDeck');
     add('upperDeck', ribbon(up, (D, s) => [[upF(D, s) - 1.5, upY0 - 6], [upB(D, s), upTop(D, s) - 7]], [20, 20], true), dark, { cast: false });
     // rear wall of the upper deck: cream, with blind segmental arches
-    fixFacadeUV(add('upperDeck', ribbon(up, (D, s) => [[upB(D, s), roofB(D, s)], [upB(D, s), CONC + 4]], [13, 9999]), sharedMat('arch' + T.archWallKey(year), () => mat({ map: T.archWallTexture(year) }))));
+    fixFacadeUV(add('upperDeck', ribbon(up, (D, s) => [[upB(D, s), roofB(D, s)], [upB(D, s), CONC + 4]], [13, 9999]), sharedMat('arch' + T.archWallKey(year) + T.archWallEra(year), () => mat({ map: T.archWallTexture(year) }))));
     add('upperDeck', ribbon(up, (D, s) => [[upB(D, s) - 0.6, upTop(D, s)], [upB(D, s) - 0.6, roofB(D, s)]], [20, 20]), sharedMat('deckRear', () => mat({ color: 0x3a4a44, roughness: 1 })));
     const rf = (D: number, s?: Station) => upF(D, s) - 2;
     add('roof', ribbon(up, (D, s) => [[rf(D, s), roofY(D, s) - 1.6], [rf(D, s), roofY(D, s)], [upB(D, s) + 1.5, roofB(D, s) + 1.2], [upB(D, s) + 1.5, roofB(D, s)], [rf(D, s), roofY(D, s) - 1.6]], [28, 40]), roofMat);
@@ -1134,7 +1163,35 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // behind the deck: until the 2016-19 work a pitched roof over the ramps; since then open terraces
     // (2022 drone photographs: the terraces run from first base round to third; the outfield ends keep their roofs)
     const terrace = (s: Station) => year >= 2016 && s.t > 0.2 && s.t < 0.8;
-    for (const run of splitRuns(up, s => !terrace(s))) add('roof', ribbon(run, (D, s) => [[upB(D, s), CONC + 9], [D + 1.5, CONC + 0.5], [D + 1.5, CONC - 0.5]], [28, 40]), roofMat);
+    // 1988-2015, over the corner, the roof behind the deck is a flat terrace (2007 photograph research/img/p2/facade-old/
+    // 2007_upperdeck_rearwall_terrace_highsm64239.jpg; research/catalog/facade-old.md 7.7): along the street edge a white steel
+    // railing about 4.5 ft high, square balusters at 6 in under a frieze of X-in-square panels; a white flagpole about 12 ft
+    // high at every bay; a dark green boarded shed against the wall. Its span (the corner bays, 22-34) and its years (from the
+    // 1988 roof works to the 2016 rebuild) are assumptions: the 2007 photograph is the only one read.
+    const cornerTer = (s: Station) => year >= 1988 && year <= 2015 && s.t > 0.4 && s.t < 0.58;
+    for (const run of splitRuns(up, s => !terrace(s) && !cornerTer(s))) add('roof', ribbon(run, (D, s) => [[upB(D, s), CONC + 9], [D + 1.5, CONC + 0.5], [D + 1.5, CONC - 0.5]], [28, 40]), roofMat);
+    if (year >= 1988 && year <= 2015) {
+      for (const run of splitRuns(up, cornerTer)) {
+        add('roof', ribbon(run, (D, s) => [[upB(D, s), CONC + 0.55], [D - 0.2, CONC + 0.55]], [10, 10]), concreteMat('#bdb9b0'));
+        add('upperDeck', ribbon(run, (D, s) => [[upB(D, s) + 0.05, CONC + 0.55], [upB(D, s) + 0.05, CONC + 4.1]], [10, 10]), sharedMat('terWall' + T.archWallKey(year), () => mat({ color: new THREE.Color(T.archWallKey(year)), roughness: 0.95 })));
+      }
+      const bw = fPath.len / BAYS, rail = alphaMat('terRail', T.canvasTex('terRail', 128, 144, (c, w, h) => {
+        c.fillStyle = '#eeeeea'; c.strokeStyle = '#eeeeea'; c.lineWidth = 3;
+        c.fillRect(0, 0, w, 5); c.fillRect(0, 36, w, 4); c.fillRect(0, h - 6, w, 6);
+        for (let x = 0; x < w; x += 32) { c.strokeRect(x + 1.5, 5, 29, 31); c.beginPath(); c.moveTo(x + 2, 6); c.lineTo(x + 30, 35); c.moveTo(x + 30, 6); c.lineTo(x + 2, 35); c.stroke(); }
+        for (let x = 6; x < w; x += 16) c.fillRect(x, 40, 3, h - 46);
+      }), { roughness: 0.6, metalness: 0.3, depthWrite: true, transparent: false, alphaTest: 0.5 });
+      const pole = sharedMat('terPole', () => mat({ color: 0xf2f2ee, roughness: 0.5, metalness: 0.3 }));
+      for (let k = 22; k <= 34; k++) {
+        const g = new THREE.PlaneGeometry(bw, 4.5), uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * bw / 4);
+        const sm = (k + 0.5) * bw, p = fPath.pos(sm, -0.4, CONC + 0.55 + 2.25); g.rotateY(fPath.yaw(sm)); g.translate(p.x, p.y, p.z); add('facade', g, rail, { cast: false });
+        const fp = new THREE.CylinderGeometry(0.1, 0.13, 12, 6), q = fPath.pos(k * bw, -0.4, CONC + 0.55 + 6); fp.translate(q.x, q.y, q.z); add('facade', fp, pole);
+      }
+      // the shed, about 12 ft long, 8 high and 6 deep, against the wall near the Addison end of the corner (2007 photograph)
+      const sh = up.reduce((a, b2) => Math.abs(b2.t - 0.54) < Math.abs(a.t - 0.54) ? b2 : a), { D, dir } = sdir(sh), d = upB(D, sh) + 3.2;
+      const shed = new THREE.BoxGeometry(12, 8, 6); shed.rotateY(Math.atan2(dir[0], -dir[1])); shed.translate(sh.a[0] + dir[0] * d, CONC + 0.55 + 4, -(sh.a[1] + dir[1] * d));
+      add('roof', shed, sharedMat('terShed', () => mat({ map: T.canvasTex('terShed', 64, 64, (c, w, h) => { c.fillStyle = '#2e4a39'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 0; x < w; x += 6) c.fillRect(x, 0, 1, h); }), roughness: 0.85 })));
+    }
     {
       // Dormers over the ramp heads. The 1951 aerial (research/img/p2/facade-old/1951_aerial_grandstand_grogan.jpg) shows
       // eight: four along the west side, one just east of the marquee and three along Addison, the last near the right-field
@@ -1725,7 +1782,9 @@ function marquee(year: number, steel: THREE.Material): THREE.Group {
   const fg = new THREE.ShapeGeometry(sh); const uv = fg.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + 18) / 36, uv.getY(i) / 22.9);
   // the sign is lit after dark (its letters and border in lamps and neon)
-  const tex = T.marqueeTexture(year), face = sharedMat('marqueeFace' + tex.uuid, () => nightGlow(mat({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5 }), 0, 0.85));
+  // (1982-2015 only the neon and the board: marqueeTexture's night map; otherwise the face as drawn, no night photograph)
+  const tex = T.marqueeTexture(year), glowT = year >= 1982 && year < 2016 ? T.marqueeTexture(year, true) : tex;
+  const face = sharedMat('marqueeFace' + tex.uuid, () => nightGlow(mat({ map: tex, emissiveMap: glowT, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5 }), 0, glowT === tex ? 0.85 : 1.4));
   const f = new THREE.Mesh(fg, face); f.position.set(0, 19, 0.03);
   g.add(b, f);
   // steel outriggers back to the building columns, with diagonal braces
