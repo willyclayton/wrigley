@@ -75,7 +75,26 @@ let ownSky = false;
 function gameSky(y: number): Sky { const g = featured(y); return g?.sky ?? (g?.precip ? 'overcast' : 'sunny'); }
 function featured(y: number): Game | null {
   const s = seasons.get(y); if (!s || !s.games.length) return null;
-  const f = FEATURED_GAME[y]; return (f && s.games.find(g => g.date === f.date)) || s.games[0];
+  const f = FEATURED_GAME[y]; return (f && s.games.find(g => g.date === f.date)) || peakGame(s) || s.games[0];
+}
+/** A year with no FEATURED_GAME shows a peak-season game: the best-attended home day game of July and August, so the park is
+ *  as full, the sun as high and the ivy as green as a summer game makes them. The second game of a doubleheader is left out
+ *  (its first pitch is seldom recorded). Where Retrosheet records the sky for at least half of these games (most seasons
+ *  from 1962), only those count, so the sky drawn is the game's own. Without attendance (2020: no fans), the first such game;
+ *  with no such game, the opener. */
+const peaks = new Map<number, { g: Game | null; skyOnly: boolean }>();
+function peakPick(s: Season) {
+  if (peaks.has(s.year)) return peaks.get(s.year)!;
+  let c = s.games.filter(g => (g.date.slice(4, 6) === '07' || g.date.slice(4, 6) === '08') && g.dn === 'D' && g.dh !== 2);
+  const skyOnly = c.length > 0 && c.filter(g => g.sky).length * 2 >= c.length; if (skyOnly) c = c.filter(g => g.sky);
+  const p = { g: c.reduce<Game | null>((b, g) => !b || (g.att ?? 0) > (b.att ?? 0) ? g : b, null), skyOnly };
+  peaks.set(s.year, p); return p;
+}
+const peakGame = (s: Season) => peakPick(s).g;
+const isPeak = (g: Game | null, y: number) => !!g && !FEATURED_GAME[y] && g === peakGame(seasons.get(y)!);
+function peakNote(g: Game, y: number): string {
+  const vs = esc(teamName(g.vis)); if (!g.att) return `A peak-season day game against ${vs}.`;
+  return `A peak-season day game against ${vs}: ${g.att.toLocaleString('en-US')} paid, the most at a July or August day game${peakPick(seasons.get(y)!).skyOnly ? ' whose weather is on record' : ''}.`;
 }
 
 /** Where a photo's camera stood, by the manifest's viewpoint keyword: [u, v, height] and what it looks at. */
@@ -218,7 +237,7 @@ function renderPanel() {
     body.innerHTML = head + `<div class="record">${tiles.map(([b, l]) => `<div><b>${b}</b><span>${l}</span></div>`).join('')}</div>` +
       (lines ? `<ul class="keystats">${lines}</ul>` : '') +
       uniformsHtml(y) +
-      (f && fg ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>${esc(f.why)}</p></div>` : fg && y >= MODEL_FROM ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>The home opener, against ${esc(teamName(fg.vis))}.</p></div>` : '') +
+      (f && fg ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>${esc(f.why)}</p></div>` : fg && y >= MODEL_FROM ? `<div class="feature"><b>On the field in the model: ${fmtDate(fg.date)}</b><p>${isPeak(fg, y) ? peakNote(fg, y) : `The home opener, against ${esc(teamName(fg.vis))}.`}</p></div>` : '') +
       (!s.games.length ? `<p>No home games are on record at this park for ${y}.</p>` : `<details class="sched"><summary>Home schedule and results <small>${s.games.length} games</small></summary>` + s.games.map(g => {
         const r = g.hs > g.vs ? 'W' : g.hs < g.vs ? 'L' : 'T';
         const inn = Math.max(g.vline.length, g.hline.length, 9);

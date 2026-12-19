@@ -115,7 +115,7 @@ export const TEAM_COLOR: Record<string, string> = {
   KCF: '#1c2a4a', BLF: '#3a2a1a', PTF: '#1c2a4a', BUF: '#1c2a4a', BRF: '#1c2a4a', SLF: '#6b1d25', IND: '#1c2a4a', NEW: '#1c2a4a',
 };
 
-/** The game the figures on the field are taken from, by season. Falls back to the home opener. */
+/** The game the figures on the field are taken from, by season. Falls back to a peak-season game (main.ts peakGame). */
 export const FEATURED_GAME: Record<number, { date: string; why: string; dusk?: boolean }> = {
   1938: { date: '19380928', dusk: true, why: 'The “Homer in the Gloamin’”: Gabby Hartnett’s ninth-inning home run in near darkness beat Pittsburgh 6–5.' },
 };
