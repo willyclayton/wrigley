@@ -31,19 +31,21 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/parkEarly.ts` | Weeghman Park, 1914–22, in its own position and orientation |
 | `research/` | Era-by-era research notes and traced map data the model is built from |
 | `src/scene/context.ts` | Streets and everything around the park, by year |
-| `src/scene/players.ts` | Posed figures in era uniforms, placed from a real line-up |
+| `src/scene/players.ts` | Figures in era uniforms, placed from a real line-up |
+| `src/scene/plays.ts` | The featured game, play by play: parses Retrosheet events and times every pitch, run and throw |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
 | `public/data/schedule/` | Home games by season, one file per decade, with each game's sky, temperature and first pitch where Retrosheet has them (generated: `build-schedules.mjs`, then `build-weather.mjs`) |
+| `public/data/plays/` | Each year's featured game, play by play (generated: `build-plays.mjs`) |
 | `public/data/context.json` | Block geometry in field coordinates (generated) |
-| `scripts/` | Generators for the two data sets above |
+| `scripts/` | Generators for the data sets above |
 
 Coordinates are in feet with home plate at the origin, `+u` along the right-field line and `+v` along the left-field line.
 
 ## Data and credits
 
 - Map outlines: © OpenStreetMap contributors, ODbL.
-- Schedules, results, line-ups, first pitches and the weather at each game: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
+- Schedules, results, line-ups, play by play, first pitches and the weather at each game: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 - Photographs: public domain or Creative Commons, credited individually in `public/data/photos.json`.
 
 An independent personal project, not affiliated with the Chicago Cubs or Major League Baseball.

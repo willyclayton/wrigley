@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { P2, hash } from './geom';
 
 const cache = new Map<string, THREE.Texture>();
-export function canvasTex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
+export function canvasTex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true, keep = true): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit as THREE.CanvasTexture;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d')!; draw(c, w, h);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
-  cache.set(key, t); return t;
+  if (keep) cache.set(key, t); return t;
 }
 export function speckle(c: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, seed = 1) {
   for (let i = 0; i < n; i++) {
@@ -537,6 +537,8 @@ export function marqueeTexture(year: number, glow = false): THREE.CanvasTexture 
 /** Scoreboard abbreviations for Retrosheet team codes. */
 const ABBR: Record<string, string> = { CHN: 'CHC', SDN: 'SD', SLN: 'STL', LAN: 'LAD', SFN: 'SF', NYN: 'NYM', NYA: 'NYY', CHA: 'CWS', KCA: 'KC', TBA: 'TB', ANA: 'LAA', FLO: 'FLA', WAS: 'WSH', ARI: 'ARI', MON: 'MON' };
 const abbr = (code: string) => ABBR[code] ?? code.slice(0, 3);
+/** A club's three-letter abbreviation as the boards show it. */
+export const teamAbbr = abbr;
 type Hitter = { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null };
 type Line = { vis: string; home: string; vline: string; hline: string; vs: number; hs: number; hlu?: [string, number][] };
 
@@ -583,7 +585,8 @@ export function wallRibbonTexture(year: number, hitter: Hitter | null, sponsor: 
  *  Cubs' batting order. Right (Budweiser): the season's best hitter as the board shows a batter, with his season line
  *  (seasons.json, from Wikipedia's season articles). No photograph of the boards fixes a particular screen: these are the
  *  boards' usual in-game screens filled with that season's real numbers. */
-export function videoBoardTexture(kind: 'lf' | 'rf', home: string, vis: string, year = 2025, hitter: Hitter | null = null, line: Line | null = null): THREE.CanvasTexture {
+/** `keep` false: a line score that changes as the game goes on (engine.ts), drawn fresh and not cached. */
+export function videoBoardTexture(kind: 'lf' | 'rf', home: string, vis: string, year = 2025, hitter: Hitter | null = null, line: Line | null = null, keep = true): THREE.CanvasTexture {
   const key = 'vb2' + kind + year + home + vis + (kind === 'rf' ? JSON.stringify(hitter) : JSON.stringify(line));
   return canvasTex(key, 1024, 448, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0f2f78'); g.addColorStop(1, '#061638');
@@ -635,7 +638,7 @@ export function videoBoardTexture(kind: 'lf' | 'rf', home: string, vis: string, 
     stats.forEach(([lab, v], k) => { const x = 370 + k * cw + cw / 2; c.textAlign = 'center'; c.fillStyle = '#9cc3ff'; c.font = cond(700, 30); c.fillText(lab, x, 218); c.fillStyle = '#ffffff'; c.font = cond(800, 76); c.fillText(String(v), x, 288); });
     const more = ([['OBP', hitter.obp], ['SLG', hitter.slg], ['SB', hitter.sb]] as [string, string | number | null | undefined][]).filter(x => x[1] != null && x[1] !== '');
     if (more.length) { c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(330, 352, w - 330, 64); c.textAlign = 'center'; c.font = cond(700, 34); c.fillStyle = '#e8eefc'; c.fillText(more.map(([l, v]) => `${l} ${v}`).join('     '), 330 + (w - 330) / 2, 385); }
-  }, false);
+  }, false, keep);
 }
 
 export function lampTexture(): THREE.CanvasTexture {

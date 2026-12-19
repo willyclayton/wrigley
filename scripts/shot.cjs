@@ -1,4 +1,4 @@
-// Render the model from given cameras.  node scripts/shot.cjs <outdir> <year>[@<minutes after midnight>][~sunny|cloudy|overcast][%<city seconds>]:<name>:<u>,<v>,<h>,<lookU>,<lookV>,<lookH>[,<vfov>] ...
+// Render the model from given cameras.  node scripts/shot.cjs <outdir> <year>[@<minutes after midnight>][~sunny|cloudy|overcast][%<city seconds>][^<game seconds>]:<name>:<u>,<v>,<h>,<lookU>,<lookV>,<lookH>[,<vfov>] ...
 // Field feet: origin at home plate, +u down the right-field line, +v down the left-field line. Needs the dev server on 127.0.0.1:5173.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 (async () => {
@@ -12,8 +12,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   for (const s of shots) {
     const [year, name, cam] = s.split(':'); const n = cam.split(',').map(Number);
     if (year !== cur) {
-      const yy = year.slice(0, 4), tt = (/@(\d+)/.exec(year) || [])[1], ww = (/~(\w+)/.exec(year) || [])[1], kk = (/%([\d.]+)/.exec(year) || [])[1];
-      await p.goto((process.env.BASE || 'http://127.0.0.1:5173/app.html') + '#y=' + yy + (tt ? '&t=' + tt : '') + (ww ? '&w=' + ww : '') + (kk ? '&k=' + kk : '') + (process.env.G ? '&g=' + process.env.G : '')); await p.reload();
+      const yy = year.slice(0, 4), tt = (/@(\d+)/.exec(year) || [])[1], ww = (/~(\w+)/.exec(year) || [])[1], kk = (/%([\d.]+)/.exec(year) || [])[1], gg = (/\^(-?[\d.]+)/.exec(year) || [])[1] ?? process.env.G;
+      await p.goto((process.env.BASE || 'http://127.0.0.1:5173/app.html') + '#y=' + yy + (tt ? '&t=' + tt : '') + (ww ? '&w=' + ww : '') + (kk ? '&k=' + kk : '') + (gg ? '&g=' + gg : '')); await p.reload();
       await p.waitForFunction(() => window.engine && engine.worlds && engine.worlds.size > 0, null, { timeout: 90000 }); await p.waitForTimeout(3500);
       await p.addStyleTag({ content: 'body > :not(#gl):not(#stage), header, nav, #timeline, #panel, #pad { display: none !important }' }); cur = year;
     }

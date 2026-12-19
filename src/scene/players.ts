@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V, hash } from './geom';
 import { Style, GearEra, styleFor, gearFor } from './uniforms';
 import * as PT from './playerTextures';
+import { ActorState, Frame, Game, PlaysFile } from './plays';
 
 // ---------------------------------------------------------------------------------------------
 // People on the field. Each figure is a six-foot body posed by a small inverse-kinematics rig
@@ -209,6 +210,71 @@ function basePose(name: string, year: number, seed: number, gear: GearEra): Pose
         hL: [-0.3, 4.2, 0.6], hR: [0.3, 4.1, 0.56], eL: [0.9, -0.8, 0.1], eR: [-0.9, -0.8, 0.1], palmL: [0, 0, 1], palmR: [0, 0, 1],
       };
     }
+    // ---- the game in play (plays.ts). Read from ordinary broadcast footage, not from any one photograph.
+    case 'swing': {
+      // a right-hander at contact: hips and shoulders opened to the pitcher (+x), the bat level out over the plate
+      const pv = j(15, 0.06);
+      return {
+        pel: [0.36, 2.66 + pv, 0.05], pelRot: [6 * D, 50 * D, 0], spine: [10 * D, 26 * D, -6 * D], head: [12 * D, -52 * D, 0],
+        fL: [1.78, 0.14, 28 * D], fR: [-0.95, 0.02, 52 * D, 0.26], kL: [0.6, 0, 1], kR: [0.4, -0.2, 1],
+        hL: [0.36, 3.52, 0.78], hR: [0.46, 3.55, 1.0], eL: [0.8, -0.6, -0.3], eR: [-0.5, -1, -0.2],
+        bat: [0.42, 0.04, 1], batHand: 1, flap: 1, fist: true,
+      };
+    }
+    case 'swingFollow': return {
+      // the finish: weight on the front leg, back foot up on its toe, the bat wrapped round behind the lead shoulder
+      pel: [0.6, 2.88, 0.1], pelRot: [0, 84 * D, 0], spine: [4 * D, 20 * D, -4 * D], head: [-4 * D, -28 * D, 0],
+      fL: [1.86, 0.24, 52 * D], fR: [-0.42, -0.22, 82 * D, 0.56], kL: [0.6, 0, 1], kR: [0.5, -0.3, 1],
+      hL: [0.98, 4.72, -0.3], hR: [0.82, 4.84, -0.12], eL: [0.6, -0.8, 0.3], eR: [-0.2, -0.9, 0.7],
+      bat: [-0.55, -0.32, -0.77], batHand: 1, flap: 1, fist: true,
+    };
+    case 'runA': case 'runC': {
+      // a running stride, the left foot down under the body and the right leg driving off behind, the right arm forward
+      const p: Pose = {
+        pel: [0, 2.8, 0.1], pelRot: [9 * D, -6 * D, 0], spine: [10 * D, 9 * D, 0], head: [-14 * D, -3 * D, 0],
+        fL: [0.24, 0.62, 0], fR: [-0.24, -1.28, 0, 1.0], kL: [0, 0.3, 1], kR: [0, -0.2, 1],
+        hR: [-0.42, 4.15, 0.95], eR: [-0.2, -1, -0.5], hL: [0.5, 3.55, -0.72], eL: [0.2, 0, -1], fist: true,
+      };
+      return name === 'runA' ? p : mirror(p);
+    }
+    case 'runB': case 'runD': {
+      // the stride between: both feet off the ground, the right knee coming through high, the left heel kicked up behind
+      const p: Pose = {
+        pel: [0, 2.98, 0.15], pelRot: [8 * D, 6 * D, 0], spine: [10 * D, -9 * D, 0], head: [-14 * D, 3 * D, 0],
+        fR: [-0.24, 0.72, 0, 1.55], fL: [0.24, -1.3, 0, 1.35], kR: [0, 0.3, 1], kL: [0, -0.3, 1],
+        hL: [0.42, 4.15, 0.95], eL: [0.2, -1, -0.5], hR: [-0.5, 3.55, -0.72], eR: [-0.2, 0, -1], fist: true,
+      };
+      return name === 'runB' ? p : mirror(p);
+    }
+    case 'walkA': case 'walkB': {
+      const p: Pose = {
+        pel: [0, 3.0, 0.04], pelRot: [2 * D, -4 * D, 0], spine: [3 * D, 5 * D, 0], head: [-2 * D, -2 * D, 0],
+        fL: [0.22, 0.5, 4 * D], fR: [-0.22, -0.48, -4 * D, 0.32],
+        hL: [0.74, 3.12, -0.32], eL: [1, 0, -0.4], hR: [-0.72, 3.14, 0.34], eR: [-1, 0, -0.6],
+      };
+      return name === 'walkA' ? p : mirror(p);
+    }
+    case 'catchUp': return {
+      // the glove up and open above the head, the bare hand beside it to cover the ball
+      pel: [0, 3.04, 0], pelRot: [-2 * D, 0, 0], spine: [-6 * D, 0, 0], head: [-26 * D, 0, 0],
+      fL: [0.42, 0.16, 12 * D], fR: [-0.4, -0.1, -12 * D, 0.1],
+      hL: [0.28, 6.15, 0.62], eL: [1, -0.3, 0], hR: [-0.1, 5.86, 0.58], eR: [-1, -0.5, 0],
+      glove: 'glove', gloveDir: [0, 1, 0.25], gloveFace: [0, 0.1, 1],
+    };
+    case 'scoop': return {
+      // fielding a ground ball: low over spread feet, the glove open on the grass in front
+      pel: [0, 2.0, -0.45], pelRot: [48 * D, 0, 0], spine: [24 * D, 0, 0], head: [-56 * D, 0, 0],
+      fL: [1.02, 0.36, 24 * D], fR: [-0.98, -0.12, -24 * D], kL: [0.5, 0, 1], kR: [-0.5, 0, 1],
+      hL: [0.2, 0.62, 1.5], eL: [1, 0, 0], hR: [-0.16, 1.02, 1.38], eR: [-1, 0, 0],
+      glove: 'glove', gloveDir: [0, -0.35, 1], gloveFace: [0, 1, 0.2],
+    };
+    case 'throw': return basePose('pitchRelease', year, seed, gear);
+    case 'lead': return {
+      // a runner off his base: low and wide, hands out over the knees, weight on the balls of the feet
+      pel: [j(11, 0.04), 2.66, -0.3], pelRot: [22 * D, 0, 0], spine: [14 * D, 0, 0], head: [-30 * D, j(14, 8) * D, 0],
+      fL: [0.96, 0.04, 20 * D, 0.08], fR: [-0.96, -0.04, -20 * D, 0.08], kL: [0.3, 0, 1], kR: [-0.3, 0, 1],
+      hL: [0.6, 2.9, 0.72], hR: [-0.6, 2.9, 0.72], eL: [1, 0, -0.3], eR: [-1, 0, -0.3], fist: true,
+    };
     default:
       return {
         pel: [0.04, 3.05, 0], pelRot: [0, 0, -2 * D], spine: [2 * D, 0, 2 * D], head: [0, (c - 0.5) * 20 * D, 0],
@@ -442,16 +508,26 @@ function mergeParts(list: Part[]): THREE.BufferGeometry {
 }
 
 /** A posed, dressed figure about six feet tall, standing on y = 0 and facing +z. */
-export function figure(kit: Kit, poseName: string, seed = 1): THREE.Group {
+/** `lefty`: bats (in a batting pose) or throws left, in place of the figure's own guess. `role`: 'bat' for the side at bat (a
+ *  helmet where the era has one, no glove), 'field' or 'catcher' for the side in the field (a glove or the catcher's mitt
+ *  in every pose, and the catcher's gear on). */
+export interface FigOpt { lefty?: boolean; role?: 'bat' | 'field' | 'catcher' }
+export function figure(kit: Kit, poseName: string, seed = 1, o: FigOpt = {}): THREE.Group {
   const year = kit.year ?? 1990;
-  const isUmp = poseName === 'umpire' || poseName === 'umpStand', isCatcher = poseName === 'catcher';
+  const isUmp = poseName === 'umpire' || poseName === 'umpStand', isCatcher = poseName === 'catcher' || o.role === 'catcher';
   if (isUmp) kit = umpKit(year, seed);
   if (!kit.style || !kit.x) { const k = kitFor(year, 'CHN', true, seed); kit = { ...k, ...kit, style: kit.style ?? k.style, x: kit.x ?? k.x }; }
   const s = kit.style!, x = kit.x!, gear = gearFor(year, s.trim);
   const name = poseName === 'stand' ? 'idle' : poseName;
   let p = basePose(name, year, seed, gear);
-  if (isLefty(name, seed)) p = mirror(p);
-  const hitter = name === 'batter' || name === 'batterStride' || name === 'ondeck', coach = name === 'hands' || name === 'coach';
+  const gait = /^(run|walk)[A-D]$/.test(name), lefty = o.lefty ?? isLefty(name, seed);
+  if (lefty && !gait) p = mirror(p);
+  if (o.role === 'field' || o.role === 'catcher') {
+    if (!p.glove && !p.bat) p.glove = 'glove';
+    if (gait) p.gloveSide = lefty ? -1 : 1;
+    if (isCatcher && p.glove) p.glove = 'mitt';
+  }
+  const hitter = name === 'batter' || name === 'batterStride' || name === 'ondeck' || name === 'swing' || name === 'swingFollow' || o.role === 'bat', coach = name === 'hands' || name === 'coach';
   const jacket = isUmp && s.cuff >= 1;
   const heavy = isUmp ? 1.1 + rnd(seed, 51) * 0.12 : coach ? 1.04 + rnd(seed, 51) * 0.12 : isCatcher ? 1.05 : 1 + rnd(seed, 51) * 0.05;
   const b = q(s.baggy), hv = q(heavy);
@@ -552,7 +628,7 @@ export function figure(kit: Kit, poseName: string, seed = 1): THREE.Group {
 // ---- the scene -------------------------------------------------------------------------------
 
 export interface Lineup { home: string; vis: string; hlu: [string, number][]; vlu: [string, number][]; date: string }
-const POS_NAME = ['', 'Pitcher', 'Catcher', 'First base', 'Second base', 'Shortstop', 'Third base', 'Left field', 'Center field', 'Right field'];
+const POS_NAME = ['', 'Pitcher', 'Catcher', 'First base', 'Second base', 'Third base', 'Shortstop', 'Left field', 'Center field', 'Right field'];
 /** Where each fielder stands: [u, v, pose]. Index = scoring position number. */
 const SPOTS: Record<number, [number, number, string]> = {
   1: [42.3, 42.3, 'pitcher'], 2: [-3.3, -3.3, 'catcher'], 3: [84, 19, 'ready'], 4: [116, 72, 'ready'], 5: [19, 84, 'ready'], 6: [68, 119, 'ready'], // 5 third base, 6 shortstop
@@ -603,6 +679,9 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   const batter = alt(place(0.7 - 2.75 * south, 0.7 + 2.75 * south, 'batter', false, 0.7, 0.7, lu?.vlu[0]?.[0] ?? '', 'Batting, leading off'), ['batterStride'], false);
   const ondeck = place(37, -22, 'ondeck', false, 0, 0, lu?.vlu[1]?.[0] ?? '', 'On deck');
   const coaches = [place(85, -19, 'coach', false, 20, 20, '', 'First-base coach'), place(-19, 85, 'coach', false, 20, 20, '', 'Third-base coach')];
+  // the home side's coaches, for when the Cubs bat in the game from Retrosheet
+  const homeCoaches = [place(85, -19, 'coach', true, 20, 20, '', 'First-base coach'), place(-19, 85, 'coach', true, 20, 20, '', 'Third-base coach')];
+  homeCoaches.forEach(c => { c.visible = false; });
   // umpires: two-man crews into the early 1930s, three until 1952, four since
   const ump = alt(place(-6.1, year < 1921 ? -6.1 : -6.1 + 0.9 * south, 'umpire', true, 60, 60, '', 'Home-plate umpire'), ['umpStand'], true);
   place(99, -7, 'umpStand', true, 40, 40, '', year < 1933 ? 'Base umpire' : 'First-base umpire').userData.ump = true;
@@ -615,6 +694,9 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
     if (p.pose === 'pitcher') penArms.push(alt(f, ['pitchKick', 'pitchRelease', 'pitchFollow'], p.home));
   }
   // the rest of both teams along the dugout rails, watching
+  // the dugouts, for players coming off the field: the middle of each side's bench
+  const dug: { home: [number, number]; vis: [number, number] } = { home: [-32, 92], vis: [92, -32] };
+  for (const home of [1, 0]) { const b = bench.filter(x => x[2] === home); if (b.length) { const c: [number, number] = [b.reduce((a, x) => a + x[0], 0) / b.length, b.reduce((a, x) => a + x[1], 0) / b.length]; if (home) dug.home = c; else dug.vis = c; } }
   for (const [u, v, home, k, y] of bench) if (hash(k * 3.1 + home + year) < 0.8) place(u, v, 'hands', home === 1, 60 + (k - 3) * 12, 60 - (k - 3) * 12, '', home === 1 ? 'In the home dugout' : 'In the visitors\' dugout', y ?? -1);
 
   // ---- the game loop: one pitch every ten seconds, taken for a strike, and the ball thrown back --------------------------
@@ -654,5 +736,51 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
     penArms.forEach((set, i) => show(set, delivery((t + 5 + i * 2.3) % 10)));
   };
   void pitchSide;
+
+  // ---- the featured game, play by play (plays.ts) ----------------------------------------------------------------------
+  // Once its plays arrive the ten-second loop gives way: both sides take their turns, each player in his own figure (built
+  // the first time a pose is needed, then kept), batting and throwing with the hands Retrosheet's rosters give.
+  const loopFigures = [...pitcher, ...batter, ondeck, ...coaches, ...fielders.flatMap(f => f.f)];
+  let game: Game | null = null;
+  const teams: [string, string] = [visTeam, homeTeam];
+  const cast = new Map<string, THREE.Group>(), lit = new Set<THREE.Group>();
+  const seedOf = (id: string) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
+  const castFig = (a: ActorState, batting: boolean) => {
+    const role = batting ? 'bat' : a.pos === 2 ? 'catcher' : 'field', key = `${a.id}|${a.pose}|${a.lefty ? 1 : 0}|${role}`;
+    let f = cast.get(key);
+    if (!f) {
+      const seed = seedOf(a.id) + year, home = a.team === 1;
+      f = figure(kitFor(year, teams[a.team], home, seed), a.pose, seed, { lefty: a.lefty, role });
+      f.userData.player = { who: game?.names.get(a.id) ?? '', role: a.pos ? POS_NAME[a.pos] : batting ? 'At bat or on base' : '', team: teams[a.team] };
+      f.traverse(m => { m.userData.feature = 'players'; }); g.add(f); cast.set(key, f);
+    }
+    return f;
+  };
+  g.userData.setPlays = (file: PlaysFile, minutes: number | null) => {
+    game = new Game(file, year, minutes, dug);
+    const vt = file.rec.find(r => r[0] === 'i' && r[1] === 'visteam')?.[2], ht = file.rec.find(r => r[0] === 'i' && r[1] === 'hometeam')?.[2];
+    if (vt) teams[0] = String(vt); if (ht) teams[1] = String(ht);
+    for (const f of loopFigures) f.visible = false;
+    return game;
+  };
+  /** Draw the game at `gs` seconds on its clock; returns the frame for the crowd, the scoreboard and the caption. */
+  g.userData.tickGame = (gs: number): Frame | null => {
+    if (!game) return null;
+    const fr = game.frame(gs), now = new Set<THREE.Group>();
+    for (const a of fr.actors) {
+      const f = castFig(a, a.pos === undefined);   // anyone without a place in the field is batting or running
+      f.position.copy(V(a.u, a.v, a.y ?? 0)); f.rotation.y = a.face; f.visible = true; now.add(f);
+    }
+    for (const f of lit) if (!now.has(f)) f.visible = false;
+    lit.clear(); for (const f of now) lit.add(f);
+    if (fr.ball) { ball.visible = true; ball.position.copy(V(fr.ball[0], fr.ball[1], fr.ball[2])); } else ball.visible = false;
+    // the plate umpire crouches behind the catcher for each pitch; the batting side's coaches are in the boxes
+    const r = fr.rel; show(ump, r > -1.2 && r < 1.6 ? 0 : 1);
+    const batting = fr.hud.phase === 'game' && !/^(Middle|End)/.test(fr.hud.text) ? fr.hud.half : -1;
+    coaches.forEach(c => { c.visible = batting === 0; }); homeCoaches.forEach(c => { c.visible = batting === 1; });
+    // relievers in the bullpen keep throwing on their own count
+    const t10 = ((gs % 10) + 10) % 10; penArms.forEach((set, i) => show(set, delivery((t10 + 5 + i * 2.3) % 10)));
+    return fr;
+  };
   return g;
 }

@@ -211,6 +211,10 @@ function pants(year: number): [string, number][] {
 
 /** Seconds into the ten-second game loop (engine.ts sets it each frame); the crowd moves on it. */
 export const crowdClock = { value: 0 };
+/** The pitch the crowd watches: seconds on the same scale, 4.6 at the release (engine.ts, from the game in plays.ts). */
+export const crowdPitch = { value: 0 };
+/** How loud the crowd is, 0 to 1: a share of it on its feet after a big hit or a run (plays.ts Frame.cheer). */
+export const crowdCheer = { value: 0 };
 /** Each spectator, told apart by instance number, sways and shifts on whole-number multiples of the loop's 0.1 Hz so the
  *  loop closes without a jump; everyone leans in as the pitch comes, and about one in seven rises a little after the catch.
  *  Hips are at the origin of the figure, so the upper body moves and the feet stay put. */
@@ -219,8 +223,10 @@ const CROWD_MOTION = `
   float cK = clamp(transformed.y / 2.7, 0.0, 1.0), cW = 0.62831853;
   transformed.x += cK * 0.08 * sin(cW * (1.0 + floor(cPh * 4.0)) * uT + cPh * 6.2831853);
   transformed.z += cK * 0.06 * sin(cW * (2.0 + floor(cPh2 * 4.0)) * uT + cPh2 * 6.2831853);
-  transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uT) * (1.0 - smoothstep(5.3, 6.6, uT));
-  transformed.y += step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uT) * (1.0 - smoothstep(6.4, 7.6, uT));
+  transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP));
+  transformed.y += step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uP) * (1.0 - smoothstep(6.4, 7.6, uP));
+  float cUp = step(1.0 - 0.85 * uCheer, cPh) * uCheer;
+  transformed.y += cUp * 1.1 * smoothstep(-0.3, 0.4, transformed.y) * (0.88 + 0.12 * sin(uT * 8.0 + cPh * 40.0));
 `;
 /** The city clock in seconds (engine.ts cityT); people on foot step to it. */
 export const walkClock = { value: 0 };
@@ -256,13 +262,13 @@ function crowdMaterial(): THREE.MeshStandardMaterial {
   if (crowdMat) return crowdMat;
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = crowdClock;
+    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uT;\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
       .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
   };
-  m.customProgramCacheKey = () => 'crowd-v3';
+  m.customProgramCacheKey = () => 'crowd-v4';
   crowdMat = m; return m;
 }
 

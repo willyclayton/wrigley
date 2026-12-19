@@ -6,11 +6,21 @@ import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
-import { crowdClock, walkClock } from './seating';
+import { crowdCheer, crowdClock, crowdPitch, walkClock } from './seating';
+import type { Frame, Game, PlaysFile } from './plays';
+import { videoBoardTexture } from './textures';
 import { V } from './geom';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
-export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D }
+export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
+  /** The featured game, once its plays have arrived: drawn by `tickGame` at a time on its own clock, which stands at
+   *  `anchor` seconds when the time of day is `anchorMin`. */
+  game?: Game; tickGame?: (gs: number) => Frame | null; anchor?: number; anchorMin?: number;
+  /** The video board's line score (2015 on), redrawn when an inning's runs change. */
+  board?: THREE.Mesh; boardKey?: string }
+/** The plays of a year's featured game (main.ts): the file, the time of game in minutes, and the clock minute at which the
+ *  page stands at its first pitch, or (`at: 'last'`, a game remembered for its end) at the start of its last turn at bat. */
+export interface PlaysSpec { file: PlaysFile; minutes: number | null; minute: number; at: 'first' | 'last' }
 export interface Pick { feature: string; year: number; point: THREE.Vector3; player?: { who: string; role: string; team: string }; photoId?: string }
 export interface PinSpec { id: string; pos: [number, number, number] }
 
@@ -38,6 +48,13 @@ export class Engine {
   /** The city clock, seconds since the page opened: trains, traffic and people on foot (context.ts, city.ts). `cityFreeze` holds
    *  it at one moment (renders and the k= link parameter). */
   cityT = 0; cityFreeze: number | null = null;
+  /** The featured game's plays, where main.ts has them; and a hook for the caption, called with each frame of the game. */
+  playsFor: (y: number) => Promise<PlaysSpec | null> = async () => null;
+  onGame: (f: Frame | null, g: Game | null) => void = () => {};
+  /** The game clock (plays.ts): set by the time of day, then running on with the city clock from the moment the time was
+   *  last set. `gameFreeze` holds it at one moment (renders and the g= link parameter). */
+  gameFreeze: number | null = null; private gameBase = 0;
+  gameSeconds(w: World): number { return this.gameFreeze ?? (this.time - (w.anchorMin ?? this.time)) * 60 + (w.anchor ?? 0) + (this.cityT - this.gameBase); }
   pad = { right: 0, bottom: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
 
@@ -126,7 +143,7 @@ export class Engine {
   }
   /** Set the time of day: the sun, sky, haze and light; after dark the floodlights of years that have them. */
   setTime(min: number, now = false) {
-    this.time = THREE.MathUtils.clamp(min, 0, 1439);
+    this.time = THREE.MathUtils.clamp(min, 0, 1439); this.gameBase = this.cityT;
     const L = dayLight(this.time), d = this.sunLight;
     const sunUp = L.elev > -1.5;
     d.position.copy(sunUp ? L.sunDir : MOON).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150));
@@ -167,7 +184,15 @@ export class Engine {
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
       const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
-      w = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx }; this.worlds.set(year, w); this.scene.add(root);
+      const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'] };
+      park.traverse(o => { if (o.userData.lineBoard) nw.board = o as THREE.Mesh; });
+      w = nw; this.worlds.set(year, w); this.scene.add(root);
+      // the game itself, play by play, once its file arrives
+      this.playsFor(year).then(p => {
+        if (!p || this.worlds.get(year) !== nw) return;
+        const g = (players.userData.setPlays as (f: PlaysFile, m: number | null) => Game)(p.file, p.minutes);
+        nw.game = g; nw.anchorMin = p.minute; nw.anchor = p.at === 'first' ? g.firstPitch - 8 : g.lastTurn + 1; this.dirty = true;
+      }).catch(e => console.warn('plays', year, e));
       if (this.worlds.size > 5) { // drop the oldest world that is not on screen
         for (const [y, old] of this.worlds) if (y !== this.yearA && y !== this.yearB && y !== year) { this.scene.remove(old.root); disposeTree(old.root); this.worlds.delete(y); break; }
       }
@@ -365,10 +390,17 @@ export class Engine {
     // at all in a hidden tab. `animFreeze` holds it at one moment (renders and the g= link parameter).
     if (this.animOn && !document.hidden && now - this.lastAnim > 33) {
       const dt = Math.min(0.25, (now - this.lastAnim) / 1000);
-      this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t;
+      this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t; crowdPitch.value = t; crowdCheer.value = 0;
       this.cityT = this.cityFreeze ?? this.cityT + dt; walkClock.value = this.cityT;
       for (const y of [this.yearA, this.yearB]) { const c = y !== null ? this.worlds.get(y)?.ctx : undefined; (c?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, dt); }
-      this.worlds.get(this.yearA)?.tick?.(t); if (this.yearB !== null) this.worlds.get(this.yearB)?.tick?.(t);
+      // the players: the featured game where its plays have arrived, otherwise the ten-second loop
+      [this.yearA, this.yearB].forEach((y, k) => {
+        const w = y !== null ? this.worlds.get(y) : undefined; if (!w) return;
+        const fr = w.game && w.tickGame ? w.tickGame(this.gameSeconds(w)) : null;
+        if (!fr) { w.tick?.(t); if (k === 0) this.onGame(null, null); return; }
+        if (k === 0) { crowdPitch.value = isNaN(fr.rel) || fr.rel > 5.3 ? 0 : 4.6 + fr.rel; crowdCheer.value = fr.cheer; this.onGame(fr, w.game!); }
+        this.lineBoard(w, fr);
+      });
       this.dirty = true;
     }
     if (!this.dirty) return; this.dirty = false;
@@ -385,6 +417,16 @@ export class Engine {
     } else if (a) { a.root.visible = true; this.aimRig(a); this.renderer.render(this.scene, this.camera); }
   }
   requestRender() { this.dirty = true; }
+  /** The video board's line score, inning by inning as the game goes (Retrosheet writes a ten-run inning as (10)). */
+  private lineBoard(w: World, fr: Frame) {
+    const b = w.board?.userData.lineBoard as { home: string; vis: string; line: { vis: string; home: string; hlu?: [string, number][] } } | undefined; if (!b) return;
+    const tok = (n: number) => (n >= 10 ? `(${n})` : String(n)), sum = (l: number[]) => l.reduce((a, x) => a + x, 0);
+    const vl = fr.line[0].map(tok).join(''), hl = fr.line[1].map(tok).join('') + (fr.hud.phase === 'post' && fr.line[1].length < fr.line[0].length ? 'x' : '');
+    if (w.boardKey === vl + '|' + hl) return;
+    const mat = w.board!.material as THREE.MeshBasicMaterial, old = w.boardKey !== undefined ? mat.map : null; w.boardKey = vl + '|' + hl;
+    mat.map = videoBoardTexture('lf', b.home, b.vis, w.year, null, { ...b.line, vline: vl, hline: hl, vs: sum(fr.line[0]), hs: sum(fr.line[1]) }, false);
+    old?.dispose(); mat.needsUpdate = true;
+  }
 }
 
 let pinTex: THREE.Texture | null = null;
