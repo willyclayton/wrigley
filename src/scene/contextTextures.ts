@@ -63,7 +63,7 @@ function cracks(c: Ctx, w: number, h: number, n: number, color: string, r: () =>
 // ---------------------------------------------------------------- ground and paving
 
 /** Street surfaces. One tile is 64 ft. */
-export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'new' | 'cinder' | 'alleyDirt' | 'alleyConc'): THREE.CanvasTexture {
+export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'new' | 'cinder' | 'alleyDirt' | 'alleyConc' | 'gravel'): THREE.CanvasTexture {
   return tex('pave' + kind, 512, 512, (c, w, h) => {
     const r = rng(kind.length * 77 + kind.charCodeAt(0));
     if (kind === 'setts') {
@@ -83,15 +83,15 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
       grain(c, w, h, 5000, 0.08, r);
       return;
     }
-    const base = { macadam: '#8f8676', old: '#77746e', mid: '#5c5d5e', new: '#47494b', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891' }[kind];
+    const base = { macadam: '#8f8676', old: '#77746e', mid: '#5c5d5e', new: '#47494b', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
     c.fillStyle = base; c.fillRect(0, 0, w, h);
-    blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : 0.16, r);
-    blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' ? 0.16 : 0.09, r);
+    blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' ? 0.05 : 0.16, r);
+    blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : 0.09, r);
     grain(c, w, h, 16000, kind === 'macadam' || kind === 'cinder' || kind === 'alleyDirt' ? 0.16 : 0.1, r);
-    if (kind === 'macadam' || kind === 'alleyDirt' || kind === 'cinder') {
+    if (kind === 'macadam' || kind === 'alleyDirt' || kind === 'cinder' || kind === 'gravel') {
       // wheel ruts and puddled low spots
-      blotch(c, w, h, 14, 12, 40, '58,48,38', 0.3, r);
-      c.strokeStyle = 'rgba(60,50,40,0.18)'; c.lineWidth = 3;
+      blotch(c, w, h, 14, 12, 40, '58,48,38', kind === 'gravel' ? 0.07 : 0.3, r);
+      c.strokeStyle = kind === 'gravel' ? 'rgba(120,105,85,0.18)' : 'rgba(60,50,40,0.18)'; c.lineWidth = 3;
       for (let i = 0; i < 5; i++) { const y = r() * h; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(w * 0.3, y + 20, w * 0.6, y - 20, w, y); c.stroke(); }
     } else if (kind === 'alleyConc') {
       c.strokeStyle = 'rgba(40,40,40,0.35)'; c.lineWidth = 1.5; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, i * 128); c.lineTo(w, i * 128); c.moveTo(i * 128, 0); c.lineTo(i * 128, h); c.stroke(); }
@@ -229,13 +229,35 @@ export function brickPavers(): THREE.CanvasTexture {
   });
 }
 
+/** Gallagher Way's clay pavers, 2017 on: 4 x 8 in, running bond, mixed red-browns with a few charcoal ones, no dark grid
+ *  (June 2017 photograph research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg; 2022 aerial median #ac8c72,
+ *  research/catalog/gallagher.md). One tile is 24 ft: 36 pavers across, 72 courses. The buff bands are separate strips. */
 export function plazaTex(): THREE.CanvasTexture {
-  return tex('plaza', 512, 512, (c, w, h) => {
-    const r = rng(61); c.fillStyle = '#8d877c'; c.fillRect(0, 0, w, h);
-    const pal = ['#b3aa9a', '#a89f90', '#bdb4a2', '#9f988b', '#ada08c'];
-    for (let y = 0; y < h; y += 16) for (let x = -(y / 16 % 2) * 16; x < w; x += 32) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x + 0.7, y + 0.7, 30.6, 14.6); }
-    c.fillStyle = 'rgba(70,66,60,0.5)'; for (let i = 0; i < 2; i++) { c.fillRect(0, i * 256, w, 10); c.fillRect(i * 256, 0, 10, h); }
-    blotch(c, w, h, 16, 20, 80, '50,46,40', 0.12, r); grain(c, w, h, 5000, 0.06, r);
+  return tex('plaza2', 512, 512, (c, w, h) => {
+    const r = rng(61); c.fillStyle = '#7d6a60'; c.fillRect(0, 0, w, h);
+    const pal = ['#a8836a', '#9c7760', '#ad8870', '#95735d', '#a47f66', '#8e6d59', '#b28d72', '#9f7a63'], pw = w / 36, ph = h / 72;
+    for (let j = 0; j < 72; j++) for (let i = -1; i < 36; i++) { const x = (i + (j % 2) * 0.5) * pw; c.fillStyle = r() < 0.06 ? '#6c5a55' : pal[Math.floor(r() * pal.length)]; c.fillRect(x + 0.6, j * ph + 0.6, pw - 1.2, ph - 1.2); }
+    blotch(c, w, h, 16, 20, 80, '60,44,38', 0.1, r); grain(c, w, h, 5000, 0.05, r);
+  });
+}
+/** A band across the plaza: a soldier course of buff brick each side of a charcoal strip (2017 and 2018 photographs,
+ *  research/catalog/gallagher.md). v runs across the band, u along it, one tile per 2.67 ft (eight soldiers). */
+export function plazaBand(): THREE.CanvasTexture {
+  return tex('plazaBand', 64, 64, (c, w, h) => {
+    const r = rng(73); c.fillStyle = '#5d4f4b'; c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) for (const [y0, y1] of [[0, 12.8], [51.2, 64]]) { c.fillStyle = ['#c9a07a', '#c39a74', '#cfa882'][Math.floor(r() * 3)]; c.fillRect(x + 0.5, y0 + 0.5, 7, y1 - y0 - 1); }
+    for (let y = 13.3; y < 50.7; y += 4.2) for (let x = -(Math.round(y) % 2) * 4; x < w; x += 8) { c.fillStyle = ['#5a4c49', '#64534e', '#55484a'][Math.floor(r() * 3)]; c.fillRect(x + 0.5, y + 0.4, 7, 3.4); }
+    grain(c, w, h, 300, 0.05, r);
+  });
+}
+/** Red brick in running bond with pale mortar, for the plaza's planters and pylon base (2018 photograph
+ *  research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg). One tile is 2.67 ft square: 4 bricks, 12 courses. */
+export function planterBrick(): THREE.CanvasTexture {
+  return tex('planterBrick', 256, 256, (c, w, h) => {
+    const r = rng(83); c.fillStyle = '#b9a996'; c.fillRect(0, 0, w, h);
+    const pal = ['#a96844', '#a3613f', '#b0704b', '#9c5c3d', '#ad6b47'], bw = w / 4, bh = h / 12;
+    for (let j = 0; j < 12; j++) for (let i = -1; i < 4; i++) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect((i + (j % 2) * 0.5) * bw + 1.5, j * bh + 1.5, bw - 3, bh - 3); }
+    grain(c, w, h, 1500, 0.05, r);
   });
 }
 

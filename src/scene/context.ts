@@ -1499,18 +1499,68 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     { const a = fromGrid(clarkEdge(-100) + 1, -100), b = fromGrid(clarkEdge(-40) + 1, -40), L = dist(a, b); rl.wall(a, b, Y_BASE, 3.5, 0, L / 3, 0, 1, fk); rl.wall(fromGrid(clarkEdge(-100) + 1, -100), fromGrid(-238, -100), Y_BASE, 3.5, 0, 4, 0, 1, fk); }
     { const q = fromGrid(-240, -101); lw.box(q[0], q[1], Y_BASE, 3, 4.5, 3, ANG_E, K(0xbdb8ad)); }
   } else if (year <= 2016) {
-    flatLayer('gallagher', TRI, 'dig', () => CT.paving('alleyDirt'), flatUV(64), K(year >= 2016 ? 0xe6dcc6 : 0xd9c9b0)); // excavated for the clubhouse and plaza works
-    // 2015-16: an 8 ft chain-link fence with a dark green screen on Clark and Waveland, and the office's steel frame going up
-    // (2015 photographs; the frame stood by October 2015)
-    const fz = B('gallagher', 'plain'), fk = K(0x2c3f31);
-    for (const [a, b] of [[fromGrid(-226, WAVE_S - 2), fromGrid(clarkEdge(WAVE_S - 2) + 2, WAVE_S - 2)], [fromGrid(clarkEdge(WAVE_S - 2) + 2, WAVE_S - 2), fromGrid(clarkEdge(-120) + 2, -120)]] as [P2, P2][]) { const L = dist(a, b); fz.wall(a, b, Y_BASE, 8, 0, L / 14, 0, 0.6, fk); fz.wall(b, a, Y_BASE, 8, 0, L / 14, 0, 0.6, fk); }
+    // 2015-16 site: pale compacted gravel (October 2015 research/img/1988-2025/Wrigley_Field's_Triangle_Plaza_Bldg_Under_Construction.JPG;
+    // 2016 research/img/p2/gallagher/28696202281.jpg; #d6cdb8, research/catalog/gallagher.md row 10)
+    flatLayer('gallagher', TRI, 'gravel', () => CT.paving('gravel'), flatUV(64), WHITE);
+    const OFFICE = (data.buildings.find(b => b.id === 445947684)?.p ?? []) as P2[];
+    // An 8 ft chain-link fence on concrete jersey barriers about 2.7 ft high along Clark and Waveland: its screen camouflage
+    // green in 2015 (2015 photographs research/img/p2/gallagher/16953356151.jpg and the October 2015 one above), navy with
+    // "#LETSGO" panels in 2016 (28696202281.jpg; the barriers held into 2016, an assumption)
+    const fz = B('gallagher', 'plain'), fk = K(year >= 2016 ? 0x23304a : 0x3d4f3e), jk = K(0xc9c5bc);
+    const runs: [P2, P2][] = [[fromGrid(-226, WAVE_S - 2), fromGrid(clarkEdge(WAVE_S - 2) + 2, WAVE_S - 2)], [fromGrid(clarkEdge(WAVE_S - 2) + 2, WAVE_S - 2), fromGrid(clarkEdge(-120) + 2, -120)]];
+    runs.forEach(([a, b], ri) => {
+      const L = dist(a, b), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), t: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], out: P2 = [t[1], -t[0]];
+      for (let s = 0; s + 12.4 <= L; s += 12.5) { const q: P2 = [a[0] + t[0] * (s + 6.2), a[1] + t[1] * (s + 6.2)]; fz.box(q[0], q[1], Y_BASE, 12.3, 1, 2, ang, jk); fz.box(q[0], q[1], Y_BASE + 1, 12.3, 1.7, 0.8, ang, jk); }
+      fz.wall(a, b, Y_BASE + 2.7, 10.5, 0, L / 14, 0, 0.6, fk); fz.wall(b, a, Y_BASE + 2.7, 10.5, 0, L / 14, 0, 0.6, fk);
+      if (ri === 1 && year >= 2016) for (const s of [40, 150, 260, 370]) if (s < L - 8) plate('gallagher', [a[0] + t[0] * s + out[0] * 0.3, a[1] + t[1] * s + out[1] * 0.3], out, 4.6, 10, 3.6, signMat('letsgo', 400, 144, '#1d2a47', [['#LETSGO', '#ffffff', 92]]), false);
+      // the green gate sign on the Clark fence (October 2015 photograph)
+      if (ri === 1 && year === 2015) plate('gallagher', [a[0] + t[0] * 160 + out[0] * 0.3, a[1] + t[1] * 160 + out[1] * 0.3], out, 4.6, 4.6, 3, signMat('gateFK', 240, 156, '#1d5a48', [['GATE F \u2192', '#ffffff', 46], ['\u2190 GATE K', '#ffffff', 46]]), false);
+    });
+    // The office's steel frame, standing by October 2015, on the building's footprint, whose south face curves (OpenStreetMap
+    // way 445947684; the curve shows in the October 2015 photograph). Five levels as photographed; floors about 14 ft.
     const st = B('gallagher', 'steel'), sk = K(0x4a3a30);
-    for (const [e0, n0, e1, n1, fl] of [[-431, 257, -253, 376, 5], [-504, 302, -431, 389, 6]]) {
-      for (let f = 1; f <= fl; f++) for (const [a, b] of [[[e0, n0], [e1, n0]], [[e1, n0], [e1, n1]], [[e1, n1], [e0, n1]], [[e0, n1], [e0, n0]]] as number[][][]) { const A = fromGrid(a[0], a[1]), Bq = fromGrid(b[0], b[1]), m: P2 = [(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2]; st.box(m[0], m[1], f * 14 - 1.2, dist(A, Bq), 1.2, 1.2, Math.atan2(Bq[1] - A[1], Bq[0] - A[0]), sk); }
-      for (let e = e0; e <= e1 + 0.1; e += (e1 - e0) / Math.round((e1 - e0) / 30)) for (let n = n0; n <= n1 + 0.1; n += (n1 - n0) / Math.round((n1 - n0) / 30)) { const q = fromGrid(e, n); st.box(q[0], q[1], Y_BASE, 1.2, fl * 14, 1.2, ANG_E, sk); }
+    const beam = (A: P2, Bq: P2, y: number) => { st.box((A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2, y, dist(A, Bq), 1.2, 1.2, Math.atan2(Bq[1] - A[1], Bq[0] - A[0]), sk); };
+    for (let i = 0; i < OFFICE.length; i++) {
+      const A = OFFICE[i], Bq = OFFICE[(i + 1) % OFFICE.length], L = dist(A, Bq);
+      for (let f = 1; f <= 5; f++) beam(A, Bq, f * 14 - 1.2);
+      for (let k = 0; k < Math.max(1, Math.round(L / 28)); k++) { const s = k / Math.max(1, Math.round(L / 28)); st.box(A[0] + (Bq[0] - A[0]) * s, A[1] + (Bq[1] - A[1]) * s, Y_BASE, 1.2, 70, 1.2, ANG_E, sk); }
+    }
+    for (let e = -500; e <= -256; e += 30) for (let n = 222; n <= 386; n += 30) {
+      const q = fromGrid(e, n); if (![[0, 0], [5, 5], [-5, 5], [5, -5], [-5, -5]].every(([de, dn]) => pointInPoly(fromGrid(e + de, n + dn), OFFICE))) continue;
+      st.box(q[0], q[1], Y_BASE, 1.2, 70, 1.2, ANG_E, sk); for (let f = 1; f <= 5; f++) { beam(q, fromGrid(e + 30, n), f * 14 - 1.2); beam(q, fromGrid(e, n + 30), f * 14 - 1.2); }
+    }
+    // A crane on the site each season, its place an assumption: 2015 a dark crawler crane's boom (16953356151.jpg), 2016 a
+    // red truck crane by the park wall (28696202281.jpg).
+    {
+      const [e, n, yaw, Lb, pitch, bodyK] = year >= 2016 ? [-246, 40, Math.PI * 0.62, 70, 1.05, 0xb3261f] : [-330, 120, Math.PI * 0.8, 100, 1.25, 0x5b5d60];
+      const q = fromGrid(e, n), ang = ANG_N + yaw, cr = B('gallagher', 'plain'), ck = K(bodyK);
+      cr.box(q[0], q[1], Y_BASE + 1.5, 30, 4, 8.5, ANG_N, K(0x3a3b3d)); cr.box(q[0] + GN[0] * 13, q[1] + GN[1] * 13, Y_BASE + 2, 6, 7, 8.5, ANG_N, ck); cr.box(q[0], q[1], 5.5, 10, 4, 7, ang, ck);
+      const bm = new THREE.BoxGeometry(Lb, 1.8, 1.8); bm.translate(Lb / 2, 0, 0); bm.rotateZ(pitch); bm.rotateY(ang); bm.translate(q[0], 8.5, -q[1]); cr.add(bm, year >= 2016 ? ck : K(0x1d1e20));
     }
   } else {
-    flatLayer('gallagher', TRI, 'plaza', CT.plazaTex, flatUV(24), K(0xd8a48e)); // red-brown brick pavers (2022 aerials)
+    const OFFICE = (data.buildings.find(b => b.id === 445947684)?.p ?? []) as P2[];
+    const LAWN = gp([[-262, 157], [-262, 212], [-362, 212], [-362, 142], [-277, 142], [-271.3, 143.1], [-266.4, 146.4], [-263.1, 151.3]]);
+    flatLayer('gallagher', TRI, 'plaza', CT.plazaTex, flatUV(24), WHITE); // clay pavers, running bond (contextTextures.plazaTex)
+    // The bands: a buff soldier course each side of a charcoal strip, about 3.3 ft in all (2017 and 2018 photographs), laid as
+    // arcs about home plate and spokes toward it. The 2022 aerial (research/img/1988-2025/Wrigley_Field_NE_(Gallagher_Way_1).jpg)
+    // shows lines running east-west south of the lawn and north-west north of it, and the 2018 photographs bands curving toward
+    // the park at the south end, which this polar grid gives; its 40 ft and 6 degree spacing is read from the aerial, not measured.
+    {
+      const bd = B('gallagher', 'flatband4', CT.groundMat('plazaBand', CT.plazaBand, 4, 0.3), false), hw = 1.67;
+      const ok = (q: P2) => { const e = toGrid(q); return pointInPoly(q, TRI) && !pointInPoly(q, LAWN) && !pointInPoly(q, OFFICE) && !(e[0] > -257 && e[1] > 245); };
+      const run = (pts: P2[], yb: number) => {
+        let s = 0;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const a = pts[i], b = pts[i + 1], L = dist(a, b), m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], nx = -(b[1] - a[1]) / L * hw, ny = (b[0] - a[0]) / L * hw;
+          if (ok(m) && ok([m[0] + nx, m[1] + ny]) && ok([m[0] - nx, m[1] - ny])) bd.quad([a[0] - nx, yb, -(a[1] - ny)], [b[0] - nx, yb, -(b[1] - ny)], [a[0] + nx, yb, -(a[1] + ny)], [b[0] + nx, yb, -(b[1] + ny)], [s / 2.67, 0, (s + L) / 2.67, 1], WHITE);
+          s += L;
+        }
+      };
+      for (let R = 270; R <= 630; R += 40) { const pts: P2[] = [], k = Math.ceil(R * 1.6 / 1.5); for (let i = 0; i <= k; i++) { const a = 2.2 + 1.6 * i / k; pts.push([R * Math.cos(a), R * Math.sin(a)]); } run(pts, Y_FLAT + 0.035); }
+      for (let deg = 130; deg <= 216; deg += 6) { const a = deg * Math.PI / 180, pts: P2[] = []; for (let R = 240; R <= 660; R += 1.5) pts.push([R * Math.cos(a), R * Math.sin(a)]); run(pts, Y_FLAT + 0.045); }
+    }
+    // grey setts round the old brick building at the north end of the park's west wall (2022 aerial; #54555a)
+    flatLayer('gallagher', gp([[-257, 245], [-226, 245], [-226, 362], [-257, 362]]), 'setts', () => CT.paving('setts'), flatUV(30), K(0x8a8b90), 4, Y_FLAT + 0.03);
     // the clock tower at Clark and Waveland: glass, about 20 ft square and 108 ft high, a clock on its plaza and street faces
     { const q = fromGrid(-490, 370), gl = B('gallagher', 'glass'); gl.box(q[0], q[1], Y_BASE, 20, 108, 20, ANG_E, K(0x4f5b60)); B('gallagher', 'steel').box(q[0], q[1], 108, 21, 1.2, 21, ANG_E, K(0x2a2a2c));
       for (const [dx, dy, ry] of [[0, -10.3, 0], [-10.3, 0, -Math.PI / 2]] as number[][]) { const c = fromGrid(-490 + dx, 370 + dy), m = new THREE.Mesh(new THREE.CircleGeometry(6.5, 40), clockMat()); m.position.set(c[0], 92, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]) + ry; /* facing grid south, and west */ m.userData.feature = 'gallagher'; g.add(m); } }
@@ -1524,10 +1574,58 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     // that photograph, about +-20 ft). Both figures are generic; Sandberg's is a fielder, without a bat.
     if (year >= 2018) { const q = fromGrid(-345, 135), b = statue('batter', { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 5, pw: 4.8 }); b.position.set(q[0], Y_BASE, -q[1]); b.rotation.y = Math.atan2(-GN[0], GN[1]); put(b); }
     if (year >= 2024) { const q = fromGrid(-270, 204), r = statue('batter', { lines: ['RYNE SANDBERG', '\u201cRYNO\u201d'], bat: false, ph: 4.6, pw: 6 }); r.position.set(q[0], Y_BASE, -q[1]); r.rotation.y = Math.atan2(-GE[0], GE[1]); put(r); }
-    // brick planters along the Clark edge, and the Gallagher Way pylon by the lawn's south-west corner
-    { const pk = B('gallagher', 'plain'), bk = K(0xa96844);
-      for (const n of [-80, -50, 10, 40, 100, 130, 190, 230]) { const q = fromGrid(clarkEdge(n) + 7, n + 12); pk.box(q[0], q[1], Y_BASE, 6, 3, 24, ANG_E + Math.atan(0.569), bk); }
-      if (year >= 2018) { const q = fromGrid(clarkEdge(150) + 8, 150); pk.box(q[0], q[1], Y_BASE, 7, 3, 7, ANG_E, bk); B('gallagher', 'steel').box(q[0], q[1], 3, 5.5, 20, 3, ANG_E + Math.atan(0.569), K(0x18191b)); } }
+    // "Gallagher Way" and the globe on the terrace fascia, centred west of the board, about 28 ft long (summer 2018,
+    // research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg), on the chord of the curved south face
+    if (year >= 2018) { const A = fromGrid(-384, 234), Bq = fromGrid(-356, 242.5), L = dist(A, Bq), t: P2 = [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L], nr: P2 = [t[1], -t[0]]; plate('gallagher', [(A[0] + Bq[0]) / 2 + nr[0] * 1.2, (A[1] + Bq[1]) / 2 + nr[1] * 1.2], nr, 19.4, 28, 4.4, gwFasciaMat(), false); }
+    // The Clark edge (research/catalog/gallagher.md row 5; 2018 photographs 43344242442 and 42488187655): raised planters of red
+    // brick, about 3 ft, on a grey plinth under a red-brown stone cap, planted; black picket gates about 3.8 ft between the two
+    // of each pair (2018 on, first photographed then). Planter places are read from the photographs, not measured.
+    const CA = ANG_E + Math.atan(0.569), wv: P2 = [Math.cos(CA), Math.sin(CA)], tv: P2 = [-wv[1], wv[0]]; // across Clark toward the plaza; along Clark northward
+    {
+      const pb = B('gallagher', 'planterBrick', CT.groundMat('planterBrick', CT.planterBrick, 0, 0.4)), pk = B('gallagher', 'plain'), capK = K(0x9b5a3f), soilK = K(0x56663a);
+      const BU = (w: number, h: number, d: number) => ({ side: [0, 0, w / 2.67, h / 2.67], end: [0, 0, d / 2.67, h / 2.67], roof: [0, 0, w / 2.67, d / 2.67] });
+      const cen = (n: number) => fromGrid(clarkEdge(n) + 7, n + 12);
+      for (const n of [-80, -50, 10, 40, 100, 130, 190, 230]) { const q = cen(n); pk.box(q[0], q[1], Y_BASE, 6.3, 0.4, 24.3, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.4, 6, 2.3, 24, CA, WHITE, BU(6, 2.3, 24)); pk.box(q[0], q[1], Y_BASE + 2.7, 6.5, 0.4, 24.5, CA, capK); pk.box(q[0], q[1], Y_BASE + 3.1, 5.2, 0.7, 23.2, CA, soilK); }
+      if (year >= 2018) {
+        const rl = B('gallagher', 'railing'), fk = K(0x1a1a1a);
+        for (const [n0, n1] of [[-80, -50], [10, 40], [100, 130], [190, 230]]) { const a0 = cen(n0), b0 = cen(n1), a: P2 = [a0[0] + tv[0] * 12.2, a0[1] + tv[1] * 12.2], b: P2 = [b0[0] - tv[0] * 12.2, b0[1] - tv[1] * 12.2], L = dist(a, b); rl.wall(a, b, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); rl.wall(b, a, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); }
+        // The pylon, 2018 on, in the planters' line a gate's width north of the pair at n 130: about 24 ft, on a brick base with
+        // a stone cap; a black shaft about 3.3 by 3.7 ft; a frosted glass top from about 17.6 ft; bronze fins at the four corners
+        // standing past its ends (43344242442 from the plaza, 42488187655 from the south, 2024_west-from-clark from across
+        // Clark; the faces in gwPylonMat)
+        const q = cen(150.2), at = (a: number, b: number): P2 => [q[0] + wv[0] * a + tv[0] * b, q[1] + wv[1] * a + tv[1] * b];
+        { const a0 = cen(130), a: P2 = [a0[0] + tv[0] * 12.2, a0[1] + tv[1] * 12.2], b = at(0, -3.3), L = dist(a, b); rl.wall(a, b, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); rl.wall(b, a, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); }
+        pk.box(q[0], q[1], Y_BASE, 5.8, 0.5, 6.4, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.5, 5.4, 2.45, 6, CA, WHITE, BU(5.4, 2.45, 6)); pk.box(q[0], q[1], 2.95, 5.8, 0.4, 6.4, CA, capK);
+        pk.box(q[0], q[1], 3.35, 3.3, 14.25, 3.7, CA, K(0x15171a)); pk.box(q[0], q[1], 17.6, 3.1, 6.4, 3.5, CA, K(0xa9c0b8));
+        for (const sa of [-1, 1]) for (const sb of [-1, 1]) { const f = at(sa * 1.4, sb * 2.2); B('gallagher', 'steel').box(f[0], f[1], 3.35, 0.5, 20.9, 0.7, CA, K(0x5e4a36)); }
+        const neg = (d: P2): P2 => [-d[0], -d[1]];
+        plate('gallagher', at(1.65, 0), wv, 3.7, 3.5, 13.6, gwPylonMat('plaza'), false);
+        if (year >= 2024) plate('gallagher', at(-1.65, 0), neg(wv), 3.7, 3.5, 13.6, gwPylonMat('advocate'), false);
+        plate('gallagher', at(0, -1.85), neg(tv), 3.7, 3.1, 13.6, gwPylonMat(year === 2018 ? 'led2018' : year >= 2024 ? 'led2024' : 'led'), false);
+        for (const [nr, a, b, w] of [[wv, 1.55, 0, 3.4], [neg(wv), -1.55, 0, 3.4], [tv, 0, 1.75, 3], [neg(tv), 0, -1.75, 3]] as [P2, number, number, number][]) plate('gallagher', at(a, b), nr, 17.8, w, 6, gwPylonMat('top'), false);
+      }
+      // terracotta planters on the Clark kerb about every 24 ft, from the marquee corner to Waveland (45819183211, summer 2018 by
+      // the pylon it shows; 2019 research/img/p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg; 2022; 2024)
+      if (year >= 2018) for (let n = -212; n <= 340; n += 21) { const r = fromGrid(clarkE(n) + 23 + 2.6, n); pk.box(r[0], r[1], Y_BASE, 2.5, 2.4, 5.6, CA, K(0xbc7a59)); pk.box(r[0], r[1], Y_BASE + 2.4, 2.1, 0.9, 5, CA, K(0x5d6b3a)); }
+    }
+    // five slim black lamp masts about 34 ft high along the park side of the plaza, about 60 ft apart (June 2017 photograph
+    // research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg; 2018; 2022 aerial; 2024)
+    { const st = B('gallagher', 'steel'), mk = K(0x1b1c1e); for (const n of [-20, 40, 100, 160, 220]) { const q = fromGrid(-252, n); st.box(q[0], q[1], Y_BASE, 0.8, 34, 0.8, ANG_E, mk); st.box(q[0], q[1], 34, 1.5, 0.9, 1.5, ANG_E, mk); } }
+    // the Toyota kiosk against the park-side walkway, about level with the Banks statue (its place is read from the 2017-18
+    // photographs and the 2022 aerial, about +-20 ft); its faces in toyotaKioskMat
+    {
+      const c = fromGrid(-241, 124), kk = B('gallagher', 'plain'), s: P2 = [-GN[0], -GN[1]], w: P2 = [-GE[0], -GE[1]], o = (d: P2, k: number): P2 => [c[0] + d[0] * k, c[1] + d[1] * k];
+      if (year <= 2021) {
+        kk.box(c[0], c[1], Y_BASE, 8, 9, 16, ANG_E, K(0x2f4a28)); kk.box(c[0], c[1], 9, 8.4, 0.4, 16.4, ANG_E, K(0x3a3633));
+        plate('gallagher', o(s, 8), s, 0.4, 7.6, 7.2, toyotaKioskMat(year === 2017 ? 'open' : 'ivyRoundel'), false); plate('gallagher', o(s, 8), s, 7.6, 7.6, 1.3, toyotaKioskMat('band'), false);
+        plate('gallagher', o(w, 4), w, 0.4, 15.6, 8.4, toyotaKioskMat('ivy'), false);
+      } else {
+        kk.box(c[0], c[1], Y_BASE, 8, 9, 16, ANG_E, K(0x202224)); kk.box(c[0], c[1], 9, 8.4, 0.7, 16.4, ANG_E, K(0xc8202a));
+        plate('gallagher', o(w, 4), w, 6.9, 15.4, 1.9, toyotaKioskMat('band2022'), false);
+        const r = o(s, 9.5), dm = canvasMat('roundelDisc', 256, 256, (x, W, H) => { x.clearRect(0, 0, W, H); cubsRoundel(x, W / 2, H / 2, W / 2 - 2); }, 0, true);
+        for (const sg of [1, -1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40), dm), nr: P2 = [w[0] * sg, w[1] * sg]; m.position.set(r[0] + w[0] * 3 + nr[0] * 0.05, 3.2, -(r[1] + w[1] * 3 + nr[1] * 0.05)); m.rotation.y = Math.atan2(nr[0], -nr[1]); m.userData.feature = 'gallagher'; g.add(m); }
+      }
+    }
     // the lawn, its one rounded corner at the south-east, toward the park and the marquee (2022 aerials)
     flatLayer('gallagher', gp([[-262, 157], [-262, 212], [-362, 212], [-362, 142], [-277, 142], [-271.3, 143.1], [-266.4, 146.4], [-263.1, 151.3]]), 'lawn', () => CT.grassTex('lawn'), flatUV(40), K(0xb8c4b0), 4, Y_FLAT + 0.02);
   }
@@ -1764,6 +1862,78 @@ function canvasMat(key: string, w: number, h: number, draw: (c: CanvasRenderingC
 const clockMat = () => canvasMat('clock', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#20282c'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 2, 0, 7); c.fill(); c.fillStyle = '#ffffff';
   for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(w / 2 + Math.cos(a) * w * 0.4, h / 2 + Math.sin(a) * h * 0.4, k % 3 ? 5 : 8, 0, 7); c.fill(); }
   c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + w * 0.2, h / 2 - h * 0.12); c.stroke(); c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 - w * 0.05, h / 2 - h * 0.33); c.stroke(); }, 0.3, true);
+/** Gallagher's globe, simplified: a blue disc shaded light at the top right, white meridians and a dark "G" (2018 photographs). */
+function gwGlobe(c: CanvasRenderingContext2D, x: number, y: number, r: number, flat = false) {
+  c.save(); c.translate(x, y);
+  if (flat) { c.strokeStyle = '#ffffff'; c.lineWidth = r * 0.12; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
+  else { const g = c.createRadialGradient(r * 0.35, -r * 0.35, r * 0.1, 0, 0, r); g.addColorStop(0, '#d9ecfb'); g.addColorStop(0.55, '#5b9bd6'); g.addColorStop(1, '#173f73'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); }
+  c.strokeStyle = flat ? '#ffffff' : 'rgba(255,255,255,0.75)'; c.lineWidth = r * 0.06;
+  for (const k of [0.35, 0.75]) { c.beginPath(); c.ellipse(0, 0, r * k, r, 0, 0, 7); c.stroke(); }
+  c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke();
+  c.fillStyle = flat ? '#ffffff' : '#10233f'; c.font = `900 ${Math.round(r * 1.5)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('G', 0, r * 0.08);
+  c.restore();
+}
+/** A plain painted sign: centred lines of bold sans-serif on a flat ground. */
+const signMat = (key: string, w: number, h: number, bg: string, lines: [string, string, number][]) => canvasMat('gs' + key, w, h, (c, W, H) => {
+  c.fillStyle = bg; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
+  lines.forEach(([t, col, size], i) => { c.fillStyle = col; c.font = `700 ${size}px Arial, Helvetica, sans-serif`; c.fillText(t, W / 2, H * (i + 0.5) / lines.length, W * 0.92); });
+});
+/** Toyota's emblem: a wide ellipse round two crossing ones, as on the 2017 board. */
+function toyotaEmblem(c: CanvasRenderingContext2D, x: number, y: number, s: number, col: string) {
+  c.strokeStyle = col; c.lineWidth = s * 0.11;
+  for (const [rx, ry, dy] of [[1, 0.64, 0], [0.36, 0.64, 0], [0.74, 0.23, -0.33]]) { c.beginPath(); c.ellipse(x, y + dy * s, rx * s, ry * s, 0, 0, 7); c.stroke(); }
+}
+/** The Gallagher Way pylon on Clark (research/catalog/gallagher.md row 5):
+ *   plaza face, 2018: black, the globe, and "Gallagher Way" down it in pale pink
+ *     (research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg);
+ *   street face, 2024: black, "Advocate" up it in light grey over Advocate's cross (2024_west-from-clark_54299887611.jpg);
+ *   south end: a screen. Summer 2018 shows the Wintrust "CUBS / CHECKING" advertisement of the plaza board
+ *     (2018_plaza-office-banks-statue_42488187655.jpg); 2024 "CUBS WIN" with the roundel, letters stacked. Other years a
+ *     plain lit screen;
+ *   the frosted top, every side: the globe outlined in white over "Gallagher / Way". */
+const gwPylonMat = (kind: 'plaza' | 'advocate' | 'top' | 'led2018' | 'led2024' | 'led') => canvasMat('gwPy' + kind, 256, kind === 'top' ? 448 : 1024, (c, w, h) => {
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (kind === 'top') {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#c4d6cf'); g.addColorStop(1, '#93ada4'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    gwGlobe(c, w / 2, h * 0.36, w * 0.13, true); c.fillStyle = '#ffffff'; c.font = '700 46px Georgia, serif'; c.fillText('Gallagher', w / 2, h * 0.56, w * 0.86); c.fillText('Way', w / 2, h * 0.68);
+  } else if (kind === 'plaza' || kind === 'advocate') {
+    c.fillStyle = kind === 'plaza' ? '#16181b' : '#1c1d1f'; c.fillRect(0, 0, w, h);
+    if (kind === 'plaza') { gwGlobe(c, w / 2, h * 0.1, w * 0.3); c.save(); c.translate(w / 2, h * 0.58); c.rotate(Math.PI / 2); c.fillStyle = '#ecc9e9'; c.font = '700 128px Georgia, serif'; c.fillText('Gallagher Way', 0, 0, h * 0.72); c.restore(); }
+    else { c.save(); c.translate(w / 2, h * 0.42); c.rotate(-Math.PI / 2); c.fillStyle = '#d3d5d7'; c.font = '600 120px Arial, sans-serif'; c.fillText('Advocate', 0, 0, h * 0.6); c.restore(); c.fillStyle = '#d3d5d7'; c.fillRect(w / 2 - 34, h * 0.85 - 10, 68, 20); c.fillRect(w / 2 - 10, h * 0.85 - 34, 20, 68); }
+  } else {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2a3a9e'); g.addColorStop(1, '#1f2f86'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    if (kind === 'led2018') { c.font = '900 84px "Arial Black", Arial, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#ffffff'; c.strokeText('CUBS', w / 2, h * 0.76, w * 0.9); c.fillStyle = '#e3132c'; c.fillText('CUBS', w / 2, h * 0.76, w * 0.9); c.fillStyle = '#ffffff'; c.font = '900 52px "Arial Black", Arial, sans-serif'; c.fillText('CHECKING', w / 2, h * 0.85, w * 0.9); }
+    if (kind === 'led2024') { c.fillStyle = '#ffffff'; c.font = '900 92px "Arial Black", Arial, sans-serif'; [...'CUBS'].forEach((t, i) => c.fillText(t, w / 2, h * (0.07 + i * 0.085))); cubsRoundel(c, w / 2, h * 0.5, w * 0.36); [...'WIN'].forEach((t, i) => c.fillText(t, w / 2, h * (0.67 + i * 0.1))); }
+    c.fillStyle = 'rgba(0,0,0,0.16)'; for (let x = 0; x < w; x += 5) c.fillRect(x, 0, 1, h);
+  }
+}, kind.startsWith('led') ? 0.9 : 0);
+/** The Toyota kiosk by the park wall (research/catalog/gallagher.md row 12). 2017-21: faux ivy with a brick band lettered
+ *  "TOYOTA OFFICIAL VEHICLE" after the emblem (June 2017 and summer 2018 photographs); its south end shows the display car
+ *  in 2017 and a Cubs roundel on the ivy in 2018. 2022 on: charcoal with a red top, a black band with the red emblem square
+ *  and "TOYOTA" at its south end; the smaller words before them are not read (2022 aerial; 2024_west-from-clark_54299887611.jpg). */
+const toyotaKioskMat = (kind: 'band' | 'ivy' | 'ivyRoundel' | 'open' | 'band2022') => canvasMat('toy' + kind, kind.startsWith('band') ? 512 : 256, kind.startsWith('band') ? 64 : 256, (c, w, h) => {
+  c.textBaseline = 'middle';
+  if (kind === 'band') {
+    c.fillStyle = '#7c3f33'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(200,190,175,0.35)'; for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 1);
+    toyotaEmblem(c, 40, h / 2, 16, '#ffffff'); c.fillStyle = '#ffffff'; c.font = '700 30px Arial, sans-serif'; c.textAlign = 'left'; c.fillText('TOYOTA  OFFICIAL VEHICLE', 72, h / 2 + 1, w - 84);
+  } else if (kind === 'band2022') {
+    c.fillStyle = '#121314'; c.fillRect(0, 0, w, h); c.fillStyle = '#d0202a'; c.fillRect(w * 0.6, 8, 52, h - 16); toyotaEmblem(c, w * 0.6 + 26, h / 2, 14, '#ffffff');
+    c.fillStyle = '#ffffff'; c.font = '700 34px Arial, sans-serif'; c.textAlign = 'left'; c.fillText('TOYOTA', w * 0.6 + 66, h / 2 + 1);
+    c.fillStyle = 'rgba(230,230,230,0.55)'; c.fillRect(w * 0.05, h / 2 - 4, w * 0.42, 8);
+  } else if (kind === 'open') {
+    c.fillStyle = '#1d1f20'; c.fillRect(0, 0, w, h); c.fillStyle = '#5a6f88'; c.fillRect(w * 0.15, h * 0.55, w * 0.7, h * 0.3); c.fillStyle = '#2b2f33'; c.fillRect(w * 0.2, h * 0.42, w * 0.5, h * 0.16);
+  } else {
+    const r = (s: number) => { s = Math.sin(s * 12.9898) * 43758.5453; return s - Math.floor(s); };
+    c.fillStyle = '#28401f'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { c.fillStyle = ['#3d5a2c', '#4c6b34', '#2f4a25', '#5a7a3c', '#1f3319'][Math.floor(r(i) * 5)]; c.beginPath(); c.arc(r(i + 0.5) * w, r(i + 0.25) * h, 2 + r(i + 0.75) * 4, 0, 7); c.fill(); }
+    if (kind === 'ivyRoundel') cubsRoundel(c, w / 2, h * 0.52, w * 0.3);
+  }
+});
+/** "Gallagher Way" in white letters with the globe, on the office's terrace fascia from 2018 (42488187655). */
+const gwFasciaMat = () => canvasMat('gwFascia', 1024, 160, (c, w, h) => {
+  c.clearRect(0, 0, w, h); gwGlobe(c, 84, h / 2, 62); c.fillStyle = '#ffffff'; c.strokeStyle = '#1a2233'; c.lineWidth = 5; c.font = '700 112px Georgia, serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.strokeText('Gallagher Way', 170, h / 2 + 4, w - 180); c.fillText('Gallagher Way', 170, h / 2 + 4, w - 180);
+}, 0.25, true);
 /** The plaza's video board. A screen whose picture changes by the minute, so it shows words only in the years a dated
  *  photograph reads it (research/catalog/facade-new.md section 10):
  *   2017: black, the Toyota emblem, red "TOYOTA", "OFFICIAL VEHICLE OF THE" and a Cubs roundel (June 2017,

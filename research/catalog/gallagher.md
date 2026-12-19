@@ -57,6 +57,27 @@ construction (state UNKNOWN). 2018 on: Hotel Zachary, "Gallagher Way" name and p
 plaza. Corner of Clark & Addison: red-brown brick forecourt with terracotta curb planters (Wrigley_Field_NE 2022).
 2024: pylon LED panel; Sandberg statue at the lawn's NE edge (per facade-new.md; position not measured here).
 
+## Batch 3G findings (Dec 2026)
+
+- Row 2's "tall green-grey vertical panel on the SW corner of the office" is the Clark pylon seen from the south
+  (2018_plaza-office-banks-statue_42488187655): its frosted top reads "Gallagher Way" and below it a screen shows
+  the Wintrust "CU… / CHECK…" advertisement. No separate panel is drawn on the office.
+- The pylon stands in the planter line, a gate's width north of a planter (43344242442: planter, gate, pylon, gate,
+  planter). Its south end is a screen in 2018 (Wintrust), in 45819183211 (summer 2018; "American Air…", not drawn)
+  and in 2024 (CUBS WIN); its street face reads "Advocate" with the cross in 2024. The north end is not photographed.
+- The green box near the hotel drum in the 2022 aerial is not the pylon; it stands near the park walkway south of
+  the lawn (a bin or toilet; not drawn).
+- Paving, June 2017 (2017_plaza-office-videoboard_185029): 4 × 8 in pavers in running bond, red-brown with some
+  charcoal; the bands are a buff soldier course each side of a charcoal strip, about 3.3 ft in all. In the 2022
+  aerial the bands run east-west south of the lawn and north-west north of it, which a grid of arcs and spokes about
+  home plate reproduces (spacing read, not measured).
+- The lamp masts and the Toyota kiosk are already there in June 2017; the kiosk is then an open car display under the
+  "TOYOTA OFFICIAL VEHICLE" band. 2018: ivy face with a Cubs roundel. By 2022 (aerial) and in 2024 it is charcoal with
+  a red top and a black band ending in the red emblem square and "TOYOTA"; the smaller words are not read.
+- Terracotta kerb planters line Clark in front of the marquee in 2019 (2019_marquee-corner-from-clark_47996783347).
+- 2015–16: the October 2015 photograph shows the frame's south face curving, which matches the office's footprint
+  (OSM 445947684). The fence sits on concrete jersey barriers in 2015; in 2016 its screen is navy with "#LETSGO".
+
 ## Unknown
 
 - Exact demolition years: car wash (2003–c.2007), corner shop (2007–2014); 1990–2001 lot layout (no photo
