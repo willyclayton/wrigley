@@ -1484,9 +1484,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // From 1988 a vertical curtain whose top hangs from a sagging cable at about 40-45 ft, guyed back to the upper deck and
     // the roof (2006, 2016, 2017 photographs); since 2018 knotless netting from the wall to about 36 ft that runs to the
     // outfield end of each dugout. The mesh hardly shows: the cables carry it. Before 1988, a wire screen on poles whose top
-    // ran back to the front of the upper deck.
+    // ran back to the front of the upper deck. Both are drawn faint, so the game can be watched through them from the seats
+    // behind the plate (a choice for viewing, not a finding: photographs show the old wire screen as a dark veil). The poles
+    // and cables are drawn as they stood.
     const old = year < 1988, thin = year >= 2018, behind = st.filter(s => s.t >= 0.43 && s.t <= 0.57);
-    const net = alphaMat('net' + (old ? 'o' : 'n'), T.meshTexture('net' + old, old ? '#5c6a60' : '#6b6f6b', 8, old ? 1.6 : 1.1, old ? 0.75 : 0.1), { roughness: 0.8 });
+    const net = alphaMat('net' + (old ? 'o' : 'n'), T.meshTexture('net' + old, old ? '#5c6a60' : '#6b6f6b', 8, 1.1, old ? 0.16 : 0.1), { roughness: 0.8 });
     const deck = up.length > 2 && hasDeck(behind[0]);
     const posts = [0.43, 0.4767, 0.5233, 0.57], H = thin ? 36 : 43;
     const topAt = (t: number) => { if (thin) return H; const k = Math.min(posts.length - 2, Math.max(0, posts.findIndex((p, q) => q < posts.length - 1 && t <= posts[q + 1]))), f = (t - posts[k]) / (posts[k + 1] - posts[k]); return H - 4.5 * (1 - (2 * f - 1) ** 2); };

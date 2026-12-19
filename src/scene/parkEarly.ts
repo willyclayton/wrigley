@@ -199,11 +199,11 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   {
     const posts: THREE.BufferGeometry[] = [];
     for (let k = 0; k < 4; k++) for (const side of [0, 1]) { const c = new THREE.CylinderGeometry(0.15, 0.15, 5.2, 5), a = 52.3 + k * 11.8, b = -FRONT + 9.2; c.translate(side ? a : b, 2.6, side ? -b : -a); posts.push(c); }
-    // backstop: wire on a steel frame behind the plate
+    // backstop: wire on a steel frame behind the plate (the wire drawn faint to watch the game through, as in park.ts)
     for (const s of behind) { const c = new THREE.CylinderGeometry(0.22, 0.22, 26, 5), D = dist(s.a, s.b); c.translate(s.a[0] - (s.b[0] - s.a[0]) / D, 13, -(s.a[1] - (s.b[1] - s.a[1]) / D)); posts.push(c); }
     add('dugouts', mergeGeometries(posts)!, steel);
   }
-  add('lowerDeck', ribbon(behind, () => [[-1, 4], [-1, 26]], [2, 2]), alphaMat('net-early', T.meshTexture('net', '#5c6a60', 8, 1.6, 0.75), { roughness: 0.8 }), { cast: false });
+  add('lowerDeck', ribbon(behind, () => [[-1, 4], [-1, 26]], [2, 2]), alphaMat('net-early', T.meshTexture('net', '#5c6a60', 8, 1.1, 0.16), { roughness: 0.8 }), { cast: false });
   add('lowerDeck', ribbon(behind, () => [[-1, 25.6], [-1, 26.1]], [8, 2]), steel2, { cast: false });
 
   // ---- Sheffield wall (brick, about 12 ft) and, from July 1916, a 10-ft wire screen on top of it ----
