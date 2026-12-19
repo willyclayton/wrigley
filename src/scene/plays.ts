@@ -28,7 +28,12 @@ const POS = ['', 'pitcher', 'catcher', 'first baseman', 'second baseman', 'third
 const FIELD: Record<string, string> = { 1: 'the mound', 2: 'the catcher', 3: 'first', 4: 'second', 5: 'third', 6: 'short', 7: 'left', 78: 'left-center', 8: 'center', 89: 'right-center', 9: 'right' };
 
 export interface ActorState { id: string; team: 0 | 1; pose: string; u: number; v: number; face: number; lefty: boolean; y?: number; pos?: number }
-export interface Hud { inning: number; half: 0 | 1; outs: number; balls: number; strikes: number; score: [number, number]; bases: (string | null)[]; batter: string; pitcher: string; text: string; reconstructed: boolean; phase: 'pre' | 'game' | 'post' }
+export interface Hud { inning: number; half: 0 | 1; outs: number; balls: number; strikes: number; score: [number, number]; bases: (string | null)[]; batter: string; pitcher: string; text: string; reconstructed: boolean; phase: 'pre' | 'game' | 'post';
+  /** In the highlights: which play of how many (set by the engine). */
+  reel?: { i: number; n: number } }
+/** One of the game's biggest plays: game seconds `g0` to `g1`, starting `r0` seconds into the highlights. `swing`: how far it
+ *  moved the home side's chance of winning (0-1). */
+export interface Clip { g0: number; g1: number; r0: number; text: string; swing: number }
 /** `rel`: seconds since the current pitch left the hand (NaN between pitches), for the plate umpire and the crowd. */
 export interface Frame { actors: ActorState[]; ball: [number, number, number] | null; hud: Hud; cheer: number; line: [number[], number[]]; rel: number }
 
@@ -51,6 +56,8 @@ interface Move { from: number; to: number; out: boolean; by: number[] }
 interface Ev {
   raw: string; kind: string; pa: boolean; fielders: number[]; traj: Traj | null; bunt: boolean; loc: string;
   moves: Move[]; sf: boolean; sh: boolean; foul: boolean; errBy?: number;
+  /** Retrosheet's "99": the out happened but how was not recorded. */
+  unknown?: boolean;
 }
 const baseNo = (c: string) => (c === 'B' ? 0 : c === 'H' ? 4 : +c);
 const LOC_ANG: Record<string, number> = { 1: 45, 13: 30, 15: 60, 2: 45, 23: 15, 25: 75, 3: 9, 34: 22, 4: 31, 46: 45, 6: 59, 56: 69, 5: 81, 7: 72, 78: 58, 8: 45, 89: 32, 9: 18, 36: 30, 14: 38, 16: 52 };
@@ -137,6 +144,29 @@ export function parseEvent(raw0: string, onBase: boolean[]): Ev {
   return ev;
 }
 
+// ---- the biggest plays -------------------------------------------------------------------------
+/** Runs a side can expect from a base-out state to the end of its half inning, by bases (first, second, third as bits) and outs:
+ *  the usual modern table (about 2010-15). It only ranks plays, so one table serves every era. */
+const RUNS_AHEAD = [[0.48, 0.25, 0.10], [0.85, 0.51, 0.22], [1.10, 0.66, 0.32], [1.44, 0.88, 0.43], [1.35, 0.95, 0.35], [1.78, 1.13, 0.48], [1.96, 1.36, 0.57], [2.29, 1.54, 0.75]];
+/** The standard normal distribution function (Abramowitz and Stegun 26.2.17). */
+function phi(x: number): number {
+  const k = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2);
+  const p = d * k * (0.3193815 + k * (-0.3565638 + k * (1.781478 + k * (-1.821256 + k * 1.330274))));
+  return x >= 0 ? 1 - p : p;
+}
+/** The home side's chance of winning from a moment of the game: the runs still to come taken as a normal spread (0.48 a
+ *  half inning, variance 0.95, and the table above for the half being played), a tie counting half as it goes to extra
+ *  innings. A rough model, the usual way of weighing plays ("win probability added"); it is used only to rank them. */
+function winHome(inning: number, half: 0 | 1, s: State): number {
+  if (s.outs >= 3) { if (half === 0) { half = 1; } else { inning++; half = 0; } s = { bases: [null, null, null, null], outs: 0, score: s.score }; }
+  const diff = s.score[1] - s.score[0], last = Math.max(9, inning);
+  if (inning >= 9 && half === 1 && diff > 0) return 1; // home ahead in the ninth or later: over (or not needed)
+  const bits = (s.bases[1] ? 1 : 0) | (s.bases[2] ? 2 : 0) | (s.bases[3] ? 4 : 0), now = RUNS_AHEAD[bits][s.outs];
+  const visLeft = last - inning, homeLeft = last - inning + (half === 0 ? 1 : 0);
+  const mu = diff + 0.48 * (homeLeft - visLeft) + (half === 1 ? now : -now), sd = Math.sqrt(0.95 * (homeLeft + visLeft) + 2 * now + 0.02);
+  return 0.5 * (phi((mu + 0.5) / sd) + phi((mu - 0.5) / sd));
+}
+
 // ---- the game ----------------------------------------------------------------------------------
 
 interface Pitch { c: string; t: number; pickoff?: number }
@@ -213,8 +243,11 @@ export class Game {
     const pitches: Pitch[] = [], events: Event[] = []; let state = st, prevLen = 0, recon = false;
     const h = (k: number) => hash(inning * 31.7 + half * 7.3 + k * 3.31 + this.pas.length * 1.13 + batter.charCodeAt(0) * 0.07);
     for (const r of recs) {
-      const pstr = String(r[5] ?? ''), cnt = String(r[4] ?? '??'), raw = String(r[6]);
-      const ev = parseEvent(raw, [false, !!state.bases[1], !!state.bases[2], !!state.bases[3]]);
+      const pstr = String(r[5] ?? ''), cnt = String(r[4] ?? '??');
+      // "99": an out whose play was not written down (390 of them, in 14 games of the 1910s-20s). Drawn as a common out, a
+      // ground ball to an infielder or a fly to the outfield, picked per play (an assumption), and the caption says so.
+      const unknown = /^99(?=$|[./])/.test(String(r[6])), raw = unknown ? String(r[6]).replace(/^99/, ['63', '43', '53', '8', '7', '9', '6/P', '31'][Math.floor(h(41 + events.length) * 8)]) : String(r[6]);
+      const ev = parseEvent(raw, [false, !!state.bases[1], !!state.bases[2], !!state.bases[3]]); ev.unknown = unknown;
       let seq = pstr.slice(prevLen); prevLen = pstr.length;
       if (!pstr) {
         // pitches not recorded: make up a sequence that ends in this event and agrees with the count where the count is known
@@ -265,6 +298,7 @@ export class Game {
     const ups = ev.moves.filter(m => m.from > 0 && !m.out && m.to > m.from && m.to < 4).map(m => `${runner(m.from)} to ${BASE_NAME[m.to]}`);
     const moveUp = scored || (ups.length ? ` ${ups.join(', ')}.` : '');
     const chain = f.join('-');
+    if (ev.unknown) return `${n} is out (the play was not recorded).${moveUp}`;
     switch (ev.kind) {
       case 'K': return `${n} strikes out.`;
       case 'W': return `${n} walks.${scored}`;
@@ -318,6 +352,42 @@ export class Game {
   get firstPitch() { return this.pas[0]?.pitches[0]?.t ?? 0; }
   get lastPitch() { const p = this.pas[this.pas.length - 1]; return p?.pitches[p.pitches.length - 1]?.t ?? 0; }
   get lastTurn() { return this.pas[this.pas.length - 1]?.t0 ?? 0; }
+
+  /** The game's biggest plays, in the order they happened, as one loop of clips: the plays that moved the home side's chance
+   *  of winning most (winHome), home runs and runs scoring a little ahead, walks and plays whose details were not recorded
+   *  behind (nothing much to watch, or nothing real), and the last play always. Five to eight: past five, only plays that
+   *  mattered (a swing of 8 points or more). Each clip runs from the windup of its pitch (5.5 s before the ball leaves the
+   *  hand) until the runners and fielders have finished, and a second and a half more. */
+  get reel(): { clips: Clip[]; length: number } {
+    if (this._reel) return this._reel;
+    const cand: { c: Clip; score: number }[] = [], lastPa = this.pas[this.pas.length - 1], lastEv = lastPa?.events[lastPa.events.length - 1];
+    const won = (lastEv?.after.score[1] ?? 0) > (lastEv?.after.score[0] ?? 0) ? 1 : 0;
+    for (const pa of this.pas) for (const e of pa.events) {
+      const p = pa.pitches[e.k]; if (!p) continue;
+      const before = winHome(pa.inning, pa.half, e.before), after = e === lastEv ? won : winHome(pa.inning, pa.half, e.after);
+      const swing = Math.abs(after - before), runs = e.after.score[0] + e.after.score[1] - e.before.score[0] - e.before.score[1];
+      const dull = ['W', 'IW', 'HP', 'C'].includes(e.ev.kind) ? 0.5 : e.ev.unknown ? 0.3 : 1;
+      const score = swing * dull + (e.ev.kind === 'HR' ? 0.08 : 0) + 0.03 * runs + (e === lastEv ? 1 : 0);
+      const g0 = p.t - 5.5, g1 = Math.min(g0 + 32, (e.play ? e.play.t1 : e.tSettled + 2.5) + 1.5);
+      cand.push({ c: { g0, g1, r0: 0, text: e.text, swing }, score });
+    }
+    const pick = cand.sort((a, b) => b.score - a.score).filter((x, i) => i < 8 && (i < 5 || x.score >= 0.08)).map(x => x.c).sort((a, b) => a.g0 - b.g0);
+    const clips: Clip[] = []; let r = 0;
+    for (const c of pick) { // two picks in one turn at bat that overlap become one clip
+      const prev = clips[clips.length - 1];
+      if (prev && c.g0 < prev.g1) { r += Math.max(0, c.g1 - prev.g1); prev.g1 = Math.max(prev.g1, c.g1); prev.swing = Math.max(prev.swing, c.swing); continue; }
+      clips.push({ ...c, r0: r }); r += c.g1 - c.g0;
+    }
+    return (this._reel = { clips, length: r });
+  }
+  private _reel?: { clips: Clip[]; length: number };
+  /** Where on the game clock a moment `r` seconds into the highlights (looping) falls, and which clip it is in. */
+  reelAt(r: number): { t: number; i: number } {
+    const { clips, length } = this.reel; if (!clips.length || length <= 0) return { t: r, i: -1 };
+    r = ((r % length) + length) % length;
+    let i = clips.findIndex(c => r < c.r0 + (c.g1 - c.g0)); if (i < 0) i = clips.length - 1;
+    return { t: clips[i].g0 + (r - clips[i].r0), i };
+  }
 
   // ---- time ------------------------------------------------------------------------------------
   private schedule(total: number, subsBefore: Map<number, Rec[]>): number {

@@ -150,13 +150,13 @@ engine.onGame = (f: Frame | null, g: Plays | null) => {
   const vis = featured(modelYear(state.year))?.vis ?? '', home = featured(modelYear(state.year))?.home ?? 'CHN';
   const inn = h.phase === 'pre' ? 'Pregame' : h.phase === 'post' ? 'Final' : `${h.half === 0 ? 'Top' : 'Bot'} ${ord(h.inning)}`;
   const bases = [1, 2, 3].map(b => `<i class="${h.bases[b] ? 'on' : ''}"></i>`).join('');
-  const key = [inn, h.outs, h.balls, h.strikes, h.score.join('-'), h.bases.map(b => (b ? 1 : 0)).join(''), h.text].join('|');
+  const key = [inn, h.outs, h.balls, h.strikes, h.score.join('-'), h.bases.map(b => (b ? 1 : 0)).join(''), h.text, h.reel?.i].join('|');
   if (key === gameKey) return; gameKey = key;
   el.hidden = false;
   el.innerHTML = `<div class="gb-row"><b class="gb-inn">${inn}</b>` +
     (h.phase === 'game' ? `<span class="gb-bases" aria-label="Runners on base">${bases}</span><span class="gb-outs">${h.outs} out${h.outs === 1 ? '' : 's'}</span><span class="gb-count">${h.balls}–${h.strikes}</span>` : '') +
     `<span class="gb-score">${esc(abbr(vis))} <b>${h.score[0]}</b> · ${esc(abbr(home))} <b>${h.score[1]}</b></span></div>` +
-    `<div class="gb-text">${esc(h.text)}</div>` +
+    `<div class="gb-text">${h.reel ? `<span class="gb-hl">Highlight ${h.reel.i}/${h.reel.n}</span> ` : ''}${esc(h.text)}</div>` +
     `<div class="gb-src">Play by play: Retrosheet${h.reconstructed ? '. Pitches before 1988 are made up to fit each result' : ''}</div>`;
 };
 
@@ -466,6 +466,7 @@ $('#gl').addEventListener('pointerdown', () => { closeMenu(); closeTime(); if (P
 function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('film-a', 'film-b', 'film-c', 'film-d'); if (state.film) c.add(y < 1936 ? 'film-a' : y < 1958 ? 'film-b' : y < 1996 ? 'film-c' : 'film-d'); }
 $('#t-film').addEventListener('click', () => { state.film = !state.film; $('#t-film').classList.toggle('on', state.film); applyFilm(); closeMenu(); });
 $('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); if (state.overlay) legend(); else { $('#hint').hidden = true; showCard(null); } closeMenu(); });
+$('#t-reel').addEventListener('click', () => { engine.setHighlights(!engine.highlights); $('#t-reel').classList.toggle('on', engine.highlights); closeMenu(); });
 $('#t-game').addEventListener('click', () => { engine.animOn = !engine.animOn; $('#t-game').classList.toggle('on', engine.animOn); if (!engine.animOn) engine.onGame(null, null); engine.requestRender(); closeMenu(); });
 $('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); closeMenu(); });
 // ---- year picker: the big year opens a grid of every season ----
@@ -566,6 +567,7 @@ if (['sunny', 'cloudy', 'overcast'].includes(hash.get('w') ?? '')) { ownSky = tr
 if (hash.get('k') !== null) engine.cityFreeze = Math.max(0, +hash.get('k')!); // hold the city (trains, traffic, people) at one moment
 if (hash.get('g') !== null) { const g = +hash.get('g')!; engine.gameFreeze = g; engine.animFreeze = ((g % 10) + 10) % 10; } // hold the game (seconds on its clock; the ten-second loop where there are no plays) at one moment
 renderTime();
+if (hash.get('hl') === '0') $('#t-reel').click(); // the whole game rather than its biggest plays
 if (hash.get('acc')) $('#t-accuracy').click();
 if (hash.get('film')) $('#t-film').click();
 void THREE;

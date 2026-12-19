@@ -119,6 +119,7 @@ details.game summary:hover { background: rgba(255, 255, 255, 0.04); }
 .gb-bases i { width: 6px; height: 6px; border: 1px solid var(--dim); } .gb-bases i.on { background: var(--gold); border-color: var(--gold); }
 .gb-bases i:nth-child(1) { grid-area: b1; } .gb-bases i:nth-child(2) { grid-area: b2; justify-self: center; } .gb-bases i:nth-child(3) { grid-area: b3; }
 .gb-text { font-size: 13.5px; line-height: 1.35; margin-top: 4px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-hl { font: 600 10.5px/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); margin-right: 4px; }
 .gb-src { font-size: 10.5px; color: var(--faint); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hint kbd { font: 600 11px var(--body); padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.14); margin: 0 1px; }
 .legend { display: flex; gap: 12px; } .legend span { display: flex; align-items: center; gap: 5px; } .legend i { width: 10px; height: 10px; border-radius: 3px; }

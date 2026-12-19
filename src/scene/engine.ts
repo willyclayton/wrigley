@@ -17,6 +17,9 @@ export interface World { year: number; root: THREE.Group; pins: THREE.Group; ban
   /** The featured game, once its plays have arrived: drawn by `tickGame` at a time on its own clock, which stands at
    *  `anchor` seconds when the time of day is `anchorMin`. */
   game?: Game; tickGame?: (gs: number) => Frame | null; anchor?: number; anchorMin?: number;
+  /** Seconds into the highlights the year opens at (the start, or the last clip for a game shown at its end, 1938), and the
+   *  city clock when it did. */
+  reelStart?: number; reelBase?: number;
   /** The video board's line score (2015 on), redrawn when an inning's runs change. */
   board?: THREE.Mesh; boardKey?: string }
 /** The plays of a year's featured game (main.ts): the file, the time of game in minutes, and the clock minute at which the
@@ -55,7 +58,20 @@ export class Engine {
   /** The game clock (plays.ts): set by the time of day, then running on with the city clock from the moment the time was
    *  last set. `gameFreeze` holds it at one moment (renders and the g= link parameter). */
   gameFreeze: number | null = null; private gameBase = 0;
-  gameSeconds(w: World): number { return this.gameFreeze ?? (this.time - (w.anchorMin ?? this.time)) * 60 + (w.anchor ?? 0) + (this.cityT - this.gameBase); }
+  gameSeconds(w: World): number { return this.gameAt(w).t; }
+  /** Show only the game's biggest plays (plays.ts Game.reel), looping, rather than the whole game on the clock. */
+  highlights = true;
+  /** Where the game is: in the highlights, the clip playing and its moment; otherwise the game clock, which runs with the
+   *  time of day from the game's anchor. */
+  gameAt(w: World): { t: number; reel?: { i: number; n: number } } {
+    if (this.gameFreeze !== null) return { t: this.gameFreeze };
+    if (this.highlights && w.game && w.game.reel.clips.length) {
+      const at = w.game.reelAt((w.reelStart ?? 0) + (this.cityT - (w.reelBase ?? this.cityT)));
+      return { t: at.t, reel: { i: at.i + 1, n: w.game.reel.clips.length } };
+    }
+    return { t: (this.time - (w.anchorMin ?? this.time)) * 60 + (w.anchor ?? 0) + (this.cityT - this.gameBase) };
+  }
+  setHighlights(on: boolean) { this.highlights = on; for (const w of this.worlds.values()) w.reelBase = this.cityT; this.dirty = true; }
   pad = { right: 0, bottom: 0 };
   setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
 
@@ -196,7 +212,8 @@ export class Engine {
       this.playsFor(year).then(p => {
         if (!p || this.worlds.get(year) !== nw) return;
         const g = (players.userData.setPlays as (f: PlaysFile, m: number | null) => Game)(p.file, p.minutes);
-        nw.game = g; nw.anchorMin = p.minute; nw.anchor = p.at === 'first' ? g.firstPitch - 8 : g.lastTurn + 1; this.dirty = true;
+        nw.game = g; nw.anchorMin = p.minute; nw.anchor = p.at === 'first' ? g.firstPitch - 8 : g.lastTurn + 1;
+        nw.reelStart = p.at === 'last' ? g.reel.clips[g.reel.clips.length - 1]?.r0 ?? 0 : 0; nw.reelBase = this.cityT; this.dirty = true;
       }).catch(e => console.warn('plays', year, e));
       // Keep the years on screen and the last one or two shown, so stepping back is instant; drop the rest. Each year costs
       // 40-65 MB, and five kept made phones reload the page (one kept there, two elsewhere).
@@ -414,8 +431,9 @@ export class Engine {
       // the players: the featured game where its plays have arrived, otherwise the ten-second loop
       [this.yearA, this.yearB].forEach((y, k) => {
         const w = y !== null ? this.worlds.get(y) : undefined; if (!w) return;
-        const fr = w.game && w.tickGame ? w.tickGame(this.gameSeconds(w)) : null;
+        const at = w.game && w.tickGame ? this.gameAt(w) : null, fr = at ? w.tickGame!(at.t) : null;
         if (!fr) { w.tick?.(t); if (k === 0) this.onGame(null, null); return; }
+        fr.hud.reel = at!.reel;
         if (k === 0) { crowdPitch.value = isNaN(fr.rel) || fr.rel > 5.3 ? 0 : 4.6 + fr.rel; crowdCheer.value = fr.cheer; this.onGame(fr, w.game!); }
         this.lineBoard(w, fr);
       });
