@@ -649,6 +649,28 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       g.computeVertexNormals(); add('bleachers', g, new THREE.MeshStandardMaterial({ color: 0x7a4a3a, side: THREE.DoubleSide, roughness: 1 }));
     }
 
+    // 2016-25: big letters on a frame standing behind the top row of the left-field bleachers, about 50 ft along from the pole
+    // (scaled between the pole and the video board in both photographs below). White lower-case serif "nuveen" on a tan frame
+    // in 2016 and 2017 (research/img/p2/park25/ov_32795428898.jpg, ov_36070583260.jpg; research/catalog/park25.md 5.7), held to
+    // 2023; white capitals "NUTRL" on a dark grey frame on 28 September 2024 (research/img/measure/c27_3b_stand_lf_corner_
+    // 3840.jpg), held for 2025. The frame, about 46 by 10 ft, is scaled from the same photographs (+-20%).
+    if (year >= 2016) {
+      const s = bl.reduce((b, x) => (x.a[1] > 250 && Math.abs(x.a[0] - 50) < Math.abs(b.a[0] - 50) ? x : b));
+      const { D, dir } = sdir(s), t = tiers(D, s), d = t.Ds - 1.5, y0 = (t.two ? t.hB : t.hM) + 3.6, W = 46, H = 10;
+      const c: P2 = [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d], right: P2 = [dir[1], -dir[0]];
+      const P = (k: number, y: number) => [c[0] + right[0] * k, y, -(c[1] + right[1] * k)];
+      const word = year >= 2024 ? 'NUTRL' : 'nuveen';
+      const tex = T.canvasTex('lfLetters' + word, 1024, 222, (g, w, h) => {
+        g.clearRect(0, 0, w, h); const nu = word === 'nuveen';
+        g.fillStyle = nu ? '#b49a72' : '#3a3d3f'; g.fillRect(0, h - 18, w, 18); g.fillRect(0, h * 0.5, w, 8); g.fillRect(0, 0, 10, h); g.fillRect(w - 10, 0, 10, h);
+        for (let x = 0; x < w; x += 128) g.fillRect(x, h * 0.5, 6, h * 0.5);
+        g.fillStyle = '#f6f4ee'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        g.font = nu ? '700 200px Georgia, "Times New Roman", serif' : '400 180px Arial, Helvetica, sans-serif'; g.fillText(word, w / 2, h - 30, w - 60);
+      }, false);
+      const q = new QuadList(); q.quad(P(-W / 2, y0), P(W / 2, y0), P(W / 2, y0 + H), P(-W / 2, y0 + H), 0, 1, 0, 1); const lg = q.build()!;
+      add('bleachers', lg, sharedMat('lfLettersF' + word, () => new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.FrontSide, roughness: 0.7 })), { cast: false });
+      add('bleachers', lg, sharedMat('lfLettersB' + word, () => new THREE.MeshStandardMaterial({ map: tex, color: 0x3a3c3a, alphaTest: 0.4, side: THREE.BackSide, roughness: 0.8 })), { cast: false });
+    }
     // ---- scoreboard: 27 x 75 ft, on a steel frame behind the top row (bottom about 60 ft above the field: 59-61 by the
     // horizon method in photographs from the seats, higher still in the 2022 drone views) ----
     {

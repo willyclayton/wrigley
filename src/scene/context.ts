@@ -560,6 +560,64 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     if (b.id === 31136054 && year >= 2007) face = 'buff'; // Murphy's: buff brick on Waveland (2007, 2018 photographs)
     heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, gable, color, paint, glassSouth: feat === 'gallagher' }));
   }
+  // ---- fronts of the buildings across Waveland and Sheffield (research/catalog/outfield.md B6, B12, B15) ----
+  {
+    const aE = Math.atan2(GE[1], GE[0]), soot1 = year < 1962 ? 0.85 : 1;
+    const bld = (id: number) => { const b = data.buildings.find(x => x.id === id); return b && year >= (BUILT[id] ?? FEATURES[classify(b)].from) ? b : null; };
+    const P3g = (e: number, n: number, y: number) => { const q = fromGrid(e, n); return [q[0], y, q[1]]; };
+    // W5, 1040-42 W Waveland: the map's footprint already has the two projecting end bays and the recessed centre. Over each bay a
+    // pediment gable, its apex about at the parapet top (1978 photograph research/img/p2/interior/1978_lf-bleachers-rooftops_
+    // 780819a.jpg); drawn as a gable 16 ft wide running back over the bay, its apex 1.5 ft above the parapet. Brick with light
+    // trim; the gable faces painted red under brown shingles from 2006 (2006 and 2010 photographs, catalog B12).
+    const w5 = bld(826048746);
+    if (w5) {
+      const pl = B(classify(w5), 'plain'), h = 3 * 11.5 + 3, y0 = h - 2, ya = h + 2.6 + 1.5;
+      const faceK = year >= 2006 ? K(0x9a3328) : K(0x6a3328).multiplyScalar(soot1), roofK = year >= 2006 ? K(0x5a4434) : K(0xcfc6b2).multiplyScalar(soot1);
+      for (const [e0, e1, n0] of [[-87, -71, 446], [-53, -37, 447]]) {
+        const em = (e0 + e1) / 2, nf = n0 - 0.3, nb = n0 + 9.5;
+        pl.tri(P3g(e0, nf, y0), P3g(e1, nf, y0), P3g(em, nf, ya), faceK);
+        pl.tri(P3g(e1, nb, y0), P3g(e0, nb, y0), P3g(em, nb, ya), faceK);
+        for (const [ea, eb] of [[e0 - 0.4, em], [em, e1 + 0.4]]) {
+          const yA = ea < em ? y0 - 0.3 : ya + 0.2, yB = ea < em ? ya + 0.2 : y0 - 0.3;
+          pl.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nf - 0.4, yB), P3g(eb, nb, yB), roofK); pl.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nb, yB), P3g(ea, nb, yA), roofK);
+        }
+      }
+    }
+    // S4, 3643-45 N Sheffield: the footprint's two projecting ends are bay towers; they rise above the eaves under small hipped
+    // caps (2009 photograph research/img/p2/outfield/ov_3614953812.jpg; tile-roofed bays in 1914, catalog B15). Tower tops about
+    // 6 ft above the eaves and caps about 4 ft high are estimates.
+    const s4 = bld(210329942);
+    if (s4) {
+      const pl = B(classify(s4), 'plain'), h = 1.7 * 11.5 + 3, yt = h + 5.5, brickK = K(0x6e3b2e).multiplyScalar(soot1), capK = K(0x4a3a32), winK = K(0x23262a);
+      for (const [n0, n1] of [[201, 215], [241, 255]]) {
+        const nm = (n0 + n1) / 2, e0 = 447, e1 = 459, c = fromGrid((e0 + e1) / 2, nm);
+        pl.box(c[0], c[1], h - 1, e1 - e0, yt - h + 1, n1 - n0, aE, brickK);
+        const wq = fromGrid(e0 - 0.06, nm); pl.box(wq[0], wq[1], h + 0.6, 0.1, 3.6, 6, aE, winK);
+        // hipped cap: eaves 0.8 ft out, a short ridge along the front
+        const o = 0.8, ea = e0 - o, eb = e1 + o, na = n0 - o, nb = n1 + o, yc = yt + 4, ri = (nb - na) / 2 - 2;
+        const r1 = P3g((ea + eb) / 2, nm - ri / 2, yc), r2 = P3g((ea + eb) / 2, nm + ri / 2, yc);
+        const A = P3g(ea, na, yt), Bq = P3g(eb, na, yt), C = P3g(eb, nb, yt), D = P3g(ea, nb, yt);
+        pl.tri(A, D, r2, capK); pl.tri(A, r2, r1, capK); pl.tri(C, Bq, r1, capK); pl.tri(C, r1, r2, capK); pl.tri(Bq, A, r1, capK); pl.tri(D, C, r2, capK);
+      }
+    }
+    // W1, 3700-06 N Sheffield: stacks of recessed porches with black railings on the Sheffield front, at its south end, past the
+    // middle and at the north end, on the second and third floors (2022 photograph research/img/p2/flickr/51816012305.jpg,
+    // catalog B6). The recesses are drawn as panels of the buff brick in shade, each with its back door, and a slab with a dark
+    // fascia and a black rail at each floor, as the photograph shows them. Held for every year the building stands, an
+    // assumption: no older photograph shows this face closely.
+    const w1 = bld(210329976);
+    if (w1) {
+      const pl = B(classify(w1), 'plain'), backK = K(0x5c4f3c).multiplyScalar(soot1), doorK = K(0x1c1d1c), slabK = K(0x2c2c2a), railK = K(0x151615), E = 357.06;
+      for (const [n0, n1] of [[446, 455], [497, 505], [513, 519]]) for (const y of [14.5, 26]) {
+        const nm = (n0 + n1) / 2, c = fromGrid(E, nm), w = n1 - n0;
+        pl.box(c[0], c[1], y + 0.6, 0.06, 10.6, w, aE, backK);
+        const dr = fromGrid(E + 0.05, nm + w * 0.18); pl.box(dr[0], dr[1], y + 0.6, 0.06, 7.4, Math.min(3.2, w * 0.4), aE, doorK);
+        const sl = fromGrid(E + 0.75, nm); pl.box(sl[0], sl[1], y, 1.5, 0.6, w + 0.6, aE, slabK);
+        const rl = fromGrid(E + 1.4, nm); pl.box(rl[0], rl[1], y + 3.5, 0.2, 0.25, w + 0.4, aE, railK); pl.box(rl[0], rl[1], y + 0.9, 0.12, 0.15, w + 0.4, aE, railK);
+        for (let k = 0; k <= Math.round(w / 0.6); k++) { const pk = fromGrid(E + 1.4, n0 - 0.2 + (w + 0.4) * k / Math.round(w / 0.6)); pl.box(pk[0], pk[1], y + 0.6, 0.1, 2.9, 0.1, aE, railK); }
+      }
+    }
+  }
   // ground that later development was built on: open lots until then (cinders, then marked stalls)
   if (year >= 1930) for (const b of data.buildings) {
     const feat = classify(b); if ((feat !== 'newBuild' && feat !== 'hotel') || (BUILT[b.id] ?? FEATURES[feat].from) <= year || year > 2015 || b.p.length < 3) continue;
@@ -671,6 +729,16 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
           gableRoof(0, sg * o.hs * 0.2, kb1, w, h - 0.6, ya, K(0x6a4334).multiplyScalar(soot), K(l.roofK ?? 0x3f3d3b));
         }
         for (const ka of [-o.hl * 0.45, o.hl * 0.45]) { const q = at(ka, o.hs * 0.15); pl.box(q[0], q[1], h + rise - 6, 3, 15, 3, ang, chimK); }
+      }
+    }
+    // S7, 3633 N Sheffield: a shaped (stepped) gable over the middle of the front in 1914, c.1954 and still a peaked top in 1970;
+    // a flat top by 1988 (research/catalog/outfield.md B9). Drawn to 1979, the midpoint, an assumption. Its steps (a centre
+    // about 8 ft wide rising about 6 ft over the parapet, shoulders 3 ft lower) are estimates; the brick is the dark front of
+    // c.1954, with stone copings.
+    if (l.feature === 'sheffieldFlats' && Math.abs(toGrid(o.c)[1] - 125.5) < 3 && year <= 1979) {
+      const pl = B(feat, 'plain'), top = l.storeys * 11.5 + 3 + 2.6, aE = Math.atan2(GE[1], GE[0]), bk = K(0x6e4a3a).multiplyScalar(soot), ck = K(0xcfc8b6).multiplyScalar(soot);
+      for (const [dn, w, hh] of [[0, 8, 6], [-6, 4, 3], [6, 4, 3]]) {
+        const c = fromGrid(449.5, 125.5 + dn); pl.box(c[0], c[1], top - 0.5, 1, hh + 0.5, w, aE, bk); pl.box(c[0], c[1], top + hh, 1.5, 0.45, w + 0.4, aE, ck);
       }
     }
     if (l.feature === 'gasStation') { // canopy over the pump island, toward the street
@@ -923,10 +991,11 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
     plate('sheffieldFlats', fromGrid(449.2, 131), W, 44.9, 7, 4.5, canvasMat('eamus', 320, 206, (c, w, h) => { c.fillStyle = '#1f4fae'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 70px Georgia, serif'; c.fillText('EAMUS', w / 2, h * 0.3, w - 20); c.fillText('CATULI!', w / 2, h * 0.72, w - 20); }, 0.15));
     const stl = B('sheffieldFlats', 'steel'); for (const n of [128.5, 133.5]) { const p = fromGrid(450.4, n); stl.box(p[0], p[1], 40.1, 0.4, 9.3, 0.4, ANG_E, K(0x3a3a3a)); }
   }
-  // 3701 N Kenmore: a corner turret at the Kenmore end (to 2012; see below); the roof slope facing the park painted as a sign (red with the
-  // Budweiser script, 2006-08 photographs; start year assumed 1994), then Horseshoe Casino (2009, from text, no photograph).
-  // From 2013 the slope is drawn in the light purple-blue the 2022 aerial shows (public/photos/aerial-from-center-field-2022.jpg),
-  // with no words: no photograph reads it (research/catalog/outfield.md B3). The 2013 start is an assumption.
+  // 3701 N Kenmore: a corner turret at the Kenmore end (to 2021; see below); the roof slope facing the park painted as a sign (red with the
+  // Budweiser script, 2006-08 photographs; start year assumed 1994), then Horseshoe Casino (2009, from text, no photograph), held to
+  // 2015. In 2016 the red slope reads "ADVERTISE HERE" in white capitals on two lines (research/img/p2/interior/2016_lf-board-
+  // wintrust_img2431.jpg; research/catalog/outfield.md), held to 2021. From 2022 the slope is the light purple-blue the 2022 aerial
+  // shows (public/photos/aerial-from-center-field-2022.jpg), with no words: no photograph reads it (catalog B3).
   {
     const b = data.buildings.find(x => x.id === W2_ID), h = (STOREYS[W2_ID] ?? 2.4) * 11.5 + 3;
     if (b && year >= (BUILT[W2_ID] ?? FEATURES.blockOld.from)) {
@@ -934,7 +1003,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       const sb = -Math.sign(o.bx[0] * GN[0] + o.bx[1] * GN[1]) || -1; // the slope facing the park (south)
       const flip = o.ax[0] * GE[0] + o.ax[1] * GE[1] < 0; // so the text runs west to east, as seen from the park
       const at = (ka: number, kb: number): P2 => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
-      const bud = year >= 1994 && year <= 2008, ad: [string, string, string, string] | null = bud ? ['bud', '#a90c0a', '#ffffff', 'Budweiser'] : year >= 2009 && year <= 2012 ? ['horseshoe', '#5a1418', '#f3e3b0', 'HORSESHOE CASINO'] : year >= 2013 ? ['roof2022', '#8fa6cf', '#ffffff', ''] : null;
+      const bud = year >= 1994 && year <= 2008, ad: [string, string, string, string] | null = bud ? ['bud', '#a90c0a', '#ffffff', 'Budweiser'] : year >= 2009 && year <= 2015 ? ['horseshoe', '#5a1418', '#f3e3b0', 'HORSESHOE CASINO'] : year >= 2016 && year <= 2021 ? ['advert', '#a90c0a', '#ffffff', 'ADVERTISE|HERE'] : year >= 2022 ? ['roof2022', '#8fa6cf', '#ffffff', ''] : null;
       if (ad) {
         const [key, bg, fg, word] = ad, Lb = o.hl + ov, Lr = o.hl - o.hs, D = o.hs + ov, lift = 0.25;
         const corners: [number, number, number, number, number][] = [[-Lb, sb * D, h - 0.6, 0, 0], [Lb, sb * D, h - 0.6, 1, 0], [Lr, 0, h + rise, (Lr + Lb) / (2 * Lb), 1], [-Lr, 0, h + rise, (Lb - Lr) / (2 * Lb), 1]];
@@ -943,6 +1012,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
         const m = canvasMat('w2' + key, 1024, 256, (c, w, hh) => { c.fillStyle = bg; c.fillRect(0, 0, w, hh); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
           if (key === 'bud') { c.font = 'italic bold 150px Georgia, serif'; c.fillText(word, w / 2, hh * 0.56, w * 0.6); c.font = 'bold 120px Georgia, serif'; c.fillText('B', w * 0.12, hh * 0.5); c.beginPath(); c.ellipse(w * 0.87, hh * 0.5, 64, 80, 0, 0, 7); c.lineWidth = 8; c.strokeStyle = fg; c.stroke(); }
+          else if (word.includes('|')) { c.font = 'bold 92px Arial, sans-serif'; word.split('|').forEach((t, i) => c.fillText(t, w / 2, hh * (0.32 + 0.4 * i), w * 0.62)); }
           else if (word) { c.font = 'bold 96px Arial, sans-serif'; c.fillText(word, w / 2, hh * 0.55, w * 0.7); } });
         (m as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
         const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = 'blockOld'; g.add(mesh);
@@ -957,11 +1027,12 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       // aerial reads both the same tone as the brick building next door.
       // Spire: before 1994 light grey (the 1951 aerial reads it lighter than every roof around it; its colour is unknown); red
       // with the Budweiser roof from 1994 (photographed 2006-08; the start year is assumed), held to 2012.
-      // The 2022 aerial (public/photos/aerial-from-center-field-2022.jpg) shows the house without a turret. It is left off from
-      // 2013, the year the roof is first drawn as in that aerial. The year it came down is an assumption.
-      if (year < 2013) {
+      // In 2016 the turret still stands, its spire pale grey-white (research/img/p2/interior/2016_lf-board-wintrust_img2431.jpg);
+      // the 2022 aerial (public/photos/aerial-from-center-field-2022.jpg) shows the house without it. Held to 2021: the year it
+      // came down is an assumption. The red spire of 1994-2008 is held to 2015.
+      if (year < 2022) {
         const R = 6.5, ins = 0.6 * R, wx = flip ? 1 : -1, tc = at(wx * (o.hl - ins), sb * (o.hs - ins)), rot = Math.atan2(o.ax[1], o.ax[0]);
-        const sided = year >= 2006, Ht = h + 0.7, sh = (h - 3) / 2, red = year >= 1994;
+        const sided = year >= 2006, Ht = h + 0.7, sh = (h - 3) / 2, red = year >= 1994 && year < 2016;
         // which of the eight faces looks out from the corner: face i of the cylinder faces the field direction i*45deg + rot - 90deg
         const out: P2 = [wx * o.ax[0] + sb * o.bx[0], wx * o.ax[1] + sb * o.bx[1]], iOut = ((Math.round((Math.atan2(out[1], out[0]) - rot + Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8;
         const body = canvasMat('turret' + (sided ? 'S' : 'B') + iOut, 512, 256, (c, w, hh) => {
