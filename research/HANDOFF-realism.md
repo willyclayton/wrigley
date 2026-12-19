@@ -457,7 +457,7 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 - **S3.** The first pitches (1:20 pm day, 7:05 pm night) are assumptions until a source gives each game's time. Daylight saving follows the tz database rules for Chicago.
 - **S4.** The bloom is glow and halo sprites, not a post-process pass. The city sky glow is not done.
 
-**Status, 19 Dec 2026.** S5 is done on `claude/vibrant-darwin-mx3ycz`. The build follows it.
+**Status, 19 Dec 2026.** S5 is done on `claude/vibrant-darwin-mx3ycz` (e748e36). The build follows it (feb1d4a). On `main` since feb1d4a.
 - **The sky comes from the game.** Retrosheet's event files give each game's sky (sunny, cloudy or overcast), rain, temperature and first pitch; `scripts/build-weather.mjs` adds them to the schedule files (Q.20). Coverage: 6% of games before 1960, 63% in 1960–79, 46% in 1980–91, 87% from 1992. Of the 112 featured games, 24 were sunny, 18 cloudy and 16 overcast; 2009's had rain and no sky, drawn overcast; the other 53 have no record and are drawn in fair weather (an assumption).
 - **Three skies,** next to the time control: Sunny (fair-weather cumulus, as before), Cloudy (more and greyer cumulus, a paler sky, four fifths of the sun) and Overcast (a grey deck, almost no direct sun, the skylight grey). "Game" goes back to the game's sky. Overcast is matched to `video-board-and-ivy-2024.jpg` (sky about #c4c8d2; the grass's brightness within 2%).
 - **Haze** is thicker than before in every sky: about 10 miles' visibility on a fair day (16 before), 7.5 under cloud, under 5 under overcast. The 1988, 1995, 2003 and 2024 featured games were all overcast, which is why those photographs are pale.
