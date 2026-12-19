@@ -479,6 +479,10 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 - **The streets follow the game:** the walk-in crowd builds before the first pitch and leaves at the real end (Retrosheet's time of game).
 - **Not done:** cars turning into the parking lots and garages (cars only drive through and park at the kerb); ballhawks, vendors and police; sound (S13: ask the user first).
 
+**Status, 19 Dec 2026 (night): highlights and the year-switch crash.** The user asked for only the game's biggest plays, and reported the page crashing or reloading after switching years. Done on `claude/vibrant-darwin-mx3ycz`:
+- **7923228, memory.** Five year-worlds were kept and only their geometry freed, so textures and heap grew with each switch until phones reloaded the page. The engine now keeps the years on screen plus one (phones) or two recent ones, disposes everything a dropped year used alone, and clears it from the module caches (`cache.ts`). It also rebuilds the lighting after a lost WebGL context. Sixteen switches hold at about 290 MB and 350-610 textures on a desktop, 180-210 MB on a phone.
+- **ae96737, highlights.** The game opens on a loop of its biggest plays (up to eight, by swing in the chance of winning, plus home runs and the last play) with "Highlight i/n" in the caption; the menu's "Highlights only" or `hl=0` plays the whole game. Retrosheet's unrecorded outs (`99`) are drawn as a common out and captioned as unrecorded.
+
 ---
 
 ## Batch 6. Research needed before building
