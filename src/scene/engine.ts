@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, ParkOpts, viewAt } from './park';
 import { EARLY_FRAME, placeEarly } from './parkEarly';
-import { buildContext, ContextData, modelEdge } from './context';
+import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
@@ -10,7 +10,7 @@ import { crowdClock } from './seating';
 import { V } from './geom';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
-export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void }
+export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D }
 export interface Pick { feature: string; year: number; point: THREE.Vector3; player?: { who: string; role: string; team: string }; photoId?: string }
 export interface PinSpec { id: string; pos: [number, number, number] }
 
@@ -132,6 +132,7 @@ export class Engine {
     this.renderer.toneMappingExposure = L.exposure; this.flood = L.flood;
     const fog = this.scene.fog as THREE.FogExp2; untone(DAY.haze.value, L.exposure, fog.color); fog.density = DAY.fogD.value;
     this.scene.environmentIntensity = L.envI;
+    for (const w of this.worlds?.values() ?? []) if (w.ctx) showWalkers(w.ctx, this.time); // the crowd on the streets comes and goes with the game
     // the sky, blurred, lights every surface from all directions and gives glass and steel something to reflect; rebuilt
     // once the time has settled
     clearTimeout(this.envTimer);
@@ -157,12 +158,13 @@ export class Engine {
       const names = this.namesFor(year);
       const park = buildPark(year, names);
       const players = buildPlayers(year, this.lineupFor(year), year >= 1923 ? (park.userData.bench as number[][] | undefined) : [], (park.userData.pens as PenSpot[] | undefined) ?? []); if (year < 1923) placeEarly(players);
-      root.add(park, buildContext(this.ctxData, year), players, buildFar(year));
+      const ctx = buildContext(this.ctxData, year, { share: names.crowd, start: names.start }); showWalkers(ctx, this.time);
+      root.add(park, ctx, players, buildFar(year));
       const pins = new THREE.Group(); pins.name = 'pins';
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
       const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
-      w = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined }; this.worlds.set(year, w); this.scene.add(root);
+      w = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx }; this.worlds.set(year, w); this.scene.add(root);
       if (this.worlds.size > 5) { // drop the oldest world that is not on screen
         for (const [y, old] of this.worlds) if (y !== this.yearA && y !== this.yearB && y !== year) { this.scene.remove(old.root); disposeTree(old.root); this.worlds.delete(y); break; }
       }

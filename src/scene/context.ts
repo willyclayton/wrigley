@@ -5,6 +5,8 @@ import * as CT from './contextTextures';
 import { GB, Place, CAR_LEN, LAMP_HEAD, LampKind, carColors, carGeo, carMaterial, fleet, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
 import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
+import { Crowd } from './seating';
+import { viewSpots } from './park';
 import { cubsRoundel } from './textures';
 
 /** Chicago's grid in field coordinates: unit vectors for grid east and grid north. */
@@ -320,7 +322,27 @@ const nearestEdge = (q: P2, p: P2[]) => Math.min(...p.map((a, i) => segDist(q, a
 const CHIM = { side: [0, 0.52, 0.12, 0.62], end: [0, 0.52, 0.12, 0.62], roof: [0, 0.52, 0.02, 0.54] };
 const WHITE = K(0xffffff);
 
-export function buildContext(data: ContextData, year: number): THREE.Group {
+/** The game a context is built for: how full the park is (0-1, main.ts crowdShare) and its first pitch (minutes after midnight). */
+export interface GameOpts { share?: number; start?: number }
+/** How long a game ran, in minutes, for when the crowd leaves: league averages by era, rounded (about 1:55 in the 1920s,
+ *  2:30 by the 1950s, near 3:00 in the 2000s, 2:40 once the pitch clock came in 2023). An assumption for any one game. */
+export const gameLength = (year: number) => year < 1930 ? 115 : year < 1950 ? 135 : year < 1975 ? 150 : year < 2023 ? 175 : 160;
+/** Share of the walk-in crowd on the streets at a time of day: building over the two hours before the first pitch, down to
+ *  stragglers as it is thrown, then the crowd leaving after the last out. The ramp is an assumption; see the street people below. */
+export function walkShare(t: number, start: number, dur: number): number {
+  const d = t - start, e = d - dur;
+  return d >= -120 && d < -75 ? 0.5 : d >= -75 && d < -25 ? 1 : d >= -25 && d < -5 ? 0.6 : d >= -5 && d < 15 ? 0.2
+    : e >= -5 && e < 20 ? 1 : e >= 20 && e < 50 ? 0.4 : 0;
+}
+/** Show the street people of a built context for a time of day (engine.setTime). */
+export function showWalkers(ctx: THREE.Object3D, t: number) {
+  for (const o of ctx.userData.walkers as THREE.Object3D[] ?? []) {
+    const k = o.userData.walk as number, { start, dur } = ctx.userData.game as { start: number; dur: number };
+    o.visible = k < 0 ? t >= 420 && t <= 1410 : walkShare(t, start, dur) > k * 0.2 + 0.01;
+  }
+}
+
+export function buildContext(data: ContextData, year: number, game: GameOpts = {}): THREE.Group {
   const g = new THREE.Group(); g.name = 'context-' + year;
   // only buildings that stand wholly inside the modelled area
   // buildings are cut at the edge of the modelled area; slivers left by the cut are dropped
@@ -1636,6 +1658,7 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
 
   // ------------------------------------------------------------------ vehicles, trees, lamps and poles
   {
+    const parkGap = (q: P2) => pointInPoly(q, PARK_BLOCK) ? 0 : nearestEdge(q, PARK_BLOCK);
     const inLots = (q: P2) => pointInPoly(q, TRI) || pointInPoly(q, DEE), inPark = (q: P2, pad = 0) => { const e = toGrid(q); return e[0] > -330 - pad && e[0] < SHEFFIELD_E + pad && e[1] > ADDISON_N - pad && e[1] < 405 + pad; };
     // cars: parked at the curb, a few moving, and in the lots
     const share = year < 1918 ? 0.02 : year < 1925 ? 0.07 : year < 1932 ? 0.16 : year < 1946 ? 0.32 : year < 1958 ? 0.5 : 0.72;
@@ -1652,7 +1675,15 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
         const ang = Math.atan2(pc.t[1], pc.t[0]);
         [1, -1].forEach((sg, si) => {
           if (pc.s < next[si]) return; next[si] = pc.s + 21.5; seed++;
-          if (!pc.clear || !pc.open[si] || hash(seed * 7.7) > share * (d > 620 ? 0.5 : 1)) return;
+          // game day: from 1946 the kerbs round the park are parked solid (1951 aerial, both kerbs of Waveland and Sheffield,
+          // research/img/neighborhood/loc_1951_aerial_crop_waveland.jpg and loc_1951_aerial_grogan_full.jpg; held to 2007, an
+          // assumption); further out the usual share, half of it past about 300 ft
+          const want = d > 620 ? share * 0.5 : year >= 1946 ? Math.max(share, 0.95) : share;
+          // from 2008 the park-side kerbs of Addison and Waveland are kept clear on game days: a TOW ZONE sign and buses at the
+          // Addison kerb (2008, research/img/exterior/2008_addison_st_36298981171.jpg); Waveland beside the park with no car at
+          // the park-side kerb and people across that half of the street (2009, research/img/1988-2025/Waveland_Avenue_2009.JPG)
+          if (year >= 2008 && /Addison|Waveland/.test(r.name) && parkGap([pc.m[0] + pc.n[0] * sg * (r.hw + r.walk / 2), pc.m[1] + pc.n[1] * sg * (r.hw + r.walk / 2)]) < r.walk + 3) return;
+          if (!pc.clear || !pc.open[si] || hash(seed * 7.7) > want) return;
           if (streetcar && /Clark/.test(r.name) && hash(seed) < 0.5) return;
           const o = r.hw - 3.7; car(pc.m[0] + pc.n[0] * sg * o, pc.m[1] + pc.n[1] * sg * o, ang + (sg > 0 ? Math.PI : 0), seed);
         });
@@ -1668,8 +1699,58 @@ export function buildContext(data: ContextData, year: number): THREE.Group {
       }
     }
     const near = (q: Place) => dist([q.u, q.v], PARK);
-    for (const [style, places] of cars) put(instances(carGeo(style as 't'), carMaterial(), places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 180 : 420), 'streets'));
+    for (const [style, places] of cars) put(instances(carGeo(style as 't'), carMaterial(), places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), 'streets'));
     void CAR_LEN;
+
+    // people on the streets. A thin scatter all day (tier 0: people about, vendors, latecomers); and the crowd walking to the
+    // gates, a fifth of it in each of five groups so that it can build and thin with the clock (walkShare): over the two hours
+    // before the first pitch, down to stragglers as it is thrown, and again leaving after the last out. On the park-side walks
+    // about one person per 2.5 ft of walk at the busiest, one per 10 ft across the street and within 250 ft, one per 35 ft out to
+    // 600 ft; twice that by the corner gates (about one per foot, as the 2007 and 2009 photographs show at the gates); scaled by
+    // how full the park is, and halved on a phone.
+    //   2 June 2007, Waveland beside the bleachers: families walking in a stream along the park-side walk
+    //   (research/img/exterior/2007_waveland_bleachers_070602.jpg). 2009, Waveland beside the park: people on both walks and across
+    //   the park-side half of the street, vendors with signs (research/img/1988-2025/Waveland_Avenue_2009.JPG). 2008, Addison at the
+    //   park: the walk packed from kerb to wall by the buses (research/img/exterior/2008_addison_st_36298981171.jpg). 1951 aerial, a
+    //   game on: the walks nearly empty, every kerb parked (research/img/neighborhood/loc_1951_aerial_crop_waveland.jpg).
+    //   The densities are read from the 2007-2009 photographs and held for every year (an assumption before 2007); the clothes
+    //   are the stands' own (seating.ts palette). Ballhawks on Waveland are left out: no dated photograph of them has been found.
+    {
+      const tiers = Array.from({ length: 6 }, () => new Crowd(year)), spots = viewSpots(year);
+      for (const c of tiers) { c.avoid = spots; c.clear = 14; }
+      const full = game.share ?? 0.7, kB = (0.2 + 0.8 * full) * (LITE ? 0.5 : 1), kA = (0.5 + 0.5 * full) * (LITE ? 0.5 : 1);
+      const gates = [fromGrid(-205, -180), fromGrid(362, 365)]; // Clark & Addison (the marquee corner), Waveland & Sheffield
+      let ph = year * 0.0173;
+      const face = (t: P2, j: number) => Math.atan2(t[0], -t[1]) + (hash(j * 3.7) < 0.5 ? Math.PI : 0) + (hash(j * 5.3) - 0.5) * (hash(j * 7.1) < 0.15 ? 3 : 0.35);
+      const drop = (pc: Piece, sg: number, n: number, o0: number, o1: number, y: number, tierOf: (j: number) => number) => {
+        const r = pc.r, cnt = Math.floor(n) + (hash(ph * 1.37 + n) < n % 1 ? 1 : 0);
+        for (let i = 0; i < cnt; i++) {
+          ph += 0.7311; const a = (hash(ph * 1.11) - 0.5) * pc.L, o = o1 > o0 ? o0 + hash(ph * 2.33) * (o1 - o0) : (o0 + o1) / 2;
+          const q: P2 = [pc.m[0] + pc.t[0] * a + pc.n[0] * sg * o, pc.m[1] + pc.t[1] * a + pc.n[1] * sg * o];
+          if (inOther(net, q, r.name, 1) || pointInPoly(q, PARK_BLOCK) || inLots(q)) continue;
+          tiers[tierOf(ph)].add(q[0], y + 2.95, -q[1], face(pc.t, ph), ph, true, 0.05);
+        }
+      };
+      for (const pc of net.pieces) {
+        const r = pc.r; if (r.service || !pc.inNear) continue;
+        const pw = r.green ? Math.min(8, r.walk * 0.42) : 0, w0 = r.hw + 0.6 + pw + 1.4, w1 = r.hw + r.walk - 1.2;
+        [1, -1].forEach((sg, si) => {
+          if (!pc.open[si]) return;
+          const mid = (w0 + w1) / 2, probe: P2 = [pc.m[0] + pc.n[0] * sg * mid, pc.m[1] + pc.n[1] * sg * mid], gap = parkGap(probe);
+          const side = gap < r.walk + 3, gate = gates.some(q => dist(probe, q) < 110) ? 2 : 1;
+          // by the park the walk ends at its wall, the property line: keep a foot clear of it
+          let top = w1; if (side) while (top > w0 && pointInPoly([pc.m[0] + pc.n[0] * sg * (top + 1.2), pc.m[1] + pc.n[1] * sg * (top + 1.2)], PARK_BLOCK)) top -= 1;
+          const perB = side ? 2.5 : gap < 250 ? 10 : gap < 600 ? 35 : 0, perA = side ? 32 : gap < 250 ? 80 : gap < 600 ? 220 : 0;
+          if (perB) drop(pc, sg, pc.L * gate * kB / perB, w0, top, 0, j => 1 + Math.floor(hash(j * 9.9) * 5));
+          if (perA) drop(pc, sg, pc.L * kA / perA, w0, top, 0, () => 0);
+          // 2008 on: the walk-in crowd spills off the walk into the park-side half of Waveland, its kerb kept clear (2009 photograph)
+          if (year >= 2008 && side && /Waveland/.test(r.name)) drop(pc, sg, pc.L * kB / 5, 2, r.hw - 1.5, Y_ROAD, j => 1 + Math.floor(hash(j * 9.9) * 5));
+        });
+      }
+      const walkers: THREE.Object3D[] = [];
+      tiers.forEach((c, k) => { const grp = new THREE.Group(); grp.name = 'walkers'; grp.userData.walk = k - 1; c.flush(grp, 'streets'); g.add(grp); walkers.push(grp); });
+      g.userData.walkers = walkers; g.userData.game = { start: game.start ?? 800, dur: gameLength(year) };
+    }
 
     // a streetcar on Clark, later a bus; a bus on Addison
     const transit = (name: RegExp, near: P2, kind: string, len: number, off: number) => {

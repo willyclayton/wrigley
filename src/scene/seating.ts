@@ -256,12 +256,13 @@ export class Crowd {
     if (standing ? h * 0.7 > this.share : p <= 0 || h > Math.pow(Math.min(p, 0.98), this.gam)) return false;
     this.add(x, y, z, rot, h, standing); return true;
   }
-  /** One spectator. Seated by default, hips at (x, y, z); with a standing pose, y is the hips too, 2.95 ft over the floor. */
-  add(x: number, y: number, z: number, rot: number, h: number, standing = false) {
+  /** One spectator. Seated by default, hips at (x, y, z); with a standing pose, y is the hips too, 2.95 ft over the floor.
+   *  `drink` is the share of standing people holding a cup (in the park; few carry one on the street). */
+  add(x: number, y: number, z: number, rot: number, h: number, standing = false, drink = 0.3) {
     for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < this.clear * this.clear) return;
     const hatted = hash(h * 43.1) < this.pal.hatShare, longHair = hash(h * 87.9) < (this.year < 1946 ? 0.08 : this.year < 1970 ? 0.2 : 0.36);
     const head: Head = hatted ? (this.pal.brim ? 'brim' : 'cap') : longHair ? 'long' : 'hair';
-    const pose: Pose = standing ? (hash(h * 23.7) < 0.3 ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
+    const pose: Pose = standing ? (hash(h * 23.7) < drink ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
     const key = pose + '|' + head;
     let g = this.groups.get(key); if (!g) this.groups.set(key, g = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
     const s = 0.88 + hash(h * 51.3) * 0.2, sy = s * (0.9 + hash(h * 77.7) * 0.18);

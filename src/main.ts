@@ -66,6 +66,10 @@ let ownClock = false;
 function gameClock(y: number): number {
   const g = featured(y); if (!g) return 800;
   if (FEATURED_GAME[y]?.dusk && FEATURED_GAME[y].date === g.date) return Math.round(sunsetMinute());
+  return firstPitch(g);
+}
+/** A game's first pitch: Retrosheet's where it is plausible for a day or night game, otherwise 1:20 pm or 7:05 pm. */
+function firstPitch(g: Game): number {
   const s = g.start, ok = s !== undefined && (g.dn === 'N' ? s >= 1020 && s <= 1260 : s >= 600 && s <= 1080);
   return ok ? s! : g.dn === 'N' ? 1145 : 800;
 }
@@ -121,7 +125,7 @@ const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
   (y) => { const g = featured(y), h = sums[String(y)]?.hitter ?? null;
     return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor', year: y, hitter: h,
       line: g ? { vis: g.vis, home: g.home, vline: g.vline, hline: g.hline, vs: g.vs, hs: g.hs, hlu: g.hlu } : null,
-      crowd: g ? crowdShare(y, g.att) : undefined }; },
+      crowd: g ? crowdShare(y, g.att) : undefined, start: g ? firstPitch(g) : undefined }; },
   pinsFor);
 (window as any).engine = engine;
 
