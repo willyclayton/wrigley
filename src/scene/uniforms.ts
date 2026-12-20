@@ -1,9 +1,11 @@
 import { TEAM_COLOR } from '../data/history';
 import { kitsFor, type Mark } from '../data/uniforms';
+import { roadSet } from '../data/visitors';
 
 /**
- * What a ballplayer wore, by season. Cut and cloth are generic to the period. Visiting clubs get their
- * colours, a plain city initial and plain back numbers, with no club marks. The home club wears its documented
+ * What a ballplayer wore, by season. Cut and cloth are generic to the period. The visiting club in the featured game wears
+ * its documented road set (src/data/visitors.ts: cloth, chest lettering, cap, stockings); a club and year with none keeps
+ * its colour, a plain city initial and plain stockings. The home club wears its documented
  * home set from src/data/uniforms.ts (the same data the interface draws): cloth, pinstripes, front, sleeves,
  * stockings, cap and the chest mark, which is a public-domain logo file or lettering set in a stock font.
  */
@@ -72,15 +74,30 @@ export function styleFor(year: number, team: string, home: boolean): Style {
   }
   const trim = TEAM_COLOR[team] ?? '#1c2a4a';
   const pw = POWDER[team], powder = !!pw && year >= pw[0] && year <= pw[1];
-  let h = 0; for (const ch of team) h = (h * 31 + ch.charCodeAt(0)) % 997;
-  const nStripe = year < 1972 ? h % 4 : 0;
-  return {
-    ...common, key: `v${year}${team}`, base: powder ? '#a9c9e6' : fabric === 'flannel' ? (year < 1940 ? '#a09f98' : '#a8a8a3') : '#b4b7b9', pin: null, trim, accent: null,
+  const grey = fabric === 'flannel' ? (year < 1940 ? '#a09f98' : '#a8a8a3') : '#b4b7b9';
+  const plain: Style = {
+    ...common, key: `v${year}${team}`, base: powder ? '#a9c9e6' : grey, pin: null, trim, accent: null,
     front: year >= 1972 && year < 1993 ? 'pullover' : 'button', vest: false, under: trim,
     letterColor: trim, letterEdge: powder ? '#f4f4f0' : null, numColor: trim, numEdge: powder ? '#f4f4f0' : null,
-    stripes: Array.from({ length: nStripe }, () => '#e9e6dc'),
+    // stockings plain where no source gives their stripes (an earlier version made stripes up from the club's code)
+    stripes: [],
     belt: year >= 1972 && year < 1993 ? 'elastic' : 'leather',
     capCrown: trim, capBill: trim, capLetter: letter, capLetterColor: '#f1eee6',
+  };
+  const r = roadSet(team, year);
+  if (!r) return plain;
+  const t = r.trim ?? r.cap.crown;
+  return {
+    ...plain, key: `v${year}${team}${r.from}`, base: r.base ?? plain.base, pin: r.pin ?? null, trim: r.socks?.color ?? t, under: t,
+    // a chest given as null is left blank: a logo with no free file, or a plain front
+    chest: r.chest ?? null, letter: r.chest === undefined ? plain.letter : '',
+    pants: r.pants || r.pantsStripe ? { color: r.pants ?? r.base ?? plain.base, pin: r.pants ? null : r.pin ?? null, stripe: r.pantsStripe ?? [] } : null,
+    vest: r.vest ?? false, sleeve: r.vest ? 0 : plain.sleeve,
+    letterColor: t, letterEdge: plain.letterEdge,
+    numbers: plain.numbers && r.numbers !== null, numColor: r.numbers ?? t, numEdge: r.numEdge ?? null,
+    stripes: r.socks?.stripes ?? [],
+    capCrown: r.cap.crown, capBill: r.cap.bill, capLetter: r.cap.mark ?? '', capLetterColor: r.cap.color ?? '#f1eee6',
+    capSerif: r.cap.serif ?? false, capLetterEdge: r.cap.edge ?? null,
   };
 }
 
