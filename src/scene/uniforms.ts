@@ -112,7 +112,8 @@ export interface GearEra {
   catcherHead: 'cap' | 'skull' | 'hockey'; protector: string; guards: string; guardGloss: boolean;
   /** how deep the catcher sits: hip height in feet */
   squat: number;
-  ump: 'suit' | 'blazer' | 'blue' | 'black'; balloon: boolean;
+  /** the league's umpire outfit for the season; umpKit swaps the blazer for the short-sleeved shirt on a hot day */
+  ump: 'suit' | 'blazer' | 'polo' | 'black'; balloon: boolean;
   battingGloves: boolean; coachHelmet: boolean;
 }
 
@@ -128,7 +129,12 @@ export function gearFor(year: number, trim: string): GearEra {
     protector: year < 1950 ? '#3b352c' : year < 1975 ? '#262b38' : trim,
     guards: year < 1950 ? '#4a3a2a' : year < 1975 ? '#2a2f3c' : trim, guardGloss: year >= 1950,
     squat: pick(year, [[0, 1.85], [1930, 1.62], [1950, 1.45], [1968, 1.3]]),
-    ump: year < 1955 ? 'suit' : year < 1975 ? 'blazer' : year < 2000 ? 'blue' : 'black', balloon: year < 1921,
+    // National League umpires (Wikipedia, "Umpire (baseball)", Uniforms): navy suits, white shirts and navy ties until 1970,
+    // and an inside protector worn under the coat (the 1930 photograph at the park, public/photos/home-plate-action-1930.jpg,
+    // shows the plate umpire in a dark suit coat with no outside protector). From 1970 a navy blazer, with a short-sleeved
+    // light blue shirt and no coat or tie for hot summer games; grey trousers from 1980; a navy polo with red and white trim
+    // from 1996; black polos from the 2000 postseason, so from 2001 here.
+    ump: year < 1970 ? 'suit' : year < 1996 ? 'blazer' : year < 2001 ? 'polo' : 'black', balloon: year < 1921,
     battingGloves: year >= 1982, coachHelmet: year >= 2008,
   };
 }

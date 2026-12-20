@@ -447,19 +447,23 @@ export function kitFor(year: number, team: string, homeSide: boolean, seed = 1):
   return dress(year, s, seed, person(year, seed, false, darkShare(year, homeSide), 0), jersey, fabric, pants);
 }
 
-/** Umpires: dark suits and caps into the 1950s, navy blazers after, short-sleeved shirts from the mid-1970s. */
-function umpKit(year: number, seed: number): Kit {
+/** `warm`: a hot day, when from 1970 the umpires worked in short-sleeved shirts without coats (see gearFor). */
+function umpKit(year: number, seed: number, warm: boolean): Kit {
   const gear = gearFor(year, '#1a2233');
-  const coat = gear.ump === 'suit' ? '#1b1e27' : gear.ump === 'blazer' ? '#1a2440' : gear.ump === 'blue' ? '#9dbfe0' : '#17181b';
-  const slack = gear.ump === 'suit' ? '#1b1e27' : gear.ump === 'blazer' ? '#2b3040' : gear.ump === 'blue' ? '#5a5e66' : '#4a4d54';
-  const cap = gear.ump === 'black' ? '#141518' : '#171c2c';
-  const jacket = gear.ump === 'suit' || gear.ump === 'blazer';
+  const kind = gear.ump === 'blazer' && warm ? 'blue' : gear.ump, tie = year < 1980;
+  const coat = kind === 'suit' ? '#1b1e27' : kind === 'blazer' ? '#1a2440' : kind === 'blue' ? '#9dbfe0' : kind === 'polo' ? '#1c2540' : '#17181b';
+  // navy trousers with the suit and, to 1979, with the blazer or shirt; grey from 1980
+  const slack = kind === 'suit' ? '#1b1e27' : year < 1980 ? '#1f2433' : '#585c63';
+  const cap = kind === 'black' ? '#141518' : '#171c2c';
+  // the cap: "NL" from 1980 and a large red N from 1996 (Wikipedia, as above); the MLB logo from 2001 is not drawn
+  const capLetter = year >= 1980 && year < 1996 ? 'NL' : year >= 1996 && year < 2001 ? 'N' : '', capLetterColor = year >= 1996 ? '#c8202f' : '#eeece6';
+  const jacket = kind === 'suit' || kind === 'blazer';
   const s: Style = {
-    ...styleFor(year, 'CHN', false), key: `ump${gear.ump}`, base: coat, pin: null, trim: cap, fabric: jacket ? 'flannel' : 'poly', vest: false, collar: false,
+    ...styleFor(year, 'CHN', false), key: `ump${kind}${slack}${capLetter}`, base: coat, pin: null, trim: cap, fabric: jacket ? 'flannel' : 'poly', vest: false, collar: false,
     sleeve: jacket ? 1 : 0.62, cuff: jacket ? 1 : 0, baggy: jacket ? 1.12 : 1.06, hem: 1, sock: 'solid', stripes: [], belt: 'leather', numbers: false,
-    capCrown: cap, capBill: cap, capLetter: '', capShape: year < 1930 ? 0 : 1, helmet: 'none', letter: '',
+    capCrown: cap, capBill: cap, capLetter, capLetterColor, capSerif: false, capShape: year < 1930 ? 0 : 1, helmet: 'none', letter: '',
   };
-  const jersey = mapped(`ump${gear.ump}`, () => PT.umpireTexture(gear.ump, coat), 0.95), plain = flat(coat, 0.95);
+  const jersey = mapped(`ump${kind}${tie}`, () => PT.umpireTexture(kind, coat, tie), 0.95), plain = flat(coat, 0.95);
   const k = dress(year, s, seed, person(year, seed + 0.5, year < 1973, 0.12, 0.35), jersey, plain, flat(slack, 0.95));
   k.x!.under = null; k.x!.shoe = flat('#101113', 0.45); k.x!.build = [1.02 + rnd(seed, 40) * 0.14, 0.95 + rnd(seed, 41) * 0.07];
   return k;
@@ -512,11 +516,11 @@ function mergeParts(list: Part[]): THREE.BufferGeometry {
 /** `lefty`: bats (in a batting pose) or throws left, in place of the figure's own guess. `role`: 'bat' for the side at bat (a
  *  helmet where the era has one, no glove), 'field' or 'catcher' for the side in the field (a glove or the catcher's mitt
  *  in every pose, and the catcher's gear on). */
-export interface FigOpt { lefty?: boolean; role?: 'bat' | 'field' | 'catcher' }
+export interface FigOpt { lefty?: boolean; role?: 'bat' | 'field' | 'catcher'; /** umpires: a hot day (umpKit) */ warm?: boolean }
 export function figure(kit: Kit, poseName: string, seed = 1, o: FigOpt = {}): THREE.Group {
   const year = kit.year ?? 1990;
   const isUmp = poseName === 'umpire' || poseName === 'umpStand', isCatcher = poseName === 'catcher' || o.role === 'catcher';
-  if (isUmp) kit = umpKit(year, seed);
+  if (isUmp) kit = umpKit(year, seed, o.warm ?? true);
   if (!kit.style || !kit.x) { const k = kitFor(year, 'CHN', true, seed); kit = { ...k, ...kit, style: kit.style ?? k.style, x: kit.x ?? k.x }; }
   const s = kit.style!, x = kit.x!, gear = gearFor(year, s.trim);
   const name = poseName === 'stand' ? 'idle' : poseName;
@@ -628,7 +632,7 @@ export function figure(kit: Kit, poseName: string, seed = 1, o: FigOpt = {}): TH
 
 // ---- the scene -------------------------------------------------------------------------------
 
-export interface Lineup { home: string; vis: string; hlu: [string, number][]; vlu: [string, number][]; date: string }
+export interface Lineup { home: string; vis: string; hlu: [string, number][]; vlu: [string, number][]; date: string; /** Retrosheet's temperature, F */ temp?: number }
 const POS_NAME = ['', 'Pitcher', 'Catcher', 'First base', 'Second base', 'Third base', 'Shortstop', 'Left field', 'Center field', 'Right field'];
 /** Where each fielder stands: [u, v, pose]. Index = scoring position number. */
 const SPOTS: Record<number, [number, number, string]> = {
@@ -642,10 +646,13 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   const g = new THREE.Group(); g.name = 'players';
   const homeTeam = lu?.home ?? 'CHN', visTeam = lu?.vis ?? 'PIT';
   let n = 0;
+  // a hot day for the umpires' shirts: 75 F or more where Retrosheet records it, else a June to August game (assumptions)
+  const warm = lu?.temp != null ? lu.temp >= 75 : !lu || /^0[678]$/.test(lu.date.slice(4, 6));
+  const umpOpt = (pose: string): FigOpt => (pose.startsWith('ump') ? { warm } : {});
   const face = (f: THREE.Object3D, u: number, v: number, faceU: number, faceV: number) => { f.rotation.y = Math.atan2(faceU - u, -(faceV - v)); };
   const place = (u: number, v: number, pose: string, homeSide: boolean, faceU: number, faceV: number, who: string, role: string, y = 0) => {
     n++;
-    const f = figure(kitFor(year, homeSide ? homeTeam : visTeam, homeSide, n + year), pose, n + year);
+    const f = figure(kitFor(year, homeSide ? homeTeam : visTeam, homeSide, n + year), pose, n + year, umpOpt(pose));
     f.position.copy(V(u, v, y)); face(f, u, v, faceU, faceV);
     f.userData.player = { who, role, team: homeSide ? homeTeam : visTeam };
     f.traverse(m => { m.userData.feature = 'players'; });
@@ -653,7 +660,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   };
   /** The same player (same kit and build) in other poses, hidden until the game loop shows them. */
   const alt = (base: THREE.Group, poses: string[], homeSide: boolean) => [base, ...poses.map(pose => {
-    const f = figure(kitFor(year, homeSide ? homeTeam : visTeam, homeSide, n + year), pose, n + year);
+    const f = figure(kitFor(year, homeSide ? homeTeam : visTeam, homeSide, n + year), pose, n + year, umpOpt(pose));
     f.position.copy(base.position); f.rotation.copy(base.rotation); f.userData.player = base.userData.player; f.visible = false;
     f.traverse(m => { m.userData.feature = 'players'; }); g.add(f); return f;
   })];

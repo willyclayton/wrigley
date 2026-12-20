@@ -125,7 +125,7 @@ function pinsFor(y: number): PinSpec[] {
 
 await Promise.all([season(state.year), season(modelYear(state.year))]);
 const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
-  (y): Lineup | null => { const g = featured(y); return g ? { home: g.home, vis: g.vis, hlu: g.hlu, vlu: g.vlu, date: g.date } : null; },
+  (y): Lineup | null => { const g = featured(y); return g ? { home: g.home, vis: g.vis, hlu: g.hlu, vlu: g.vlu, date: g.date, temp: g.temp } : null; },
   (y) => { const g = featured(y), h = sums[String(y)]?.hitter ?? null;
     return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor', year: y, hitter: h,
       line: g ? { vis: g.vis, home: g.home, vline: g.vline, hline: g.hline, vs: g.vs, hs: g.hs, hlu: g.hlu } : null,

@@ -231,8 +231,9 @@ export function ribTexture(color: string): THREE.CanvasTexture {
 }
 
 /** Umpire's top: a dark suit coat with shirt front and tie, or a short-sleeved uniform shirt. */
-export function umpireTexture(kind: 'suit' | 'blazer' | 'blue' | 'black', color: string): THREE.CanvasTexture {
-  return tex('ump' + kind + color, 512, 256, (c, w, h) => {
+/** An umpire's coat or shirt. `tie`: a tie under the blazer (ties went in 1979; the suit always has one). */
+export function umpireTexture(kind: 'suit' | 'blazer' | 'blue' | 'polo' | 'black', color: string, tie = true): THREE.CanvasTexture {
+  return tex('ump' + kind + color + tie, 512, 256, (c, w, h) => {
     c.fillStyle = color; c.fillRect(0, 0, w, h);
     for (const x of [0, w / 2, w]) { const g = c.createLinearGradient(x - 46, 0, x + 46, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 46, 0, 92, h); }
     grain(c, w, h, 4000, 0.06, 61);
@@ -242,13 +243,16 @@ export function umpireTexture(kind: 'suit' | 'blazer' | 'blue' | 'black', color:
       c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 3; c.stroke();
       c.fillStyle = '#14161c';
       if (kind === 'suit') { c.beginPath(); c.moveTo(cx - 13, 12); c.lineTo(cx, 19); c.lineTo(cx - 13, 27); c.closePath(); c.fill(); c.beginPath(); c.moveTo(cx + 13, 12); c.lineTo(cx, 19); c.lineTo(cx + 13, 27); c.closePath(); c.fill(); }
-      else { c.beginPath(); c.moveTo(cx - 5, 14); c.lineTo(cx + 5, 14); c.lineTo(cx + 7, 80); c.lineTo(cx, 96); c.lineTo(cx - 7, 80); c.closePath(); c.fill(); }
+      else if (tie) { c.beginPath(); c.moveTo(cx - 5, 14); c.lineTo(cx + 5, 14); c.lineTo(cx + 7, 80); c.lineTo(cx, 96); c.lineTo(cx - 7, 80); c.closePath(); c.fill(); }
+      else { c.fillStyle = '#e8e8e4'; c.beginPath(); c.moveTo(cx - 9, 0); c.lineTo(cx, 22); c.lineTo(cx + 9, 0); c.closePath(); c.fill(); }
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(cx - 1, kind === 'suit' ? 84 : 104, 2, h);
       for (let y = kind === 'suit' ? 110 : 130; y < h - 30; y += 46) { c.fillStyle = 'rgba(8,9,12,0.9)'; c.beginPath(); c.arc(cx + 7, y, 3.4, 0, 7); c.fill(); }
     } else {
       c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(cx - 7, 20, 1.4, 96); c.fillRect(cx + 6, 20, 1.4, 96);
       c.beginPath(); c.moveTo(cx - 22, 0); c.lineTo(cx, 26); c.lineTo(cx + 22, 0); c.closePath(); c.fillStyle = kind === 'blue' ? '#e8e8e4' : '#101114'; c.fill();
       c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2.5; c.stroke();
+      // the 1996 polo: red and white trim round the collar and the sleeve ends (the sleeves are plain cloth here)
+      if (kind === 'polo') { c.lineWidth = 3; c.strokeStyle = '#c8202f'; c.stroke(); c.fillStyle = '#c8202f'; c.fillRect(0, 0, w, 3); c.fillStyle = '#eeece6'; c.fillRect(0, 3, w, 2); }
       c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(w * 0.335, 70, 34, 2); c.fillRect(w * 0.335, 70, 2, 30); c.fillRect(w * 0.335 + 32, 70, 2, 30);
     }
   });
