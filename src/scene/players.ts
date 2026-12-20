@@ -781,13 +781,67 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
     for (const f of loopFigures) f.visible = false;
     return game;
   };
+  // Easing between poses. A change of pose is drawn over BLEND seconds of game time: the old pose's vertices slide to the new
+  // one's in a scratch copy of the new figure that shares its index and uv. That works between figures built from the same
+  // parts (the same materials and vertex counts: the poses of one player in one role, nearly always); anything else, and any
+  // jump of the clock (a cut in the highlights), changes at once. Short enough that a limb's straight-line path between two
+  // poses reads as motion, not as the limb shrinking on its way.
+  const BLEND = 0.12;
+  const sameParts = (a: THREE.Group, b: THREE.Group) => a.children.length === b.children.length && a.children.every((m, i) => {
+    const x = m as THREE.Mesh, y = b.children[i] as THREE.Mesh;
+    return x.material === y.material && x.geometry.getAttribute('position').count === y.geometry.getAttribute('position').count;
+  });
+  const blendOf = new Map<THREE.Group, THREE.Group>();
+  const blendFig = (to: THREE.Group) => {
+    let bg = blendOf.get(to);
+    if (bg) return bg;
+    bg = new THREE.Group(); bg.name = 'poseBlend'; bg.scale.copy(to.scale); bg.userData.player = to.userData.player;
+    for (const c of to.children) {
+      const m = c as THREE.Mesh, src = m.geometry, n = src.getAttribute('position').count, geo = new THREE.BufferGeometry();
+      geo.setIndex(src.index); geo.setAttribute('uv', src.getAttribute('uv'));
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      if (!src.boundingSphere) src.computeBoundingSphere();
+      geo.boundingSphere = src.boundingSphere!.clone(); geo.boundingSphere.radius += 4;   // the old pose may reach further
+      const mesh = new THREE.Mesh(geo, m.material); mesh.castShadow = true; mesh.userData.feature = 'players'; bg.add(mesh);
+    }
+    bg.visible = false; g.add(bg); blendOf.set(to, bg);
+    return bg;
+  };
+  const mix = (bg: THREE.Group, from: THREE.Group, to: THREE.Group, k: number) => bg.children.forEach((c, i) => {
+    const geo = (c as THREE.Mesh).geometry, a = (from.children[i] as THREE.Mesh).geometry, b = (to.children[i] as THREE.Mesh).geometry;
+    const P = geo.getAttribute('position') as THREE.BufferAttribute, N = geo.getAttribute('normal') as THREE.BufferAttribute;
+    const pa = a.getAttribute('position').array, pb = b.getAttribute('position').array, na = a.getAttribute('normal').array, nb = b.getAttribute('normal').array;
+    const po = P.array as Float32Array, no = N.array as Float32Array;
+    for (let j = 0; j < po.length; j++) po[j] = pa[j] + (pb[j] - pa[j]) * k;
+    for (let j = 0; j < no.length; j += 3) {
+      const x = na[j] + (nb[j] - na[j]) * k, y = na[j + 1] + (nb[j + 1] - na[j + 1]) * k, z = na[j + 2] + (nb[j + 2] - na[j + 2]) * k, l = Math.hypot(x, y, z) || 1;
+      no[j] = x / l; no[j + 1] = y / l; no[j + 2] = z / l;
+    }
+    P.needsUpdate = true; N.needsUpdate = true;
+  });
+  // turning is eased the same way: a new heading is reached over TURN seconds, by the shorter way round
+  const TURN = 0.15, turn = (a: number, b: number, k: number) => { const d = ((b - a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * k; };
+  const posed = new Map<string, { to: THREE.Group; from: THREE.Group | null; t0: number; face: number; face0: number; face1: number; ft0: number }>();
+  let lastGs: number | null = null;
   /** Draw the game at `gs` seconds on its clock; returns the frame for the crowd, the scoreboard and the caption. */
   g.userData.tickGame = (gs: number): Frame | null => {
     if (!game) return null;
     const fr = game.frame(gs), now = new Set<THREE.Group>();
+    const jump = lastGs === null || gs < lastGs - 1e-6 || gs - lastGs > 0.5; lastGs = gs;
     for (const a of fr.actors) {
       const f = castFig(a, a.pos === undefined);   // anyone without a place in the field is batting or running
-      f.position.copy(V(a.u, a.v, a.y ?? 0)); f.rotation.y = a.face; f.visible = true; now.add(f);
+      const key = `${a.id}|${a.team}`;
+      let st = posed.get(key);
+      if (!st || jump) posed.set(key, st = { to: f, from: null, t0: gs, face: a.face, face0: a.face, face1: a.face, ft0: gs });
+      else if (st.to !== f) { st.from = st.to; st.to = f; st.t0 = gs; }
+      if (Math.abs(turn(st.face1, a.face, 1) - st.face1) > 1e-3) { st.face0 = st.face; st.face1 = a.face; st.ft0 = gs; }
+      st.face = turn(st.face0, st.face1, ease((gs - st.ft0) / TURN));
+      const k = (gs - st.t0) / BLEND;
+      let d = f;
+      if (st.from && k < 1 && sameParts(st.from, f)) { d = blendFig(f); mix(d, st.from, f, ease(k)); }
+      else st.from = null;
+      d.position.copy(V(a.u, a.v, a.y ?? 0)); d.rotation.y = st.face; d.visible = true; now.add(d);
     }
     for (const f of lit) if (!now.has(f)) f.visible = false;
     lit.clear(); for (const f of now) lit.add(f);
