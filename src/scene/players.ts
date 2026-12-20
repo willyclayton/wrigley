@@ -772,7 +772,9 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
       const seed = seedOf(a.id) + year, home = a.team === 1;
       f = figure(kitFor(year, teams[a.team], home, seed), a.pose, seed, { lefty: a.lefty, role });
       f.userData.player = { who: game?.names.get(a.id) ?? '', role: a.pos ? POS_NAME[a.pos] : batting ? 'At bat or on base' : '', team: teams[a.team] };
-      f.traverse(m => { m.userData.feature = 'players'; }); g.add(f); cast.set(key, f);
+      // built hidden: tickGame shows it. A pose first reached through the easing draws the easing copy, not this figure, so
+      // a figure built visible stood at home plate (its own origin) until it was next drawn, one ghost for every new pose
+      f.traverse(m => { m.userData.feature = 'players'; }); f.visible = false; g.add(f); cast.set(key, f);
     }
     return f;
   };
@@ -822,23 +824,26 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
     }
     P.needsUpdate = true; N.needsUpdate = true;
   });
-  // turning is eased the same way: a new heading is reached over TURN seconds, by the shorter way round
+  // turning is eased too: the heading closes on the one asked for by the shorter way round, nine tenths of the way in TURN
+  // seconds. It follows the target each tick rather than starting a new turn whenever the target moves: restarted from where
+  // it stood, a heading that changed every tick (a man shuffling along a lead, the first baseman stepping off) never turned.
   const TURN = 0.15, turn = (a: number, b: number, k: number) => { const d = ((b - a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * k; };
-  const posed = new Map<string, { to: THREE.Group; from: THREE.Group | null; t0: number; face: number; face0: number; face1: number; ft0: number }>();
+  // (`seen`: when the actor was last drawn; one who comes back after a spell off the field starts afresh, not from his last pose)
+  const posed = new Map<string, { to: THREE.Group; from: THREE.Group | null; t0: number; face: number; seen: number }>();
   let lastGs: number | null = null;
   /** Draw the game at `gs` seconds on its clock; returns the frame for the crowd, the scoreboard and the caption. */
   g.userData.tickGame = (gs: number): Frame | null => {
     if (!game) return null;
     const fr = game.frame(gs), now = new Set<THREE.Group>();
-    const jump = lastGs === null || gs < lastGs - 1e-6 || gs - lastGs > 0.5; lastGs = gs;
+    const jump = lastGs === null || gs < lastGs - 1e-6 || gs - lastGs > 0.5, dt = jump ? 0 : gs - lastGs!; lastGs = gs;
+    const kTurn = 1 - Math.pow(0.1, dt / TURN);
     for (const a of fr.actors) {
       const f = castFig(a, a.pos === undefined);   // anyone without a place in the field is batting or running
       const key = `${a.id}|${a.team}`;
       let st = posed.get(key);
-      if (!st || jump) posed.set(key, st = { to: f, from: null, t0: gs, face: a.face, face0: a.face, face1: a.face, ft0: gs });
+      if (!st || jump || gs - st.seen > 0.5) posed.set(key, st = { to: f, from: null, t0: gs, face: a.face, seen: gs });
       else if (st.to !== f) { st.from = st.to; st.to = f; st.t0 = gs; }
-      if (Math.abs(turn(st.face1, a.face, 1) - st.face1) > 1e-3) { st.face0 = st.face; st.face1 = a.face; st.ft0 = gs; }
-      st.face = turn(st.face0, st.face1, ease((gs - st.ft0) / TURN));
+      st.face = turn(st.face, a.face, kTurn); st.seen = gs;
       const k = (gs - st.t0) / BLEND;
       let d = f;
       if (st.from && k < 1 && sameParts(st.from, f)) { d = blendFig(f); mix(d, st.from, f, ease(k)); }
