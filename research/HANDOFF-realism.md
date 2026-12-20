@@ -491,7 +491,7 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 - **b270908, L.9 Hotel Zachary.** Rebuilt from the 2022 drone photograph and the 2018 street photographs as volumes, not a single block: a two-storey brick podium with black shopfronts, the McDonald's under the drum included; five glass floors set back above it, low and railed at the south end, with a band of grooved brick on the north part; a plain brick block behind; the glass drum at Addison with its light-blue "Gallagher" roof; the rooftop terraces and the entrance tower on Clark. Q.14 is settled: seven levels.
 - **53af400, S8 visiting road uniforms.** The visitors wear the road set of the year for the club the featured game was played against, from dated photographs and written sources: `src/data/visitors.ts`, with the evidence in `research/catalog/visitors-A.md` to `visitors-D.md`. Every featured opponent from 1914 to 2025 has a set, except the 1932–33 Phillies (no source at all), who keep the plain grey. Logos with no free file are left off (the Expos' chest is blank). Lettering is a stock font of the right kind, not the club's typeface. Piping and sleeve bands are not drawn. The 2019 Brewers wear the navy alternate, because every 2019 road photograph found shows it.
 - **1b3e022, a second catcher.** The ten-second loop's catcher was never hidden once Retrosheet's plays took over. When the game's catcher stood up between pitches, or when the Cubs batted, there were two catchers behind the plate. Present since D3 (afbcac9), so on `main` now.
-- The build follows this note.
+- The build follows this note (9c36a09). On `main` since 9c36a09.
 
 ---
 
