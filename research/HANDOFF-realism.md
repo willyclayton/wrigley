@@ -512,7 +512,7 @@ An earlier request to add the Hall of Fame site from this session was rejected, 
 | Q.11 | Dugout home-end distances and camera-well size | `m/fb_topdown_2024_1280.jpg` |
 | Q.12 | The scoreboard back before 2003; its 1923–36 face; the Doublemint figures; the temporary bleachers' size | Tribune and Chicago History Museum photos; LoC 1929 panorama master 2007663541 |
 | Q.13 | Storage warehouse footprint, years and full sign | 1923 and 1950 Sanborn sheets (not online); 1938–72 aerials |
-| Q.14 | Hotel Zachary: 6 or 7 storeys | `Wrigley_Field_NE.jpg`; Commons "Hotel_Zachary_Chicago.jpg" |
+| Q.14 | Settled in L.9: seven levels, the podium's two and five of glass, with a band of grooved brick about 15 ft high on the north part and on the block behind | `research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg` (2022), `cl/42675599654.jpg` (2018) |
 | Q.15 | Settled in batch 0: two faces, Comcast north and Jack Daniel's west in 2007 | — |
 | Q.16 | Years of the Vines and Old Style buildings; lot frontages of the row south of Sports World | Commons 2016 "Crowd at Clark and Addison", 2008 "Salt and Pepper Diner", Jan 2025 "Frozen Confines" |
 | Q.17 | Lamp and signal types 1960–99; when Clark's track strip and brick were paved over | 1969 Commons photo at Addison and Sheffield; the 1958 aerial |

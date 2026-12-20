@@ -96,3 +96,33 @@ plaza. Corner of Clark & Addison: red-brown brick forecourt with terracotta curb
   (2009_exterior_caretaker_house). Whether these are the caretaker's house painted or a separate building is
   UNKNOWN (facade workers own the wall).
 - 2017 signage wording for "The Park at Wrigley".
+
+## Hotel Zachary massing (L.9, December 2026)
+
+Positions are S, feet north along the Clark wall from the start of the rounded corner (OpenStreetMap way 424621447; the
+Clark wall is 339 ft long), and depth, feet in from it.
+
+- `research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg` (Commons "Hotel_Zachary_Chicago.jpg", Sea Cow, CC BY-SA 4.0,
+  17 June 2022; drone over Gallagher Way, looking south-west along Clark). This photo gives the massing:
+  - A two-storey brick podium covers the footprint. Its roof along Clark is planted (sedum, green with straw patches).
+  - Two terraces are cut to one storey under dark timber pergolas: about S 100–170 and S 205–290, measured with a
+    perspective fit along the podium's top edge, ±20 ft.
+  - A charcoal brick entrance tower, about one storey above the podium, stands at about S 170–195.
+  - The room slab is set back about 25 ft and has five glass floors. From the drum to the tower it stops under a railed
+    flat roof. North of that, a band of grooved red-tan brick about 1.5 storeys high tops it, carrying HOTEL ZACHARY /
+    AT GALLAGHER WAY near the north end and a "Z" on the north face at the corner.
+  - Behind the slab a brick block rises to the band's height. Its face above the railed roof is plain brick with one
+    window.
+  - A louvred dark box over the machinery stands on the main roof, toward the north.
+  - The drum is a full glass cylinder standing on the podium at the Addison corner, as wide as the south end. Its rim is
+    a little above the main roof. It has five floor bands and a tall top band. The "Gallagher" on its roof reads
+    upside down from the north.
+  - OpenStreetMap's outline has only a 22-ft rounded corner there. The model draws the drum as the circle, 84 ft across,
+    that touches the Clark and Addison lines 4 ft in.
+- `research/img/p2/clark/42675599654.jpg` (2018, up Clark from near Addison):
+  - McDonald's (white on black, "McDonald's") is on the two-storey brick block at the south end, under the drum
+    (OpenStreetMap node 5834769443, 3610 N Clark).
+  - The first terrace begins north of it, over WINTRUST BANK and WESTTOWN BAKERY + TAP; the entrance tower follows.
+- `research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg` (2018, across Gallagher Way):
+  - The brick bay of stacked glass-railed balconies stands over the entrance tower.
+  - The grooved band starts just north of it. The brick seen above the low glass to the south is the back block's face.

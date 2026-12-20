@@ -561,11 +561,260 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     return h;
   };
 
+  // ---- Hotel Zachary, 2018 on (L.9) ------------------------------------------------------------------------------------
+  // From the 2018 photographs across Gallagher Way and up Clark (research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_
+  // 43344242442.jpg, research/img/p2/clark/42675599654.jpg) and the 2022 aerials from over Gallagher Way and from behind home
+  // plate (research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg, Sea Cow, CC BY-SA 4.0; research/img/1988-2025/Wrigley_
+  // Field_NE.jpg); colours as measured in research/catalog/gallagher.md, row 4. A two-storey podium of red-orange brick runs the
+  // whole footprint: shop windows in black frames, big upper windows, and on the Clark side two terraces cut down to one storey
+  // under timber pergolas; the rest of its roof along Clark is planted. Set back about 25 ft from Clark stands a slab of five room
+  // floors in bands of green-grey glass and grey fascias, broken by a recessed brick bay of glass-railed balconies; from the
+  // drum to the entrance tower it stops there under a railed roof, north of it a band of grooved red-tan brick about 15 ft high
+  // tops it, carrying "HOTEL / ZACHARY / AT GALLAGHER WAY" and a "Z" round the corner. Behind the slab a brick block rises to
+  // the band's height. A charcoal brick entrance tower stands on the podium's face. At the Addison corner the podium carries
+  // McDonald's (3610 N Clark, OpenStreetMap node 5834769443); above it a glass drum, as wide as the south end and drawn as the
+  // circle that touches the Clark and Addison lines, rises to a light blue roof with "Gallagher" under the firm's globe
+  // emblem, which is drawn as a plain ring (no free file of it). Seven levels (OpenStreetMap) are the podium's two and the five
+  // of glass (Q.14). Where things stand along the face is measured in the 2022 aerial with a perspective fit and checked against
+  // the 2018 photographs, ±20 ft. Shop signs as read in 2018
+  // (McDONALD'S, WINTRUST BANK, WESTTOWN BAKERY + TAP, BIG STAR); the two only partly legible ("BRICK…", "BBQ SMOKE…") are blank
+  // panels. Held to 2025, an assumption. The west and north faces are not photographed: brick with punched windows, an assumption.
+  const ZACH = 424621447, Z_POD = 30, Z_DECK = 21, Z_FL = 10.6, Z_NF = 5, Z_LOW = Z_POD + Z_NF * Z_FL, Z_HIGH = Z_LOW + 15, Z_DRUMTOP = Z_HIGH + 0.8;
+  // along the Clark face, feet north of its south end where the rounded corner starts; depth is feet in from the Clark wall
+  const Z_SET = 26, Z_FRONT = 46, Z_TOPS = 200, Z_T1 = [100, 170], Z_TWR = [170, 194], Z_T2 = [204, 290], Z_BAY = [172, 196];
+  const zTex = (key: string, wFt: number, hFt: number, draw: (c: CanvasRenderingContext2D, X: (ft: number) => number, Y: (ft: number) => number) => void) => {
+    const ppf = 12, m = canvasMat('zach-' + key, Math.round(wFt * ppf), Math.round(hFt * ppf), (c, _w, h) => draw(c, ft => ft * ppf, ft => h - ft * ppf)) as THREE.MeshStandardMaterial;
+    if (m.map!.wrapS !== THREE.RepeatWrapping) { m.map!.wrapS = m.map!.wrapT = THREE.RepeatWrapping; m.map!.needsUpdate = true; }
+    return m;
+  };
+  const zBrick = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, col: string) => {
+    c.fillStyle = col; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(45,22,12,0.16)';
+    for (let yy = y, r = 0; yy < y + h; yy += 8, r++) { c.fillRect(x, yy, w, 1); for (let xx = x + (r % 2) * 12; xx < x + w; xx += 24) c.fillRect(xx, yy, 1, 8); }
+  };
+  const zGlass = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number) => {
+    const g = c.createLinearGradient(x, y, x + w * 0.7, y + h); g.addColorStop(0, '#879a9b'); g.addColorStop(0.5, '#5d6b6c'); g.addColorStop(1, '#3f4b4d');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    if (hash(seed) < 0.45) { c.fillStyle = 'rgba(222,224,214,0.55)'; c.fillRect(x + w * hash(seed + 1) * 0.4, y, w * (0.3 + 0.4 * hash(seed + 2)), h); }   // drawn curtains
+  };
+  // shop windows in black frames between brick piers, 40 ft, up to 15 ft
+  const zShops = (c: CanvasRenderingContext2D, X: (ft: number) => number, Y: (ft: number) => number) => {
+    c.fillStyle = '#1b1d20'; c.fillRect(X(2.5), Y(15), X(35), X(14.2));
+    for (let k = 0; k < 6; k++) zGlass(c, X(3 + k * 5.75), Y(14.5), X(5.25), X(13.2), k * 3.1);
+    c.fillStyle = '#1b1d20'; c.fillRect(X(2.5), Y(11.6), X(35), X(0.4));
+  };
+  const zMat = {
+    // two storeys of podium, 40 ft: the shop windows, a sign band, two big upper windows and a coping
+    pod2: () => zTex('pod2', 40, Z_POD, (c, X, Y) => {
+      zBrick(c, 0, 0, X(40), X(Z_POD), '#a96844'); zShops(c, X, Y);
+      for (const x0 of [3, 21]) { c.fillStyle = '#1b1d20'; c.fillRect(X(x0), Y(28), X(16), X(8.5)); for (let k = 0; k < 4; k++) zGlass(c, X(x0 + 0.4 + k * 3.9), Y(27.6), X(3.5), X(7.7), x0 + k); }
+      c.fillStyle = '#8a5236'; c.fillRect(0, Y(Z_POD), X(40), X(0.9));
+    }),
+    // one storey of podium under a terrace: the shop windows, brick to the deck, and the terrace's glass rail on the coping
+    pod1: () => zTex('pod1', 40, Z_DECK + 3.5, (c, X, Y) => {
+      zBrick(c, 0, 0, X(40), X(Z_DECK), '#a96844'); zShops(c, X, Y);
+      c.fillStyle = '#8a5236'; c.fillRect(0, Y(Z_DECK), X(40), X(0.7));
+      c.fillStyle = '#a9bcc0'; c.fillRect(0, Y(Z_DECK + 3.5), X(40), X(3.5)); c.fillStyle = '#2a2b2d'; c.fillRect(0, Y(Z_DECK + 3.5), X(40), X(0.25));
+      for (let x = 0; x < 40; x += 5) c.fillRect(X(x), Y(Z_DECK + 3.5), X(0.15), X(3.5));
+    }),
+    // level 2 behind the terraces: tall glass in black frames, 30 ft
+    l2: () => zTex('l2', 30, Z_POD - Z_DECK, (c, X, Y) => {
+      c.fillStyle = '#1b1d20'; c.fillRect(0, 0, X(30), X(Z_POD - Z_DECK));
+      for (let k = 0; k < 6; k++) zGlass(c, X(k * 5 + 0.3), Y(Z_POD - Z_DECK - 0.6), X(4.4), X(Z_POD - Z_DECK - 1.2), k * 2.3 + 40);
+    }),
+    // one room floor of glass, 30 ft: a grey fascia at the slab, then panes about 5 ft wide
+    glass: () => zTex('glass', 30, Z_FL, (c, X, Y) => {
+      c.fillStyle = '#8f9497'; c.fillRect(0, 0, X(30), X(Z_FL));
+      for (let k = 0; k < 6; k++) zGlass(c, X(k * 5 + 0.15), Y(Z_FL), X(4.7), X(Z_FL - 1.9), k * 7.7 + 1);
+      c.fillStyle = '#7d8487'; for (let k = 0; k <= 6; k++) c.fillRect(X(k * 5) - 2, Y(Z_FL), 4, X(Z_FL - 1.9));
+    }),
+    // the recessed brick bay: a glazed door and window behind a balcony with a glass railing on a grey slab
+    bay: () => zTex('bay', 24, Z_FL, (c, X, Y) => {
+      zBrick(c, 0, 0, X(24), X(Z_FL), '#c48c6c');
+      c.fillStyle = '#5a5e60'; c.fillRect(X(4), Y(9.6), X(16), X(9)); zGlass(c, X(4.4), Y(9.3), X(7.4), X(8.5), 5); zGlass(c, X(12.2), Y(9.3), X(7.4), X(8.5), 9);
+      c.fillStyle = '#a7a9a6'; c.fillRect(X(2), Y(0.8), X(20), X(0.8));
+      c.fillStyle = 'rgba(184,204,208,0.55)'; c.fillRect(X(2), Y(4.3), X(20), X(3.5)); c.fillStyle = '#2a2b2d'; c.fillRect(X(2), Y(4.4), X(20), 2);
+    }),
+    // the band on top: red-tan brick with horizontal grooves
+    groove: () => zTex('groove', 30, Z_HIGH - Z_LOW, (c, X) => {
+      zBrick(c, 0, 0, X(30), X(Z_HIGH - Z_LOW), '#b36a4a'); c.fillStyle = 'rgba(60,28,16,0.35)'; for (let y = 0.6; y < Z_HIGH - Z_LOW; y += 1.25) c.fillRect(0, X(y), X(30), 2);
+      c.fillStyle = '#8f9497'; c.fillRect(0, 0, X(30), X(0.5));
+    }),
+    // the drum: a transom at each floor and mullions about 5 ft apart
+    drum: () => zTex('drum', 30, Z_FL, (c, X, Y) => {
+      c.fillStyle = '#8f9497'; c.fillRect(0, 0, X(30), X(Z_FL));
+      for (let k = 0; k < 6; k++) zGlass(c, X(k * 5 + 0.12), Y(Z_FL - 0.1), X(4.76), X(Z_FL - 0.7), k * 5.3 + 2);
+    }),
+    // unphotographed sides: brick with punched windows
+    back: () => zTex('back', 20, Z_FL, (c, X, Y) => {
+      zBrick(c, 0, 0, X(20), X(Z_FL), '#b0705a');
+      for (const x of [2.5, 12.5]) { c.fillStyle = '#6f7275'; c.fillRect(X(x), Y(8.6), X(5), X(6)); zGlass(c, X(x + 0.25), Y(8.35), X(4.5), X(5.5), x); }
+    }),
+    // the back block's face above the low roof: plain brick (2022 aerial)
+    plainb: () => zTex('plainb', 20, 10, (c, X) => zBrick(c, 0, 0, X(20), X(10), '#b0705a')),
+    // the planted podium roof: low green with straw-coloured patches (2022 aerial)
+    green: () => zTex('green', 20, 20, (c, X) => {
+      c.fillStyle = '#6c8a45'; c.fillRect(0, 0, X(20), X(20));
+      for (let k = 0; k < 900; k++) { c.fillStyle = ['#7f9d50', '#5b7839', '#8f8a55'][k % 3]; c.fillRect(X(20 * hash(k * 1.3)), X(20 * hash(k * 2.7 + 5)), 3, 3); }
+    }),
+    // the entrance tower: grey-brown brick with a tall window over the doors
+    tower: () => zTex('tower', 22, 40, (c, X, Y) => {
+      zBrick(c, 0, 0, X(22), X(40), '#857a78');
+      c.fillStyle = '#1b1d20'; c.fillRect(X(5), Y(37), X(12), X(19)); for (let k = 0; k < 3; k++) zGlass(c, X(5.4 + k * 3.8), Y(36.6), X(3.4), X(18.2), k + 20);
+      c.fillStyle = '#1b1d20'; c.fillRect(X(4), Y(14), X(14), X(14)); for (let k = 0; k < 2; k++) zGlass(c, X(4.5 + k * 6.6), Y(10.5), X(6.3), X(10.3), k + 30);
+      c.fillStyle = '#2a2b2d'; c.fillRect(X(3), Y(14.5), X(16), X(1.2));
+    }),
+  };
+  // a sign quad standing 0.4 ft off the wall from a to b (canvas left at a, which is on the viewer's left from outside)
+  const zSign = (gb: GB, a: P2, b: P2, y0: number, y1: number) => {
+    const L = dist(a, b), nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, o = 0.4;
+    gb.wall([a[0] + nx * o, a[1] + ny * o], [b[0] + nx * o, b[1] + ny * o], y0, y1, 0, 1, 0, 1, WHITE);
+  };
+  const zSignMat = (key: string, wFt: number, hFt: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) => canvasMat('zach-sign-' + key, Math.round(wFt * 24), Math.round(hFt * 24), draw, 0, true);
+  /** The part of a polygon where f(q) >= k (or <= k); a counter-clockwise polygon stays counter-clockwise. */
+  const clipF = (poly: P2[], f: (q: P2) => number, k: number, above: boolean): P2[] => {
+    const out: P2[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a) - k, fb = f(b) - k, ia = above ? fa >= 0 : fa <= 0, ib = above ? fb >= 0 : fb <= 0;
+      if (ia) out.push(a);
+      if (ia !== ib) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    return out;
+  };
+  const hotelZachary = (b: ContextData['buildings'][0]) => {
+    const A = analyse(net, 'b' + b.id, b.p), p = A.p, F = 'hotel', n = p.length;
+    const W = (key: keyof typeof zMat) => B(F, 'zach-' + key, zMat[key]());
+    const plain = B(F, 'plain');
+    // the Clark face is the longest side; footprints run counter-clockwise, so it runs south to north with the inside on its left
+    let ci = 0; for (let i = 0; i < n; i++) if (dist(p[i], p[(i + 1) % n]) > dist(p[ci], p[(ci + 1) % n])) ci = i;
+    const a0 = p[ci], c0 = p[(ci + 1) % n], L = dist(a0, c0), dir: P2 = [(c0[0] - a0[0]) / L, (c0[1] - a0[1]) / L], nIn: P2 = [-dir[1], dir[0]], ang = Math.atan2(dir[1], dir[0]);
+    const S = (q: P2) => (q[0] - a0[0]) * dir[0] + (q[1] - a0[1]) * dir[1], D = (q: P2) => (q[0] - a0[0]) * nIn[0] + (q[1] - a0[1]) * nIn[1];
+    const pt = (s: number, d: number): P2 => [a0[0] + dir[0] * s + nIn[0] * d, a0[1] + dir[1] * s + nIn[1] * d];
+    const floors = (gb: GB, a: P2, c: P2, u0: number, u1: number, z0 = Z_POD, nf = Z_NF) => gb.wall(a, c, z0, z0 + nf * Z_FL, u0, u1, 0, nf, WHITE);
+    // the drum: the circle that touches the Clark line and the Addison line, its radius about half the south end's width
+    let j = ci; while (dist(p[(j - 1 + n) % n], p[j]) < 16) j = (j - 1 + n) % n;
+    const s0 = p[(j - 2 + n) % n], sl = dist(s0, p[j]), sd: P2 = [(p[j][0] - s0[0]) / sl, (p[j][1] - s0[1]) / sl];
+    const tt = ((a0[0] - s0[0]) * dir[1] - (a0[1] - s0[1]) * dir[0]) / (sd[0] * dir[1] - sd[1] * dir[0]), corner: P2 = [s0[0] + sd[0] * tt, s0[1] + sd[1] * tt];
+    const bx = dir[0] - sd[0], by = dir[1] - sd[1], bl = Math.hypot(bx, by), half = Math.acos(Math.max(-1, Math.min(1, -(dir[0] * sd[0] + dir[1] * sd[1])))) / 2;
+    const R = 42, dc = (R + 4) / Math.sin(half), C: P2 = [corner[0] + bx / bl * dc, corner[1] + by / bl * dc], sC = S(C);
+    const inT = (s: number) => (s > Z_T1[0] && s < Z_T1[1]) || (s > Z_T2[0] && s < Z_T2[1]);
+    const cutAt = (sA: number, sB: number, at: number[]) => [sA, ...at.filter(s => s > sA + 0.05 && s < sB - 0.05), sB].sort((x, y) => x - y);
+
+    // ---- the podium
+    for (let i = 0; i < n; i++) {
+      const q0 = p[i], q1 = p[(i + 1) % n], l = dist(q0, q1); if (l < 0.05) continue;
+      if (i !== ci) { if (A.face[i] || S(q0) < sC) W('pod2').wall(q0, q1, -0.7, Z_POD, 0, l / 40, 0, 1, WHITE); else floors(W('back'), q0, q1, 0, l / 20, -0.7, (Z_POD + 0.7) / Z_FL); continue; }
+      const cuts = cutAt(0, L, [Z_T1[0], Z_T1[1], Z_T2[0], Z_T2[1]]);
+      for (let k = 0; k + 1 < cuts.length; k++) {
+        const x0 = pt(cuts[k], 0), x1 = pt(cuts[k + 1], 0), u0 = cuts[k] / 40, u1 = cuts[k + 1] / 40;
+        if (inT((cuts[k] + cuts[k + 1]) / 2)) W('pod1').wall(x0, x1, -0.7, Z_DECK + 3.5, u0, u1, 0, 1, WHITE); else W('pod2').wall(x0, x1, -0.7, Z_POD, u0, u1, 0, 1, WHITE);
+      }
+    }
+    // the terraces: a deck one storey up, brick ends, and a pergola of timber beams on two girders
+    const strip = clipF(p, D, Z_SET, false), timber = K(0x6e4a2e);
+    for (const [ta, tb] of [Z_T1, Z_T2]) {
+      const deck = clipF(clipF(strip, S, ta, true), S, tb, false);
+      if (deck.length >= 3) plain.poly(deck, Z_DECK + 0.05, K(0x8d8478), flatUV(10));
+      plain.wall(pt(ta, 0), pt(ta, Z_SET), Z_DECK, Z_POD, 0, 1, 0, 1, K(0xa96844)); plain.wall(pt(tb, Z_SET), pt(tb, 0), Z_DECK, Z_POD, 0, 1, 0, 1, K(0xa96844));
+      for (let s = ta + 2; s < tb - 1; s += 3.5) { const m = pt(s, Z_SET / 2); plain.box(m[0], m[1], Z_POD - 1, 0.6, 0.9, Z_SET - 2, ang, timber); }
+      for (const d of [2.5, Z_SET - 3]) {
+        const m = pt((ta + tb) / 2, d); plain.box(m[0], m[1], Z_POD - 2, tb - ta - 2, 1, 0.8, ang, timber);
+        for (let s = ta + 2; s < tb; s += 16) { const q = pt(s, d); plain.box(q[0], q[1], Z_DECK, 0.8, Z_POD - 2 - Z_DECK, 0.8, ang, timber); }
+      }
+    }
+    // the planted roof: the south end round the drum, and along Clark where there is no terrace
+    for (const g of [clipF(p, S, sC, false), ...[[sC, Z_T1[0]], [Z_T1[1], Z_T2[0]], [Z_T2[1], 1e4]].map(([x, y]) => clipF(clipF(strip, S, x, true), S, y, false))])
+      if (g.length >= 3) W('green').poly(g, Z_POD + 0.2, WHITE, flatUV(20));
+    // the entrance tower: a charcoal brick box standing 2 ft proud of the podium, 40 ft high, back to the slab
+    { const [ta, tb] = Z_TWR, f0 = pt(ta, -2), f1 = pt(tb, -2), r0 = pt(ta, Z_SET), r1 = pt(tb, Z_SET), tw = W('tower');
+      tw.wall(f0, f1, -0.7, 40, 0, 1, 0, 1, WHITE); tw.wall(r0, f0, -0.7, 40, 0, 0.12, 0, 1, WHITE); tw.wall(f1, r1, -0.7, 40, 0.88, 1, 0, 1, WHITE);
+      plain.poly([f0, f1, r1, r0], 40, K(0x5f5856), flatUV(10)); }
+
+    // ---- above the podium: the slab along Clark (low near the drum, under the band to the north) and the block behind it
+    const U = clipF(clipF(p, D, Z_SET, true), S, sC, true);
+    const front = clipF(U, D, Z_SET + Z_FRONT, false), back = clipF(U, D, Z_SET + Z_FRONT, true);
+    const low = clipF(front, S, Z_TOPS, false), high = clipF(front, S, Z_TOPS, true);
+    const on = (q0: P2, q1: P2, f: (q: P2) => number, k: number) => Math.abs(f(q0) - k) < 0.05 && Math.abs(f(q1) - k) < 0.05;
+    const edges = (poly: P2[], fn: (q0: P2, q1: P2) => void) => { for (let i = 0; i < poly.length; i++) { const q0 = poly[i], q1 = poly[(i + 1) % poly.length]; if (dist(q0, q1) > 0.05) fn(q0, q1); } };
+    // the slab's Clark face runs south to north: level-2 glass behind the terraces, the room floors (or the bay), and the band
+    const face = (q0: P2, q1: P2, band: boolean) => {
+      const cuts = cutAt(S(q0), S(q1), [Z_T1[0], Z_T1[1], Z_T2[0], Z_T2[1], Z_BAY[0], Z_BAY[1]]);
+      for (let k = 0; k + 1 < cuts.length; k++) {
+        const sa = cuts[k], sb = cuts[k + 1], m = (sa + sb) / 2, x0 = pt(sa, Z_SET), x1 = pt(sb, Z_SET);
+        if (inT(m)) W('l2').wall(x0, x1, Z_DECK, Z_POD, sa / 30, sb / 30, 0, 1, WHITE);
+        if (m > Z_BAY[0] && m < Z_BAY[1]) floors(W('bay'), x0, x1, (sa - Z_BAY[0]) / 24, (sb - Z_BAY[0]) / 24); else floors(W('glass'), x0, x1, sa / 30, sb / 30);
+        if (band) W('groove').wall(x0, x1, Z_LOW, Z_HIGH, sa / 30, sb / 30, 0, 1, WHITE);
+      }
+    };
+    const railK = K(0xa3a8aa);
+    edges(low, (q0, q1) => { if (on(q0, q1, D, Z_SET)) { face(q0, q1, false); plain.wall(q0, q1, Z_LOW, Z_LOW + 3.5, 0, 1, 0, 1, railK); } });
+    edges(high, (q0, q1) => {
+      const l = dist(q0, q1);
+      if (on(q0, q1, D, Z_SET)) face(q0, q1, true);
+      else if (on(q0, q1, S, Z_TOPS)) W('groove').wall(q0, q1, Z_LOW, Z_HIGH, 0, l / 30, 0, 1, WHITE);
+      else if (!on(q0, q1, D, Z_SET + Z_FRONT)) { floors(W('glass'), q0, q1, 0, l / 30); W('groove').wall(q0, q1, Z_LOW, Z_HIGH, 0, l / 30, 0, 1, WHITE); }
+    });
+    edges(back, (q0, q1) => {
+      const l = dist(q0, q1);
+      if (on(q0, q1, D, Z_SET + Z_FRONT)) { const sb = Math.min(S(q1), Z_TOPS); if (sb > S(q0) + 0.05) W('plainb').wall(q0, pt(sb, Z_SET + Z_FRONT), Z_LOW, Z_HIGH, 0, (sb - S(q0)) / 20, 0, (Z_HIGH - Z_LOW) / 10, WHITE); }
+      else floors(W('back'), q0, q1, 0, l / 20, Z_POD, (Z_HIGH - Z_POD) / Z_FL);
+    });
+    if (low.length >= 3) B(F, 'roof', undefined, false).poly(low, Z_LOW + 0.3, K(0xb4b5b0), flatUV(48));
+    for (const r of [high, back]) if (r.length >= 3) B(F, 'roof', undefined, false).poly(r, Z_HIGH - 1.4, K(0xd3d5d1), flatUV(48));
+    // the louvred box over the machinery on the main roof (2022 aerial)
+    { const m = pt(280, Z_SET + 36); plain.box(m[0], m[1], Z_HIGH - 1.4, 44, 9, 28, ang, K(0x56595c)); }
+
+    // ---- the drum: five floors of glass and a tall top band, a grey rim, and the light blue roof with the name
+    const NS = 64, ring: P2[] = [], circ = 2 * Math.PI * R;
+    for (let k = 0; k < NS; k++) { const t = k / NS * Math.PI * 2; ring.push([C[0] + Math.cos(t) * R, C[1] + Math.sin(t) * R]); }
+    for (let k = 0; k < NS; k++) {
+      const q0 = ring[k], q1 = ring[(k + 1) % NS], u0 = k / NS * circ / 30, u1 = (k + 1) / NS * circ / 30;
+      floors(W('drum'), q0, q1, u0, u1); W('drum').wall(q0, q1, Z_LOW, Z_DRUMTOP - 1.2, u0, u1, 0, 1, WHITE);
+      plain.wall(q0, q1, Z_DRUMTOP - 1.2, Z_DRUMTOP + 0.6, 0, 1, 0, 1, K(0x9aa0a3));
+    }
+    const dm = canvasMat('zach-drumroof', 840, 840, (cx, w, h) => {
+      // the 2022 aerials: the emblem sits above the start of the word, which runs across the middle reading from the south
+      cx.fillStyle = '#97cde8'; cx.fillRect(0, 0, w, h);
+      const ink = '#1f2b3a', r = h * 0.075, ex = w * 0.4, ey = h * 0.3;
+      cx.strokeStyle = ink; cx.lineWidth = r * 0.3; cx.beginPath(); cx.ellipse(ex, ey, r * 1.35, r, 0, 0, 7); cx.stroke();
+      cx.fillStyle = ink; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = `700 ${Math.round(h * 0.2)}px Arial, "Helvetica Neue", sans-serif`;
+      const k = Math.min(1, w * 0.76 / cx.measureText('Gallagher').width); cx.save(); cx.translate(w * 0.5, h * 0.55); cx.scale(k, 1); cx.fillText('Gallagher', 0, 0); cx.restore();
+    });
+    B(F, 'zach-drumroof', dm, false).poly(ring, Z_DRUMTOP + 0.3, WHITE, q => [(q[0] - C[0]) / (2 * R) + 0.5, (q[1] - C[1]) / (2 * R) + 0.5]);
+
+    // ---- signs: the name on the band near the north end and a "Z" round the corner, and the shop signs in the podium's sign band
+    const sN = Math.max(...high.filter(q => Math.abs(D(q) - Z_SET) < 0.05).map(S));
+    { const sa = sN - 80, sb = sN - 16, gb = B(F, 'zach-sign-name', zSignMat('name', sb - sa, 13, (cx, w, h) => {
+        cx.fillStyle = '#3b3532'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.font = `700 ${h * 0.16}px Georgia, "Times New Roman", serif`; cx.fillText('HOTEL', w / 2, h * 0.14);
+        cx.font = `700 ${h * 0.5}px Georgia, "Times New Roman", serif`; const k = Math.min(1, w * 0.96 / cx.measureText('ZACHARY').width); cx.save(); cx.translate(w / 2, h * 0.5); cx.scale(k, 1); cx.fillText('ZACHARY', 0, 0); cx.restore();
+        cx.font = `700 ${h * 0.11}px Georgia, "Times New Roman", serif`; cx.fillText('AT GALLAGHER WAY', w / 2, h * 0.86);
+      }));
+      zSign(gb, pt(sa, Z_SET), pt(sb, Z_SET), Z_LOW + 1, Z_LOW + 14); }
+    edges(high, (q0, q1) => {
+      if (on(q0, q1, D, Z_SET) || on(q0, q1, S, Z_TOPS) || on(q0, q1, D, Z_SET + Z_FRONT) || D(q0) > Z_SET + 1) return;
+      const l = dist(q0, q1), at = (x: number): P2 => [q0[0] + (q1[0] - q0[0]) * x / l, q0[1] + (q1[1] - q0[1]) * x / l];
+      zSign(B(F, 'zach-sign-z', zSignMat('z', 8, 9, (cx, w, h) => { cx.fillStyle = '#3b3532'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = `700 ${h * 0.9}px Georgia, "Times New Roman", serif`; cx.fillText('Z', w / 2, h * 0.52); })), at(4), at(12), Z_LOW + 3, Z_LOW + 12);
+    });
+    const shop = (key: string, sa: number, sb: number, draw: (cx: CanvasRenderingContext2D, w: number, h: number) => void) => zSign(B(F, 'zach-sign-' + key, zSignMat(key, sb - sa, 2.6, draw)), pt(sa, 0), pt(sb, 0), 15.8, 18.4);
+    const words = (bg: string, fg: string, text: string, font: string) => (cx: CanvasRenderingContext2D, w: number, h: number) => {
+      cx.fillStyle = bg; cx.fillRect(0, 0, w, h); cx.fillStyle = fg; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = font.replace('#', String(Math.round(h * 0.62)));
+      const k = Math.min(1, w * 0.9 / cx.measureText(text).width); cx.save(); cx.translate(w / 2, h * 0.54); cx.scale(k, 1); cx.fillText(text, 0, 0); cx.restore();
+    };
+    shop('mcd', 48, 78, words('#1d1f22', '#ffffff', 'McDonald\'s', '700 #px Arial, sans-serif'));
+    shop('wintrust', 118, 146, words('#1d1f22', '#f2f0ea', 'WINTRUST BANK', '700 #px Georgia, serif'));
+    shop('westtown', 150, 168, words('#1f3a4a', '#f4e9c8', 'WESTTOWN BAKERY + TAP', '800 #px Arial, sans-serif'));
+    shop('blankA', 214, 244, (cx, w, h) => { cx.fillStyle = '#2a2523'; cx.fillRect(0, 0, w, h); });
+    shop('blankB', 254, 284, (cx, w, h) => { cx.fillStyle = '#2a2523'; cx.fillRect(0, 0, w, h); });
+    shop('bigstar', L - 30, L - 6, words('#d9a521', '#1d1f22', 'BIG STAR', '900 #px Arial, sans-serif'));
+    return Z_DRUMTOP;
+  };
+
   for (const b of data.buildings) {
     const feat = classify(b);
     if (SKIP.has(b.id) || (BUILT[b.id] ?? FEATURES[feat].from) > year) continue;
     if (b.p.length < 3) continue;
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
+    if (b.id === ZACH) { heights.set(b.id, hotelZachary(b)); continue; }
     let lv = STOREYS[b.id] || b.levels || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
     if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
     if (b.id === 31136054 && year >= 2007) lv = 3; // three storeys of buff brick on Waveland in the 2007 and 2018 photographs (research/catalog/bars.md)
