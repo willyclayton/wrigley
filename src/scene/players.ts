@@ -666,7 +666,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   })];
   const lefty = (pose: string) => isLefty(pose, n + 1 + year);
   const fielders: { f: THREE.Group[]; u: number; v: number; out: boolean }[] = [];
-  let pitcher: THREE.Group[] = [], pU = 0, pV = 0, pitchSide = 1;
+  let pitcher: THREE.Group[] = [], pU = 0, pV = 0, pitchSide = 1, catcher: THREE.Group | null = null;
   // defense: the home side, at its starting positions
   for (let pos = 1; pos <= 9; pos++) {
     const [u, v, pose] = SPOTS[pos];
@@ -680,7 +680,8 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
       // the delivery is drawn side-on whatever the era: before 1980 the wind-up faced the plate, so the later poses turn
       pitcher = alt(f, ['pitchKick', 'pitchRelease', 'pitchFollow'], true); pU = u; pV = v; pitchSide = side;
       for (const k of pitcher.slice(1)) face(k, u, v, u + side, v - side);
-    } else if (pos >= 3) fielders.push({ f: alt(f, ['readySet'], true), u, v, out: pos >= 7 });
+    } else if (pos === 2) catcher = f;
+    else fielders.push({ f: alt(f, ['readySet'], true), u, v, out: pos >= 7 });
   }
   // offense: visiting leadoff man at the plate, next man on deck, coaches in their boxes
   const south = lefty('batter') ? -1 : 1;   // right-handed hitters stand on the third-base side
@@ -758,7 +759,8 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   // ---- the featured game, play by play (plays.ts) ----------------------------------------------------------------------
   // Once its plays arrive the ten-second loop gives way: both sides take their turns, each player in his own figure (built
   // the first time a pose is needed, then kept), batting and throwing with the hands Retrosheet's rosters give.
-  const loopFigures = [...pitcher, ...batter, ondeck, ...coaches, ...fielders.flatMap(f => f.f)];
+  // (the loop's catcher among them: left crouching, he doubled the game's catcher whenever that one stood up, or the Cubs batted)
+  const loopFigures = [...pitcher, ...(catcher ? [catcher] : []), ...batter, ondeck, ...coaches, ...fielders.flatMap(f => f.f)];
   let game: Game | null = null;
   const teams: [string, string] = [visTeam, homeTeam];
   const cast = new Map<string, THREE.Group>(), lit = new Set<THREE.Group>();
