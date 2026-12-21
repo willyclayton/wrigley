@@ -58,9 +58,17 @@ const leadSpot = (bag: number, lead: number): P2 => (bag === 3 ? [BASES[3][0] - 
 /** With a runner on first and second base open the first baseman holds him on: at the bag until the pitch is away, a few
  *  steps off it after, back for the next. */
 const holding = (b: (string | null)[]) => !!b[1] && !b[2];
+const HOLD: [P2, P2] = [[87.5, 3.2], [85, 13]];
 const holdAt = (rel: number): P2 => {
   const k = rel < 0.1 ? 0 : rel < 1.3 ? (rel - 0.1) / 1.2 : rel < 3.5 ? 1 : rel < 5.5 ? 1 - (rel - 3.5) / 2 : 0;
-  return lerp([87.5, 3.2], [85, 13], ease(k));
+  return lerp(HOLD[0], HOLD[1], ease(k));
+};
+/** The shuffle along a ramp `span` feet long (players.ts 'leadStep', 'setStep'): the wide stance and the step in turn every
+ *  foot and a half or so of `along` (a hop of about 3 ft, two to a secondary lead), an even number of them, so a man at
+ *  either end stands wide. Each lasts at least 0.14 s at the ramps' fastest (11 ft/s), longer than the pose easing. */
+const shuffle = (along: number, span: number, wide: string, step: string) => {
+  const n = Math.max(2, 2 * Math.round(span / 3)), i = Math.floor(along / (span / n) + 1e-6);
+  return i > 0 && i < n && i % 2 ? step : wide;
 };
 /** The pitcher off the rubber between pitches, a step toward home. */
 const OFF_RUBBER: P2 = [SPOTS[1][0] - 1.6, SPOTS[1][1] - 1.6];
@@ -880,7 +888,10 @@ export class Game {
       else pose = pos >= 7 ? 'outfield' : idle ? 'stand' : 'ready';
       // with a runner on first and second base open, the first baseman holds him on at the bag until the pitch is away (during
       // a play too: switched off then, he jumped 16 ft to his usual place and back)
-      if (pos === 3 && holding(st.bases)) { p = holdAt(rel); face = faceTo(p, [42, 42]); pose = play || rel > -1.4 && rel < 5.5 ? 'readySet' : 'stand'; }
+      if (pos === 3 && holding(st.bases)) {
+        p = holdAt(rel); face = faceTo(p, [42, 42]); pose = play || rel > -1.4 && rel < 5.5 ? 'readySet' : 'stand';
+        if (pose === 'readySet') pose = shuffle(dist(p, HOLD[0]), dist(HOLD[0], HOLD[1]), 'readySet', 'setStep');
+      }
       // a new man in the middle of an inning: out of the dugout (or over from where he played) to his place, there before
       // the first pitch. The dugout stands in for the bullpen: an assumption, the bullpens move from era to era.
       if (pa.changes?.some(c => c.pos === pos)) {
@@ -924,8 +935,9 @@ export class Game {
       const tr = tracked(`R${id}`); if (tr) { push({ ...tr, id, team: half, lefty: false }); continue; }
       const onBag = st.bases.indexOf(id); if (onBag < 1) continue;
       // the lead eased out and back as the pitcher delivers (it stepped 6 ft at once)
-      const pk = !!pitch?.pickoff, p = leadSpot(onBag, leadOff(onBag, rel, pk));
-      push({ id, team: half, pose: secondary(rel, pk) > 0.05 || onBag !== 3 && !idle ? 'lead' : 'stand', u: p[0], v: p[1], face: faceTo(p, [0, 0]), lefty: false });
+      const pk = !!pitch?.pickoff, lead = leadOff(onBag, rel, pk), p = leadSpot(onBag, lead), l0 = leadOff(onBag, -99), span = leadOff(onBag, 0) - l0;
+      const pose = secondary(rel, pk) > 0.05 || onBag !== 3 && !idle ? shuffle(lead - l0, span, 'lead', 'leadStep') : 'stand';
+      push({ id, team: half, pose, u: p[0], v: p[1], face: faceTo(p, [0, 0]), lefty: false });
     }
     // anyone else on a track: runners who scored or are out, trotting off
     for (const { tr: x } of recent) for (const key of x.actors.keys()) if (key[0] === 'R' && !shown.has(key.slice(1))) { const tr = tracked(key); if (tr) push({ ...tr, id: key.slice(1), team: half, lefty: false }); shown.add(key.slice(1)); }

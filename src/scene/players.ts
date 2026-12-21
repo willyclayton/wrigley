@@ -276,6 +276,13 @@ function basePose(name: string, year: number, seed: number, gear: GearEra): Pose
       fL: [0.96, 0.04, 20 * D, 0.08], fR: [-0.96, -0.04, -20 * D, 0.08], kL: [0.3, 0, 1], kR: [-0.3, 0, 1],
       hL: [0.6, 2.9, 0.72], hR: [-0.6, 2.9, 0.72], eL: [1, 0, -0.3], eR: [-1, 0, -0.3], fist: true,
     };
+    // A side-shuffle step: the same stance with the feet drawn in under him, a little higher. plays.ts alternates it with
+    // the wide stance as he moves (a runner along his lead, the first baseman off the bag and back): the trailing foot
+    // comes in, then the leading one steps out, a hop of about 3 ft. Read from ordinary broadcast footage. (He used to glide.)
+    case 'leadStep': case 'setStep': {
+      const p = basePose(name === 'leadStep' ? 'lead' : 'readySet', year, seed, gear), [l, r] = name === 'leadStep' ? [0.2, -0.2] : [0.26, -0.24];
+      return { ...p, pel: [p.pel[0], p.pel[1] + 0.08, p.pel[2]], fL: [l, p.fL[1], 10 * D, p.fL[3]], fR: [r, p.fR[1], -10 * D, p.fR[3]] };
+    }
     default:
       return {
         pel: [0.04, 3.05, 0], pelRot: [0, 0, -2 * D], spine: [2 * D, 0, 2 * D], head: [0, (c - 0.5) * 20 * D, 0],
