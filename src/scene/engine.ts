@@ -1,3 +1,4 @@
+import { walkPose } from './arrival';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, ParkOpts, viewAt } from './park';
@@ -335,6 +336,33 @@ export class Engine {
     return hits.length ? hits[0].point.y : null;
   }
 
+  /** During a guided walk the visitor can turn their head without steering
+   *  through walls. Release control at the current position, including on stairs. */
+  private guide: ((seconds: number) => number) | null = null;
+  private guideDir = new THREE.Vector3();
+  private headYaw = 0;
+  private headPitch = 0;
+  guideWalk(clock: ((seconds: number) => number) | null) {
+    this.guide = clock;
+    this.headYaw = this.headPitch = 0;
+    if (clock) {
+      this.tween = null;
+      this.controls.enabled = false;
+      this.walking = true;
+      this.zoomK = this.zoomTo = 1;
+      this.guideFrame(0);
+    }
+    this.lens();
+  }
+  private guideFrame(seconds: number) {
+    const t = this.guide!(seconds);
+    walkPose(t, this.camera.position, this.guideDir);
+    this.yaw = Math.atan2(-this.guideDir.x, -this.guideDir.z) + this.headYaw;
+    this.pitch = THREE.MathUtils.clamp(Math.asin(this.guideDir.y) + this.headPitch, -1.3, 1.3);
+    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.dirty = true;
+  }
+
   private bind() {
     const cv = this.canvas; let down: { x: number; y: number; t: number; id: number } | null = null; let drag = false, lx = 0, ly = 0;
     const span = () => { const t = [...this.touches.values()]; return t.length === 2 ? Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) : 0; };
@@ -354,10 +382,14 @@ export class Engine {
       if (!down || e.pointerId !== down.id) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 10 : 5)) drag = true;
       // touch pointers report no movementX in some browsers, so difference the positions
-      if (this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
+      if (this.guide && drag) {
+        const speed = 0.0045 / this.zoomK;
+        this.headYaw += (e.clientX - lx) * speed;
+        this.headPitch = THREE.MathUtils.clamp(this.headPitch + (e.clientY - ly) * speed, -1.3, 1.3);
+      } else if (!this.guide && this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
       lx = e.clientX; ly = e.clientY;
     });
-    cv.addEventListener('pointerup', e => { if (down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
+    cv.addEventListener('pointerup', e => { if (!this.guide && down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
     cv.addEventListener('pointercancel', () => { down = null; });
     window.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT') return; this.keys.add(e.key.toLowerCase()); });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
@@ -429,7 +461,9 @@ export class Engine {
       this.lens();
     }
     if (this.zoomK !== this.zoomTo) { this.zoomK += (this.zoomTo - this.zoomK) * (1 - Math.exp(-dt * 14)); if (Math.abs(this.zoomTo - this.zoomK) < 0.002) this.zoomK = this.zoomTo; this.lens(); }
-    if (this.tween) {
+    if (this.guide) {
+      this.guideFrame(Math.min(0.25, (now - this.prev) / 1000));
+    } else if (this.tween) {
       const tw = this.tween; tw.t = Math.min(1, tw.t + Math.min(0.25, (now - this.prev) / 1000) / tw.dur); const k = ease(tw.t), up = Math.sin(Math.PI * k);
       this.camera.position.lerpVectors(tw.p0, tw.p1, k); this.camera.position.y += tw.lift * up;
       this.camera.rotation.set(THREE.MathUtils.lerp(tw.pitch0, tw.pitch1, k) - tw.dip * up, THREE.MathUtils.lerp(tw.yaw0, tw.yaw1, k), 0, 'YXZ');
@@ -439,7 +473,7 @@ export class Engine {
       const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0);
       const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
       if (f || s) {
-        const sp = (this.keys.has('shift') ? 60 : 26) * dt;
+        const sp = (this.keys.has('shift') ? 17 : 6) * dt;
         const p = this.camera.position, mx = (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * sp, mz = (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * sp;
         // walls stop you: nothing solid may lie within a few feet in the direction of travel, at chest height
         const w = this.worlds.get(this.yearA), ml = Math.hypot(mx, mz);

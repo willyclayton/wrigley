@@ -1,3 +1,4 @@
+import { seat, gaze, walkPoint } from './arrival';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, Station, V, densify, dist, flatPoly, hash, lerp, lerp2, ribbon, smooth } from './geom';
@@ -187,6 +188,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   const dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
   const chalk = sharedMat('white', () => mat({ color: 0xf4f2ea }));
   const crowd = new Crowd(year); crowd.avoid = viewSpots(year); if (o.crowd !== undefined) crowd.setShare(o.crowd);
+  // Reserve clearance in the narrow passage and around the last row.
+  if (year === 2025) for (let i = 46; i < 100; i += 2) crowd.avoid.push(walkPoint(i / 100));
   // seats: dark green wooden slats, then green plastic (upper deck 1968-72, lower boxes after); benches mustard-green from 1944.
   // From 2012 a grey-green: #3c5450 close to in 2012 (research/img/p2/interior/2012_seats_seats.jpg), #46555e in 2024
   // (research/img/measure/c33_stand_behind_plate_1280.jpg). When the colour changed before 2012 is unknown.
@@ -1070,9 +1073,35 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('concourse', ribbon(pair, (D, s) => { const a = fA(D, s) + HOLE, L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
       for (const s of pair) { // side walls, from the floor and the stairs up to the seats
         const D = dist(s.a, s.b), { dir } = sdir(s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), { a, ya, end } = geo(D, s), h = a + HOLE;
+        if (year === 2025 && i === 44) {
+          // Inferred steel handrails, following the pitch of the stair from the walk.
+          const inset = V(-dir[1], dir[0], 0).multiplyScalar(s === pair[0] ? 0.4 : -0.4);
+          // Return the brickwork around the stair opening instead of leaving
+          // a zero-thickness cut edge at the foot of the stair.
+          const jamb = new THREE.BoxGeometry(.62,yLow(end)-F-.5,.7);
+          const center = P(end-.27,(F+yLow(end)-.5)/2).addScaledVector(inset,-.6);
+          jamb.rotateY(Math.atan2(-dir[0],dir[1])).translate(center.x,center.y,center.z);
+          add('concourse',jamb,wallC,{cast:false});
+          const rail = (p: THREE.Vector3, q: THREE.Vector3) => {
+            const v = q.clone().sub(p);
+            const tube = new THREE.CylinderGeometry(0.078, 0.078, v.length(), 10);
+            tube.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), v.normalize()));
+            const mid = p.lerp(q,0.5).add(inset);
+            tube.translate(mid.x, mid.y, mid.z);
+            add('concourse', tube, steel);
+          };
+          rail(P(a,ya+3), P(end,F+3));
+          for (let j=0; j<=4; j++) {
+            const d=lerp(a,end,j/4), y=lerp(ya,F,j/4);
+            rail(P(d,y), P(d,y+3));
+          }
+        }
         const A = P(a, ya), pts = [P(a, F), P(end, F), P(end, yLow(end) - 0.5), P(h, yLow(h) - 0.12), P(a, yLow(a) - 0.12)], tri: THREE.Vector3[] = [];
         for (let k = 0; k < pts.length - 1; k++) tri.push(A, pts[k], pts[k + 1]);
-        const g = new THREE.BufferGeometry().setFromPoints(tri); g.computeVertexNormals(); add('concourse', g, blockM, { cast: false });
+        const g = new THREE.BufferGeometry().setFromPoints(tri);
+        // Use the same eight-foot brick courses on the tunnel returns as on the concourse.
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(v => [(v.x*dir[0]-v.z*dir[1])/8,v.y/8]), 2));
+        g.computeVertexNormals(); add('concourse', g, blockM, { cast: false });
         const rg = new THREE.BufferGeometry().setFromPoints([P(a, yLow(a) - 0.12), P(h, yLow(h) - 0.12), P(h, yLow(h) + 3), P(a, yLow(a) - 0.12), P(h, yLow(h) + 3), P(a, yLow(a) + 3)]);
         rg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, HOLE / 3, 0, HOLE / 3, 1, 0, 0, HOLE / 3, 1, 0, 1], 2)); rg.computeVertexNormals(); add('lowerDeck', rg, railM, { cast: false });
       }
@@ -1086,13 +1115,23 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const g = new THREE.BoxGeometry(w, h, A.distanceTo(B)), m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0)); m.setPosition(A.clone().add(B).multiplyScalar(0.5)); g.applyMatrix4(m); return g;
     };
     const cols2: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
+    // Soft pools under the strip lights and contact shadows beneath the columns
+    // and visitors. Two batches keep this inexpensive on a phone.
+    const pools: THREE.BufferGeometry[] = [], contacts: THREE.BufferGeometry[] = [];
+    const spot = (x:number, z:number, size:number, lit=false) => {
+      const patch = new THREE.PlaneGeometry(size, size * (lit ? 1 : .72));
+      patch.rotateX(-Math.PI/2).translate(x,F + (lit ? .012 : .018),z);
+      (lit ? pools : contacts).push(patch);
+    };
     st.forEach((s, i) => {
       const D = dist(s.a, s.b), { dir } = sdir(s), L = lowL(D, s), b = fB(D, s), c = colD(D, s), at = (d: number) => [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d];
       if (i % 3 === 0 && !tunnels.has(i) && !tunnels.has(i - 1)) {
         const top = yLow(c) - 0.5 - 1.3, q = at(c), col = new THREE.BoxGeometry(1.3, top - F, 1.3); col.rotateY(Math.atan2(-dir[0], dir[1])); col.translate(q[0], F + (top - F) / 2, -q[1]); cols2.push(col);
+        spot(q[0],-q[1],7);
+        cols2.push(new THREE.BoxGeometry(1.85,.36,1.85).translate(q[0], F+.18, -q[1]));
         cols2.push(stick(s, b, yLow(b) - 0.5 - 0.65, L, lowTop(D, s) - 0.5 - 0.65, 0.8, 1.3));
       }
-      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) { const q = at(d), y = yLow(d) - 0.62; const l = new THREE.BoxGeometry(5, 0.2, 0.7); l.rotateY(Math.atan2(-dir[0], dir[1]) + Math.PI / 2); l.translate(q[0], y, -q[1]); lights.push(l); }
+      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) { const q = at(d), y = yLow(d) - 0.62; const l = new THREE.BoxGeometry(5, 0.2, 0.7); l.rotateY(Math.atan2(-dir[0], dir[1]) + Math.PI / 2); l.translate(q[0], y, -q[1]); lights.push(l); spot(q[0], -q[1], 19, true); }
     });
     if (cols2.length) add('concourse', mergeGeometries(cols2)!, steel, { cast: false });
     add('concourse', ribbon(st, (D, s) => { const c = colD(D, s), y = yLow(c) - 0.5; return [[c - 0.55, y - 1.3], [c - 0.55, y], [c + 0.55, y], [c + 0.55, y - 1.3], [c - 0.55, y - 1.3]]; }, [10, 10]), steel, { cast: false });
@@ -1121,7 +1160,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       for (let k = 0; k < 4; k++) {
         if (hash(i * 7.3 + k + year) > 0.8) continue;
         const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = fB(D, s) + 3.6 + k * 2.4, p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        crowd.seat(q[0], F + 2.95, -q[1], face + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true);
+        if (crowd.seat(q[0], F + 2.95, -q[1], face + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     }
     st.forEach((s, i) => {
@@ -1130,9 +1169,25 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const m = Math.floor(busy + hash(i * 5.7 + year));
       for (let k = 0; k < m; k++) {
         const t = hash(i * 2.3 + k * 4.1), d = b + (L - b) * hash(i * 9.7 + k * 1.3 + 0.5), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        crowd.seat(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), 0.9, true);
+        if (crowd.seat(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     });
+    for (const batch of [pools,contacts]) {
+      if (!batch.length) continue;
+      const lit = batch === pools;
+      const material = sharedMat('floorSpot'+lit, () => {
+        const map = T.canvasTex('concFalloff',64,64,c => {
+          const g=c.createRadialGradient(32,32,0,32,32,32);
+          g.addColorStop(0,'white'); g.addColorStop(.4,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)');
+          c.fillStyle=g; c.fillRect(0,0,64,64);
+        }, false);
+        return new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,
+          color:lit ? 0xffe3b9 : 0x080909, opacity:lit ? .16 : .65, toneMapped:false});
+      });
+      const patch=add('concourse',mergeGeometries(batch)!,material,{cast:false,receive:false});
+      patch.renderOrder=lit ? 1 : 2;
+      patch.raycast=()=>{};
+    }
     crowd.flush(park, 'concourse');
   }
 
@@ -1508,7 +1563,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         if (!thin) { P(s, -0.4, 3.6); P(s, -0.4, topAt(s.t)); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      const lm = sharedMat('cable', () => new THREE.LineBasicMaterial({ color: 0x1c1d1c }));
+      const lm = sharedMat('cable', () => new THREE.LineBasicMaterial({ color: 0x1c1d1c, transparent: true, opacity: 0.21, depthWrite: false }));
       const ls = new THREE.LineSegments(g, lm); ls.raycast = () => {}; ls.userData.feature = 'lowerDeck'; park.add(ls);
     }
   }
@@ -1929,7 +1984,7 @@ export const VIEWS: Record<string, ViewDef> = {
   // just in front of the shortstop's spot (players.ts SPOTS[6]), looking in at the plate over the pitcher's shoulder
   infield: { label: 'Infield', pos: [62, 110, 5.6], look: [0, 0, 3.5] },
   // the upper deck was built over the third-base side in 1927 and carried round to first in 1928 (deckOf, above)
-  upper: { label: 'Upper deck', pos: [-112, -112, 68], look: [160, 160, 0], from: 1927, eras: [
+  upper: { label: 'Upper deck', pos: [-118, -106, 68], look: [115, 115, -6], from: 1927, eras: [
     // 1927: the deck ends behind the plate, so stand a little way along it on the third-base side (deck surface about 64.6 ft there)
     { to: 1927, pos: [-148, -55, 70], look: [110, 190, 0] },
   ] },
@@ -1962,6 +2017,7 @@ export const VIEWS: Record<string, ViewDef> = {
     { to: 2009, pos: [50, 470.2, 54.4] },
   ] },
   // on Clark by the park, a little north of Addison, looking south-south-east down the street through Wrigleyville
+  seat: { label: 'Behind home plate', pos: seat, look: gaze, from: 1923 },
   wrigleyville: { label: 'Wrigleyville', pos: [-326, 22, 6.2], look: [-128, -420, 14], street: true },
 };
 /** A view as it stands in a year, or null when it has no station that year. `key` changes when the station does

@@ -1,3 +1,5 @@
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { P2, Station, dist, hash, lerp } from './geom';
 import * as T from './textures';
@@ -76,6 +78,7 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
   const isAisle = spec.aisle ?? ((i: number) => i % 3 === 0);
   const spans = st.map((s, i) => spec.span(dist(s.a, s.b), s, i));
   const dirs = st.map(s => { const D = dist(s.a, s.b) || 1; return [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D] as P2; });
+  const chairs: THREE.BufferGeometry[] = [];
   const seats = new Quads(), aisles = new Quads();
   // which way is "left to right seen from the field" decides winding; test once
   let flip = false;
@@ -116,7 +119,34 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
       const nSeats = short ? Math.floor(exact) : Math.max(1, Math.floor(L / seatW)), u1 = short ? Math.max(0.25, L / seatW) / 4 : nSeats / 4;
       carry[r] = aisB || !short ? 0 : exact - nSeats;
       const q = (lo0: number[], lo1: number[], hi1: number[], hi0: number[], v0: number, v1: number, into = seats, uu = u1) => flip ? into.quad(lo1, lo0, hi0, hi1, uu, 0, v0, v1) : into.quad(lo0, lo1, hi1, hi0, 0, uu, v0, v1);
-      if (kind === 'chair') {
+      // Individual molded chair shells on the approach to home plate. Color from
+      // the 2012 and 2024 seats (park.ts), profile and hardware are approximate.
+      const nearSeat = spec.year === 2025 && spec.feature === 'lowerDeck' && i >= 42 && i <= 51 &&
+        ((seed === 11 && r >= n-5) || (seed === 13 && r < 6));
+      if (nearSeat && nSeats > 0) {
+        q(at(0,0,t0,0),at(0,0,t1,0),at(0,0,t1),at(0,0,t0),0,0.25,aisles);
+        q(at(0,0,t0),at(0,0,t1),at(pitch,0,t1),at(pitch,0,t0),0.25,1,aisles);
+        const width = Math.min(1.87,L/nSeats - 0.13);
+        for (let k=0; k<nSeats; k++) {
+          const [x,y,z] = at(pitch - 1.02,0,t0+(t1-t0)*(k+0.5)/nSeats);
+          const part = (g: THREE.BufferGeometry) => chairs.push(g.rotateY(face).translate(x,y,z));
+          const back = new RoundedBoxGeometry(width,1.25,0.115,2,0.055);
+          const pos = back.attributes.position;
+          for (let j=0;j<pos.count;j++) {
+            const u=pos.getX(j)/width;
+            pos.setZ(j,pos.getZ(j)+0.48*u*u);
+            pos.setY(j,pos.getY(j)-0.38*u*u);
+          }
+          back.computeVertexNormals();
+          part(back.rotateX(-0.15).translate(0,1.92,-0.62));
+          part(new RoundedBoxGeometry(width,0.15,1.38,1,0.07).translate(0,1.20,0.04));
+          for (const side of [-1,1]) {
+            const a=side*width/2;
+            part(new THREE.BoxGeometry(.08,1.8,.16).toNonIndexed().translate(a,.9,-.26));
+            part(new RoundedBoxGeometry(.115,.11,1.08,1,.045).translate(a,1.8,-.08));
+          }
+        }
+      } else if (kind === 'chair') {
         if (r === 0) q(at(0, 0, t0, 0), at(0, 0, t1, 0), at(0, 0, t1), at(0, 0, t0), sv0, sv1);
         q(at(0, 0, t0), at(0, 0, t1), at(pitch - BT, 0, t1), at(pitch - BT, 0, t0), tv0, tv1);
         q(at(pitch - BT, 0, t0), at(pitch - BT, 0, t1), at(pitch - BT, BACK, t1), at(pitch - BT, BACK, t0), fv0, fv1);
@@ -151,6 +181,10 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
         }
       }
     }
+  }
+  if (chairs.length) {
+    const m = new THREE.MeshStandardMaterial({color:spec.color,roughness:0.48});
+    add(spec.feature,mergeGeometries(chairs)!,m);
   }
   const sg = seats.build(); if (sg) add(spec.feature, sg, seatMaterial(kind, spec.color, tread), { cast: false });
   const ag = aisles.build(); if (ag) add(spec.feature, ag, aisleMaterial(tread), { cast: false });
@@ -298,10 +332,13 @@ export class Crowd {
     for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < this.clear * this.clear) return;
     const d = this.dress(h);
     const pose: Pose = standing ? (hash(h * 23.7) < drink ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
-    const key = pose + '|' + d.head;
+    // Only split the few groups right beside the 2025 route, including on phones.
+    const near = this.year === 2025 && x < -37 && x > -144 && z > 36 && z < 145 && y < 22;
+    const key = pose + '|' + d.head + (near ? '|close' : '');
     let g = this.groups.get(key); if (!g) this.groups.set(key, g = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
     this.e.set((hash(h * 13.9) - 0.4) * 0.12, rot, (hash(h * 15.1) - 0.5) * 0.08, 'YXZ'); this.q.setFromEuler(this.e);
-    this.mtx.compose(this.tmpV.set(x, y, z), this.q, this.tmpS.set(d.s, d.sy, d.s)); g.m.push(...this.mtx.elements);
+    // Anchor the shoes at floor level regardless of the visitor's height.
+    this.mtx.compose(this.tmpV.set(x, standing ? y + (d.sy-1)*2.95 : y, z), this.q, this.tmpS.set(d.s, d.sy, d.s)); g.m.push(...this.mtx.elements);
     g.cloth.push(...d.cloth); g.skin.push(...d.skin); g.hat.push(...d.hat); g.pants.push(...d.pants); g.hair.push(...d.hair);
   }
   /** One person's headwear, build and colours (shirt, skin, hat, trousers, hair as linear RGB), from their number h. */
@@ -324,7 +361,8 @@ export class Crowd {
     for (const [key, gr] of this.groups) {
       const n = gr.m.length / 16; if (!n) continue;
       const [pose, head] = key.split('|') as [Pose, Head];
-      const g = personGeometry(pose, head, this.year < 1950, LITE).clone();
+      const close = key.endsWith('|close');
+      const g = personGeometry(pose, head, this.year < 1950, LITE && !close, close).clone();
       g.setAttribute('iCloth', new THREE.InstancedBufferAttribute(new Float32Array(gr.cloth), 3));
       g.setAttribute('iSkin', new THREE.InstancedBufferAttribute(new Float32Array(gr.skin), 3));
       g.setAttribute('iHat', new THREE.InstancedBufferAttribute(new Float32Array(gr.hat), 3));

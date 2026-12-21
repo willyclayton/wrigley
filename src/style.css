@@ -14,18 +14,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* header */
 #head { position: fixed; left: 22px; top: 18px; max-width: 430px; pointer-events: none; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.55); }
 #head > * { pointer-events: auto; }
-.brand { font: 600 12px/1 var(--body); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
-.brand i { font-style: normal; color: var(--gold); }
 .yearrow { display: flex; align-items: center; gap: 12px; margin: 2px 0 0 -4px; }
-.steps { display: flex; gap: 6px; }
 #year { color: inherit; background: none; border: 0; width: auto; height: auto; font: 600 84px/0.95 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; min-width: 3.1ch; padding: 0 4px; border-radius: 12px; text-shadow: inherit; cursor: pointer; }
 #year:hover, #year[aria-expanded="true"] { background: rgba(11, 16, 21, 0.45); color: var(--gold); }
 #year:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.steps button { width: 34px; height: 34px; border-radius: 50%; font-size: 24px; line-height: 1; padding-bottom: 3px; color: var(--ink); background: rgba(11, 16, 21, 0.55); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background 0.15s, color 0.15s; }
-.steps button:hover { color: var(--gold); background: rgba(11, 16, 21, 0.85); }
 #parkname { font: 500 21px/1.25 var(--display); margin-top: 2px; }
 #parkname small { display: block; font: 500 13px/1.4 var(--body); color: rgba(243, 241, 234, 0.8); margin-top: 3px; }
-.badges { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 /* the top and bottom of the window shade a little, so the header and controls read over a bright sky or a white roof */
 #scrim { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(6, 9, 12, 0.5) 0, rgba(6, 9, 12, 0.2) 120px, rgba(6, 9, 12, 0) 230px), linear-gradient(0deg, rgba(6, 9, 12, 0.42) 0, rgba(6, 9, 12, 0) 220px); }
 /* a change of year fades from a copy of the last frame; a year still to build dims it and says so */
@@ -192,34 +186,15 @@ details.game summary:hover { background: rgba(255, 255, 255, 0.04); }
 #menu button.on { color: var(--gold); } #menu button.on::after { content: ' \2713'; }
 #menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 8px; }
 
-/* viewpoints */
-#views { position: fixed; left: 18px; right: var(--edge); bottom: calc(var(--tl-h) + 24px); display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; z-index: 4; -webkit-overflow-scrolling: touch; transition: right 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
-#views .vgroup { display: flex; gap: 6px; flex: none; }
-#views .sep { flex: none; width: 2px; height: 20px; margin: 0 5px; border-radius: 1px; background: rgba(255, 255, 255, 0.45); box-shadow: 0 0 6px rgba(0, 0, 0, 0.6); }
-#views.fl, #views.fr { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 0px)), transparent 100%); }
-#views.fl { --fl: 44px; } #views.fr { --fr: 56px; }
-#views::-webkit-scrollbar { display: none; }
-#views button { flex: none; height: 40px; padding: 0 16px; border-radius: 99px; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--ink); background: var(--glass); backdrop-filter: blur(18px); border: 1px solid var(--line); transition: background 0.15s, color 0.15s; }
-#views button:hover { background: rgba(30, 38, 46, 0.9); }
-#views button.on { background: var(--gold); color: #10161b; border-color: transparent; }
 #gl { cursor: grab; } #gl:active { cursor: grabbing; }
-
-/* move pad, shown while standing */
-#pad { position: fixed; right: var(--edge); transition: right 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); bottom: calc(var(--tl-h) + 78px); display: grid; grid-template: "x w y" 46px "a s d" 46px / 46px 46px 46px; gap: 4px; z-index: 5; user-select: none; -webkit-user-select: none; touch-action: none; }
-#pad button { border-radius: 14px; font-size: 15px; color: var(--ink); background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line); touch-action: none; -webkit-tap-highlight-color: transparent; }
-#pad button:active { background: var(--gold); color: #10161b; }
-#pad [data-k="w"] { grid-area: w; } #pad [data-k="a"] { grid-area: a; } #pad [data-k="s"] { grid-area: s; } #pad [data-k="d"] { grid-area: d; }
 
 /* ---- phones and narrow windows ------------------------------------------------------------ */
 @media (max-width: 820px) {
   :root { --tl-h: 62px; --sheet-h: 0px; --sab: env(safe-area-inset-bottom, 0px); }
   body.panel-open { --edge: 18px; }
-  .brand { display: none; }
   #head { left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 246px); }
   .yearrow { margin: 0; gap: 6px; } .steps { gap: 4px; }
   #year { font-size: 38px; line-height: 1; min-width: 0; }
-  .steps button { width: 32px; height: 32px; flex: none; font-size: 20px; }
-  .badges { margin-top: 4px; gap: 6px; }
   #scrim { background: linear-gradient(180deg, rgba(6, 9, 12, 0.5) 0, rgba(6, 9, 12, 0) 170px), linear-gradient(0deg, rgba(6, 9, 12, 0.4) 0, rgba(6, 9, 12, 0) 200px); }
   #tl-eras div span { display: none; }
   #parkname { font-size: 14px; margin-top: 0; padding-left: 4px; } #parkname small { display: none; }
@@ -245,9 +220,6 @@ details.game summary:hover { background: rgba(255, 255, 255, 0.04); }
   #tl-thumb span { left: -4px; width: 8px; top: 3px; bottom: 3px; border-radius: 4px; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.2), 0 2px 10px rgba(0, 0, 0, 0.5); }
   #tl-labels { height: 14px; margin-top: -2px; }
 
-  #views { left: 0; right: 0; bottom: calc(var(--tl-h) + var(--sheet-h) + 14px + var(--sab)); padding: 2px 8px; }
-  #views button { height: 38px; padding: 0 14px; font-size: 13px; }
-  #pad { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(var(--tl-h) + var(--sheet-h) + 66px + var(--sab)); }
 
   #card { left: 6px; right: 6px; width: auto; bottom: calc(var(--tl-h) + var(--sheet-h) + 64px + var(--sab)); max-height: 40dvh; overflow-y: auto; z-index: 7; }
   #hint { top: calc(84px + env(safe-area-inset-top, 0px)); max-width: 96vw; overflow-x: auto; font-size: 11.5px; padding: 6px 10px; }
@@ -299,10 +271,6 @@ details.game summary:hover { background: rgba(255, 255, 255, 0.04); }
 @media (max-width: 390px) { .steps { display: none; } #year { font-size: 34px; } }
 
 /* the club's logo of the year, under the park name */
-#clublogo { display: flex; align-items: center; gap: 10px; }
-#clublogo[hidden] { display: none; }
-#clublogo img { width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5)); }
-#clublogo span { display: none; } /* the logo's name and years are its tooltip */
 
 /* year picker: opens from the big year */
 #yearpick { position: fixed; left: 18px; top: 128px; z-index: 30; width: min(580px, calc(100vw - 36px)); max-height: calc(100dvh - 260px); display: flex; flex-direction: column; background: var(--glass); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
@@ -326,7 +294,6 @@ details.game summary:hover { background: rgba(255, 255, 255, 0.04); }
   #yearpick { left: 8px; right: 8px; width: auto; top: calc(56px + env(safe-area-inset-top, 0px)); max-height: calc(100dvh - 200px); }
   .yp-row { grid-template-columns: 40px repeat(10, 1fr); gap: 2px; }
   .yp-row button { height: 32px; font-size: 11px; padding: 0; }
-  #clublogo img { width: 34px; height: 34px; }
 }
 
 /* season tab: logo and title, a few key numbers, the schedule folded away */
@@ -348,11 +315,6 @@ ul.howto { padding-left: 18px; margin: 10px 0 14px; } ul.howto li { margin-botto
 p.credits { font-size: 11.5px; color: var(--faint); } p.credits a { color: var(--dim); }
 
 /* the season's uniforms: a strip beside the logo, cards in the Season tab */
-#kitstrip { display: flex; gap: 6px; }
-#kitstrip[hidden] { display: none; }
-#kitstrip button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 5px 3px; border-radius: 10px; background: rgba(11, 16, 21, 0.42); border: 1px solid var(--line); cursor: pointer; }
-#kitstrip button:hover { background: rgba(11, 16, 21, 0.75); }
-#kitstrip span { font: 600 10px/1.2 var(--body); color: var(--dim); text-shadow: none; }
 svg.kit { display: block; overflow: visible; }
 svg.kit.mini { width: 34px; height: 49px; }
 svg.kit.tiny { width: 30px; height: 43px; }
@@ -416,14 +378,14 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline:
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; } }
 
 /* Guided visit. Keep the view draggable through the caption and edge shading. */
-body.touring > :not(#tour, #stage, #pad, #loading, #building, #fade) { display:none !important }
+body.touring > :not(#tour, #stage, #loading, #building, #fade) { display:none !important }
 #tour { position:fixed; inset:0; pointer-events:none; z-index:4; color:#fffaf0;
   background:linear-gradient(#031915b8,transparent 18%, transparent 46%, #03191591 72%, #021612fa);
   --gutter:clamp(20px,5vw,82px); text-shadow:0 2px 10px #001511aa }
-#tour button { pointer-events:auto; min-height:46px; padding:0 19px; border-radius:28px; border:1px solid #fff6; background:#062720aa; backdrop-filter:blur(14px); font-weight:600 }
-#tour button:focus-visible { outline:3px solid #ffd98a; outline-offset:3px }
-#tour button:disabled { opacity:.4; cursor:default }
-#tour button:hover:enabled { background:#196451 }
+:is(#tour,#walk) button { pointer-events:auto; min-height:46px; padding:0 19px; border-radius:28px; border:1px solid #fff6; background:#062720aa; backdrop-filter:blur(14px); font-weight:600 }
+:is(#tour,#walk) button:focus-visible { outline:3px solid #ffd98a; outline-offset:3px }
+:is(#tour,#walk) button:disabled { opacity:.4; cursor:default }
+:is(#tour,#walk) button:hover:enabled { background:#196451 }
 .tour-head,.tour-actions,.tour-head span { display:flex; align-items:center; gap:10px }
 .tour-head { justify-content:space-between; margin:clamp(16px,4vh,46px) var(--gutter) }
 .tour-head span { font:600 clamp(18px,2vw,28px)/1 var(--display) }
@@ -435,30 +397,127 @@ body.touring > :not(#tour, #stage, #pad, #loading, #building, #fade) { display:n
 #tour-note { font-size:clamp(14px,1.3vw,18px); max-width:48ch; margin:0 0 22px; text-wrap:pretty }
 #tour #tour-next { background:#fff4d9; color:#09372c; padding:0 24px }
 #tour #tour-next:hover { background:#ffdc91 }
-#tour :is(#tour-back,#tour-reset) { font-size:22px; width:46px; padding:0 }
-.touring #pad { right:var(--gutter, 5vw); bottom:4vw }
 @media(max-width:820px) {
-  .touring #pad { bottom:calc(230px + env(safe-area-inset-bottom)); right:14px; scale:.83; transform-origin:right bottom }
-  #tour-exit { font-size:12px; padding:0 12px !important }
+  :is(#tour-exit,#walk-exit) { font-size:12px; padding:0 12px !important }
   #tour-note { margin-bottom:14px }
   #tour { background:linear-gradient(#031915bd,transparent 20%,transparent 42%,#031915ec 87%) }
 }
 @media(max-height:540px) {
   #tour-note, #tour-count { display:none }
   #tour-title { font-size:28px }
-  .touring #pad { bottom:12px }
   .tour-caption { bottom:12px }
 }
-/* Draw consistent direction markers even on phones with emoji arrow glyphs. */
-.touring #pad button { font-size:0; border-radius:50%; background:#062720aa; border-color:#fff6 }
-.touring #pad button:active { background:#196451 }
-.touring #pad button::before { content:""; display:block; margin:auto; width:9px; height:9px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(-45deg) }
-.touring #pad [data-k="a"]::before { transform:rotate(-135deg) }
-.touring #pad [data-k="s"]::before { transform:rotate(135deg) }
-.touring #pad [data-k="d"]::before { transform:rotate(45deg) }
+
 @media(max-width:360px) {
   .tour-head span { gap:6px; font-size:16px }
   .tour-head i { display:none }
   #tour #tour-next { padding:0 14px }
-  .touring #pad { bottom:244px }
+}
+
+/* The walk keeps the entire middle of the frame open to look around. */
+:root {
+  --glass:rgba(8,31,28,.92);
+  --gold:#ffe1a5;
+  --inset:clamp(14px,3vw,44px);
+  --base:calc(env(safe-area-inset-bottom,0px) + clamp(14px,3.5vh,38px));
+  --crown:calc(env(safe-area-inset-top,0px) + var(--inset));
+}
+body.arriving > :not(#walk,#stage,#loading,#building,#fade) { display:none !important }
+#walk { position:fixed; inset:0; z-index:4; pointer-events:none; --gutter:var(--inset);
+  background:linear-gradient(#031712b8,transparent 20%, transparent 54%,#011611e8 100%);
+  text-shadow:0 1px 6px #021516ad; color:#fffaf1 }
+.tour-head { margin:var(--crown) var(--inset) 0 }
+.tour-head strong { font-weight:600 }
+.walk-footer { position:absolute; bottom:var(--base); left:var(--inset); right:var(--inset); max-width:520px }
+#walk-title { font:600 clamp(29px,4.4vw,66px)/1.08 var(--display); letter-spacing:-.045em; margin:0 0 8px }
+#walk-note { font-size:clamp(14px,1.1vw,17px); max-width:45ch; margin:0; text-wrap:pretty }
+#walk-progress { pointer-events:auto; width:100%; height:36px; cursor:pointer; appearance:none; background:transparent; margin:4px 0; vertical-align:middle; touch-action:none }
+#walk-progress::-webkit-slider-runnable-track { height:3px; background:linear-gradient(to right,#ffe4a6 var(--progress),#ffffff6b var(--progress)); border-radius:2px }
+#walk-progress::-moz-range-track { height:3px; background:#ffffff6b }
+#walk-progress::-moz-range-progress { height:3px; background:#ffe4a6 }
+#walk-progress::-webkit-slider-thumb { appearance:none; width:15px; height:15px; border-radius:50%; background:#ffedbe; margin-top:-6px; box-shadow:0 0 0 5px #0219154d }
+#walk-progress::-moz-range-thumb { background:#ffedbe; border:none }
+#walk #walk-toggle { background:#fff1cf; color:#112f25; padding:0 23px }
+#walk #walk-toggle:hover { background:#ffdd95 }
+.in-motion #walk-note { display:none }
+.in-motion #walk-title { font-size:23px; margin:0 }
+#walk .tour-actions { gap:8px }
+#walk button { font-size:14px; white-space:nowrap }
+#walk button:focus-visible { outline-offset:2px }
+@media(max-height:480px) {
+  #walk-note { display:none }
+  #walk-title { font-size:22px; margin:0 }
+  #walk-progress { height:26px }
+  .tour-head { margin-top:10px }
+}
+
+/* Free exploration. The timeline only opens with the year picker. */
+#head { display:flex; align-items:center; gap:14px; top:var(--crown); left:var(--inset); max-width:none }
+#head .yearrow { margin:0 }
+#head #year { font:600 22px/1 var(--display); background:var(--glass); border:1px solid var(--line); border-radius:24px; padding:0 16px; height:44px; color:#fff3d6 }
+#year::after { content:''; display:inline-block; width:6px; height:6px; border:solid; border-width:0 1.5px 1.5px 0; transform:translateY(-5px) rotate(45deg); margin-left:11px }
+#parkname { font:600 clamp(15px,2vw,25px)/1.1 var(--display); padding:0; margin:0 }
+#parkname small { display:none }
+#top { top:var(--crown); right:var(--inset) }
+#top > button { height:44px; font-size:14px }
+#top #more { width:44px }
+#menu { width:235px; max-height:calc(100dvh - var(--crown) - 72px); overflow-y:auto; overscroll-behavior:contain }
+#menu button { flex-shrink:0; min-height:42px; color:var(--ink) }
+#menu button.on { color:var(--gold) }
+#timebox,#comparebar { top:calc(var(--crown) + 54px) }
+#scrim { background:linear-gradient(#0015118a,transparent 18%,transparent 80%,#00151170) }
+body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden]),#timebox:not([hidden]),#yearpick:not([hidden]),#memory:not([hidden]),#views:not([hidden])) #gamebar { display:none }
+#dock,#memory,#views {
+  position:fixed; z-index:5; left:50%; transform:translateX(-50%); bottom:var(--base);
+  border-radius:20px; box-shadow:0 6px 25px #03171042; background:var(--glass); color:#fff9eb;
+  border:1px solid #fff3; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+}
+#dock { display:flex; padding:5px; border-radius:32px; max-width:calc(100vw - 18px); gap:4px }
+#dock button,#memory button { font-size:14px; font-weight:600; min-height:44px; padding:0 17px; border-radius:25px }
+#dock button:not([hidden]) { display:flex; align-items:center; gap:8px; white-space:nowrap }
+#dock svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.7; flex:none }
+#places::after { content:''; width:6px; height:6px; transform:translateY(2px) rotate(45deg); border:solid; border-width:1.5px 0 0 1.5px; margin-left:5px }
+#places[aria-expanded=true], #dock #places:hover, #views button:hover { background:#ffffff22 }
+#rewind,#alternate { color:#0c3028; background:#ffedc7 }
+#rewind:hover,#alternate:hover { background:#ffda92 }
+#views { bottom:calc(var(--base) + 66px); width:min(390px,calc(100vw - 24px)); padding:10px; overflow:auto; max-height:calc(100dvh - 150px - var(--base)); overscroll-behavior:contain }
+#views .vgroup { display:grid; grid-template-columns:1fr 1fr; gap:3px }
+#views .vgroup[aria-label]::before { content:attr(aria-label); grid-column:1/-1; font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:#c3d7cc; padding:8px 12px 4px }
+#views button { min-height:44px; border-radius:12px; text-align:left; padding:6px 12px; font-size:14px; font-weight:500 }
+#views button.on { background:#ffe7b8; color:#102d23 }
+#memory { width:min(470px,calc(100vw - 24px)); padding:18px; max-height:calc(100dvh - var(--base) - 86px); overflow:auto }
+#memory h2 { font:600 21px/1.15 var(--display); margin:0 }
+#memory p { margin:7px 0 14px; color:#e3ece7 }
+#return-year { margin-left:4px }
+#yearpick { max-height:calc(100dvh - var(--crown) - 180px); top:calc(var(--crown) + 50px) }
+#yearpick[hidden] ~ #timeline, body:has(#memory:not([hidden]), #yearpick:not([hidden]), #card:not([hidden]), #menu:not([hidden])) #dock,
+.panel-open #dock, .cmp #dock #rewind { display:none }
+#timeline { bottom:var(--base) }
+#panel[hidden] { display:none }
+@media(min-width:821px) {
+  .panel-open #top { right:calc(var(--panel-w) + 36px) }
+  #panel { bottom:18px }
+}
+@media(max-width:820px) {
+  #head { gap:9px }
+  #head #year { font-size:18px; padding:0 12px }
+  #top > button { font-size:13px; padding:0 13px }
+  #gamebar { bottom:calc(var(--base) + 70px) }
+  #walk { background:linear-gradient(#011611bf,transparent 18%,transparent 46%,#011611ed 100%) }
+  #dock button,#memory button { font-size:13px; padding:0 12px }
+  #dock button:not([hidden]) { gap:6px }
+  #walk button { padding:0 15px; font-size:13px }
+  #yp-in { font-size:16px }
+  .yp-row { grid-template-columns:repeat(5,1fr) }
+  .yp-row b { display:none }
+  .yp-row button { height:42px; font-size:14px }
+}
+@media(max-width:358px) {
+  #head #parkname,#dock svg { display:none }
+  #walk button,#walk #walk-toggle { padding:0 11px }
+  #memory button { padding:0 8px }
+}
+@media(max-height:500px) {
+  #yearpick { max-height:calc(100dvh - 158px) }
+  #views { max-height:calc(100dvh - 108px); z-index:15 }
 }

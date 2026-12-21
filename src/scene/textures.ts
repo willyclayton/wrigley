@@ -79,7 +79,8 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     for (let i = 0; i < 40; i++) { const x = hash(i * 3.3) * 480 - 70, y = hash(i * 7.7) * 480 - 70, r = 40 + hash(i * 1.3) * 90; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, grass2 + '66'); g.addColorStop(1, grass2 + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
     mow(false);
     c.restore();
-    poly(); c.strokeStyle = year >= 2000 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt through the 1980s, crushed red brick by the 2000s (1981, 1988, 2009 photographs) c.lineJoin = 'round'; c.stroke(); // warning track / cinder path
+    poly(); c.strokeStyle = year >= 2000 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt through the 1980s, crushed red brick by the 2000s (1981, 1988, 2009 photographs)
+    c.lineJoin = 'round'; c.stroke(); // warning track / cinder path
     // infield skin
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
     c.fillStyle = dirt; c.beginPath(); c.arc(42.78, 42.78, 95, 0, 7); c.fill(); c.restore();
@@ -95,6 +96,24 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
       const [x0, y0] = P(125.5, 0.8), [x1, y1] = P(133.5, 15.8); c.beginPath(); c.roundRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), 2.5); c.fill();
     }
     for (const [x, y] of [[37, -22], [-22, 37]]) { c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); } // on-deck circles
+    // Worn landing areas and arc-shaped rake marks. These are surface variation,
+    // not a reconstruction of any particular grounds crew's passes.
+    c.save();
+    for (const [x,y,r] of [[0,0,12],[90,0,10],[0,90,10],[90,90,10],[41.7,41.7,8]]) {
+      const worn = c.createRadialGradient(x,y,0,x,y,r);
+      worn.addColorStop(0,'rgba(73,40,20,.30)'); worn.addColorStop(1,'rgba(73,40,20,0)');
+      c.fillStyle = worn; c.fillRect(x-r,y-r,2*r,2*r);
+      for (let i=0; i<110; i++) {
+        const a = hash(i*9.8)*Math.PI*2, d = hash(i*3.1)*r;
+        c.fillStyle = i%2 ? 'rgba(255,220,169,.16)' : 'rgba(78,40,14,.14)';
+        c.beginPath(); c.ellipse(x+Math.cos(a)*d,y+Math.sin(a)*d,0.55,0.19,a*3,0,7); c.fill();
+      }
+    }
+    for (let r=66; r<95; r+=0.68) {
+      c.strokeStyle = 'rgba(105,65,34,.09)'; c.lineWidth = 0.22;
+      c.beginPath(); c.arc(42.78,42.78,r,0.16,1.4); c.stroke();
+    }
+    c.restore();
     // dirt is never one colour either: raked, damp near the plate, scuffed at the bases
     c.save(); c.globalCompositeOperation = 'source-atop';
     for (let i = 0; i < 90; i++) { const x = hash(i * 2.9) * 300 - 60, y = hash(i * 6.1) * 300 - 60, r = 6 + hash(i * 1.1) * 22; const g = c.createRadialGradient(x, y, 0, x, y, r); const d = hash(i * 4.7) > 0.5; g.addColorStop(0, d ? 'rgba(60,40,20,0.10)' : 'rgba(255,240,210,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
@@ -1047,7 +1066,11 @@ export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M 
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec4 d1 = texture2D(detailMap, vDetailP.xz / 4.0), d2 = texture2D(detailMap, vDetailP.xz / 13.0 + 0.37), d3 = texture2D(detailMap, vDetailP.xz / 37.0 + 0.71);
-          float grassy = clamp((diffuseColor.g - diffuseColor.r) * 7.0, 0.0, 1.0);
+          float grassy = smoothstep(0.0, 0.035, diffuseColor.g - diffuseColor.r);
+          // Broad patches survive mip filtering at deck height. Keep the dated mowing
+          // pattern, add the variation in shade lost when individual blades disappear.
+          float patchValue = texture2D(detailMap, vDetailP.xz / 248.0).b - 0.5;
+          diffuseColor.rgb *= 1.0 + (patchValue * 0.48 + (d3.b - 0.5) * 0.32) * (0.7 + 0.3 * grassy);
           float dd = mix(d1.g, d1.r, grassy) * 0.55 + mix(d2.g, d2.r, grassy) * 0.25 + d2.b * 0.1 + d3.b * 0.1;
           float fade = 1.0 - smoothstep(60.0, 300.0, length(vDetailP - cameraPosition));
           diffuseColor.rgb *= mix(1.0, 0.55 + 0.9 * dd, fade * mix(0.7, 1.0, grassy));

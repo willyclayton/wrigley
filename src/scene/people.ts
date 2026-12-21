@@ -77,15 +77,15 @@ function limb(g: THREE.BufferGeometry, k: number, pivot: number): THREE.BufferGe
 }
 /** The figure for one pose and headwear. `sleeves`: long sleeves or jackets (before the war). `lite`: phones. 'walk' is the
  *  standing figure with its limbs tagged for the walker shader. */
-export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: boolean): THREE.BufferGeometry {
-  const key = [pose, head, sleeves, lite].join('|'); const hit = cache.get(key); if (hit) return hit;
+export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: boolean, close = false): THREE.BufferGeometry {
+  const key = [pose, head, sleeves, lite, close].join('|'); const hit = cache.get(key); if (hit) return hit;
   const parts: THREE.BufferGeometry[] = [];
   const lean = pose === 'lean' ? 0.22 : 0.06; // forward shift of the shoulders, ft
   // hips and trousers seat
   parts.push(tube([{ c: [0, -0.02, -0.04], ru: 0.56, rv: 0.42 }, { c: [0, 0.42, -0.06], ru: 0.52, rv: 0.38 }], lite ? 4 : 6, PANTS, { capA: false }));
   // torso: waist, chest, shoulders, shoulder top
   const torso = [{ c: [0, 0.36, -0.06] as V3, ru: 0.5, rv: 0.36 }, { c: [0, 1.15, -0.04 + lean * 0.5] as V3, ru: 0.6, rv: 0.42 }, { c: [0, 1.68, -0.03 + lean] as V3, ru: 0.64, rv: 0.36 }, { c: [0, 1.92, -0.02 + lean] as V3, ru: 0.3, rv: 0.22 }];
-  parts.push(tube(lite ? [torso[0], torso[2], torso[3]] : torso, lite ? 4 : 6, SHIRT, { capA: false }));
+  parts.push(tube(lite ? [torso[0], torso[2], torso[3]] : torso, close ? 14 : lite ? 4 : 6, SHIRT, { capA: false }));
   // head, set a little forward of the shoulders
   const hz = 0.05 + lean * 1.15, hy = 2.4 - (pose === 'lean' ? 0.06 : 0);
   const hairW = (nv: V3): W => {
@@ -95,7 +95,19 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     if (head === 'brim') return mix(SKIN, HAIR, sstep(0.25, 0.5, top));
     return mix(SKIN, HAIR, sstep(head === 'long' ? 0.0 : 0.12, head === 'long' ? 0.2 : 0.35, top));
   };
-  parts.push(ellipsoid([0, hy, hz], [0.29, 0.37, 0.33], lite ? 5 : 6, lite ? 3 : 4, hairW));
+  parts.push(ellipsoid([0, hy, hz], [0.29, 0.37, 0.33], close ? 16 : lite ? 5 : 6, close ? 10 : lite ? 3 : 4, hairW));
+  if (close) {
+    parts.push(tube([{ c:[0,1.82,hz], ru:0.19,rv:0.18 }, { c:[0,hy-0.23,hz],ru:0.16,rv:0.16 }], 9, SKIN));
+    for (const side of [-1,1]) {
+      parts.push(ellipsoid([side*0.28,hy-0.035,hz],[0.05,0.095,0.05],6,4,()=>SKIN));
+      parts.push(ellipsoid([side*0.11,hy+0.01,hz+0.306],[0.037,0.017,0.012],6,4,()=>HAIR));
+    }
+    parts.push(ellipsoid([0,hy-0.04,hz+0.322],[0.048,0.082,0.057],8,5,()=>SKIN));
+    if (head === 'cap') {
+      parts.push(tube([{c:[0,hy+0.09,hz],ru:0.315,rv:0.36},{c:[0,hy+0.27,hz],ru:0.28,rv:0.31},{c:[0,hy+0.38,hz],ru:0.15,rv:0.16}],14,HAT));
+      parts.push(ellipsoid([0,hy+0.39,hz],[0.045,0.03,0.045],6,4,()=>HAT));
+    }
+  }
   if (head === 'long') parts.push(tube([{ c: [0, hy + 0.05, hz - 0.18], ru: 0.3, rv: 0.12 }, { c: [0, hy - 0.8, hz - 0.26], ru: 0.3, rv: 0.08 }], 4, HAIR, { up: [0, 0, 1] }));
   if (head === 'cap') { // peaked cap: the bill, both faces
     const y = hy + 0.12, z0 = hz + 0.22, b = new THREE.BufferGeometry();
@@ -118,8 +130,9 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     if (pose === 'stand' || walk || (pose === 'standDrink' && sx === -1)) { el = [sx * 0.7, 0.62, 0.04]; wr = [sx * 0.66, -0.2, 0.14]; } // arms at the sides
     if (pose === 'standDrink' && sx === 1) { el = [0.7, 0.66, 0.16]; wr = [0.44, 1.3, 0.52]; } // a cup or a hot dog in hand
     if (lite) { parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }, { c: wr, ru: 0.1, rv: 0.1 }], 3, (p: V3) => p[1] < el[1] + 0.05 && !sleeves && (p[2] > el[2] - 0.05) ? SKIN : SHIRT, { capA: false })); if (walk) limb(parts[parts.length - 1], 2 * sx, sh[1]); continue; }
-    parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }], 4, SHIRT, { capA: false }));
-    parts.push(tube([{ c: el, ru: 0.13, rv: 0.13 }, { c: wr, ru: 0.11, rv: 0.11 }], 3, fore, { capA: false }));
+    parts.push(tube([{ c: sh, ru: 0.17, rv: 0.17 }, { c: el, ru: 0.14, rv: 0.14 }], close ? 9 : 4, SHIRT, { capA: false }));
+    parts.push(tube([{ c: el, ru: 0.13, rv: 0.13 }, { c: wr, ru: 0.11, rv: 0.11 }], close ? 8 : 3, fore, { capA: false }));
+    if (close) parts.push(ellipsoid(wr,[0.11,0.15,0.115],7,5,()=>SKIN));
     if ((pose === 'drink' || pose === 'standDrink') && sx === 1) parts.push(tube([{ c: [wr[0], wr[1] - 0.1, wr[2] + 0.05], ru: 0.11, rv: 0.11 }, { c: [wr[0], wr[1] + 0.3, wr[2] + 0.05], ru: 0.13, rv: 0.13 }], 5, SHIRT));
     if (walk) for (let i = armFrom; i < parts.length; i++) limb(parts[i], 2 * sx, sh[1]);
   }
@@ -129,7 +142,8 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     const legFrom = parts.length;
     const hip: V3 = [sx * 0.27, 0.22, 0.05], knee: V3 = standing ? [sx * 0.28, -1.3, 0.1] : [sx * 0.31, 0.3, 1.42], ankle: V3 = standing ? [sx * 0.29, -2.8, 0.02] : [sx * 0.33, -1.15, 1.5];
     parts.push(tube([{ c: hip, ru: 0.26, rv: 0.24 }, { c: knee, ru: 0.2, rv: 0.19 }], lite ? 3 : 4, PANTS, { capA: false }));
-    if (!lite) parts.push(tube([{ c: knee, ru: 0.17, rv: 0.17 }, { c: ankle, ru: 0.13, rv: 0.13 }], 3, PANTS, { capA: false }));
+    if (standing || close) parts.push(ellipsoid([sx * 0.29, standing ? -2.81 : -1.17, ankle[2]+0.18], [0.175,0.14,0.38],8,4,()=>PANTS));
+    if (!lite || standing) parts.push(tube([{ c: knee, ru: 0.17, rv: 0.17 }, { c: ankle, ru: 0.13, rv: 0.13 }], 3, PANTS, { capA: false }));
     if (walk) for (let i = legFrom; i < parts.length; i++) limb(parts[i], sx, hip[1]);
   }
   if (walk) for (const p of parts) if (!p.attributes.limb) limb(p, 0, 0);
