@@ -1,3 +1,4 @@
+import { lightConcourse } from './concourseLight';
 import { seat, gaze, walkPoint } from './arrival';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1115,6 +1116,22 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const g = new THREE.BoxGeometry(w, h, A.distanceTo(B)), m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0)); m.setPosition(A.clone().add(B).multiplyScalar(0.5)); g.applyMatrix4(m); return g;
     };
     const cols2: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
+    const fixtures: THREE.Vector3[] = [], walls: THREE.Vector3[] = [];
+    if (year === 2025) {
+      // Sample the base of walls at one-foot intervals for contact shading.
+      for (const run of runs(i => !tunnels.has(i))) {
+        let prev: THREE.Vector3 | undefined;
+        for (const s of run) {
+          const d = fB(dist(s.a,s.b),s), {dir} = sdir(s);
+          const end = V(s.a[0]+d*dir[0],s.a[1]+d*dir[1],F);
+          if (prev) {
+            const count = Math.ceil(prev.distanceTo(end));
+            for (let k=0;k<count;k++) walls.push(prev.clone().lerp(end,k/count));
+          }
+          prev = end;
+        }
+      }
+    }
     // Soft pools under the strip lights and contact shadows beneath the columns
     // and visitors. Two batches keep this inexpensive on a phone.
     const pools: THREE.BufferGeometry[] = [], contacts: THREE.BufferGeometry[] = [];
@@ -1131,7 +1148,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         cols2.push(new THREE.BoxGeometry(1.85,.36,1.85).translate(q[0], F+.18, -q[1]));
         cols2.push(stick(s, b, yLow(b) - 0.5 - 0.65, L, lowTop(D, s) - 0.5 - 0.65, 0.8, 1.3));
       }
-      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) { const q = at(d), y = yLow(d) - 0.62; const l = new THREE.BoxGeometry(5, 0.2, 0.7); l.rotateY(Math.atan2(-dir[0], dir[1]) + Math.PI / 2); l.translate(q[0], y, -q[1]); lights.push(l); spot(q[0], -q[1], 19, true); }
+      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) { const q = at(d), y = yLow(d) - 0.62; const l = new THREE.BoxGeometry(5, 0.2, 0.7); l.rotateY(Math.atan2(-dir[0], dir[1]) + Math.PI / 2); l.translate(q[0], y, -q[1]); lights.push(l);
+        if (year === 2025) fixtures.push(new THREE.Vector3(q[0], y, -q[1]));
+        else spot(q[0], -q[1], 19, true); }
     });
     if (cols2.length) add('concourse', mergeGeometries(cols2)!, steel, { cast: false });
     add('concourse', ribbon(st, (D, s) => { const c = colD(D, s), y = yLow(c) - 0.5; return [[c - 0.55, y - 1.3], [c - 0.55, y], [c + 0.55, y], [c + 0.55, y - 1.3], [c - 0.55, y - 1.3]]; }, [10, 10]), steel, { cast: false });
@@ -1189,6 +1208,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       patch.raycast=()=>{};
     }
     crowd.flush(park, 'concourse');
+    if (year === 2025) lightConcourse(park, fixtures, walls);
   }
 
   const roofMat = sharedMat('roof' + modern, () => new THREE.MeshStandardMaterial({ map: T.roofDetail(modern ? '#4a4d4b' : '#3d403c'), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.85, side: THREE.DoubleSide }));

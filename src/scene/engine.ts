@@ -340,10 +340,12 @@ export class Engine {
    *  through walls. Release control at the current position, including on stairs. */
   private guide: ((seconds: number) => number) | null = null;
   private guideDir = new THREE.Vector3();
+  private guidePosition = -1;
   private headYaw = 0;
   private headPitch = 0;
   guideWalk(clock: ((seconds: number) => number) | null) {
     this.guide = clock;
+    this.guidePosition = -1;
     this.headYaw = this.headPitch = 0;
     if (clock) {
       this.tween = null;
@@ -356,6 +358,10 @@ export class Engine {
   }
   private guideFrame(seconds: number) {
     const t = this.guide!(seconds);
+    // A paused guide still polls its clock. Camera input and game ticks
+    // invalidate independently, so never force a refresh just for polling.
+    if (t === this.guidePosition && !this.dirty) return;
+    this.guidePosition = t;
     walkPose(t, this.camera.position, this.guideDir);
     this.yaw = Math.atan2(-this.guideDir.x, -this.guideDir.z) + this.headYaw;
     this.pitch = THREE.MathUtils.clamp(Math.asin(this.guideDir.y) + this.headPitch, -1.3, 1.3);
@@ -384,6 +390,7 @@ export class Engine {
       // touch pointers report no movementX in some browsers, so difference the positions
       if (this.guide && drag) {
         const speed = 0.0045 / this.zoomK;
+        this.dirty = true;
         this.headYaw += (e.clientX - lx) * speed;
         this.headPitch = THREE.MathUtils.clamp(this.headPitch + (e.clientY - ly) * speed, -1.3, 1.3);
       } else if (!this.guide && this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }

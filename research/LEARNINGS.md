@@ -265,3 +265,21 @@ npm run deploy                                # builds, copies to index.html + a
 - The CF scoreboard face 1923-36; ivy 1938-53; the foul-pole screen 1979-98.
 - No exterior street photo for 1924-38, and only one for 1960-96 (Clark and Addison, 1987, Flickr 30124670243); no photo of the back of the scoreboard before 2003.
 - Bars with dates but no viewed photo (bars.json): Bernie's, Casey Moran's, Merkle's, Wrigleyville Dogs, Old Crow, Deuces. 45 Commons candidates are listed there with metadata only (upload.wikimedia.org refused this client).
+
+## 7. Marquee walk and rendering progress
+
+### Live walkthrough · c11ff10
+
+- GitHub Pages served the previous build briefly after push. Verified the deployed HTML, JS and CSS by SHA-256 against the commit with a fresh query parameter.
+- In 2025, start outside Gate 3 and walk the 235-foot route in about 43 seconds. A point on the old route could pass through a closed gate. The new gate is open and the camera follows the stair pitch at stations 44–45. The path, concessions and seat are interpretations of the model, not a survey.
+- Sampled the route every two feet at three heights against 879 opaque, non-instanced meshes. No intersections in that sample. Crowd clearance is separate. Look around at the turns and after sitting when testing changes.
+- Touch and desktop control checks covered pause, skip, explore and the 1937 → 1936 → 2025 comparison. Physical phone frame rate remains unknown.
+
+### Rendering work · crowd-detail
+
+- The audience is most visible at the stairs and in the last rows before the camera sits down. Reuse the crowd batches and ten-second clock. Let heads turn separately and settle as the pitch arrives. The 2025 clothing mix and the fan jerseys with retired numbers are illustrative, not counts from a game photograph. Preserve the S7 palette and historical clothing elsewhere.
+- Bake the strip positions and wall edges into a 512 × 512 RGBA plan. Red carries broad falloff, green the concentrated light near the ceiling, blue wall contact and alpha the fixture height. This gives the concourse its own lighting without adding a shadow-casting light per fixture. The spill is an approximation and does not trace occlusion.
+- A paused camera polling its clock was forcing a render on every browser frame. Only redraw on changes, including drag, game updates and time-of-day changes.
+- The first shirt shader passed TypeScript but dropped nearby fans in Chromium. A literal escaped newline hid a varying declaration. Check the WebGL console as well as page errors and inspect front and back numbers. Use scripts/walk-check.cjs against the built site to capture five repeatable angles at each screen size.
+- In the touch test scene, the first jersey build gave 603 seated fans close detail. Limiting that detail to the seat and cross aisle cut this to 153. The lower deck kept all 15,106 spectators and 24 crowd batches. Summing instance count × indexed triangles across these batches dropped from 2,429,994 to 1,801,434 (−25.9%). This measures modeled geometry before culling, not GPU time.
+- Compare the 164-foot frame at the brick stair entrance for warm light around fixtures and darkening along wall bases. Next checks are frame pacing and thermal behavior on a real phone, then replacing the flat concession artwork with recessed windows and modeled counters using dated references.

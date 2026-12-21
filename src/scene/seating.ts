@@ -1,3 +1,5 @@
+import { seat as arrivalSeat, walkPoint } from './arrival';
+import { fanKit, dressFans } from './fanKit';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
@@ -292,19 +294,24 @@ export function walkerMaterial(): THREE.MeshStandardMaterial {
   m.customProgramCacheKey = () => 'walker-v2';
   walkMat = m; return m;
 }
-let crowdMat: THREE.MeshStandardMaterial | null = null;
-function crowdMaterial(): THREE.MeshStandardMaterial {
-  if (crowdMat) return crowdMat;
+// Avoid spending the close-up geometry budget on hundreds of spectators
+// hidden behind the stairs. Cover the reveal, the cross aisle and the seat.
+const aisle = walkPoint(0.88);
+const fanMaterials = registerCache(new Map<boolean, THREE.MeshStandardMaterial>());
+function crowdMaterial(close: boolean): THREE.MeshStandardMaterial {
+  const hit = fanMaterials.get(close); if (hit) return hit;
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
+  if (close) m.map = fanKit();
   m.onBeforeCompile = sh => {
     sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
       .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
+    if (close) dressFans(sh);
   };
-  m.customProgramCacheKey = () => 'crowd-v4';
-  crowdMat = m; return m;
+  m.customProgramCacheKey = () => close ? 'fans-v1' : 'crowd-v4';
+  fanMaterials.set(close, m); return m;
 }
 
 interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; pants: number[]; hair: number[] }
@@ -333,7 +340,10 @@ export class Crowd {
     const d = this.dress(h);
     const pose: Pose = standing ? (hash(h * 23.7) < drink ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
     // Only split the few groups right beside the 2025 route, including on phones.
-    const near = this.year === 2025 && x < -37 && x > -144 && z > 36 && z < 145 && y < 22;
+    const near = this.year === 2025 && y < 22 && (standing
+      ? x < -37 && x > -144 && z > 36 && z < 145
+      : (x-arrivalSeat[0])**2 + (z+arrivalSeat[1])**2 < 22**2
+        || (x-aisle.x)**2 + (z-aisle.z)**2 < 16**2);
     const key = pose + '|' + d.head + (near ? '|close' : '');
     let g = this.groups.get(key); if (!g) this.groups.set(key, g = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
     this.e.set((hash(h * 13.9) - 0.4) * 0.12, rot, (hash(h * 15.1) - 0.5) * 0.08, 'YXZ'); this.q.setFromEuler(this.e);
@@ -368,7 +378,7 @@ export class Crowd {
       g.setAttribute('iHat', new THREE.InstancedBufferAttribute(new Float32Array(gr.hat), 3));
       g.setAttribute('iPants', new THREE.InstancedBufferAttribute(new Float32Array(gr.pants), 3));
       g.setAttribute('iHair', new THREE.InstancedBufferAttribute(new Float32Array(gr.hair), 3));
-      const mesh = new THREE.InstancedMesh(g, crowdMaterial(), n);
+      const mesh = new THREE.InstancedMesh(g, crowdMaterial(close), n);
       mesh.instanceMatrix.array.set(gr.m); mesh.instanceMatrix.needsUpdate = true;
       mesh.userData.feature = feature; mesh.name = 'crowd';
       mesh.castShadow = false; mesh.receiveShadow = true;
