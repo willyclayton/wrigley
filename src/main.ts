@@ -471,7 +471,7 @@ async function loadModel(y: number) {
  *  once the page is up: the render scripts load a link with t=, g= and the like and reload it, and must get it back whole. */
 let hashLive = false;
 function writeHash() {
-  if (!hashLive) return;
+  if (!hashLive || touring()) return;
   const v = state.view && state.view !== 'aerial' && VIEWS[state.view] ? state.view : '';
   const h = !v && state.compare === null ? String(state.year) : new URLSearchParams({ y: String(state.year), ...(v ? { v } : {}), ...(state.compare !== null ? { c: String(state.compare) } : {}) }).toString();
   try { history.replaceState(null, '', '#' + h); } catch { /* sandboxed frame */ }
@@ -517,7 +517,7 @@ engine.onMode = standing => {
   $('#pad').hidden = !standing;
   // the first few times the camera stands somewhere, say how to look around and get back
   const n = +(store.get('wf-stand') ?? 0);
-  if (standing && n < 3 && hashLive) { store.set('wf-stand', String(n + 1)); toast(TOUCH ? '<b>Drag</b> to look around · hold the <b>arrows</b> to walk · <b>tap</b> somewhere to go there · <b>Overview</b> to fly back' : '<b>Drag</b> to look around · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <b>click</b> somewhere to go there · <kbd>Esc</kbd> back to the overview', 6500); }
+  if (standing && !touring() && n < 3 && hashLive) { store.set('wf-stand', String(n + 1)); toast(TOUCH ? '<b>Drag</b> to look around · hold the <b>arrows</b> to walk · <b>tap</b> somewhere to go there · <b>Overview</b> to fly back' : '<b>Drag</b> to look around · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <b>click</b> somewhere to go there · <kbd>Esc</kbd> back to the overview', 6500); }
 };
 { // hold an arrow to walk; the model's own taps and drags are untouched
   const pad = $('#pad'); let held = '';
@@ -609,6 +609,12 @@ function eventStep(dir: 1 | -1): number {
 window.addEventListener('keydown', e => {
   const tag = (e.target as HTMLElement).tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (touring()) {
+    if (e.key === 'Escape') endTour();
+    if (e.key === 'ArrowRight') advanceTour();
+    if (e.key === 'ArrowLeft' && stopIndex) visitStop(stopIndex - 1);
+    return;
+  }
   // Escape closes the topmost thing open, and last of all brings a standing camera back to the overview
   if (e.key === 'Escape') {
     if (!$('#help').hidden) openHelp(false); else if (!$('#yearpick').hidden) openYearPick(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true;
@@ -707,8 +713,72 @@ $('#panel-body').addEventListener('click', e => {
 });
 engine.onPick = showCard;
 
+// A tour uses the same dated camera stations and walking controls as free exploration.
+const tourStops = [
+  ['marquee', 'Clark & Addison', 'Drag to look around. Walk toward the gates with the arrow controls or tap the pavement to move.'],
+  ['concourse', 'Under the stands', 'Follow the row of columns. Look up to see how the seating deck rests on the steel frame.'],
+  ['upper', 'The upper deck', 'Look down the foul lines. From here you can trace the shape of the park against the streets.'],
+  ['bleachers', 'The bleachers', 'Turn toward home plate to see the diamond from the outfield.'],
+  ['plate', 'Home plate', 'Look straight through the pitcher’s mound to center field. Turn around for the catcher’s view of the stands.'],
+];
+let route = tourStops, stopIndex = 0;
+const touring = () => !$('#tour').hidden;
+function visitStop(index: number, initial = false) {
+  stopIndex = index;
+  const [id, title, note] = route[index];
+  const year = modelYear(state.year);
+  const move = () => {
+    // Frame the marquee beyond the traffic signals. Leave extra width on portrait screens.
+    if (id === 'marquee' && year >= 1934) {
+      const corner = window.innerWidth < window.innerHeight ? -232 : -211;
+      engine.flyTo(V(corner, corner, 5.8), V(-162, -162, 22), true, true);
+    } else engine.setView(id, true, year);
+  };
+  if (initial || engine.viewYear !== year || REDUCED()) move();
+  else void swapModel(year, move);
+  station = viewAt(id, year)!.key;
+  setView(id);
+  $('#tour-year').textContent = String(year);
+  $('#tour-count').textContent = `Ballpark tour   /   0${index + 1} of 0${route.length}`;
+  $('#tour-title').textContent = title;
+  $('#tour-note').textContent = !TOUCH && id === 'marquee'
+    ? 'Drag to look around. Walk toward the gates with W A S D or click the pavement to move.'
+    : note;
+  $<HTMLButtonElement>('#tour-back').disabled = index === 0;
+  $('#tour-next').textContent = route[index + 1] ? route[index + 1][1] + '  →' : 'Explore freely  →';
+}
+function startTour() {
+  closeMenu(); closeTime(); hideToast(); showCard(null);
+  if (state.compare !== null) void setCompare(null);
+  if (panelOpen) setPanel(false);
+  route = tourStops.filter(([id]) => viewAt(id, modelYear(state.year)));
+  $('#tour').hidden = false;
+  document.body.classList.add('touring');
+  if (state.overlay) engine.setOverlay(false);
+  engine.setPins(false);
+  fit(); visitStop(0, true);
+  if (location.hash) $('#tour-next').focus({ preventScroll: true });
+}
+function endTour() {
+  $('#tour').hidden = true;
+  document.body.classList.remove('touring');
+  if (state.overlay) engine.setOverlay(true);
+  engine.setPins(state.pins);
+  fit(); placeGameBar(); viewFades(); setView(state.view);
+  $('#q-time').focus({ preventScroll: true });
+}
+function advanceTour() {
+  if (stopIndex + 1 === route.length) endTour();
+  else visitStop(stopIndex + 1);
+}
+$('#tour-back').onclick = () => visitStop(stopIndex - 1);
+$('#tour-next').onclick = advanceTour;
+$('#tour-reset').onclick = () => visitStop(stopIndex);
+$('#tour-exit').onclick = endTour;
+$('#t-tour').onclick = startTour;
+
 // ---- go -------------------------------------------------------------------------------------
-function fit(ease = false) { const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 130 : 150, ease); }
+function fit(ease = false) { if (touring()) return engine.setPad(0, 104); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 130 : 150, ease); }
 fit(); window.addEventListener('resize', () => { fit(); placeGameBar(); });
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
 $('#load-msg').textContent = `Building the park as it stood in ${modelYear(state.year)}`; await paint();
@@ -729,13 +799,16 @@ if (hash.get('film')) $('#t-film').click();
 void THREE;
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1), q = new URLSearchParams(/^\d{4}$/.test(h) ? 'y=' + h : h), v = q.get('v');
+  if (touring()) endTour();
   if (q.get('y')) setYear(+q.get('y')!);
   if (v && VIEWS[v] && v !== state.view) goView(v);
 });
 requestAnimationFrame(() => $('#loading').classList.add('done'));
 hashLive = true;
 // on a first visit, a line on how to get around, gone after the first drag or a few seconds
-if (!store.get('wf-intro')) window.setTimeout(() => {
+if (!rawHash) startTour();
+else if (!store.get('wf-intro')) window.setTimeout(() => {
+  if (touring()) return;
   store.set('wf-intro', '1');
   toast(TOUCH ? '<b>Drag</b> to turn · <b>pinch</b> to zoom · <b>tap</b> the park to stand there · slide the <b>timeline</b> to travel in time'
     : '<b>Drag</b> to turn · <b>scroll</b> to zoom · <b>click</b> the park to stand there · <kbd>←</kbd><kbd>→</kbd> change the year · <kbd>?</kbd> all controls', 12000);
