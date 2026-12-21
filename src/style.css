@@ -412,5 +412,5 @@ kbd { display: inline-block; min-width: 21px; padding: 3px 5px 2px; margin: 0 1p
 #lightbox:not([hidden]), #help:not([hidden]) { animation: fadein 0.18s ease-out; }
 #help:not([hidden]) .help-card { animation: rise 0.22s ease-out; }
 button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-#gl:focus-visible { outline: none; }
+#gl:focus-visible, .help-card:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; } }

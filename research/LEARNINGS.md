@@ -244,6 +244,7 @@ BASE=http://127.0.0.1:5181/app.html W=1280 H=800 \
   node scripts/shot.cjs outdir "2008:s8:0,0,30,495,80,45,20"   # year[@minutes]:name:u,v,h,lookU,lookV,lookH[,fov]
 python3 -I scripts/sheet.py sheet.jpg outdir/*.png            # contact sheet
 node scripts/errors.cjs 1950                                   # page errors for one year
+node scripts/ui.cjs outdir desk 1440x900 2025 shot:a click:#q-info wait:1500 shot:b   # the whole page, interface included
 python3 -I scripts/buildings.py public/data/context.json --box 440 560 -100 330   # OSM buildings by grid box
 npx tsc --noEmit
 npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages)

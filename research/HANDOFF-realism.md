@@ -14,6 +14,8 @@ Written 18 Dec 2026 for whoever picks this up next. It lists everything known to
 
 Items 1–5 have full instructions in part 2. The rest are one row each: enough to start, but read the catalog section named in the row before building.
 
+**21 Dec 2026:** `research/ASTRA-TASKS.md` lists every row still open that needs a photograph or a render, with what is left of each, and adds the checks of the viewer's interface. Mark a finished row in both files.
+
 ## Contents
 - Part 1. How to work (rules, setup, checks, photo files)
 - Overview of the batches
