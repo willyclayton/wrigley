@@ -378,7 +378,7 @@ button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline:
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; } }
 
 /* Guided visit. Keep the view draggable through the caption and edge shading. */
-body.touring > :not(#tour, #stage, #loading, #building, #fade) { display:none !important }
+body.touring > :not(#yearpick,#tour, #stage, #loading, #building, #fade) { display:none !important }
 #tour { position:fixed; inset:0; pointer-events:none; z-index:4; color:#fffaf0;
   background:linear-gradient(#031915b8,transparent 18%, transparent 46%, #03191591 72%, #021612fa);
   --gutter:clamp(20px,5vw,82px); text-shadow:0 2px 10px #001511aa }
@@ -422,7 +422,7 @@ body.touring > :not(#tour, #stage, #loading, #building, #fade) { display:none !i
   --base:calc(env(safe-area-inset-bottom,0px) + clamp(14px,3.5vh,38px));
   --crown:calc(env(safe-area-inset-top,0px) + var(--inset));
 }
-body.arriving > :not(#walk,#stage,#loading,#building,#fade) { display:none !important }
+body.arriving > :not(#yearpick,#walk,#stage,#loading,#building,#fade) { display:none !important }
 #walk { position:fixed; inset:0; z-index:4; pointer-events:none; --gutter:var(--inset);
   background:linear-gradient(#031712b8,transparent 20%, transparent 54%,#011611e8 100%);
   text-shadow:0 1px 6px #021516ad; color:#fffaf1 }
@@ -521,3 +521,134 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
   #yearpick { max-height:calc(100dvh - 158px) }
   #views { max-height:calc(100dvh - 108px); z-index:15 }
 }
+
+/* Season shortcuts stay in reach without covering the field. */
+.tour-head .year-launch { margin-right:auto; color:#fff1ce }
+.year-launch::after { content:''; display:inline-block; width:6px; height:6px; margin:0 0 3px 9px; border:solid; border-width:0 1.5px 1.5px 0; transform:rotate(45deg) }
+#walk [hidden],#demo[hidden],#views [hidden] { display:none!important }
+#walk .play-demo,#dock .play-demo { display:flex; align-items:center; gap:9px }
+.play-demo::before { content:''; border:solid transparent; border-width:6px 0 6px 9px; border-left-color:currentColor }
+#dock .play-demo, #demo #demo-take,.yp-top button { background:#ffe6b4; color:#092d24; font-weight:650 }
+#dock button:focus-visible,.jumps button:focus-visible,#demo button:focus-visible,#divider:focus-visible span { outline:3px solid #ffcf70; outline-offset:2px }
+.jumps { display:flex; gap:4px }
+#dock .jumps { border-right:1px solid #fff3; padding-right:10px }
+#dock .jumps button,#yearpick .jumps button { border-radius:24px; font-size:14px; padding:0 12px; font-weight:550; min-height:44px; font-variant-numeric:tabular-nums }
+.jumps [aria-pressed=true] { color:#ffe1a5; background:#ffffff1c }
+#dock button:hover,.jumps button:hover { background:#ffffff1c }
+#dock .play-demo:hover,#demo #demo-take:hover { background:#ffcf70 }
+#views #rewind { margin-top:6px; width:100%; text-align:center; font-weight:600 }
+.cmp #views #rewind { display:none }
+#yearpick { background:#0a2624f7; border-color:#ffffff30; border-radius:22px; padding:5px; max-height:calc(100dvh - var(--crown) - 162px) }
+.yp-heading { display:flex; justify-content:space-between; align-items:center; padding-left:12px }
+.yp-heading strong { font:550 22px var(--display) }
+#yp-x { width:44px; height:44px; font-size:26px }
+.yp-top { padding-top:0; border:0 }
+#yp-in { height:44px; font-size:16px }
+.yp-top button { border-radius:12px; min-width:54px }
+#yearpick .jumps { padding:0 6px 8px; border-bottom:1px solid #fff2; justify-content:space-between }
+#yearpick .jumps button { flex:1; background:#ffffff10; color:#ffe7b8; padding:0; min-width:0 }
+#yearpick .jumps button:hover,#yearpick .jumps [aria-pressed=true] { background:#ffe5b0; color:#092e26 }
+#yp-grid { min-height:0; overscroll-behavior:contain; scroll-padding:8px }
+.yp-row button { height:37px; font-size:14px }
+.yp-row b { color:#c0d7cd }
+:is(.arriving,.touring) #yearpick { max-height:calc(100dvh - var(--crown) - 76px) }
+body:has(#yearpick:not([hidden])) :is(.walk-footer,.tour-caption,#comparebar) { visibility:hidden }
+#comparebar { gap:4px; padding:4px; border-radius:22px }
+#comparebar button { height:40px; width:36px; border-radius:18px }
+#comparebar .side { border-radius:18px }
+#comparebar select { width:58px; height:40px; font-size:18px; padding:0 2px }
+#divider span { background:#fff2d5 }
+.splitlabel { padding:5px 9px; background:#061b18cf; border-radius:9px; font-size:18px }
+body.showcase > :not(#demo,#stage,#loading,#building,#fade) { display:none!important }
+#demo { position:fixed; inset:0; z-index:5; pointer-events:none; color:#fff9ec; text-shadow:0 2px 8px #00140fcc;
+  background:linear-gradient(#041d18b8,transparent 21%,transparent 44%,#021914b3 76%,#021713fa) }
+#demo .walk-footer { max-width:565px }
+#demo button { min-height:46px; padding:0 20px; font-weight:600; border-radius:30px; border:1px solid #ffffff66; pointer-events:auto; background:#092b25cc }
+#demo button:hover { background:#245043 }
+#demo-count { font-size:11px; line-height:1.4; text-transform:uppercase; letter-spacing:.15em; font-weight:700; color:#ffe2ab; white-space:pre }
+#demo-title { font:600 clamp(27px,4vw,53px)/1.06 var(--display); letter-spacing:-.04em; margin:6px 0 10px; text-wrap:balance }
+#demo-note { margin:0 0 18px; font-size:clamp(14px,1.18vw,17px); line-height:1.4; max-width:48ch; text-wrap:pretty }
+#demo-stops { display:flex; gap:0; margin:0 -3px }
+#demo-stops button { flex:1; padding:0 3px; border:none; background:transparent; min-height:38px }
+#demo-stops button::before { content:''; display:block; height:4px; border-radius:4px; background:linear-gradient(to right,#ffdf9e var(--fill,0%),#fff6 var(--fill,0%)) }
+#demo-stops button[aria-current=true]::before { background-color:#dcad53; box-shadow:0 0 0 1px #ffdd97 }
+#demo[aria-busy=true] :is(#demo-next,#demo-take,#demo-stops) { opacity:.5 }
+@media(max-width:900px) {
+  #dock .jumps { display:none }
+  #demo button { font-size:13px; padding:0 15px }
+  #demo .tour-actions { gap:6px }
+  #demo { background:linear-gradient(#031915bc,transparent 20%,transparent 38%,#021713fa) }
+  #yearpick .jumps button { font-size:13px }
+  .yp-row button { height:44px }
+  #tour-year { display:none }
+}
+@media(max-width:480px) {
+  #head #parkname { display:none }
+  #head #year::before { content:'Year '; font:550 12px var(--body); opacity:.85; vertical-align:2px }
+  #dock button { padding:0 11px }
+  #dock .play-demo { padding:0 15px }
+  #comparebar { left:50%; right:auto; transform:translateX(-50%); max-width:calc(100vw - 12px) }
+  #comparebar:not([hidden]) { animation:none }
+  #comparebar .side { padding:0 }
+  #comparebar .side button { width:30px }
+  #comparebar button { width:32px }
+  #divider span { top:41% }
+  .splitlabel { top:41%; font-size:15px }
+  #demo-title { font-size:clamp(24px,7.5vw,32px) }
+  #demo-note { font-size:14px }
+  #walk .tour-head,#tour .tour-head { gap:6px }
+  #walk .tour-head button,#tour .tour-head button { padding:0 12px }
+}
+@media(max-width:370px) {
+  #dock button { padding:0 9px }
+  #dock svg,#tour .tour-head i { display:none }
+  #demo button { padding:0 12px }
+  #comparebar .side button { display:none }
+  #yearpick .jumps button { font-size:12px }
+  #tour .tour-head span { font-size:14px }
+}
+@media(max-height:525px) {
+  #demo-note { display:none }
+  #demo-title { font-size:22px; margin:2px 0 8px }
+  #demo-stops button { min-height:26px }
+  #demo .walk-footer { max-width:48vw }
+  #demo .tour-actions button { min-height:40px; font-size:12px; padding:0 11px }
+  #demo-count { display:none }
+  #yearpick { overflow-y:auto; max-height:calc(100dvh - var(--crown) - 62px) }
+  #yp-grid { overflow:visible }
+  body:has(#yearpick:not([hidden])) #timeline { display:none }
+}
+
+/* Pick either side without scrolling through a native 112-item select. */
+#comparebar button[data-side] {
+  display:flex; align-items:center; gap:6px; padding:0 14px; width:auto; min-height:44px;
+  color:#fff4d8; background:#ffffff14; font:600 18px var(--display)
+}
+#comparebar button[data-side]::after {
+  content:''; width:6px; height:6px; border:solid; border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg); margin:-4px 0 0 4px
+}
+#comparebar button[data-close],#comparebar button[data-swap] { width:42px; height:44px; font-size:20px }
+.choose-right #timeline { display:none }
+#demo #demo-stops button { padding:0 3px }
+#demo-archive:not([hidden]) { display:flex; gap:8px; margin-bottom:12px }
+#demo-archive button { min-height:44px; color:#ffe2ac; border-color:#ffe2ac66 }
+#demo:has(#demo-archive:not([hidden])) .walk-footer { background:linear-gradient(0deg,#061d19b0,transparent); border-radius:18px }
+@media(max-height:525px) {
+  #demo .walk-footer { min-width:min(290px,100vw - 30px) }
+  #demo-archive:not([hidden]) { margin-bottom:6px }
+  #demo-archive button { min-height:35px }
+}
+@media(max-width:358px) {
+  #walk #walk-demo { padding:0 10px }
+  #walk .tour-head span { font-size:15px }
+  #yearpick .jumps { gap:2px }
+}
+#divider.near-left .l,#divider.near-right .r { visibility:hidden }
+@media(max-height:410px) and (orientation:landscape) {
+  #divider span,.splitlabel { top:33% }
+  #demo .walk-footer { max-width:46vw }
+  #demo #demo-stops button { min-height:26px }
+}
+#demo #demo-stops button:hover { background:transparent }
+#demo-stops button:hover::before { box-shadow:0 0 0 1px #fff5ca }

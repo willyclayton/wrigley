@@ -1064,6 +1064,20 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // the back wall, open where a street gate leads in
     for (const run of runs(i => !gateSeg(i))) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), F], [lowL(D, s), CEIL]], [8, 8]), blockM, { cast: false });
     for (const run of runs(gateSeg)) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), 10], [lowL(D, s), CEIL]], [8, 8]), blockM, { cast: false });
+    const fixtures: THREE.Vector3[] = [], walls: THREE.Vector3[] = [];
+    // Inferred 2025 finishes. Keep these details in material batches so each
+    // stair nosing and light cage does not become a separate draw call.
+    const trim: THREE.BufferGeometry[] = [], lamps: THREE.BufferGeometry[] = [];
+    const brass: THREE.BufferGeometry[] = [], rubber: THREE.BufferGeometry[] = [];
+    if (year === 2025) {
+      // Recessed base course and painted cap where brick meets concrete.
+      for (const run of runs(i => !gateSeg(i))) {
+        trim.push(ribbon(run,(D,s) => {
+          const d = lowL(D,s);
+          return [[d-.12,F],[d-.12,1.03],[d-.19,1.03],[d-.19,1.16],[d,1.16]];
+        },[8,8]));
+      }
+    }
     // the tunnels: stairs up to the aisle between side walls, rails round the hole in the seats, a light overhead
     const railM = alphaMat('rail-s' + steelHex, T.railTexture('#' + steelHex.toString(16).padStart(6, '0')));
     for (const i of tunnels) {
@@ -1073,6 +1087,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('concourse', ribbon(pair, (D, s) => { const { a, ya } = geo(D, s); return [[a, F], [a, ya]]; }, [10, 10]), wallC, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const { a, ya, n, rise, run } = geo(D, s), p: P2[] = [[a, ya]]; for (let k = 0; k < n; k++) { const y = ya - k * rise, d = a + (k + 1) * run; p.push([d, y], [d, y - rise]); } return p; }, [4, 4]), floorM, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const a = fA(D, s) + HOLE, L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
+      if (year === 2025 && i === 44) {
+        for (let k=1;k<=n;k++) {
+          rubber.push(ribbon(pair,(D,s) => {
+            const {a,ya,rise,run} = geo(D,s), d = a+k*run, y = ya-(k-1)*rise;
+            return [[d-.16,y+.012],[d+.015,y+.012],[d+.015,y-.047]];
+          },[4,4],true));
+        }
+      }
       for (const s of pair) { // side walls, from the floor and the stairs up to the seats
         const D = dist(s.a, s.b), { dir } = sdir(s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), { a, ya, end } = geo(D, s), h = a + HOLE;
         if (year === 2025 && i === 44) {
@@ -1080,19 +1102,31 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           const inset = V(-dir[1], dir[0], 0).multiplyScalar(s === pair[0] ? 0.4 : -0.4);
           // Return the brickwork around the stair opening instead of leaving
           // a zero-thickness cut edge at the foot of the stair.
-          const jamb = new THREE.BoxGeometry(.62,yLow(end)-F-.5,.7);
-          const center = P(end-.27,(F+yLow(end)-.5)/2).addScaledVector(inset,-.6);
-          jamb.rotateY(Math.atan2(-dir[0],dir[1])).translate(center.x,center.y,center.z);
-          add('concourse',jamb,wallC,{cast:false});
+          const yaw = Math.atan2(-dir[0],dir[1]), top = yLow(end)-.5;
+          const piece = (batch:THREE.BufferGeometry[], w:number,height:number,depth:number,y:number,z:number) => {
+            const p = P(end+z,y).addScaledVector(inset,-.6);
+            batch.push(new THREE.BoxGeometry(w,height,depth).rotateY(yaw).translate(p.x,p.y,p.z));
+          };
+          piece(trim,.62,top-F,.7,(F+top)/2,-.27);
+          piece(trim,.84,1.2,.92,F+.6,-.24);
+          piece(trim,.94,.2,1.02,top-.17,-.24);
+          for (const y of [F+1.22,top-.43]) piece(brass,.87,.07,.96,y,-.24);
+          // Flush lanterns on both jambs, with guards over warm glass.
+          piece(trim,.58,2.36,.23,7.35,.16);
+          piece(lamps,.46,1.94,.22,7.35,.33);
+          for (const y of [6.39,6.86,7.35,7.84,8.31]) piece(trim,.56,.06,.31,y,.31);
+          fixtures.push(P(end+.42,7.35));
+          walls.push(P(end,F));
           const rail = (p: THREE.Vector3, q: THREE.Vector3) => {
             const v = q.clone().sub(p);
             const tube = new THREE.CylinderGeometry(0.078, 0.078, v.length(), 10);
             tube.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), v.normalize()));
             const mid = p.lerp(q,0.5).add(inset);
             tube.translate(mid.x, mid.y, mid.z);
-            add('concourse', tube, steel);
+            trim.push(tube);
           };
           rail(P(a,ya+3), P(end,F+3));
+          rail(P(a,ya+1.42), P(end,F+1.42));
           for (let j=0; j<=4; j++) {
             const d=lerp(a,end,j/4), y=lerp(ya,F,j/4);
             rail(P(d,y), P(d,y+3));
@@ -1110,6 +1144,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('lowerDeck', ribbon(pair, (D, s) => { const h = fA(D, s) + HOLE; return [[h, yLow(h) - 0.12], [h, yLow(h) + 3]]; }, [3, 3]), railM, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const d = fA(D, s) + HOLE + 6; return [[d - 1, yLow(d) - 0.6], [d + 1, yLow(d + 1) - 0.6]]; }, [2, 2], true), glowM, { cast: false });
     }
+    if (trim.length) add('concourse',mergeGeometries(trim)!,steel,{cast:false});
+    if (lamps.length) add('concourse',mergeGeometries(lamps)!,glowM,{cast:false});
+    if (brass.length) add('concourse',mergeGeometries(brass)!,steelMat(0xb1915b),{cast:false});
+    if (rubber.length) add('concourse',mergeGeometries(rubber)!,mat({color:0x565754,side:THREE.DoubleSide}),{cast:false});
     // steel: a column down the middle of the walk at every third bay, a raker beam under the seats over it, a beam along the
     // walk on the column heads; strip lights between
     const stick = (s: Station, d0: number, y0: number, d1: number, y1: number, w: number, h: number) => {
@@ -1117,7 +1155,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const g = new THREE.BoxGeometry(w, h, A.distanceTo(B)), m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0)); m.setPosition(A.clone().add(B).multiplyScalar(0.5)); g.applyMatrix4(m); return g;
     };
     const cols2: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
-    const fixtures: THREE.Vector3[] = [], walls: THREE.Vector3[] = [];
+
     if (year === 2025) {
       // Sample the base of walls at one-foot intervals for contact shading.
       for (const run of runs(i => !tunnels.has(i))) {
@@ -2114,7 +2152,9 @@ export const VIEWS: Record<string, ViewDef> = {
   ] },
   // in the concourse under the third-base stand (1923 on), halfway between the stands at the front and the street wall,
   // looking along it toward home plate (the line stays inside the concourse all the way: see standStations)
-  concourse: { label: 'Concourse', pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5], from: 1923 },
+  concourse: { label: 'Concourse', pos: [-120,-91,5.8], look: [-104,-72.1,6.2], from: 1923, eras: [
+    { to: 2024, pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5] },
+  ] },
   // the top row of whichever outfield stand stood that year, eyes about 4 ft over the bench
   bleachers: { label: 'Bleachers', pos: [150, 352, 30], look: [40, 30, 0], eras: [
     // 1914: the right-field "jury box" against the Sheffield wall, removed before 1915 (early.md 1.5; KWF panorama, April 1914;
