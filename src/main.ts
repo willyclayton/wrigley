@@ -38,6 +38,13 @@ const rawHash = location.hash.slice(1);
 const hash = new URLSearchParams(/^\d{4}$/.test(rawHash) ? 'y=' + rawHash : rawHash);
 const state = { year: clampYear(+(hash.get('y') ?? LAST_YEAR)), compare: null as number | null, tab: 'history', overlay: false, pins: false, film: false, view: 'aerial' };
 const PHONE = () => window.innerWidth <= 820;
+/** A touch screen with no mouse: gestures rather than keys in the hints. */
+const TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+const REDUCED = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Resolves once the browser has painted what was just changed: two frames on. Used before work that blocks the page. */
+const paint = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+/** Remembered between visits (first-visit hints); a sandboxed frame may refuse storage, which only means the hints repeat. */
+const store = { get(k: string) { try { return localStorage.getItem(k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* no storage */ } } };
 
 function clampYear(y: number) { return Math.max(FIRST_YEAR, Math.min(LAST_YEAR, Math.round(y) || LAST_YEAR)); }
 
@@ -152,7 +159,7 @@ engine.onGame = (f: Frame | null, g: Plays | null) => {
   const bases = [1, 2, 3].map(b => `<i class="${h.bases[b] ? 'on' : ''}"></i>`).join('');
   const key = [inn, h.outs, h.balls, h.strikes, h.score.join('-'), h.bases.map(b => (b ? 1 : 0)).join(''), h.text, h.reel?.i].join('|');
   if (key === gameKey) return; gameKey = key;
-  el.hidden = false;
+  if (el.hidden) { el.hidden = false; placeGameBar(); }
   el.innerHTML = `<div class="gb-row"><b class="gb-inn">${inn}</b>` +
     (h.phase === 'game' ? `<span class="gb-bases" aria-label="Runners on base">${bases}</span><span class="gb-outs">${h.outs} out${h.outs === 1 ? '' : 's'}</span><span class="gb-count">${h.balls}–${h.strikes}</span>` : '') +
     `<span class="gb-score">${esc(abbr(vis))} <b>${h.score[0]}</b> · ${esc(abbr(home))} <b>${h.score[1]}</b></span></div>` +
@@ -170,6 +177,20 @@ function renderHead() {
   if (lg) { const img = box.querySelector('img')!; if (img.getAttribute('src') !== BASE + lg.file) img.src = BASE + lg.file; img.alt = lg.title; box.title = `${lg.title}. ${lg.license}.`; box.querySelector('span')!.textContent = `${lg.title}, ${lg.from}–${lg.to >= LAST_YEAR ? 'today' : lg.to}`; }
   renderKitStrip(y);
   renderViews();
+  placeGameBar();
+}
+/** The game caption sits centred in the gap between the header and the buttons at the top right. Where that gap is too
+ *  narrow (a mid-width window, or the side panel open) it sits under the buttons, below the compare bar when that shows,
+ *  and where there is no room for it at all it stands aside. On phones it sits over the viewpoint strip (style.css). */
+function placeGameBar() {
+  const gb = $('#gamebar'), st = gb.style; if (gb.hidden) return;
+  gb.classList.remove('nofit');
+  if (PHONE()) { st.left = st.top = st.width = ''; return; }
+  const head = $('#head').getBoundingClientRect(), top = $('#top').getBoundingClientRect(), gap = top.left - head.right;
+  if (gap >= 390) { const w = Math.min(540, gap - 48); st.width = w + 'px'; st.left = Math.round(head.right + (gap - w) / 2) + 'px'; st.top = '18px'; return; }
+  const cb = $('#comparebar'), below = cb.hidden ? top.bottom : cb.getBoundingClientRect().bottom, w = Math.min(400, top.right - head.right - 24);
+  if (w < 270) { gb.classList.add('nofit'); return; }
+  st.width = w + 'px'; st.left = Math.round(top.right - w) + 'px'; st.top = Math.round(below + 8) + 'px';
 }
 // ---- uniforms -------------------------------------------------------------------------------
 const KIND: Record<Kit['kind'], string> = { home: 'Home', road: 'Road', alt: 'Alternate', special: 'Special' };
@@ -222,19 +243,33 @@ const span = LAST_YEAR - FIRST_YEAR;
 const pct = (y: number) => ((y - FIRST_YEAR) / span) * 100;
 const ERA_COLORS = ['#6d5a47', '#7d6a4c', '#8a7a52', '#4f8a63', '#4d7fa8', '#6b6fb3', '#b3565f'];
 function buildTimeline() {
-  $('#tl-eras').innerHTML = ERAS.map((e, i) => `<div class="${e.built ? '' : 'unbuilt'}" style="flex:${e.to - e.from + 1};background-color:${ERA_COLORS[i]}" title="${esc(e.name)}: ${esc(e.blurb)}"></div>`).join('');
+  $('#tl-eras').innerHTML = ERAS.map((e, i) => `<div class="${e.built ? '' : 'unbuilt'}" style="flex:${e.to - e.from + 1};background-color:${ERA_COLORS[i]}" title="${esc(e.name)}, ${e.from}–${e.to === LAST_YEAR ? 'today' : e.to}: ${esc(e.blurb)}"><span>${esc(e.name)}</span></div>`).join('');
   $('#tl-events').innerHTML = EVENTS.map(e => `<i style="left:${pct(e.year)}%" title="${e.year}: ${esc(e.title)}"></i>`).join('') + KEYFRAMES.map(k => `<i class="key" style="left:${pct(k)}%" title="${k}: checked model"></i>`).join('');
   $('#tl-labels').innerHTML = [1920, 1940, 1960, 1980, 2000, 2020].map(y => `<span style="left:${pct(y)}%">${y}</span>`).join('');
   const track = $('#tl-track');
-  const at = (e: PointerEvent) => { const r = track.getBoundingClientRect(); setYear(FIRST_YEAR + ((e.clientX - r.left) / r.width) * span); };
+  const yearAt = (e: PointerEvent) => { const r = track.getBoundingClientRect(); return clampYear(FIRST_YEAR + ((e.clientX - r.left) / r.width) * span); };
   const tl = $('#timeline'), bub = $('#tl-bubble'); let scrub = -1;
-  const show = (e: PointerEvent) => { at(e); bub.hidden = false; bub.textContent = String(state.year); bub.style.left = pct(state.year) + '%'; };
-  tl.addEventListener('pointerdown', e => { scrub = e.pointerId; tl.setPointerCapture(e.pointerId); show(e); e.preventDefault(); });
-  tl.addEventListener('pointermove', e => { if (e.pointerId === scrub) show(e); });
-  for (const n of ['pointerup', 'pointercancel']) tl.addEventListener(n, () => { scrub = -1; bub.hidden = true; });
+  const bubble = (y: number, peek: boolean) => { bub.hidden = false; bub.classList.toggle('peek', peek); bub.innerHTML = `${y}<small>${esc(eraOf(y).name)}</small>`; bub.style.left = pct(y) + '%'; };
+  // dragging moves the year at once but builds the model only when the finger rests (or lets go): building blocks the page
+  const drag = (e: PointerEvent) => { const y = yearAt(e); setYear(y, 450); bubble(y, false); };
+  tl.addEventListener('pointerdown', e => { scrub = e.pointerId; tl.setPointerCapture(e.pointerId); drag(e); e.preventDefault(); tl.focus({ preventScroll: true }); });
+  tl.addEventListener('pointermove', e => { if (e.pointerId === scrub) drag(e); else if (e.pointerType === 'mouse' && scrub < 0) bubble(yearAt(e), true); });
+  for (const n of ['pointerup', 'pointercancel']) tl.addEventListener(n, e => { if ((e as PointerEvent).pointerId !== scrub) return; scrub = -1; bub.hidden = true; flushYear(); });
+  tl.addEventListener('pointerleave', () => { if (scrub < 0) bub.hidden = true; });
+  // as a slider: the arrow keys work everywhere (below); Home, End and the page keys here
+  tl.addEventListener('keydown', e => {
+    const to = { Home: FIRST_YEAR, End: LAST_YEAR, PageUp: state.year + 10, PageDown: state.year - 10 }[e.key];
+    if (to !== undefined) { e.preventDefault(); setYear(to); }
+  });
+  // an era's name shows in its band only where it fits
+  const fitLabels = () => document.querySelectorAll<HTMLElement>('#tl-eras div').forEach(d => { const r = document.createRange(); r.selectNodeContents(d.firstElementChild!); d.classList.toggle('tight', r.getBoundingClientRect().width + 12 > d.clientWidth); });
+  new ResizeObserver(fitLabels).observe($('#tl-eras')); document.fonts?.ready.then(fitLabels);
 }
 function renderTimeline() {
   $('#tl-thumb').style.left = pct(state.year) + '%';
+  const era = eraOf(state.year), tl = $('#timeline');
+  tl.setAttribute('aria-valuenow', String(state.year)); tl.setAttribute('aria-valuetext', `${state.year}, ${era.name} era`);
+  document.querySelectorAll<HTMLElement>('#tl-eras div').forEach((d, i) => d.classList.toggle('cur', ERAS[i] === era));
 }
 
 // ---- panel ----------------------------------------------------------------------------------
@@ -363,22 +398,26 @@ function renderCompare() {
   div.style.left = engine.split * 100 + '%';
   div.querySelectorAll('.splitlabel').forEach(n => n.remove());
   div.insertAdjacentHTML('beforeend', `<div class="splitlabel l">${modelYear(state.year)}</div><div class="splitlabel r">${state.compare}</div>`);
+  placeGameBar();
 }
-async function setCompare(y: number | null) {
+/** Show `y` on the right of the split. With `fade` false the year about to be set on the left brings it in, in a single
+ *  crossfade (loadModel), rather than one fade to the same year on both sides and a second to the new left. */
+async function setCompare(y: number | null, fade = true) {
   state.compare = y === null ? null : Math.max(MODEL_FROM, clampYear(y));
-  if (state.compare !== null) { await season(state.compare); engine.setCompare(state.compare); }
-  renderCompare(); fit();
+  const c = state.compare;
+  if (c !== null) { await season(c); if (state.compare !== c) return; if (fade) await swapModel(c, () => engine.setCompare(c)); }
+  renderCompare(); fit(); writeHash();
 }
 /** Turn the split on with the earlier year on the left, or off. */
 function toggleCompare() {
   if (state.compare !== null) { setCompare(null); return; }
   const y = modelYear(state.year), other = y >= 1960 ? 1938 : LAST_YEAR;
-  if (other < y) { setCompare(y); setYear(other); } else setCompare(other);
+  if (other < y) { setCompare(y, false); setYear(other); } else setCompare(other);
 }
 $('#comparebar').addEventListener('click', e => {
   const d = ((e.target as HTMLElement).closest('button') as HTMLElement | null)?.dataset; if (!d || state.compare === null) return;
   if (d.a) setYear(state.year + +d.a); else if (d.b) setCompare(state.compare + +d.b);
-  else if (d.swap) { const a = modelYear(state.year), b = state.compare; setCompare(a); setYear(b); }
+  else if (d.swap) { const a = modelYear(state.year), b = state.compare; if (a !== b) { setCompare(a, false); setYear(b); } }
   else if (d.close) setCompare(null);
 });
 $('#comparebar').addEventListener('change', e => { const t = e.target as HTMLSelectElement; if (t.dataset.sel === 'a') setYear(+t.value); else if (t.dataset.sel === 'b') setCompare(+t.value); });
@@ -389,28 +428,79 @@ $('#comparebar').addEventListener('change', e => { const t = e.target as HTMLSel
 }
 
 // ---- year -----------------------------------------------------------------------------------
-let modelTimer = 0;
-function setYear(y: number) {
+/** Change the model under a crossfade: the frame on screen is copied to a canvas over the model, the change is made, and
+ *  the copy fades out once the new frame has been drawn. Building a year the engine does not hold blocks the page for up to
+ *  a couple of seconds, so the copy dims and says so first, and the build waits until that has been painted. A newer change
+ *  that arrives meanwhile takes over. */
+let swapping = 0;
+async function swapModel(year: number, apply: () => void): Promise<boolean> {
+  const token = ++swapping, fade = $<HTMLCanvasElement>('#fade'), build = !engine.hasWorld(year), soft = !REDUCED();
+  if (soft || build) { engine.snapshot(fade); fade.classList.remove('go'); fade.hidden = false; }
+  if (build) { fade.classList.add('wait'); $('#building span').textContent = `Building ${year}`; $('#building').hidden = false; await paint(); if (token !== swapping) return false; }
+  apply();
+  if (token !== swapping) return true;
+  $('#building').hidden = true; fade.classList.remove('wait');
+  if (fade.hidden) return true;
+  await paint();
+  if (token === swapping) { if (soft) fade.classList.add('go'); else fade.hidden = true; }
+  return true;
+}
+$('#fade').addEventListener('transitionend', () => { const f = $('#fade'); if (f.classList.contains('go')) { f.hidden = true; f.classList.remove('go'); } });
+
+/** Show a year: the header, timeline and panel at once, the model after `wait` ms of rest, so a run of key presses or a
+ *  drag along the timeline builds only the year it stops on (flushYear builds it at once). */
+let modelTimer = 0, pendingModel: (() => void) | null = null;
+function setYear(y: number, wait = 140) {
   y = clampYear(y); if (y === state.year) return;
-  state.year = y; renderHead(); renderTimeline(); showCard(null); applyFilm();
-  try { history.replaceState(null, '', '#' + y); } catch { /* sandboxed frame */ }
+  state.year = y; renderHead(); renderTimeline(); showCard(null); applyFilm(); writeHash();
   clearTimeout(modelTimer);
-  modelTimer = window.setTimeout(async () => {
-    await Promise.all([season(y), season(modelYear(y))]);
-    if (state.year !== y) return;
-    const prev = engine.viewYear; engine.setYear(modelYear(y)); if (!ownSky) engine.setSky(gameSky(modelYear(y))); if (!ownClock) engine.setTime(gameClock(modelYear(y))); followView(prev, modelYear(y)); renderPanel(); renderTime(); if (state.compare !== null) renderCompare();
-  }, 140);
+  pendingModel = () => { void loadModel(y); };
+  modelTimer = window.setTimeout(flushYear, wait);
   if (state.tab !== 'season') renderPanel();
+}
+function flushYear() { clearTimeout(modelTimer); const f = pendingModel; pendingModel = null; f?.(); }
+async function loadModel(y: number) {
+  await Promise.all([season(y), season(modelYear(y))]);
+  if (state.year !== y) return;
+  const prev = engine.viewYear, my = modelYear(y);
+  const after = () => { renderPanel(); renderTime(); if (state.compare !== null) { engine.setCompare(state.compare); renderCompare(); } };
+  if (prev === my) { after(); return; }
+  await swapModel(my, () => { engine.setYear(my); if (!ownSky) engine.setSky(gameSky(my)); if (!ownClock) engine.setTime(gameClock(my)); followView(prev, my); after(); });
+}
+/** The link says what is on screen: the year, and the viewpoint and the other year where they are not the defaults. Only
+ *  once the page is up: the render scripts load a link with t=, g= and the like and reload it, and must get it back whole. */
+let hashLive = false;
+function writeHash() {
+  if (!hashLive) return;
+  const v = state.view && state.view !== 'aerial' && VIEWS[state.view] ? state.view : '';
+  const h = !v && state.compare === null ? String(state.year) : new URLSearchParams({ y: String(state.year), ...(v ? { v } : {}), ...(state.compare !== null ? { c: String(state.compare) } : {}) }).toString();
+  try { history.replaceState(null, '', '#' + h); } catch { /* sandboxed frame */ }
 }
 
 /** Where to look when a construction event is chosen in the history list. */
 const EVENT_VIEW: Record<number, string> = { 1938: 'plate', 1941: 'plate', 1944: 'plate', 1952: 'plate', 1965: 'marquee', 1970: 'plate', 1988: 'upper', 1989: 'upper', 2006: 'upper', 2015: 'upper', 2017: 'aerial', 2018: 'aerial' };
 
 // ---- views and options ---------------------------------------------------------------------
-$('#views').innerHTML = Object.entries(VIEWS).map(([id, v]) => `<button data-view="${id}">${v.label}</button>`).join('');
+/** The viewpoints in three groups: the overview, places in the park, and the streets and roofs around it. Keys 1 to 9 and 0
+ *  pick the first ten. */
+const VIEW_IDS = Object.keys(VIEWS);
+const VIEW_KEY = (id: string) => { const i = VIEW_IDS.indexOf(id); return i < 9 ? String(i + 1) : i === 9 ? '0' : ''; };
+{
+  const groups: [string, (id: string) => boolean][] = [['', id => !!VIEWS[id].orbit], ['In the park', id => !VIEWS[id].orbit && !VIEWS[id].street], ['Around the block', id => !!VIEWS[id].street]];
+  $('#views').innerHTML = groups.map(([name, f], i) => (i ? `<i class="sep" aria-hidden="true"></i>` : '') +
+    `<div class="vgroup" role="group"${name ? ` aria-label="${name}"` : ''}>` + VIEW_IDS.filter(f).map(id => `<button data-view="${id}" title="${esc(VIEWS[id].label)}${VIEW_KEY(id) ? ` (${VIEW_KEY(id)})` : ''}">${VIEWS[id].label}</button>`).join('') + `</div>`).join('');
+}
 /** Views of things that were not built yet (the concourse under the 1923 stand, the 1927 upper deck) are hidden in earlier years. */
-function renderViews() { const y = modelYear(state.year); document.querySelectorAll<HTMLElement>('#views button').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); }); }
-function setView(id: string) { state.view = id; document.querySelectorAll('#views button').forEach(b => { const on = (b as HTMLElement).dataset.view === id; b.classList.toggle('on', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }); }
+function renderViews() { const y = modelYear(state.year); document.querySelectorAll<HTMLElement>('#views button').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); }); viewFades(); }
+function setView(id: string) { state.view = id; document.querySelectorAll('#views button').forEach(b => { const on = (b as HTMLElement).dataset.view === id; b.classList.toggle('on', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }); writeHash(); }
+/** The strip scrolls sideways where it does not fit (phones, or beside the panel): the wheel scrolls it, and its edges fade
+ *  where there is more to see. */
+function viewFades() { const v = $('#views'); v.classList.toggle('fl', v.scrollLeft > 2); v.classList.toggle('fr', v.scrollLeft + v.clientWidth < v.scrollWidth - 2); }
+{
+  const v = $('#views');
+  v.addEventListener('scroll', viewFades, { passive: true }); new ResizeObserver(viewFades).observe(v);
+  v.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && v.scrollWidth > v.clientWidth) { v.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+}
 /** Fly to a view as it stands in the year being shown (the model may still be catching up), or to the overview where it has none. */
 let station = ''; // the era of the view the camera was last sent to (viewAt's key)
 function goView(id: string) { const y = modelYear(state.year); if (!engine.setView(id, false, y)) { id = 'aerial'; engine.setView(id, false, y); } station = viewAt(id, y)!.key; setView(id); }
@@ -423,7 +513,12 @@ function followView(prev: number, next: number) {
 }
 $('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) goView(v); });
 engine.onGo = () => setView('');
-engine.onMode = standing => { $('#pad').hidden = !standing; };
+engine.onMode = standing => {
+  $('#pad').hidden = !standing;
+  // the first few times the camera stands somewhere, say how to look around and get back
+  const n = +(store.get('wf-stand') ?? 0);
+  if (standing && n < 3 && hashLive) { store.set('wf-stand', String(n + 1)); toast(TOUCH ? '<b>Drag</b> to look around · hold the <b>arrows</b> to walk · <b>tap</b> somewhere to go there · <b>Overview</b> to fly back' : '<b>Drag</b> to look around · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <b>click</b> somewhere to go there · <kbd>Esc</kbd> back to the overview', 6500); }
+};
 { // hold an arrow to walk; the model's own taps and drags are untouched
   const pad = $('#pad'); let held = '';
   const stop = () => { if (held) engine.hold(held, false); held = ''; };
@@ -460,12 +555,24 @@ if (eraPics.length) {
   });
 }
 const closeMenu = () => { $('#menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); };
-$('#more').addEventListener('click', () => { const m = $('#menu'); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', String(!m.hidden)); });
+$('#more').addEventListener('click', () => { const m = $('#menu'); closeTime(); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', String(!m.hidden)); });
 $('#gl').addEventListener('pointerdown', () => { closeMenu(); closeTime(); if (PHONE()) setPanel(false); });
+// a press anywhere outside an open menu closes it
+document.addEventListener('pointerdown', e => {
+  const t = e.target as HTMLElement;
+  if (!$('#menu').hidden && !t.closest('#menu, #more')) closeMenu();
+  if (!$('#timebox').hidden && !t.closest('#timebox, #q-time')) closeTime();
+}, true);
+$('#t-link').addEventListener('click', async () => {
+  closeMenu(); hashLive = true; writeHash();
+  try { await navigator.clipboard.writeText(location.href); toast('Link copied: it opens this year and viewpoint', 2600); }
+  catch { toast(`Copy this link: <input class="linkbox" readonly value="${esc(location.href)}">`, 9000); ($('#toast input') as HTMLInputElement | null)?.select(); }
+});
+$('#t-help').addEventListener('click', () => { closeMenu(); openHelp(true); });
 /** A photographic tint for the selected year: black-and-white plates, early colour, warm print film. */
 function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('film-a', 'film-b', 'film-c', 'film-d'); if (state.film) c.add(y < 1936 ? 'film-a' : y < 1958 ? 'film-b' : y < 1996 ? 'film-c' : 'film-d'); }
 $('#t-film').addEventListener('click', () => { state.film = !state.film; $('#t-film').classList.toggle('on', state.film); applyFilm(); closeMenu(); });
-$('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); if (state.overlay) legend(); else { $('#hint').hidden = true; showCard(null); } closeMenu(); });
+$('#t-accuracy').addEventListener('click', () => { state.overlay = !state.overlay; engine.setOverlay(state.overlay); $('#t-accuracy').classList.toggle('on', state.overlay); document.body.classList.toggle('acc', state.overlay); if (state.overlay) legend(); else { $('#hint').hidden = true; showCard(null); } closeMenu(); });
 $('#t-reel').addEventListener('click', () => { engine.setHighlights(!engine.highlights); $('#t-reel').classList.toggle('on', engine.highlights); closeMenu(); });
 $('#t-game').addEventListener('click', () => { engine.animOn = !engine.animOn; $('#t-game').classList.toggle('on', engine.animOn); if (!engine.animOn) engine.onGame(null, null); engine.requestRender(); closeMenu(); });
 $('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); closeMenu(); });
@@ -494,11 +601,55 @@ $('#yp-in').addEventListener('input', e => { const v = +(e.target as HTMLInputEl
 document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick') && !t.closest('#year')) openYearPick(false); });
 $('#prev').addEventListener('click', () => setYear(state.year - 1));
 $('#next').addEventListener('click', () => setYear(state.year + 1));
+/** The year of the history event before or after this one (Shift with an arrow). */
+function eventStep(dir: 1 | -1): number {
+  const ys = [...new Set(EVENTS.map(e => e.year))].sort((a, b) => a - b);
+  return (dir > 0 ? ys.find(y => y > state.year) : ys.reverse().find(y => y < state.year)) ?? (dir > 0 ? LAST_YEAR : FIRST_YEAR);
+}
 window.addEventListener('keydown', e => {
-  if ((e.target as HTMLElement).tagName === 'INPUT') return;
-  if (e.key === 'Escape') { if (!$('#yearpick').hidden) openYearPick(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#card').hidden) showCard(null); else setWalk(false); }
-  if (e.key === 'ArrowLeft') setYear(state.year - 1); if (e.key === 'ArrowRight') setYear(state.year + 1);
+  const tag = (e.target as HTMLElement).tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+  // Escape closes the topmost thing open, and last of all brings a standing camera back to the overview
+  if (e.key === 'Escape') {
+    if (!$('#help').hidden) openHelp(false); else if (!$('#yearpick').hidden) openYearPick(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true;
+    else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#menu').hidden) closeMenu(); else if (!$('#timebox').hidden) closeTime();
+    else if (!$('#card').hidden) showCard(null); else if (engine.walking) setWalk(false); else if (panelOpen) setPanel(false);
+    return;
+  }
+  if (!$('#help').hidden || !$('#lightbox').hidden || !$('#erapic').hidden) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const d = e.key === 'ArrowLeft' ? -1 : 1; setYear(e.shiftKey ? eventStep(d) : state.year + d); e.preventDefault(); return; }
+  const k = e.key.toLowerCase();
+  if (k === '?' || (k === '/' && e.shiftKey)) openHelp(true);
+  else if (k === 'h') { closeMenu(); closeTime(); setPanel(!panelOpen); }
+  else if (k === 'c') toggleCompare();
+  else if (k === 't') $('#q-time').click();
+  else if (/^[0-9]$/.test(k) && !e.shiftKey) { const id = VIEW_IDS.find(v => VIEW_KEY(v) === k); if (id && viewAt(id, modelYear(state.year))) goView(id); }
 });
+
+// ---- controls dialog ----------------------------------------------------------------------------
+function openHelp(open: boolean) {
+  const h = $('#help'); h.hidden = !open; if (!open) return;
+  closeMenu(); closeTime(); hideToast();
+  const row = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const kb = (...ks: string[]) => ks.map(x => `<kbd>${x}</kbd>`).join('');
+  $('#help-body').innerHTML = TOUCH
+    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Hold an arrow', 'Walk, while standing')}${row('Overview', 'Fly back up')}</dl></section>` +
+      `<section><h4>Going through time</h4><dl>${row('Slide the timeline', 'Change the year')}${row('Tap the year', 'Pick any season')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
+    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, in strip order')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
+      `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('?'), 'This list')}</dl></section>`;
+  ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
+}
+$('#help').addEventListener('click', e => { const t = e.target as HTMLElement; if (t.id === 'help' || t.closest('.x')) openHelp(false); });
+
+// ---- toasts: short hints over the bottom of the model ------------------------------------------
+let toastTimer = 0;
+function toast(html: string, ms = 5000) {
+  const t = $('#toast'); clearTimeout(toastTimer);
+  t.innerHTML = html; t.classList.remove('out'); t.hidden = false;
+  if (ms) toastTimer = window.setTimeout(hideToast, ms);
+}
+function hideToast() { const t = $('#toast'); if (t.hidden) return; clearTimeout(toastTimer); t.classList.add('out'); toastTimer = window.setTimeout(() => { t.hidden = true; t.classList.remove('out'); }, 220); }
+$('#toast').addEventListener('click', e => { if ((e.target as HTMLElement).tagName !== 'INPUT') hideToast(); });
 document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; state.tab = t; setPanel(true); renderPanel(); });
 $('#kitstrip').addEventListener('click', e => {
   if (!(e.target as HTMLElement).closest('[data-kit]')) return;
@@ -511,13 +662,17 @@ $('#q-info').addEventListener('click', () => { closeMenu(); closeTime(); setPane
 /** Bring the event for the slider's year to the middle of the History list (once the panel is laid out). */
 function scrollToNow() { requestAnimationFrame(() => { const n = document.querySelector('#panel-body .ev.now') as HTMLElement | null; if (n && n.offsetParent) n.scrollIntoView({ block: 'center' }); }); }
 /** The History / Season / Photos / Sources panel starts closed; the History button in the top bar opens it. */
-let panelOpen = false;
+let panelOpen = false, panelTimer = 0;
+/** The panel slides in from the side (from the bottom on phones) and out again before it is hidden; the park slides over
+ *  with it so it stays centred in the space left free. */
 function setPanel(open: boolean) {
-  panelOpen = open; const p = $('#panel');
-  if (open) { p.hidden = false; requestAnimationFrame(() => p.classList.add('open')); if (state.tab === 'history') scrollToNow(); } else { p.classList.remove('open'); if (!PHONE()) p.hidden = true; else setTimeout(() => { if (!panelOpen) p.hidden = true; }, 320); }
+  panelOpen = open; const p = $('#panel'); clearTimeout(panelTimer);
+  if (open) { p.hidden = false; void p.offsetWidth; p.classList.add('open'); if (state.tab === 'history') scrollToNow(); hideToast(); }
+  else { p.classList.remove('open'); panelTimer = window.setTimeout(() => { if (!panelOpen) p.hidden = true; }, REDUCED() ? 0 : 320); }
   document.body.classList.toggle('panel-open', open); $('#q-info').classList.toggle('on', open); $('#q-info').setAttribute('aria-expanded', String(open));
-  fit();
+  fit(!REDUCED()); placeGameBar();
 }
+$('#top').addEventListener('transitionend', e => { if (e.target === $('#top')) placeGameBar(); });
 
 // ---- time of day ------------------------------------------------------------------------------
 const clock = (m: number) => { const h = Math.floor(m / 60) % 24, mm = String(Math.round(m % 60)).padStart(2, '0'); return `${(h + 11) % 12 + 1}:${mm} ${h < 12 ? 'am' : 'pm'}`; };
@@ -553,9 +708,10 @@ $('#panel-body').addEventListener('click', e => {
 engine.onPick = showCard;
 
 // ---- go -------------------------------------------------------------------------------------
-function fit() { const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 130 : 150); }
-fit(); window.addEventListener('resize', fit);
+function fit(ease = false) { const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 130 : 150, ease); }
+fit(); window.addEventListener('resize', () => { fit(); placeGameBar(); });
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
+$('#load-msg').textContent = `Building the park as it stood in ${modelYear(state.year)}`; await paint();
 engine.setYear(modelYear(state.year)); engine.setSky(gameSky(modelYear(state.year))); engine.setTime(gameClock(modelYear(state.year)));
 engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins);
 setView('aerial');
@@ -571,5 +727,17 @@ if (hash.get('hl') === '0') $('#t-reel').click(); // the whole game rather than 
 if (hash.get('acc')) $('#t-accuracy').click();
 if (hash.get('film')) $('#t-film').click();
 void THREE;
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (/^\d{4}$/.test(h)) setYear(+h); });
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1), q = new URLSearchParams(/^\d{4}$/.test(h) ? 'y=' + h : h), v = q.get('v');
+  if (q.get('y')) setYear(+q.get('y')!);
+  if (v && VIEWS[v] && v !== state.view) goView(v);
+});
 requestAnimationFrame(() => $('#loading').classList.add('done'));
+hashLive = true;
+// on a first visit, a line on how to get around, gone after the first drag or a few seconds
+if (!store.get('wf-intro')) window.setTimeout(() => {
+  store.set('wf-intro', '1');
+  toast(TOUCH ? '<b>Drag</b> to turn · <b>pinch</b> to zoom · <b>tap</b> the park to stand there · slide the <b>timeline</b> to travel in time'
+    : '<b>Drag</b> to turn · <b>scroll</b> to zoom · <b>click</b> the park to stand there · <kbd>←</kbd><kbd>→</kbd> change the year · <kbd>?</kbd> all controls', 12000);
+  $('#gl').addEventListener('pointerdown', () => window.setTimeout(hideToast, 1500), { once: true });
+}, 1600);

@@ -42,9 +42,15 @@ export class Engine {
   /** Called when a tap on the model sends the camera somewhere. */
   onGo: () => void = () => {};
   /** Photo-match tooling: when set, nothing drives the camera but the caller. */ free = false;
-  private zoomK = 1; private touches = new Map<number, { x: number; y: number }>(); private pinch = 0;
+  /** Standing zoom: the lens narrows by `zoomK`, easing toward `zoomTo` (the wheel) or set at once (a pinch). */
+  private zoomK = 1; private zoomTo = 1; private touches = new Map<number, { x: number; y: number }>(); private pinch = 0;
   private tierMats = new Map<Tier, THREE.Material>();
-  private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3; stand: boolean } | null = null;
+  /** A camera move: position from p0 to p1, raised by `lift` at the middle; heading and pitch from (yaw0, pitch0) to
+   *  (yaw1, pitch1), tilted down by `dip` at the middle; the lens from fov0 to the one the destination wants. */
+  private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q1: THREE.Vector3; yaw0: number; pitch0: number; yaw1: number; pitch1: number; lift: number; dip: number; fov0: number; stand: boolean } | null = null;
+  /** The shadow map is drawn again only when something that casts a shadow may have moved (the game and street ticks, a new
+   *  year, the sun): a frame that only moves the camera reuses it. It is about 40% of the draw calls. */
+  private shadowDirty = true;
   private keys = new Set<string>(); private yaw = 0; private pitch = 0; private pressed = 0; private ghostUntil = 0;
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true; private coarse = false;
@@ -72,15 +78,17 @@ export class Engine {
     return { t: (this.time - (w.anchorMin ?? this.time)) * 60 + (w.anchor ?? 0) + (this.cityT - this.gameBase) };
   }
   setHighlights(on: boolean) { this.highlights = on; for (const w of this.worlds.values()) w.reelBase = this.cityT; this.dirty = true; }
-  pad = { right: 0, bottom: 0 };
-  setPad(right: number, bottom: number) { this.pad = { right, bottom }; this.resize(); }
+  /** The panels' share of the window (px), kept clear of the park: `pad` is the goal, `padNow` eases toward it. */
+  pad = { right: 0, bottom: 0 }; private padNow = { right: 0, bottom: 0 };
+  /** Keep the park centred in the part of the window the panels leave free. With `ease` the view slides there. */
+  setPad(right: number, bottom: number, ease = false) { this.pad = { right, bottom }; if (!ease) this.padNow = { right, bottom }; this.resize(); }
 
   constructor(private canvas: HTMLCanvasElement, private ctxData: ContextData,
     private lineupFor: (y: number) => Lineup | null, private namesFor: (y: number) => ParkOpts, private pinsFor: (y: number) => PinSpec[]) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const coarse = matchMedia('(pointer: coarse)').matches; this.coarse = coarse;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
-    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false; // see shadowDirty
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
     this.camera = new THREE.PerspectiveCamera(48, 1, 1, 12000);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -95,7 +103,7 @@ export class Engine {
     this.renderer.setAnimationLoop(() => this.frame());
     // A phone short of graphics memory can take the WebGL context away. three.js keeps everything to upload again when it comes
     // back, but the sky's lighting map was drawn on the card itself: draw it again.
-    canvas.addEventListener('webglcontextrestored', () => { this.setTime(this.time, true); this.dirty = true; });
+    canvas.addEventListener('webglcontextrestored', () => { this.setTime(this.time, true); this.dirty = true; this.shadowDirty = true; });
   }
 
   private sunLight!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private sky!: THREE.Mesh;
@@ -178,7 +186,7 @@ export class Engine {
     clearTimeout(this.envTimer);
     const env = () => { const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(); sc.add(this.sky); const old = this.scene.environment; this.scene.environment = pm.fromScene(sc, 0.04, 10, 8000).texture; old?.dispose(); pm.dispose(); this.scene.add(this.sky); this.dirty = true; };
     if (now) env(); else this.envTimer = window.setTimeout(env, 220);
-    this.dirty = true;
+    this.dirty = true; this.shadowDirty = true;
   }
   /** Set the sky over the game (daylight.ts WX): cloud, haze and how much sun gets through. */
   setSky(s: Sky) { setSky(s); this.setTime(this.time); }
@@ -225,7 +233,9 @@ export class Engine {
     return w;
   }
   /** Rebuild a year (used when its line-up data arrives after first paint). */
-  invalidate(year: number) { if (this.worlds.has(year)) { this.dropWorld(year); this.dirty = true; } }
+  invalidate(year: number) { if (this.worlds.has(year)) { this.dropWorld(year); this.dirty = true; this.shadowDirty = true; } }
+  /** Whether a year is built and kept, so showing it costs no build. */
+  hasWorld(year: number) { return this.worlds.has(year); }
   /** Take a year out of the scene and free what only it used: geometries, materials and textures on the graphics card, and
    *  their entries in the module caches (cache.ts). Anything still drawn elsewhere in the scene is kept. */
   private dropWorld(year: number) {
@@ -239,8 +249,8 @@ export class Engine {
   }
 
   /** Show a year. The sun moves to the date of its featured game (daylight.ts setSunDate); the clock is main.ts's to set. */
-  setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; }
-  setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; }
+  setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; }
+  setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; this.shadowDirty = true; }
   setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
   setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }
 
@@ -263,14 +273,24 @@ export class Engine {
     return true;
   }
   get viewYear() { return this.yearA; }
-  /** Move the camera. With `stand` it ends as a fixed viewpoint that looks around; otherwise it orbits `look`. */
+  /** Move the camera. With `stand` it ends as a fixed viewpoint that looks around; otherwise it orbits `look`.
+   *  The camera turns from where it looks now to where it will look, the short way round, with no roll. A long move between
+   *  two low points (one street to another, the plate to the bleachers) rises over whatever stands between them, tipping
+   *  down to keep the ground in view, instead of passing through the grandstand. Longer moves and bigger turns take longer. */
   flyTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false, stand = false) {
-    const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
-    const q0 = this.walking ? this.camera.position.clone().addScaledVector(dir, 80) : this.controls.target.clone();
-    this.controls.enabled = false; this.walking = false; this.zoomK = 1; this.resize();
+    const cam = this.camera, dir = new THREE.Vector3(); cam.getWorldDirection(dir);
+    const asin = (y: number) => Math.asin(THREE.MathUtils.clamp(y, -1, 1)), d1 = look.clone().sub(pos).normalize();
+    const yaw0 = Math.atan2(-dir.x, -dir.z), pitch0 = asin(dir.y), pitch1 = asin(d1.y);
+    let yaw1 = Math.atan2(-d1.x, -d1.z); yaw1 = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0));
+    const p0 = cam.position.clone(), horiz = Math.hypot(pos.x - p0.x, pos.z - p0.z), dist = p0.distanceTo(pos);
+    // the path's middle should clear about a third of the ground covered (at most 260 ft, over the roofs)
+    const lift = Math.max(0, Math.min(260, horiz * 0.32) - (p0.y + pos.y) / 2);
+    const dip = lift > 0 ? Math.min(0.45, 0.5 * Math.atan2(lift, Math.max(1, horiz) * 0.5)) : 0;
+    const dur = THREE.MathUtils.clamp(0.7 + dist / 650 + (Math.abs(yaw1 - yaw0) + Math.abs(pitch1 - pitch0)) * 0.2, 0.8, 2.6);
+    this.controls.enabled = false; this.walking = false; this.zoomK = this.zoomTo = 1;
     this.onMode(stand);
-    this.tween = { t: instant ? 1 : 0, dur: 1.2, p0: this.camera.position.clone(), p1: pos.clone(), q0, q1: look.clone(), stand };
-    this.dirty = true;
+    this.tween = { t: instant ? 1 : 0, dur, p0, p1: pos.clone(), q1: look.clone(), yaw0, pitch0, yaw1, pitch1, lift, dip, fov0: cam.fov, stand };
+    this.lens();
   }
   private endTween(stand: boolean, look: THREE.Vector3) {
     if (stand) {
@@ -318,8 +338,9 @@ export class Engine {
   private bind() {
     const cv = this.canvas; let down: { x: number; y: number; t: number; id: number } | null = null; let drag = false, lx = 0, ly = 0;
     const span = () => { const t = [...this.touches.values()]; return t.length === 2 ? Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) : 0; };
-    const zoom = (k: number) => { this.zoomK = THREE.MathUtils.clamp(this.zoomK * k, 0.6, 3.2); this.resize(); };
-    cv.addEventListener('wheel', e => { if (this.walking) { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015)); } }, { passive: false });
+    // the wheel eases the lens toward its new width; a pinch follows the fingers at once
+    const zoom = (k: number, ease = false) => { this.zoomTo = THREE.MathUtils.clamp(this.zoomTo * k, 0.6, 3.2); if (!ease) { this.zoomK = this.zoomTo; this.lens(); } else this.dirty = true; };
+    cv.addEventListener('wheel', e => { if (this.walking) { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), true); } }, { passive: false });
     cv.addEventListener('pointerdown', e => { if (e.isPrimary || e.pointerType !== 'touch') this.touches.clear(); // a lost pointerup must never leave a phantom finger behind
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.pinch = span(); if (this.touches.size > 1) drag = true; });
     for (const n of ['blur', 'visibilitychange']) addEventListener(n, () => { this.touches.clear(); this.pinch = 0; });
@@ -376,24 +397,44 @@ export class Engine {
     c.updateProjectionMatrix(); this.dirty = true;
   }
 
+  private vw = 1; private vh = 1;
   resize() {
     const p = this.canvas.parentElement!; const w = p.clientWidth, h = p.clientHeight;
+    this.vw = w; this.vh = h;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
     if (this.matched) { this.applyMatch(); return; }
+    this.lens();
+  }
+  /** The lens and framing for the current size, without resizing the canvas (cheap enough to run every frame of a move). */
+  private lens() {
+    if (this.matched) return;
+    const w = this.vw, h = this.vh, tw = this.tween;
     // a tall phone screen needs a wider lens to keep the whole park in the frame
-    const base = w / h >= 1.2 ? (this.walking || this.tween?.stand ? 58 : 48) : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
-    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) / this.zoomK));
+    const base = w / h >= 1.2 ? (this.walking || tw?.stand ? 58 : 48) : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) / this.zoomK));
+    this.camera.fov = tw ? THREE.MathUtils.lerp(tw.fov0, fov, ease(tw.t)) : fov; // a move widens or narrows the lens as it goes
     // keep the park centred in the part of the window the panels leave free
-    if (this.pad.right || this.pad.bottom) this.camera.setViewOffset(w, h, this.pad.right / 2, -this.pad.bottom / 2, w, h); else this.camera.clearViewOffset();
+    const pd = this.padNow;
+    if (pd.right || pd.bottom) this.camera.setViewOffset(w, h, pd.right / 2, -pd.bottom / 2, w, h); else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix(); this.dirty = true;
   }
 
   private frame() {
     const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.prev = this.last; this.last = now;
+    // the panels' share of the window and the standing zoom ease toward their goals
+    const pd = this.padNow, pg = this.pad;
+    if (pd.right !== pg.right || pd.bottom !== pg.bottom) {
+      const a = 1 - Math.exp(-dt * 10); pd.right += (pg.right - pd.right) * a; pd.bottom += (pg.bottom - pd.bottom) * a;
+      if (Math.abs(pg.right - pd.right) < 0.5 && Math.abs(pg.bottom - pd.bottom) < 0.5) { pd.right = pg.right; pd.bottom = pg.bottom; }
+      this.lens();
+    }
+    if (this.zoomK !== this.zoomTo) { this.zoomK += (this.zoomTo - this.zoomK) * (1 - Math.exp(-dt * 14)); if (Math.abs(this.zoomTo - this.zoomK) < 0.002) this.zoomK = this.zoomTo; this.lens(); }
     if (this.tween) {
-      const tw = this.tween; tw.t = Math.min(1, tw.t + Math.min(0.25, (now - this.prev) / 1000) / tw.dur); const k = tw.t < 0.5 ? 4 * tw.t ** 3 : 1 - (-2 * tw.t + 2) ** 3 / 2;
-      this.camera.position.lerpVectors(tw.p0, tw.p1, k); this.camera.lookAt(new THREE.Vector3().lerpVectors(tw.q0, tw.q1, k));
-      if (tw.t >= 1) { this.tween = null; this.endTween(tw.stand, tw.q1); this.resize(); } this.dirty = true;
+      const tw = this.tween; tw.t = Math.min(1, tw.t + Math.min(0.25, (now - this.prev) / 1000) / tw.dur); const k = ease(tw.t), up = Math.sin(Math.PI * k);
+      this.camera.position.lerpVectors(tw.p0, tw.p1, k); this.camera.position.y += tw.lift * up;
+      this.camera.rotation.set(THREE.MathUtils.lerp(tw.pitch0, tw.pitch1, k) - tw.dip * up, THREE.MathUtils.lerp(tw.yaw0, tw.yaw1, k), 0, 'YXZ');
+      if (tw.t >= 1) { this.tween = null; this.endTween(tw.stand, tw.q1); }
+      this.lens();
     } else if (this.walking) {
       const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0);
       const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
@@ -437,22 +478,35 @@ export class Engine {
         if (k === 0) { crowdPitch.value = isNaN(fr.rel) || fr.rel > 5.3 ? 0 : 4.6 + fr.rel; crowdCheer.value = fr.cheer; this.onGame(fr, w.game!); }
         this.lineBoard(w, fr);
       });
-      this.dirty = true;
+      this.dirty = true; this.shadowDirty = true;
     }
     if (!this.dirty) return; this.dirty = false;
-
+    this.draw();
+  }
+  /** Draw the year (or the two years, split) as things stand. */
+  private draw() {
     const size = this.renderer.getSize(new THREE.Vector2());
     for (const w of this.worlds.values()) { w.root.visible = false; w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     if (a && b) {
       this.renderer.setScissorTest(true);
       const sx = Math.round(size.x * this.split);
-      a.root.visible = true; this.aimRig(a); this.renderer.setScissor(0, 0, sx, size.y); this.renderer.render(this.scene, this.camera); a.root.visible = false;
-      b.root.visible = true; this.aimRig(b); this.renderer.setScissor(sx, 0, size.x - sx, size.y); this.renderer.render(this.scene, this.camera);
-      this.renderer.setScissorTest(false);
-    } else if (a) { a.root.visible = true; this.aimRig(a); this.renderer.render(this.scene, this.camera); }
+      // one shadow map serves both halves, so each half draws its own
+      const sm = this.renderer.shadowMap;
+      a.root.visible = true; this.aimRig(a); this.renderer.setScissor(0, 0, sx, size.y); sm.needsUpdate = true; this.renderer.render(this.scene, this.camera); a.root.visible = false;
+      b.root.visible = true; this.aimRig(b); this.renderer.setScissor(sx, 0, size.x - sx, size.y); sm.needsUpdate = true; this.renderer.render(this.scene, this.camera);
+      this.renderer.setScissorTest(false); this.shadowDirty = true;
+    } else if (a) { a.root.visible = true; this.aimRig(a); this.renderer.shadowMap.needsUpdate = this.shadowDirty; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
   }
   requestRender() { this.dirty = true; }
+  /** Draw the current frame now and copy it into `to` at the canvas's size in CSS pixels: the picture a change of year fades
+   *  out from. It has to be copied in the same task as the draw, before the browser clears the drawing buffer. */
+  snapshot(to: HTMLCanvasElement) {
+    const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight);
+    this.draw();
+    if (to.width !== w || to.height !== h) { to.width = w; to.height = h; }
+    to.getContext('2d')!.drawImage(this.canvas, 0, 0, w, h);
+  }
   /** The video board's line score, inning by inning as the game goes (Retrosheet writes a ten-run inning as (10)). */
   private lineBoard(w: World, fr: Frame) {
     const b = w.board?.userData.lineBoard as { home: string; vis: string; line: { vis: string; home: string; hlu?: [string, number][] } } | undefined; if (!b) return;
@@ -464,6 +518,9 @@ export class Engine {
     old?.dispose(); mat.needsUpdate = true;
   }
 }
+
+/** Cubic ease in and out, for camera moves. */
+const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
 let pinTex: THREE.Texture | null = null;
 function makePin(): THREE.Sprite {
