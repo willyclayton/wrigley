@@ -423,7 +423,7 @@ function moveSplit(fraction:number) {
 {
   const div = $('#divider');
   div.addEventListener('pointerdown', e => {
-    if (demoActive()) pauseDemo(true);
+    if (demoActive()) manualSplit = true;
     div.setPointerCapture(e.pointerId); e.preventDefault();
   });
   div.addEventListener('pointermove', e => {
@@ -432,7 +432,7 @@ function moveSplit(fraction:number) {
   div.addEventListener('keydown', e => {
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
     e.stopPropagation(); e.preventDefault();
-    if (demoActive()) pauseDemo(true);
+    if (demoActive()) manualSplit = true;
     moveSplit(e.key === 'Home' ? .05 : e.key === 'End' ? .95 : engine.split + (e.key === 'ArrowLeft' ? -.05 : .05));
   });
 }
@@ -995,6 +995,8 @@ const chapters: Chapter[] = [
 const demoActive = () => !$('#demo').hidden;
 let demoIndex = 0, demoPaused = false, elapsed = 0, demoFrame = 0, demoToken = 0;
 let savedClock = 0, savedSplit = .5, demoBusy = false;
+// Hand off the individual control until the next chapter, never the playback clock.
+let manualSplit = false, manualLight = false;
 const stops = $('#demo-stops');
 const chapterList = $<HTMLDialogElement>('#chapter-list');
 const sunsetTime = $<HTMLInputElement>('#sunset-time');
@@ -1059,11 +1061,9 @@ function setSunset(minutes:number) {
   sunsetTime.setAttribute('aria-valuetext',label);
   $('#sunset output').textContent = label;
 }
+sunsetTime.onpointerdown = () => { manualLight = true; };
 sunsetTime.oninput = () => {
-  pauseDemo(true);
-  const t = (sunsetTime.valueAsNumber - +sunsetTime.min) / (+sunsetTime.max - +sunsetTime.min);
-  elapsed = chapters[demoIndex].seconds * .82 * t;
-  (stops.children[demoIndex] as HTMLElement).style.setProperty('--fill',(t*82)+'%');
+  manualLight = true;
   setSunset(sunsetTime.valueAsNumber);
 };
 chapters.forEach((chapter,i) => {
@@ -1108,6 +1108,7 @@ function startDemo() {
   demoIndex = 0;
   clearTimeout(modelTimer); pendingModel = null;
   $('#demo').hidden = false;
+  engine.tapToMove = false;
   document.body.classList.add('showcase');
   engine.setOverlay(false); engine.setPins(false);
   $('#gl').classList.remove('film-a','film-b','film-c','film-d');
@@ -1133,6 +1134,7 @@ async function demoStop(index:number) {
   const enter = () => {
     if (token !== demoToken) return;
     demoIndex = index; elapsed = 0;
+    manualSplit = manualLight = false;
     $('#demo').classList.remove('clear-field');
     if (!joined) engine.guideWalk(null);
     state.year = year;
@@ -1197,16 +1199,16 @@ async function demoStop(index:number) {
         const amount = THREE.MathUtils.smoothstep(t,.08,.94)-THREE.MathUtils.smoothstep(prev,.08,.94);
         engine.panStanding(THREE.MathUtils.degToRad(chapter.pan)*amount);
       }
-      if (chapter.night && !REDUCED()) {
+      if (chapter.night && !manualLight && !REDUCED()) {
         const minute = THREE.MathUtils.lerp(+sunsetTime.min,+sunsetTime.max,Math.min(1,t/.82));
         if (Math.round(minute) !== engine.time) setSunset(minute);
       }
-      if (chapter.compare && !REDUCED()) {
+      if (chapter.compare && !manualSplit && !REDUCED()) {
         // Start and end centered, easing to a stop at each extreme.
         const phase = THREE.MathUtils.smoothstep(t,.05,.95);
         moveSplit(.5+.32*Math.sin(phase*Math.PI*2));
       }
-      if (t >= 1) { void demoStop(index+1); return; }
+      if (t >= 1) { void demoStop((index+1) % chapters.length); return; }
     }
     demoFrame = requestAnimationFrame(tick);
   };
@@ -1219,6 +1221,7 @@ function endDemo(keep = false) {
   demoBusy = false;
   if (chapterList.open) chapterList.close();
   $('#demo').hidden = true;
+  engine.tapToMove = true;
   $('#demo').removeAttribute('aria-busy');
   $('#building').hidden = $('#fade').hidden = true;
   $('#fade').classList.remove('go','wait');
@@ -1254,8 +1257,6 @@ $('#demo-take').onclick = () => {
   endDemo(true);
   if (chapters[demoIndex].archive) { state.tab = 'history'; renderPanel(); setPanel(true); }
 };
-$('#gl').addEventListener('pointerdown', () => { if (demoActive()) pauseDemo(true); });
-$('#gl').addEventListener('wheel', () => { if (demoActive()) pauseDemo(true); },{passive:true});
 
 // ---- go -------------------------------------------------------------------------------------
 function fit(ease = false) { if (demoActive()) return engine.setPad(0,94); if (walkingIn()) return engine.setPad(0, 58); if (touring()) return engine.setPad(0, 104); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 42 : 24, ease); }
