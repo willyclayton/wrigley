@@ -11,20 +11,22 @@
 </head>
 <body>
 <div id="stage"><canvas id="gl" aria-label="3D model of Wrigley Field"></canvas><div id="divider" hidden><span></span></div></div>
+<canvas id="fade" hidden aria-hidden="true"></canvas>
+<div id="scrim" aria-hidden="true"></div>
+<div id="building" hidden role="status"><i></i><span></span></div>
 
 <header id="head">
   <div class="brand">Wrigley Field <i>through time</i></div>
-  <div class="yearrow"><button id="prev" aria-label="Previous year">&#8249;</button><button id="year" aria-label="Choose a year" aria-haspopup="dialog" aria-expanded="false" title="Choose a year">2025</button><button id="next" aria-label="Next year">&#8250;</button></div>
+  <div class="yearrow"><button id="year" aria-label="Choose a year" aria-haspopup="dialog" aria-expanded="false" title="Choose a year">2025</button><div class="steps"><button id="prev" aria-label="Previous year" title="Previous year (&#8592;)">&#8249;</button><button id="next" aria-label="Next year" title="Next year (&#8594;)">&#8250;</button></div></div>
   <div id="parkname"></div>
-  <div id="clublogo" hidden><img alt="" /><span></span></div>
-  <div id="kitstrip" hidden aria-label="This season’s uniforms"></div>
+  <div class="badges"><div id="clublogo" hidden><img alt="" /><span></span></div><div id="kitstrip" hidden aria-label="This season’s uniforms"></div></div>
 </header>
 
 <nav id="top">
-  <button id="q-time" aria-label="Time of day" aria-expanded="false"><span id="q-time-icon"></span><span id="q-time-label"></span></button>
-  <button id="q-compare">Compare</button>
-  <button id="q-info" aria-label="History, season, photos and sources" aria-expanded="false">History</button>
-  <button id="more" aria-label="More options" aria-expanded="false">&#8943;</button>
+  <button id="q-time" aria-label="Time of day" aria-expanded="false" title="Time of day and sky (T)"><span id="q-time-icon"></span><span id="q-time-label"></span></button>
+  <button id="q-compare" title="Compare two years side by side (C)">Compare</button>
+  <button id="q-info" aria-label="History, season, photos and sources" aria-expanded="false" title="History, season, photos and sources (H)">History</button>
+  <button id="more" aria-label="More options" aria-expanded="false" title="More">&#8943;</button>
   <div id="menu" hidden>
     <button id="t-accuracy">How we know</button>
     <button id="t-eras" hidden>Era collages</button>
@@ -32,6 +34,9 @@
     <button id="t-film">Period photo</button>
     <button id="t-game" class="on">Game in motion</button>
     <button id="t-reel" class="on" title="Only the game's biggest plays, looping. Off: the whole game, on the clock">Highlights only</button>
+    <hr />
+    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy link</button>
+    <button id="t-help" class="act">Controls and shortcuts</button>
   </div>
 </nav>
 
@@ -49,6 +54,7 @@
 <div id="comparebar" hidden></div>
 <div id="gamebar" hidden aria-live="off"></div>
 <div id="hint" hidden></div>
+<div id="toast" hidden role="status"></div>
 <aside id="card" hidden></aside>
 
 <aside id="panel" hidden>
@@ -63,7 +69,7 @@
   <div id="panel-body"></div>
 </aside>
 
-<footer id="timeline">
+<footer id="timeline" role="slider" tabindex="0" aria-label="Year" aria-valuemin="1914" aria-valuemax="2025">
   <div id="tl-track"><div id="tl-bubble" hidden></div><div id="tl-eras"></div><div id="tl-events"></div><div id="tl-thumb"><span></span></div></div>
   <div id="tl-labels"></div>
 </footer>
@@ -72,6 +78,7 @@
 <div id="erapic" hidden><div id="ep-scroll"><div id="ep-wrap"><img id="ep-img" alt="" /><div id="ep-hot"></div></div></div>
   <div id="ep-head"><button id="ep-prev" aria-label="Earlier era">‹</button><div><b id="ep-years"></b><span id="ep-label"></span></div><button id="ep-next" aria-label="Later era">›</button><button id="ep-x" aria-label="Close">×</button></div>
   <div id="ep-cap" hidden></div></div>
-<div id="loading"><div><b>Wrigley Field</b><span>building 1914 &rarr; today</span></div></div>
+<div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-h"><div class="help-card" tabindex="-1"><button class="x" aria-label="Close">&times;</button><h3 id="help-h">Getting around</h3><div id="help-body"></div></div></div>
+<div id="loading"><div><b>Wrigley Field</b><span>1914 &rarr; today</span><i class="bar"><i></i></i><em id="load-msg">Loading maps and schedules</em></div></div>
 </body>
 </html>
