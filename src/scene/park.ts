@@ -1,3 +1,4 @@
+import { ServiceBays } from './serviceBay';
 import { lightConcourse } from './concourseLight';
 import { seat, gaze, walkPoint } from './arrival';
 import * as THREE from 'three';
@@ -1056,7 +1057,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('concourse', ribbon(run, (D, s) => { const a = fA(D, s), L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
       add('concourse', ribbon(run, (D, s) => { const a = fA(D, s); return [[a, F], [a, yLow(a) - 0.5]]; }, [10, 10]), wallC, { cast: false });
       // the fronts of the stands and rooms, floor to the seats above
-      add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
+      if (year !== 2025) add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
     }
     add('concourse', ribbon(st, (D, s) => [[lowL(D, s), CEIL], [D - 9.2, CEIL]], [12, 12], true), soffM, { cast: false });
     add('concourse', ribbon(st, (D, s) => [[lowL(D, s), CEIL], [lowL(D, s), lowTop(D, s) - 0.5]], [10, 10]), wallC, { cast: false });
@@ -1143,15 +1144,76 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     st.forEach((s, i) => {
       const D = dist(s.a, s.b), { dir } = sdir(s), L = lowL(D, s), b = fB(D, s), c = colD(D, s), at = (d: number) => [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d];
       if (i % 3 === 0 && !tunnels.has(i) && !tunnels.has(i - 1)) {
-        const top = yLow(c) - 0.5 - 1.3, q = at(c), col = new THREE.BoxGeometry(1.3, top - F, 1.3); col.rotateY(Math.atan2(-dir[0], dir[1])); col.translate(q[0], F + (top - F) / 2, -q[1]); cols2.push(col);
+        const top = yLow(c) - 0.5 - 1.3, q = at(c);
+        const piece = (w:number,h:number,d:number,x:number,y:number,z:number) => {
+          const g = new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+          g.rotateY(Math.atan2(-dir[0],dir[1])).translate(q[0],0,-q[1]);
+          cols2.push(g);
+        };
+        if (year === 2025) {
+          // Rolled steel profile with bolted foot and bearing plate.
+          piece(.18,top-F,1.13,0,(top+F)/2,0);
+          for (const side of [-1,1]) {
+            piece(1.3,top-F,.14,0,(top+F)/2,side*.58);
+            for (const x of [-.52,.52]) piece(.16,.13,.16,x,F+.42,side*.77);
+          }
+          piece(1.72,.2,1.66,0,top-.1,0);
+          piece(1.65,.12,1.54,0,F+.42,0);
+        } else piece(1.3,top-F,1.3,0,(top+F)/2,0);
         spot(q[0],-q[1],7);
         cols2.push(new THREE.BoxGeometry(1.85,.36,1.85).translate(q[0], F+.18, -q[1]));
-        cols2.push(stick(s, b, yLow(b) - 0.5 - 0.65, L, lowTop(D, s) - 0.5 - 0.65, 0.8, 1.3));
+        const beam = (drop:number,w:number,h:number) =>
+          cols2.push(stick(s,b,yLow(b)-drop,L,lowTop(D,s)-drop,w,h));
+        if (year === 2025) {
+          beam(1.15,.16,1.18);
+          beam(.58,1.05,.14);
+          beam(1.72,1.05,.14);
+        } else beam(1.15,.8,1.3);
       }
-      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) { const q = at(d), y = yLow(d) - 0.62; const l = new THREE.BoxGeometry(5, 0.2, 0.7); l.rotateY(Math.atan2(-dir[0], dir[1]) + Math.PI / 2); l.translate(q[0], y, -q[1]); lights.push(l);
-        if (year === 2025) fixtures.push(new THREE.Vector3(q[0], y, -q[1]));
-        else spot(q[0], -q[1], 19, true); }
+      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) {
+        const q = at(d), y = yLow(d) - (year === 2025 ? 1 : .62);
+        const angle = Math.atan2(-dir[0], dir[1]) + Math.PI / 2;
+        const fixture = (w:number,h:number,depth:number,dy:number) =>
+          new THREE.BoxGeometry(w,h,depth).rotateY(angle).translate(q[0],y+dy,-q[1]);
+        if (year === 2025) {
+          // Separate diffusers and a steel housing hung below the sloped soffit.
+          cols2.push(fixture(5.25,.32,.98,.17));
+          lights.push(fixture(4.98,.095,.75,-.035));
+          fixtures.push(new THREE.Vector3(q[0], y, -q[1]));
+        } else {
+          lights.push(fixture(5,.2,.7,0));
+          spot(q[0], -q[1], 19, true);
+        }
+      }
     });
+    if (year === 2025) {
+      // Inferred paired utility runs suspended beneath the cross beams.
+      // Follow the column line so the ceiling depth changes with the stand.
+      const pipes: THREE.BufferGeometry[] = [];
+      const pipe = (a:THREE.Vector3,b:THREE.Vector3,r:number) => {
+        const delta = b.clone().sub(a), len = delta.length();
+        if (len < .01) return;
+        const g = new THREE.CylinderGeometry(r,r,len+.04,8);
+        g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));
+        const m = a.clone().lerp(b,.5);
+        pipes.push(g.translate(m.x,m.y,m.z));
+      };
+      for (const [offset,r] of [[-3.4,.17],[-4.06,.09]]) {
+        let last: THREE.Vector3 | undefined;
+        st.forEach((s,i) => {
+          const {dir,D} = sdir(s), d = colD(D,s)+offset;
+          const at = V(s.a[0]+dir[0]*d,s.a[1]+dir[1]*d,yLow(d)-2.28);
+          if (last) {
+            pipe(last,at,r);
+            const axis = at.clone().sub(last).normalize();
+            pipe(at.clone().addScaledVector(axis,-.13),at.clone().addScaledVector(axis,.13),r+.045);
+          }
+          if (i%2 === 0) pipe(at,at.clone().add(new THREE.Vector3(0,1.82,0)),.035);
+          last = at;
+        });
+      }
+      add('concourse',mergeGeometries(pipes)!,steelMat(0x69736e),{cast:false});
+    }
     if (cols2.length) add('concourse', mergeGeometries(cols2)!, steel, { cast: false });
     add('concourse', ribbon(st, (D, s) => { const c = colD(D, s), y = yLow(c) - 0.5; return [[c - 0.55, y - 1.3], [c - 0.55, y], [c + 0.55, y], [c + 0.55, y - 1.3], [c - 0.55, y - 1.3]]; }, [10, 10]), steel, { cast: false });
     if (lights.length) add('concourse', mergeGeometries(lights)!, glowM, { cast: false });
@@ -1159,6 +1221,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const names = year < 1950 ? ['REFRESHMENTS', 'HOT DOGS', 'SCORE CARDS', 'BEER', 'PEANUTS', 'SOFT DRINKS'] : year < 1990 ? ['HOT DOGS', 'BEER', 'SOUVENIRS', 'REFRESHMENTS', 'PEANUTS', 'FROSTY MALT'] : ['CHICAGO DOGS', 'BEER', 'SOUVENIRS', 'PIZZA', 'FROSTY MALT', 'BURGERS & BRATS'];
     const backT = sharedMat('concBackM', () => mat({ map: T.concessionBackTexture(), emissive: 0xffffff, emissiveMap: T.concessionBackTexture(), emissiveIntensity: 0.35, roughness: 0.8 }));
     const counterM = sharedMat('concCounter' + modern, () => mat({ color: modern ? 0x8a8f8a : 0x6b5a45, roughness: 0.5, metalness: modern ? 0.4 : 0 }));
+    const bays = new ServiceBays(), openings = new Set<number>(), menus: THREE.BufferGeometry[] = [];
     let n = 0; const standAt: [number, number][] = [];
     for (let i = 2; i < st.length - 3; i += 3) {
       if (tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1)) continue;
@@ -1168,9 +1231,50 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       }
       const name = names[n++ % names.length]; standAt.push([i, len]);
       const signM = sharedMat('concSign' + name + (year < 1950), () => { const t = T.concessionSignTexture(name, year < 1950); return mat({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.7 }); });
-      add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.06; return [[b, 3.4], [b, 7.4]]; }, [len, 4], true), backT, { cast: false });
-      add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 2.6, F], [b + 2.6, 3.5], [b, 3.5]]; }, [len, 4], true), counterM);
+      if (year === 2025) {
+        openings.add(i);
+        const [a,b] = pair.map(s => {
+          const {D,dir} = sdir(s), d = fB(D,s);
+          return V(s.a[0]+d*dir[0],s.a[1]+d*dir[1],0);
+        });
+        const {dir} = sdir(pair[0]);
+        const {center,front,yaw} = bays.build(a,b,V(dir[0],dir[1],0));
+        const lamp = center.clone().addScaledVector(front,1.26);
+        fixtures.push(lamp.setY(7.41));
+        const clerk = center.clone().addScaledVector(front,-1.18);
+        crowd.seat(clerk.x,F+2.95,clerk.z,yaw,hash(i*43.72),.9,true);
+        // Mount just the menu portion of the original artwork above the back bar.
+        const menu = new THREE.PlaneGeometry(a.distanceTo(b)*.81,1.4);
+        const uv = menu.attributes.uv;
+        for (let k=0;k<uv.count;k++) uv.setY(k,.57+.35*uv.getY(k));
+        const at = center.clone().addScaledVector(front,-3.62);
+        menu.rotateY(yaw).translate(at.x,6.2,at.z);
+        menus.push(menu);
+      } else {
+        add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.06; return [[b, 3.4], [b, 7.4]]; }, [len, 4], true), backT, { cast: false });
+        add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 2.6, F], [b + 2.6, 3.5], [b, 3.5]]; }, [len, 4], true), counterM);
+      }
       add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.08; return [[b, 8], [b, 10.4]]; }, [len, 2.4], true), signM, { cast: false });
+    }
+    if (year === 2025) {
+      // Full-height brick between service windows keeps mortar courses
+      // continuous. Use the same vertical texture origin on each lintel.
+      const fronts: THREE.BufferGeometry[] = [];
+      for (const window of [false,true]) {
+        for (const run of runs(i => !tunnels.has(i) && openings.has(i) === window)) {
+          const base = window ? 7.5 : F;
+          const wall = ribbon(run,(D,s) => {
+            const d = fB(D,s);
+            return [[d,base],[d,yLow(d)-.5]];
+          },[8,8],true);
+          const uv = wall.attributes.uv;
+          for (let k=0;k<uv.count;k++) uv.setY(k,uv.getY(k)+(base-F)/8);
+          fronts.push(wall);
+        }
+      }
+      add('concourse',mergeGeometries(fronts)!,blockM,{cast:false});
+      if (menus.length) add('concourse',mergeGeometries(menus)!,backT,{cast:false});
+      bays.flush((g,m) => add('concourse',g,m,{cast:false}));
     }
     // people: a queue at each stand, others walking or standing about, more of them in the busier modern park; fewer on a thin day
     const busy = year >= 1984 ? 2.6 : year >= 1946 ? 1.8 : 1.3;
