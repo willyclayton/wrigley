@@ -649,6 +649,7 @@ window.addEventListener('keydown', e => {
   const tag = (e.target as HTMLElement).tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
   if (demoActive()) {
+    if (chapterList.open) return;
     if (e.key === 'Escape') endDemo();
     if (e.key === 'ArrowRight') void demoStop(demoIndex+1);
     if (e.key === 'ArrowLeft') void demoStop(Math.max(0,demoIndex-1));
@@ -979,31 +980,124 @@ document.addEventListener('pointerdown', e => {
 
 // The demo drives the same camera, clock and split renderer as the explorer.
 // The route excerpts are in feet. Let a loading chapter finish before timing it.
-type Chapter = { view:string; title:string; note:string; seconds:number;
-  walk?:[number,number]; compare?:boolean; night?:boolean; archive?:boolean };
+type Chapter = { photo:string; view:string; title:string; note:string; seconds:number;
+  walk?:[number,number]; settle?:number; pan?:number; compare?:boolean; night?:boolean; archive?:boolean };
 const chapters: Chapter[] = [
-  {view:'marquee',title:'Meet at the marquee',note:'Start at Clark and Addison. Drag to look around as you walk in.',seconds:6,walk:[0,34]},
-  {view:'concourse',title:'Under the grandstand',note:'Follow the concourse to the stairs. The full walk takes you from Gate 3 to your seat.',seconds:7,walk:[130,172]},
-  {view:'seat',title:'Behind home plate',note:'Watch the game from your seat. Open Views to try the bleachers or the upper deck.',seconds:6},
-  {view:'upper',title:'1970 meets 2025',note:'The two video boards arrived in 2015. Drag the divider to see the outfield change.',seconds:9,compare:true},
-  {view:'wavelandSt',title:'Beyond the ivy',note:'Step onto Waveland Avenue behind left field. Explore here to walk the neighborhood.',seconds:6},
-  {view:'waveland',title:'A rooftop seat',note:'Look back across the bleachers from the rooftops on Waveland.',seconds:5},
-  {view:'upper',title:'Under the lights',note:'The lights first came on in 1988. Change the sky and time of day in the menu.',seconds:6,night:true},
-  {view:'aerial',title:'Pick your season',note:'Jump to any year from 1914 to 2025. Open History for photos, home schedules and game results.',seconds:10,archive:true},
+  {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start at Clark and Addison. Drag to look around as you walk in.',seconds:6,walk:[0,34]},
+  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Pass the concession windows and follow the light up the stairs.',seconds:7,walk:[135,177]},
+  {photo:'home-plate-action-1930',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[177,walkLength],settle:5},
+  {photo:'cubs-reds-1970',view:'upper',title:'1970 meets 2025',note:'The two video boards arrived in 2015. Drag the divider to see the outfield change.',seconds:9,compare:true},
+  {photo:'bleacher-gate-2007',view:'wavelandSt',title:'Beyond the ivy',note:'On Waveland Avenue, even a spot on the sidewalk comes with a chance to catch a home run.',seconds:6,pan:14},
+  {photo:'left-field-rooftops-1978',view:'waveland',title:'A rooftop seat',note:'Look back over the left-field bleachers from across Waveland Avenue.',seconds:6,pan:-12},
+  {photo:'night-from-rooftop-2004',view:'upper',title:'Under the lights',note:'Wrigley’s first night game began on August 8, 1988. Rain stopped it in the fourth inning.',seconds:11,night:true},
+  {photo:'federal-league-park-panorama-1914',view:'aerial',title:'Pick your season',note:'Jump to any year from 1914 to 2025. Open History for photos, home schedules and game results.',seconds:10,archive:true},
 ];
 const demoActive = () => !$('#demo').hidden;
 let demoIndex = 0, demoPaused = false, elapsed = 0, demoFrame = 0, demoToken = 0;
 let savedClock = 0, savedSplit = .5, demoBusy = false;
 const stops = $('#demo-stops');
+const chapterList = $<HTMLDialogElement>('#chapter-list');
+const sunsetTime = $<HTMLInputElement>('#sunset-time');
+let resumeAfterMenu = false;
+$('#demo-chapters').onclick = () => {
+  if (demoBusy) return;
+  resumeAfterMenu = !demoPaused;
+  pauseDemo(true);
+  closeChapterPhoto();
+  chapterList.showModal();
+  chapterList.querySelector<HTMLElement>('[aria-current=true]')?.focus();
+};
+$('#chapter-close').addEventListener('click', () => chapterList.close());
+chapterList.onclose = () => {
+  if (resumeAfterMenu && demoActive()) pauseDemo(false);
+  resumeAfterMenu = false;
+};
+chapterList.onclick = e => {
+  if (e.target === chapterList) chapterList.close();
+};
+// Short captions for the tour. The Photos tab retains full catalog notes.
+const captions: Record<string,string> = {
+  'marquee-snapshot-1939': 'The marquee advertises two September dates against Cincinnati. The family album places this snapshot around 1939.',
+  'aerial-postcard-tichnor': 'Trace the grandstand from the corner of Clark and Addison. The new center-field scoreboard dates this view to 1937 or later.',
+  'home-plate-action-1930': 'On April 22, Frankie Frisch takes off from the batter’s box as Cubs catcher Gabby Hartnett watches.',
+  'cubs-reds-1970': 'A view from under the upper deck in May, the month crews added the basket along the outfield wall.',
+  'bleacher-gate-2007': 'At Waveland and Sheffield, the expanded bleachers rise above the corner entrance.',
+  'left-field-rooftops-1978': 'Look beyond the left-field bleachers. These Waveland Avenue houses predate the rooftop clubs.',
+  'night-from-rooftop-2004': 'From across the street on May 24, the banks of lights outline the grandstand roof.',
+  'federal-league-park-panorama-1914': 'Only one deck of seats surrounded home plate in the park’s first season. Look for the original scoreboard on the left-field wall.',
+};
+const archiveBack = $('#archive-back');
+const chapterPhoto = $('#chapter-photo');
+function closeChapterPhoto() {
+  archiveBack.hidden = chapterPhoto.hidden = true;
+  $('#chapter-heading').textContent = 'Explore Wrigley';
+}
+function browsePhoto(p:Photo, from:HTMLButtonElement) {
+  $('#chapter-heading').textContent = (p.yearApprox ? 'Circa ' : '') + p.year;
+  chapterPhoto.innerHTML = `
+    <a href="${esc(p.file)}" target="_blank" rel="noopener" aria-label="Open full resolution image">
+      <img src="${esc(p.file)}" alt="${esc(p.title)}">
+    </a>
+    <h3>${esc(p.title)}</h3><p>${esc(captions[p.id] ?? p.description)}</p>
+    <p class="photo-credit">${esc(p.credit)} · ${p.licenseUrl
+      ? `<a href="${esc(p.licenseUrl)}" target="_blank" rel="noopener">${esc(p.license)}</a>`
+      : esc(p.license)} · <a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">Source</a></p>
+    `;
+  archiveBack.hidden = chapterPhoto.hidden = false;
+  chapterList.scrollTop = 0;
+  archiveBack.onclick = () => { closeChapterPhoto(); from.focus(); };
+  archiveBack.focus({preventScroll:true});
+}
+chapterList.oncancel = e => {
+  if (!chapterPhoto.hidden) { e.preventDefault(); archiveBack.click(); }
+};
+function setSunset(minutes:number) {
+  const m = Math.round(minutes);
+  if (engine.time !== m) engine.setTime(m);
+  sunsetTime.value = String(m);
+  const label = clock(m);
+  sunsetTime.setAttribute('aria-valuetext',label);
+  $('#sunset output').textContent = label;
+}
+sunsetTime.oninput = () => {
+  pauseDemo(true);
+  const t = (sunsetTime.valueAsNumber - +sunsetTime.min) / (+sunsetTime.max - +sunsetTime.min);
+  elapsed = chapters[demoIndex].seconds * .82 * t;
+  (stops.children[demoIndex] as HTMLElement).style.setProperty('--fill',(t*82)+'%');
+  setSunset(sunsetTime.valueAsNumber);
+};
 chapters.forEach((chapter,i) => {
   const button = document.createElement('button');
   button.title = chapter.title;
   button.setAttribute('aria-label',chapter.title);
   button.onclick = () => void demoStop(i);
   stops.append(button);
+  const item = document.createElement('button');
+  item.innerHTML = `<span>0${i+1}</span><strong>${esc(chapter.title)}</strong><small>${chapter.seconds}s</small>`;
+  item.onclick = () => {
+    resumeAfterMenu = false;
+    chapterList.close();
+    pauseDemo(REDUCED());
+    void demoStop(i);
+  };
+  const row = document.createElement('div');
+  item.className = 'chapter-play';
+  row.append(item);
+  const p = photos.find(photo => photo.id === chapter.photo);
+  if (p) {
+    const card = document.createElement('button');
+    card.className = 'chapter-thumb';
+    card.setAttribute('aria-label',`Open archive image, ${p.year}, ${p.title}`);
+    card.title = p.title;
+    card.innerHTML = `<img loading="lazy" src="${esc(p.thumb)}" alt=""><b>${p.year}</b>`;
+    card.onclick = () => browsePhoto(p,card);
+    row.append(card);
+  }
+  chapterList.querySelector('nav')!.append(row);
 });
 function pauseDemo(pause:boolean) {
   demoPaused = pause;
+  if (pause) $('#demo').classList.remove('clear-field');
   $('#demo-pause').textContent = pause ? 'Play' : 'Pause';
 }
 function startDemo() {
@@ -1032,21 +1126,38 @@ async function demoStop(index:number) {
   $('#demo').setAttribute('aria-busy','true');
   await Promise.all([season(year),season(LAST_YEAR)]);
   if (token !== demoToken) return;
-  await swapModel(year, () => {
+  // A cut on the stairs breaks the field reveal. Continue the same camera
+  // and head orientation only when the prior clip actually reached its end.
+  const joined = chapter.walk && chapters[demoIndex].walk?.[1] === chapter.walk[0]
+    && elapsed >= chapters[demoIndex].seconds && !REDUCED();
+  const enter = () => {
     if (token !== demoToken) return;
     demoIndex = index; elapsed = 0;
-    engine.guideWalk(null);
+    $('#demo').classList.remove('clear-field');
+    if (!joined) engine.guideWalk(null);
     state.year = year;
     state.compare = chapter.compare ? LAST_YEAR : null;
     engine.setCompare(null);
     if (engine.viewYear !== year) engine.setYear(year);
     if (chapter.compare) engine.setCompare(LAST_YEAR);
-    if (engine.time !== (chapter.night ? 1290 : 800)) engine.setTime(chapter.night ? 1290 : 800);
+    $('#sunset').hidden = !chapter.night;
+    if (chapter.night) {
+      const dusk = Math.round(sunsetMinute());
+      sunsetTime.min = String(dusk-68);
+      sunsetTime.max = String(dusk+60);
+      setSunset(REDUCED() ? +sunsetTime.max : +sunsetTime.min);
+    } else if (engine.time !== 800) engine.setTime(800);
     engine.split = .5;
     renderCompare();
     if (chapter.walk) {
       const [a,b] = chapter.walk;
-      engine.guideWalk(() => (a + (b-a) * (REDUCED() ? .5 : elapsed/chapter.seconds))/walkLength);
+      engine.guideWalk(() => {
+        if (REDUCED()) return (chapter.settle ? b : (a+b)/2) / walkLength;
+        const t = Math.min(1,elapsed/(chapter.seconds-(chapter.settle ?? 0)));
+        // Ease into the last few feet so the camera comes to rest in the seat.
+        const u = chapter.settle ? t + t*t*t*(1-t) : t;
+        return (a + (b-a)*u)/walkLength;
+      }, !!joined);
     } else engine.setView(chapter.view,true,year);
     station = viewAt(chapter.view,year)!.key;
     setView(chapter.view);
@@ -1059,11 +1170,13 @@ async function demoStop(index:number) {
     $('#demo-count').textContent = 'Demo   /   '+(index+1)+' of '+chapters.length+'   ·   '+(chapter.compare?'Compare years':year);
     $('#demo-next').textContent = chapter.archive ? 'Explore' : 'Next';
     $('#demo-take').textContent = chapter.archive ? 'History' : 'Explore here';
+    chapterList.querySelectorAll('.chapter-play').forEach((b,i) => b.setAttribute('aria-current',String(i === index)));
     [...stops.children].forEach((b,i) => {
       b.setAttribute('aria-current',String(i === index));
       (b as HTMLElement).style.setProperty('--fill',i < index ? '100%' : '0%');
     });
-  });
+  };
+  if (joined) enter(); else await swapModel(year,enter);
   if (token !== demoToken) return;
   demoBusy = false;
   $('#demo').removeAttribute('aria-busy');
@@ -1073,9 +1186,21 @@ async function demoStop(index:number) {
     const dt = THREE.MathUtils.clamp((now-last)/1000,0,.25);
     last = now;
     if (!demoPaused && !document.hidden) {
+      const prev = elapsed/chapter.seconds;
       elapsed = Math.min(chapter.seconds,elapsed+dt);
       const t = elapsed/chapter.seconds;
       (stops.children[index] as HTMLElement).style.setProperty('--fill', (t*100)+'%');
+      if (chapter.settle) {
+        $('#demo').classList.toggle('clear-field',elapsed > 3.4);
+      }
+      if (chapter.pan && !REDUCED()) {
+        const amount = THREE.MathUtils.smoothstep(t,.08,.94)-THREE.MathUtils.smoothstep(prev,.08,.94);
+        engine.panStanding(THREE.MathUtils.degToRad(chapter.pan)*amount);
+      }
+      if (chapter.night && !REDUCED()) {
+        const minute = THREE.MathUtils.lerp(+sunsetTime.min,+sunsetTime.max,Math.min(1,t/.82));
+        if (Math.round(minute) !== engine.time) setSunset(minute);
+      }
       if (chapter.compare && !REDUCED()) {
         // Start and end centered, easing to a stop at each extreme.
         const phase = THREE.MathUtils.smoothstep(t,.05,.95);
@@ -1092,6 +1217,7 @@ function endDemo(keep = false) {
   ++demoToken; ++swapping;
   cancelAnimationFrame(demoFrame);
   demoBusy = false;
+  if (chapterList.open) chapterList.close();
   $('#demo').hidden = true;
   $('#demo').removeAttribute('aria-busy');
   $('#building').hidden = $('#fade').hidden = true;
@@ -1129,6 +1255,7 @@ $('#demo-take').onclick = () => {
   if (chapters[demoIndex].archive) { state.tab = 'history'; renderPanel(); setPanel(true); }
 };
 $('#gl').addEventListener('pointerdown', () => { if (demoActive()) pauseDemo(true); });
+$('#gl').addEventListener('wheel', () => { if (demoActive()) pauseDemo(true); },{passive:true});
 
 // ---- go -------------------------------------------------------------------------------------
 function fit(ease = false) { if (demoActive()) return engine.setPad(0,94); if (walkingIn()) return engine.setPad(0, 58); if (touring()) return engine.setPad(0, 104); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 42 : 24, ease); }

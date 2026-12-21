@@ -49,7 +49,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
     fragmentShader: common + /* glsl */`
       varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
       void main() {
-        vec3 n = normalize(vN), c = vC; float glow = 0.0;
+        vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0;
         ${kind === 'bld' || kind === 'sky' ? `
         // windows: wall.x along the wall, wall.y up it (feet), wall.z the kind of wall (0 roof, 1 flats, 2 shop fronts, 3 tower)
         if (vWall.z > 0.5) {
@@ -82,11 +82,23 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
           // after dark about a third of the windows are lit; from far off, an even glow
           float on = step(0.64, hh(floor(q / cell) + floor(vW.xz / 97.0)));
           glow = clamp(win, 0.0, 1.0) * mix(on, 0.36, far) * (vWall.z > 1.5 && vWall.z < 2.5 && q.y < 11.0 ? 1.6 : 1.0);
+          if (tower && night > 0.0) {
+            // Preserve groups of lit apartments when individual window bays
+            // fall below pixel size. A broad floor pattern fades out last.
+            vec2 unit = vec2(floor(q.x / 24.0),floor(q.y / 9.6)) + floor(vW.xz / 181.0);
+            float occupied = hh(unit);
+            float warm = hh(unit + 13.4);
+            float blur = smoothstep(.55,1.35,max(fw.x / 3.0,fw.y));
+            float lit = mix(smoothstep(.56,.74,occupied),.35,blur);
+            lamp = mix(vec3(.64,.78,1.),vec3(1.,.75,.42),smoothstep(.1,.52,warm));
+            lamp = mix(lamp,vec3(.9,.77,.6),blur);
+            glow = win * lit * mix(mix(.78,1.7,warm),1.24,blur) * 2.15;
+          }
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
         ${kind === 'tree' ? 'float amb = 0.5 + 0.22 * n.y;' : 'float amb = 0.52 + 0.14 * n.y;'}
         c *= amb * dayAmb + 0.62 * sunL * sunK * sunCol;
-        c += vec3(1.0, 0.78, 0.48) * glow * night * ${kind === 'sky' ? '0.55' : '0.42'};
+        c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.42'};
         ${kind === 'bld' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
         ${kind === 'sky' ? 'c = mix(c, haze, 0.55);' : ''}
         // The haze uniform is already display-referred. Lift the shaded masonry

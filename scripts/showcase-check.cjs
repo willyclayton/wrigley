@@ -28,6 +28,24 @@ const assert = require('node:assert/strict');
     await click('#walk-demo');
     await ready();
     assert.equal(await page.innerText('#demo-pause'),'Play');
+    await click('#demo-chapters');
+    assert.equal(await page.locator('#chapter-list .chapter-thumb').count(),8);
+    for (let i=0;i<8;i++) {
+      await page.locator('.chapter-thumb').nth(i).click();
+      await page.waitForFunction(()=>document.querySelector('#chapter-photo img')?.naturalWidth>0);
+      assert.ok(await page.locator('#chapter-photo .photo-credit a').count());
+      await click('#archive-back');
+    }
+    await page.keyboard.press('Escape');
+    await page.locator('#chapter-list').waitFor({state:'hidden'});
+    assert.equal(await page.innerText('#demo-pause'),'Play');
+    await click('#demo-stops button:nth-child(7)');
+    await ready();
+    const sunset = page.locator('#sunset-time');
+    assert.equal(await sunset.inputValue(),await sunset.getAttribute('max'));
+    await sunset.press('Home');
+    assert.equal(await sunset.inputValue(),await sunset.getAttribute('min'));
+    console.log('Eight archive images and twilight controls passed');
     await click('#demo-stops button:nth-child(4)');
     await ready();
     assert.equal(await page.innerText('#demo-title'),'1970 meets 2025');

@@ -28,10 +28,20 @@
   </div>
 </section>
 <section id="demo" hidden aria-label="Interactive demo">
-  <div class="tour-head"><span><i></i> Wrigley Field</span><button id="demo-exit">Exit demo</button></div>
+  <div class="tour-head"><span><i></i> Wrigley Field</span><button id="demo-chapters" aria-haspopup="dialog" aria-controls="chapter-list">Chapters</button><button id="demo-exit" aria-label="Exit demo">Exit</button></div>
+  <dialog id="chapter-list" aria-labelledby="chapter-heading">
+    <header><button id="archive-back" hidden>‹ Chapters</button><h2 id="chapter-heading">Explore Wrigley</h2><button id="chapter-close" aria-label="Close chapters">×</button></header>
+    <div class="chapter-labels"><span>Play chapter</span><span>Archive</span></div>
+    <nav aria-label="Go to a chapter"></nav>
+    <article id="chapter-photo" hidden></article>
+  </dialog>
   <div class="walk-footer">
     <div id="demo-stops" aria-label="Demo chapters"></div>
     <div aria-live="polite"><small id="demo-count"></small><h1 id="demo-title"></h1><p id="demo-note"></p></div>
+    <label id="sunset" hidden>
+      <span>Chicago <output for="sunset-time"></output></span>
+      <input id="sunset-time" type="range" aria-label="Chicago time at Wrigley Field" step="1" />
+    </label>
     <div id="demo-archive" hidden>
       <button data-archive="season">Season</button><button data-archive="photos">Photos</button>
     </div>

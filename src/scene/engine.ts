@@ -343,15 +343,20 @@ export class Engine {
   private guidePosition = -1;
   private headYaw = 0;
   private headPitch = 0;
-  guideWalk(clock: ((seconds: number) => number) | null) {
+  panStanding(delta:number) {
+    if (!this.walking || this.guide || this.tween || !delta) return;
+    this.yaw += delta;
+    this.dirty = true;
+  }
+  guideWalk(clock: ((seconds: number) => number) | null, keepHeading = false) {
     this.guide = clock;
     this.guidePosition = -1;
-    this.headYaw = this.headPitch = 0;
+    if (!keepHeading) this.headYaw = this.headPitch = 0;
     if (clock) {
       this.tween = null;
       this.controls.enabled = false;
       this.walking = true;
-      this.zoomK = this.zoomTo = 1;
+      if (!keepHeading) this.zoomK = this.zoomTo = 1;
       this.guideFrame(0);
     }
     this.lens();

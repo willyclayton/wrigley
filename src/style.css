@@ -652,3 +652,68 @@ body.showcase > :not(#demo,#stage,#loading,#building,#fade) { display:none!impor
 }
 #demo #demo-stops button:hover { background:transparent }
 #demo-stops button:hover::before { box-shadow:0 0 0 1px #fff5ca }
+
+/* Let the field take the frame after the stairs. Controls remain reachable. */
+#demo .tour-head span { margin-right:auto }
+#demo #demo-exit { background:#051e19b3 }
+#demo .walk-footer > [aria-live] { transition:opacity .45s,transform .45s }
+#demo.clear-field .walk-footer > [aria-live] { opacity:0; transform:translateY(8px) }
+#demo.clear-field { background:linear-gradient(#03191572,transparent 15%,transparent 79%,#021713c9) }
+#demo.clear-field #demo-stops { position:absolute; bottom:50px; left:0; right:0 }
+#demo #chapter-list { width:min(405px,calc(100vw - 24px)); max-height:calc(100dvh - 34px); padding:10px;
+  border:1px solid #fff3; background:#082821fa; border-radius:24px; color:ivory; pointer-events:auto;
+  box-shadow:0 24px 60px #010c097a; overscroll-behavior:contain; text-shadow:none }
+#chapter-list::backdrop { background:#00161285; backdrop-filter:blur(6px) }
+#chapter-list header { display:flex; align-items:center; justify-content:space-between; padding:0 0 8px 11px }
+#chapter-heading { font:550 25px var(--display); margin:0 }
+#chapter-list header button { font-size:24px; width:46px; padding:0 }
+#chapter-list nav button { width:100%; display:grid; grid-template-columns:26px 1fr auto; gap:10px;
+  justify-items:start; align-items:center; padding:0 12px; border:0; border-radius:12px; text-align:left;
+  min-height:50px; background:none; font-size:14px }
+#chapter-list nav button:is(:hover,:focus-visible) { background:#ffffff14 }
+#chapter-list button span,#chapter-list button small { font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; opacity:.72 }
+#chapter-list nav button[aria-current=true] { color:#0b2d25; background:#ffe5b5 }
+#sunset:not([hidden]) { display:flex; align-items:center; gap:16px; pointer-events:auto;
+  border-top:1px solid #ffffff42; margin:0 0 10px; font-size:12px; color:#ffedce; padding-top:5px }
+#sunset output { display:block; font:550 18px/1.25 var(--display); font-variant-numeric:tabular-nums; width:88px }
+#sunset-time { flex:1; min-width:0; appearance:none; height:44px; margin:0; cursor:ew-resize; background:none; touch-action:none }
+#sunset-time::-webkit-slider-runnable-track { height:6px; border-radius:6px; background:linear-gradient(90deg,#ffdf93,#fba37c 47%,#997aab 66%,#435783) }
+#sunset-time::-webkit-slider-thumb { appearance:none; width:19px; height:19px; margin-top:-6.5px; background:ivory; border-radius:50%; box-shadow:0 1px 6px #071a1b88 }
+#sunset-time::-moz-range-track { height:6px; border-radius:6px; background:linear-gradient(90deg,#ffdf93,#fba37c 47%,#997aab 66%,#435783) }
+#sunset-time::-moz-range-thumb { width:19px; height:19px; border:0; border-radius:50%; background:ivory }
+@media(max-width:480px) {
+  #demo .tour-head { gap:6px }
+  #demo .tour-head button { padding:0 12px }
+  #demo .tour-head span { gap:7px; font-size:17px }
+  #demo:has(#sunset:not([hidden])) #demo-note { margin-bottom:8px }
+  #demo:has(#sunset:not([hidden])) { background:linear-gradient(#031915ac,transparent 20%,transparent 37%,#021713de 82%) }
+}
+@media(max-height:480px) {
+  #sunset:not([hidden]) { padding:0; margin:0 0 4px }
+  #demo.clear-field #demo-stops { bottom:42px }
+}
+#demo #chapter-list { width:min(460px,calc(100vw - 24px)) }
+#chapter-list nav > div { display:flex; gap:6px; margin-bottom:5px }
+#chapter-list .chapter-labels { display:flex; justify-content:space-between; padding:0 9px 9px 12px;
+  color:#f3d69e; text-transform:uppercase; letter-spacing:.14em; font-size:10px; font-weight:650 }
+#chapter-list .chapter-play { flex:1; grid-template-columns:20px 1fr auto; gap:6px; background:#fff1; min-width:0 }
+#chapter-list .chapter-play strong { font-weight:550 }
+#chapter-list nav .chapter-thumb { position:relative; display:block; padding:0; overflow:hidden; width:77px; flex:none; border:1px solid #fff3 }
+.chapter-thumb img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover }
+.chapter-thumb b { position:absolute; inset:auto 0 0; text-align:center; color:white; font-size:12px; padding:14px 0 3px;
+  background:linear-gradient(transparent,#020d0de0); text-shadow:0 1px 3px #031314 }
+#chapter-list:has(#chapter-photo:not([hidden])) { width:min(760px,calc(100vw - 24px)) }
+#chapter-list:has(#chapter-photo:not([hidden])) :is(nav,.chapter-labels) { display:none }
+#chapter-photo { padding:0 10px 10px }
+#chapter-photo img { width:100%; max-height:46dvh; object-fit:contain; background:#051613; border-radius:10px }
+#chapter-photo h3 { font:550 22px/1.15 var(--display); margin:15px 0 6px }
+#chapter-photo p { margin:6px 0 12px; color:#e1ece7 }
+#chapter-photo a { color:#ffe6b4 }
+#chapter-photo .photo-credit { font-size:12px; color:#b6ccc2 }
+#demo #archive-back { width:auto; font-size:13px; padding:0 13px; background:#ffe6b4; color:#092d24 }
+#chapter-list:has(#chapter-photo:not([hidden])) header { position:sticky; top:-10px; padding:5px 0 10px; background:#082821 }
+@media(max-width:380px) { #chapter-heading { font-size:21px } }
+@media(max-width:375px) {
+  #chapter-list .chapter-play { font-size:13px; padding:0 7px }
+  #chapter-list .chapter-play small { display:none }
+}
