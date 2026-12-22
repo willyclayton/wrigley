@@ -7,7 +7,7 @@ import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
-import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, walkClock } from './seating';
+import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, nearCrowd, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
 import { videoBoardTexture } from './textures';
 import { V } from './geom';
@@ -573,6 +573,8 @@ export class Engine {
     const size = this.renderer.getSize(new THREE.Vector2()), info = this.renderer.info; info.reset();
     for (const w of this.worlds.values()) { w.root.visible = false; w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
+    // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
+    for (const w of [a, b]) if (w) nearCrowd(w.root, this.camera.position);
     if (a && b) {
       this.renderer.setScissorTest(true);
       const sx = Math.round(size.x * this.split);
