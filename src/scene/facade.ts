@@ -309,6 +309,8 @@ function wrap2014Tex(d: string): THREE.CanvasTexture {
 export function buildFacade(x: Ctx): Path {
   const { st, add } = x, kit = new Kit();
   const path = new Path(st.map(s => s.b), [-700, -700]), bw = path.len / BAYS;
+  // behind the closed gates: the dark of the concourse, seen from the street only; from the walk one looks out through the ironwork
+  const darkOutM = sharedMat('fDarkOut', () => new THREE.MeshStandardMaterial({ color: 0x141a19, roughness: 1, side: THREE.FrontSide, shadowSide: THREE.DoubleSide }));
   const darkM = sharedMat('fDark', () => new THREE.MeshStandardMaterial({ color: 0x141a19, roughness: 1, side: THREE.DoubleSide }));
   const slabM = sharedMat('fSlab', () => new THREE.MeshStandardMaterial({ color: 0x8f8b80, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
   const lit = (key: string, map: THREE.Texture) => sharedMat('fTex' + key, () => mat({ map, roughness: 0.88 }));
@@ -379,7 +381,7 @@ export function buildFacade(x: Ctx): Path {
             }
           }
         } else {
-        kit.wall(path, g0, g1, 0, gh, darkM, -7);
+        kit.wall(path, g0, g1, 0, gh, darkOutM, -7);
         if (b.ground === 'gate') kit.wall(path, g0, g1, 0, gh, ironM, -0.9, era === 'r' ? [0, 0, 1, 1] : [0, 0, 2, 1]);
         else if (b.ground === 'roll' && era === 'p' && year >= 1990 && k >= 28 && k <= 32) {
           // Gate F, 1990-2015: six openings from Gate G round onto Addison - one open coiling grille about 16.5 ft wide in

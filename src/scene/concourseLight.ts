@@ -2,7 +2,9 @@ import * as THREE from 'three';
 
 // Bake the 2025 fixtures into a floor plan, in field feet. A soft spill and
 // a tighter pool near the tube share one lookup. No per-fixture draw calls.
-export function lightConcourse(park: THREE.Group, fixtures: THREE.Vector3[], walls: THREE.Vector3[]) {
+// `evening`: 2024-25, lit by the dome lamps alone, as on 28 September 2024 (IMG020, IMG025) and 4 January 2025 (IMG 5002): warm
+// on the floor and the walls, the steel and conduit above the lamps left dim.
+export function lightConcourse(park: THREE.Group, fixtures: THREE.Vector3[], walls: THREE.Vector3[], evening = false) {
   const size = 512, pixels = new Uint8Array(size * size * 4);
   const stamp = (p: THREE.Vector3, wall: boolean) => {
     const u = p.x + 208, v = p.z + 304, r = wall ? 5 : 18;
@@ -37,7 +39,7 @@ export function lightConcourse(park: THREE.Group, fixtures: THREE.Vector3[], wal
     if (!material) {
       material = base.clone();
       material.lightMap = plan;
-      material.customProgramCacheKey = () => 'interior-v1-' + base.customProgramCacheKey();
+      material.customProgramCacheKey = () => (evening ? 'interior-v2-' : 'interior-v1-') + base.customProgramCacheKey();
       material.onBeforeCompile = (shader, renderer) => {
         base.onBeforeCompile(shader, renderer);
         shader.vertexShader = shader.vertexShader
@@ -62,7 +64,11 @@ export function lightConcourse(park: THREE.Group, fixtures: THREE.Vector3[], wal
               irradiance += vec3(1.,0.81,0.58) * pool *
                 (0.82 + 1.65*nearTube + 0.55*max(up,0.));
               irradiance *= 1.0 - 0.64*floorEdge;
-            `));
+              ${evening ? 'irradiance *= vec3(1.0,0.89,0.74) * mix(1.02, 0.5, smoothstep(9.6, 13.5, vHeight));' : ''}
+            `) + (evening ? `
+            #if defined( RE_IndirectDiffuse )
+              iblIrradiance *= vec3(1.0,0.86,0.68) * mix(0.8, 0.42, smoothstep(9.6, 13.5, vHeight)); // little of the sky's cool light gets in here
+            #endif` : ''));
       };
       lit.set(base,material);
     }

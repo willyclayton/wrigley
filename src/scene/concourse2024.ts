@@ -16,8 +16,9 @@ import { Concourse2016 } from './concourse2016';
 //                     _marquee-classics_IMG4996/5318/5319, _marquee-classics-counter_IMG4999, _brick-wall-condiments_IMG5001, _columns-45-48_IMG5002,
 //                     _cubs-store-door_IMG5314 (SecretName101, CC BY 4.0)
 // What they show:
-//   - a floor of red-brown brick pavers laid herringbone in panels, with bands of buff pavers along the columns and
-//     across the walk at each column
+//   - a floor of red-brown and grey-brown brick pavers laid in running bond, their long sides across the walk, in panels
+//     between strips of grey pavers edged with a single buff course, along the columns and across the walk at each column
+//     (IMG 5002, IMG021, IMG025, IMG 8627; drawn as herringbone until 22 December 2026, which no photograph of these years shows)
 //   - pale putty-coloured steel columns, each with a dark green plate carrying its number in white on the two faces
 //     seen along the walk; the numbers rise from the left-field end (6 and 7 by Left Field Classics) through 30-32
 //     opposite the marquee gates to 53 and 54 by the right-field Cubs Store
@@ -29,6 +30,9 @@ import { Concourse2016 } from './concourse2016';
 //     stations, television sets hung from the steel, green signs giving the aisles
 // Only wording a photograph shows is used; the list of what could not be read is in research/LEARNINGS.md.
 //
+// Sizes were measured on 22 December 2026: IMG 5002, 5319, 4986, IMG021 and IMG025 solved together (lens lengths from the file
+// pages, queue posts taken as 39 in tall), IMG020, IMG 8627 and IMG 8630 read roughly (research/catalog/concourse.md, section 1d).
+//
 // Feet; y up. Merged into the batches of OldConcourse and three of its own.
 // ---------------------------------------------------------------------------------------------
 
@@ -36,22 +40,24 @@ type Reg = readonly [number, number, number, number];
 const AW = 2048, AH = 1536, NW = 2048, NH = 1024;
 
 /** The stands, by station along the walk (the stand fills the bays from k0 to k1). Words on the band left to right; '' is a stretch of band no photograph shows or none can be read. */
-export interface Stand { k0: number; k1: number; band: 'G' | 'R' | 'N' | 'C'; words: string[]; name: keyof typeof NEON | null; nameH: number; black?: boolean; brick?: boolean }
+export interface Stand { k0: number; k1: number; band: 'G' | 'R' | 'N' | 'C' | 'B'; words: string[]; name: keyof typeof NEON | null; nameH: number; black?: boolean; brick?: boolean }
 export const STANDS: Stand[] = [
   // "Left Field Classics" by columns 6 and 7, 4 July 2024 (IMG 8630)
-  { k0: 0, k1: 4, band: 'G', words: ['HOT DOGS', 'CHICKEN TENDERS', 'FRIES', 'SIGNATURE SANDWICHES', 'NACHOS', 'ICE CREAM'], name: 'leftFieldClassics', nameH: 2.6 },
+  { k0: 0, k1: 4, band: 'G', words: ['HOT DOGS', 'CHICKEN TENDERS', 'FRIES', 'SIGNATURE SANDWICHES', 'NACHOS', 'ICE CREAM'], name: 'leftFieldClassics', nameH: 1.95 },
   // "Third Base Classics" just before columns 15 and 16, 4 January 2025 (IMG 4985, 4986); "T BEER" and "EESEBURGER" show, the rest of those two words behind a column
-  { k0: 13, k1: 19, band: 'G', words: ['DRAFT BEER', 'CHICKEN TENDERS', 'CHEESEBURGER', 'FRIES', 'ICE CREAM'], name: 'thirdBaseClassics', nameH: 2.6 },
+  { k0: 13, k1: 19, band: 'G', words: ['DRAFT BEER', 'CHICKEN TENDERS', 'CHEESEBURGER', 'FRIES', 'ICE CREAM'], name: 'thirdBaseClassics', nameH: 1.95 },
   // "COCKTAILS" by columns 19 and 20, 28 September 2024 (IMG020): its C is behind a column; the band, of the columns' own
   // putty colour, starts with a word beginning CRA that is hidden; brick inside, with a dark board of wines too small to read
-  { k0: 23, k1: 26, band: 'C', words: ['', 'WINE', 'PREMIUM SPIRITS', 'PEANUTS'], name: 'cocktails', nameH: 2.1, brick: true },
+  { k0: 23, k1: 26, band: 'C', words: ['', 'WINE', 'PREMIUM SPIRITS', 'PEANUTS'], name: 'cocktails', nameH: 1.6, brick: true },
   // a blue band lettered PRETZELS under letters starting CH, columns 21-23, 28 September 2024 (IMG020), and its far end
   // lettered PEANUTS on 4 January 2025 (IMG 4993): taken as a second Chicago Dogs with the band of the one below
-  { k0: 28, k1: 32, band: 'N', words: ['PRETZELS', 'DRAFT BEER', 'ITALIAN BEEF', 'PEANUTS'], name: 'chicagoDogs', nameH: 2.2, black: true },
+  { k0: 28, k1: 32, band: 'N', words: ['PRETZELS', 'DRAFT BEER', 'ITALIAN BEEF', 'PEANUTS'], name: 'chicagoDogs', nameH: 1.7, black: true },
   // "MARQUEE CLASSICS" in red neon by columns 30-32, across from the marquee gates, 4 July 2024 and 4 January 2025 (IMG 8627, 4996, 5318, 5319)
-  { k0: 46, k1: 51, band: 'R', words: ['DRAFT BEER', 'CHICKEN TENDERS', 'POPCORN', 'CHEESEBURGERS'], name: 'marqueeClassics', nameH: 2.3 },
+  { k0: 46, k1: 51, band: 'R', words: ['DRAFT BEER', 'CHICKEN TENDERS', 'POPCORN', 'CHEESEBURGERS'], name: 'marqueeClassics', nameH: 1.75 },
+  // "BEER & WINE" in tall white letters on a grey-blue band, the next stand along from Marquee Classics, 4 January 2025 (IMG 5319)
+  { k0: 51, k1: 52, band: 'B', words: ['CRAFT BEER', 'WINE BY THE GLASS', 'PEANUTS'], name: 'beerWine', nameH: 1.7 },
   // "CHICAGO DOGS" by columns 37 and 38, 28 September 2024 (IMG021): white letters on a navy band, the counter's front black
-  { k0: 61, k1: 65, band: 'N', words: ['PRETZELS', 'DRAFT BEER', 'ITALIAN BEEF', 'PEANUTS'], name: 'chicagoDogs', nameH: 2.2, black: true },
+  { k0: 61, k1: 65, band: 'N', words: ['PRETZELS', 'DRAFT BEER', 'ITALIAN BEEF', 'PEANUTS'], name: 'chicagoDogs', nameH: 1.7, black: true },
   // a green band ending NACHOS, FRIES, ICE CREAM at column 45, 4 January 2025 (IMG 5002); its name and the rest of the band are out of the picture
   { k0: 71, k1: 76, band: 'G', words: ['', '', 'NACHOS', 'FRIES', 'ICE CREAM'], name: null, nameH: 0 },
   // a red band starting HOT DOGS under white letters "ADDISON STREE..." by columns 46 and 47, the same photograph; the
@@ -62,12 +68,13 @@ export const STANDS: Stand[] = [
 export const columnNumber = (k: number) => 31 + (k - 48) / 2;
 const NUM0 = 7, NUM1 = 55;
 
-const BAND = { G: '#1e6a44', R: '#c12a22', N: '#1b2160', C: '#8a8873' } as const;
+const BAND = { G: '#1e6a44', R: '#c12a22', N: '#1b2160', C: '#8a8873', B: '#5b6b8f' } as const;
 const WORDS: [keyof typeof BAND, string][] = [
   ['G', 'HOT DOGS'], ['G', 'CHICKEN TENDERS'], ['G', 'FRIES'], ['G', 'SIGNATURE SANDWICHES'], ['G', 'NACHOS'], ['G', 'ICE CREAM'], ['G', 'DRAFT BEER'], ['G', 'CHEESEBURGER'],
   ['R', 'DRAFT BEER'], ['R', 'CHICKEN TENDERS'], ['R', 'POPCORN'], ['R', 'CHEESEBURGERS'], ['R', 'HOT DOGS'],
   ['N', 'PRETZELS'], ['N', 'DRAFT BEER'], ['N', 'ITALIAN BEEF'], ['N', 'PEANUTS'],
   ['C', 'WINE'], ['C', 'PREMIUM SPIRITS'], ['C', 'PEANUTS'],
+  ['B', 'CRAFT BEER'], ['B', 'WINE BY THE GLASS'], ['B', 'PEANUTS'],
 ];
 const wordReg = new Map<string, Reg>();
 { let x = 0, y = 392; for (const [col, t] of WORDS) { const w = 30 + t.length * 30; if (x + w > AW) { x = 0; y += 60; } wordReg.set(col + '|' + t, [x, y, w, 56]); x += w + 4; } }
@@ -76,7 +83,7 @@ const GLASS_WORDS = ['JERSEYS', 'T-SHIRTS', 'HEADWEAR', 'SWEATSHIRTS', 'JACKETS'
 /** Places on the sheet of signs, in pixels. */
 export const A = {
   interior: [1536, 0, 384, 352], interiorBrick: [1090, 1196, 350, 190], exitL: [1450, 1196, 150, 96], exitR: [1450, 1296, 150, 96], counter: [0, 1392, 256, 96], shop: [264, 1392, 256, 140], shopDoor: [528, 1392, 256, 140], screen: [792, 1392, 256, 140],
-  swG: [8, 704, 16, 16], swR: [40, 704, 16, 16], swN: [72, 704, 16, 16], swC: [104, 704, 16, 16], swDark: [136, 704, 16, 16], swGlass: [168, 704, 16, 16],
+  swG: [8, 704, 16, 16], swR: [40, 704, 16, 16], swN: [72, 704, 16, 16], swC: [104, 704, 16, 16], swB: [232, 704, 16, 16], firstAid: [1860, 1120, 170, 110], swDark: [136, 704, 16, 16], swGlass: [168, 704, 16, 16],
   signA: [0, 740, 1024, 270], signB: [1024, 740, 1000, 200], signSmall: [1024, 950, 240, 110],
   portal110: [1280, 950, 300, 64], portal123: [1590, 950, 300, 64],
   blade: [0, 1020, 150, 360], storeHead: [160, 1020, 400, 96], cashless: [580, 1020, 80, 110], grabGo: [670, 1020, 200, 60], exit: [1900, 950, 110, 150],
@@ -87,7 +94,7 @@ const numRegion = (n: number): Reg => { const k = Math.max(NUM0, Math.min(NUM1, 
 /** Places on the sheet of lit letters. */
 export const NEON = {
   marqueeClassics: [0, 0, 1900, 170], chicagoDogs: [0, 180, 1390, 170], cubsStore: [0, 360, 1120, 150], cocktails: [1160, 360, 880, 150],
-  thirdBaseClassics: [0, 520, 1400, 200], leftFieldClassics: [0, 730, 1400, 200], cubsGlass: [1420, 520, 600, 200], storeGlass: [1420, 730, 620, 170],
+  thirdBaseClassics: [0, 520, 1400, 200], leftFieldClassics: [0, 730, 1400, 200], cubsGlass: [1420, 520, 600, 200], storeGlass: [1420, 730, 620, 170], beerWine: [0, 936, 420, 86], cubsAuthentics: [440, 936, 900, 86],
 } as const;
 
 const sans = (px: number, wt = 700) => `${wt} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
@@ -134,7 +141,7 @@ function signs(): THREE.CanvasTexture {
       const s2 = left ? 1 : -1, ax = x + w / 2; c.beginPath(); c.moveTo(ax - s2 * 44, y + 76); c.lineTo(ax - s2 * 26, y + 66); c.lineTo(ax - s2 * 26, y + 72); c.lineTo(ax + s2 * 44, y + 72); c.lineTo(ax + s2 * 44, y + 80); c.lineTo(ax - s2 * 26, y + 80); c.lineTo(ax - s2 * 26, y + 86); c.closePath(); c.fill(); }
     // the bands' words: white capitals on the band's colour
     for (const [col, t] of WORDS) { const [x, y, w, h] = wordReg.get(col + '|' + t)!; c.fillStyle = BAND[col]; c.fillRect(x - 2, y - 2, w + 4, h + 4); c.fillStyle = '#fbfaf4'; c.font = sans(33, 700); spaced(c, t, x + w / 2, y + h / 2 + 2, 5, w - 22); }
-    for (const [reg, col] of [[A.swG, BAND.G], [A.swR, BAND.R], [A.swN, BAND.N], [A.swC, BAND.C], [A.swDark, '#17261f'], [A.swGlass, '#1b2b26'], [A.swBlack, '#141617']] as const) { const [x, y, w, h] = reg; c.fillStyle = col; c.fillRect(x - 6, y - 6, w + 12, h + 12); }
+    for (const [reg, col] of [[A.swG, BAND.G], [A.swR, BAND.R], [A.swN, BAND.N], [A.swC, BAND.C], [A.swB, BAND.B], [A.swDark, '#17261f'], [A.swGlass, '#1b2b26'], [A.swBlack, '#141617']] as const) { const [x, y, w, h] = reg; c.fillStyle = col; c.fillRect(x - 6, y - 6, w + 12, h + 12); }
     // The board by Third Base Classics, 4 January 2025 (IMG 4986). A column hides the middle of its left half: "3-8 / 10",
     // "-209", "300L 40" and "NS" show, and the rest is filled in from the right half's ranges, which start at 110 and 210.
     { const [x, y, w, h] = A.signA; c.fillStyle = GREEN; c.fillRect(x, y, w, h); c.fillStyle = '#17392a'; c.fillRect(x, y, w, 62);
@@ -168,6 +175,9 @@ function signs(): THREE.CanvasTexture {
       c.fillStyle = PALE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = sans(13, 700); ['CASHLESS', 'PAYMENT', 'ONLY'].forEach((t, j) => c.fillText(t, x + w / 2, y + 58 + j * 17, w - 8)); }
     { const [x, y, w, h] = A.grabGo; c.fillStyle = '#1a2622'; c.fillRect(x, y, w, h); c.fillStyle = PALE; c.font = sans(30, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GRAB & GO', x + w / 2, y + h / 2 + 2, w - 20); }
     { const [x, y, w, h] = A.exit; c.fillStyle = '#1d3a2b'; c.fillRect(x, y, w, h); c.strokeStyle = PALE; c.lineWidth = 2; c.strokeRect(x + 6, y + 6, w - 12, h - 12); c.fillStyle = PALE; c.font = sans(34, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('EXIT', x + w / 2, y + h / 2, w - 22); }
+    // the first-aid room's plate, white on blue, on the street side by column 35 (4 January 2025, IMG 5319)
+    { const [x, y, w, h] = A.firstAid; c.fillStyle = '#1d3f9a'; c.fillRect(x, y, w, h); c.fillStyle = '#f4f6fb'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = sans(25, 800); c.fillText('FIRST AID', x + w / 2, y + 34, w - 20);
+      c.fillRect(x + 14, y + 55, w - 28, 2); c.font = sans(16, 600); c.fillText('ADVOCATE', x + w / 2, y + 74, w - 24); c.fillText('HEALTH CARE', x + w / 2, y + 93, w - 24); }
     // the restroom plates on the brick: a white figure on green (28 September 2024, IMG020 and IMG025; 4 January 2025, IMG 5001)
     for (const [reg, woman] of [[A.women, true], [A.men, false]] as const) { const [x, y, w, h] = reg; c.fillStyle = '#1f5a3b'; c.fillRect(x, y, w, h); c.fillStyle = PALE; c.beginPath(); c.arc(x + w / 2, y + 22, 9, 0, 7); c.fill();
       if (woman) { c.beginPath(); c.moveTo(x + w / 2, y + 32); c.lineTo(x + w / 2 - 19, y + 68); c.lineTo(x + w / 2 + 19, y + 68); c.closePath(); c.fill(); c.fillRect(x + w / 2 - 9, y + 68, 6, 18); c.fillRect(x + w / 2 + 3, y + 68, 6, 18); }
@@ -213,6 +223,10 @@ function letters(): THREE.CanvasTexture {
     tube('MARQUEE CLASSICS', NEON.marqueeClassics, '#ff3a1c', '#ffe1d2', 'rgba(120,18,10,0.55)'); // red, open-faced (4 January 2025, IMG 5318)
     tube('CHICAGO DOGS', NEON.chicagoDogs, '#3757ff', '#ffffff', '#e9eeff');                        // white faces in a blue glow (28 September 2024, IMG021)
     tube('CUBS STORE', NEON.cubsStore, '#1746ff', '#bcd0ff', '#2d63ff');                            // blue (4 January 2025, IMG 5314; 28 September 2024, IMG025)
+    // CUBS AUTHENTICS, blue: "CUBS AUT" and "CS" show either side of a column and the letters between are filled in (4 January 2025, IMG 5319)
+    tube('CUBS AUTHENTICS', NEON.cubsAuthentics, '#1746ff', '#bcd0ff', '#2d8bff');
+    // BEER & WINE: tall narrow white letters (the same photograph)
+    fit('BEER & WINE', NEON.beerWine, cond(76, 800), 24, () => { c.save(); c.shadowColor = '#dfe8ff'; c.shadowBlur = 10; c.fillStyle = '#ffffff'; c.fillText('BEER & WINE', 0, 0); c.restore(); });
     // COCKTAILS: white letters in a pale halo (28 September 2024, IMG020)
     fit('COCKTAILS', NEON.cocktails, geo(NEON.cocktails[3] * 0.74), 50, () => { c.save(); c.shadowColor = '#ffe9d6'; c.shadowBlur = 14; c.fillStyle = '#fffaf4'; c.fillText('COCKTAILS', 0, 0); c.restore(); c.fillStyle = '#fffaf4'; c.fillText('COCKTAILS', 0, 0); });
     // the Classics stands' names: white script with a dark edge (4 July 2024, IMG 8630; 4 January 2025, IMG 4985)
@@ -263,23 +277,24 @@ export class Concourse2024 extends Concourse2016 {
   }
   /** A dome-shaded light: the rim of its shade at p, its stem up to `top` (4 July 2024, 28 September 2024, 4 January 2025). */
   dome(p: THREE.Vector3, top: number) {
-    const shade = new THREE.CylinderGeometry(0.2, 0.98, 0.56, 14, 1, true); shade.translate(p.x, p.y + 0.28, p.z); this.tint(shade, 0x1b2622);
-    const neck = new THREE.CylinderGeometry(0.2, 0.2, 0.34, 10); neck.translate(p.x, p.y + 0.73, p.z); this.tint(neck, 0x1b2622);
-    this.bar(p.clone().setY(p.y + 0.9), p.clone().setY(top), 0.06, 0.06, 0x2a2c2d);
-    const lens = new THREE.CircleGeometry(0.92, 16); lens.rotateX(Math.PI / 2); lens.translate(p.x, p.y + 0.05, p.z); this.glow.push(lens.toNonIndexed());
+    const shade = new THREE.CylinderGeometry(0.17, 0.8, 0.46, 14, 1, true); shade.translate(p.x, p.y + 0.23, p.z); this.tint(shade, 0x1b2622);
+    const neck = new THREE.CylinderGeometry(0.17, 0.17, 0.3, 10); neck.translate(p.x, p.y + 0.6, p.z); this.tint(neck, 0x1b2622);
+    this.bar(p.clone().setY(p.y + 0.74), p.clone().setY(top), 0.06, 0.06, 0x2a2c2d);
+    const lens = new THREE.CircleGeometry(0.75, 16); lens.rotateX(Math.PI / 2); lens.translate(p.x, p.y + 0.05, p.z); this.glow.push(lens.toNonIndexed());
   }
   /**
-   * A column of built-up steel, its foot at p on the floor and its head at `top`: flanges across the walk so that a flat
-   * face looks each way along it (4 January 2025, IMG 5002), a plate with its number on both of those faces.
+   * A column of built-up steel, its foot at p on the floor and its head at `top`: about 9 in across, flanges across the walk
+   * so that a flat face looks each way along it, standing on a square of concrete let into the pavers (4 January 2025,
+   * IMG 5002). With a number, an 8 in plate on both of those faces, its lower edge 7.8 ft up (measured).
    */
-  column(p: THREE.Vector3, al: THREE.Vector3, top: number, num: number) {
-    const K = 0xb9b8a6, mid = p.clone().setY((p.y + top) / 2), H = top - p.y;
-    for (const sg of [-1, 1]) this.box(mid.clone().addScaledVector(al, sg * 0.5), al, 1.12, H, 0.11, K);
-    this.box(mid, al, 0.13, H, 0.9, 0xa9a897);
-    this.box(p.clone().setY(p.y + 0.3), al, 1.5, 0.6, 1.5, K); this.box(p.clone().setY(top - 0.1), al, 1.5, 0.2, 1.4, K);
-    for (let y = p.y + 3.2; y < top - 1; y += 3.1) for (const sd of [-1, 1]) this.box(p.clone().setY(y).addScaledVector(new THREE.Vector3(al.z, 0, -al.x), sd * 0.5), new THREE.Vector3(al.z, 0, -al.x), 0.86, 0.5, 0.07, K); // batten plates across the open sides
-    if (num >= NUM0 && num <= NUM1 && Number.isInteger(num)) for (const sg of [-1, 1]) { const q = p.clone().setY(p.y + 9.5).addScaledVector(al, sg * 0.57), n = al.clone().multiplyScalar(sg);
-      this.box(q, n, 1.04, 1.04, 0.05, 0x152a1f); this.sign(q.clone().addScaledVector(n, 0.035), n, 0.98, 0.98, numRegion(num)); }
+  column(p: THREE.Vector3, al: THREE.Vector3, top: number, num = NaN) {
+    const K = 0xb9b8a6, mid = p.clone().setY((p.y + top) / 2), H = top - p.y, ac = new THREE.Vector3(al.z, 0, -al.x);
+    for (const sg of [-1, 1]) this.box(mid.clone().addScaledVector(al, sg * 0.37), al, 0.78, H, 0.09, K);
+    this.box(mid, al, 0.1, H, 0.66, 0xa9a897); this.box(p.clone().setY(top - 0.1), al, 1.3, 0.2, 1.2, K);
+    this.box(p.clone().setY(p.y + 0.02), al, 1.9, 0.04, 1.9, 0xa7a297); this.box(p.clone().setY(p.y + 0.14), al, 0.98, 0.24, 0.92, K);
+    for (let y = p.y + 3.2; y < top - 1; y += 3.1) for (const sd of [-1, 1]) this.box(p.clone().setY(y).addScaledVector(ac, sd * 0.34), ac, 0.66, 0.4, 0.06, K); // batten plates across the open sides
+    if (num >= NUM0 && num <= NUM1 && Number.isInteger(num)) for (const sg of [-1, 1]) { const q = p.clone().setY(p.y + 8.17).addScaledVector(al, sg * 0.43), n = al.clone().multiplyScalar(sg);
+      this.box(q, n, 0.74, 0.72, 0.04, 0x152a1f); this.sign(q.clone().addScaledVector(n, 0.03), n, 0.7, 0.68, numRegion(num)); }
   }
   /** A bank of `n` conduits side by side, a to b along its middle. */
   conduits(a: THREE.Vector3, b: THREE.Vector3, n: number, hex = 0xcbc6b8) {
@@ -332,7 +347,7 @@ export class Concourse2024 extends Concourse2016 {
    * reader's left; the back's arrow is turned to point the same way.
    */
   exitBox(p: THREE.Vector3, n: THREE.Vector3, left: boolean, top: number) {
-    this.box(p, n, 2.1, 1.36, 0.42, 0xdedcd4); this.sign(p.clone().addScaledVector(n, 0.22), n, 2.0, 1.28, left ? A.exitL : A.exitR, true); this.sign(p.clone().addScaledVector(n, -0.22), n.clone().negate(), 2.0, 1.28, left ? A.exitR : A.exitL, true);
+    this.box(p, n, 1.5, 0.98, 0.32, 0xdedcd4); this.sign(p.clone().addScaledVector(n, 0.17), n, 1.42, 0.91, left ? A.exitL : A.exitR, true); this.sign(p.clone().addScaledVector(n, -0.17), n.clone().negate(), 1.42, 0.91, left ? A.exitR : A.exitL, true);
     this.bar(p.clone().setY(p.y + 0.68), p.clone().setY(top), 0.07, 0.07, 0x9a9e9f);
   }
   /** A white box on a column, up near the steel: its centre at p, standing off toward n (IMG 5002). */
@@ -370,35 +385,39 @@ export class Concourse2024 extends Concourse2016 {
   }
 }
 
-/** Brick pavers laid herringbone, red-brown with the odd tan one (4 July 2024, 4 January 2025): bricks about 4.5 by 9 in. 512 px = 12 ft. */
+/**
+ * Brick pavers in running bond, their long sides across the walk: red-brown and grey-brown mixed, thin dark joints (4 January
+ * 2025, IMG 5002; 28 September 2024, IMG021, IMG025). 768 px = 8 ft: 24 courses along the walk (x), 12 bricks across (y).
+ */
 export function paverTexture24(): THREE.CanvasTexture {
-  return T.canvasTex('conc24Pavers', 512, 512, (c, w, h) => {
-    c.fillStyle = '#4b423b'; c.fillRect(0, 0, w, h);
-    const u = 16, n = w / u, wrap = (k: number) => ((k % n) + n) % n;
-    for (let cy = -1; cy < n; cy++) for (let cx = -1; cx < n; cx++) {
-      const a = (((cx - cy) % 4) + 4) % 4; if (a !== 0 && a !== 3) continue;
-      const g = hash(wrap(cx) * 12.9898 + wrap(cy) * 78.233), t = hash(wrap(cx) * 3.3 + wrap(cy) * 9.1);
-      c.fillStyle = t > 0.86 ? `rgb(${158 + g * 18 | 0},${132 + g * 16 | 0},${104 + g * 14 | 0})` : `rgb(${122 + g * 34 | 0},${88 + g * 22 | 0},${72 + g * 16 | 0})`;
-      c.fillRect(cx * u + 1, cy * u + 1, (a === 0 ? 2 * u : u) - 2, (a === 0 ? u : 2 * u) - 2);
+  return T.canvasTex('conc24Pavers', 768, 768, (c, w, h) => {
+    c.fillStyle = '#4a4039'; c.fillRect(0, 0, w, h);
+    const cw = w / 24, bl = h / 12;
+    for (let k = 0; k < 24; k++) for (let b = -1; b < 12; b++) {
+      const y = (b + (k % 2) * 0.5) * bl, bb = ((b % 12) + 12) % 12, g = hash(k * 12.9898 + bb * 78.233), t = hash(k * 3.31 + bb * 9.17);
+      const col = t > 0.62 ? `rgb(${104 + g * 22 | 0},${92 + g * 18 | 0},${82 + g * 16 | 0})` : `rgb(${128 + g * 30 | 0},${90 + g * 22 | 0},${74 + g * 18 | 0})`;
+      c.fillStyle = col; c.fillRect(k * cw + 1, y + 1, cw - 2, bl - 2);
+      if (b === -1) c.fillRect(k * cw + 1, y + h + 1, cw - 2, bl - 2);
     }
-    for (let i = 0; i < 22; i++) { const x = hash(i * 5.3) * w, y = hash(i * 8.9) * h, r = 30 + hash(i * 2.2) * 70, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(30,22,16,${0.06 + hash(i * 4.4) * 0.08})`); g.addColorStop(1, 'rgba(30,22,16,0)'); c.fillStyle = g; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) c.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); }
+    for (let i = 0; i < 26; i++) { const x = hash(i * 5.3) * w, y = hash(i * 8.9) * h, r = 40 + hash(i * 2.2) * 100, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(30,22,16,${0.05 + hash(i * 4.4) * 0.08})`); g.addColorStop(1, 'rgba(30,22,16,0)'); c.fillStyle = g; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) c.fillRect(x - r + ox, y - r + oy, r * 2, r * 2); }
   });
 }
-/** The bands of buff pavers: bricks side by side across the band. 128 px = 1.6 ft across, 4.5 in a brick along it. */
+/** The strips between the panels: grey pavers stacked with their joints in line, a single buff course down each edge (IMG 5002, IMG021). 40 in across (y), 16 in along (x). */
 export function paverBandTexture(): THREE.CanvasTexture {
-  return T.canvasTex('conc24Band', 128, 128, (c, w, h) => {
-    c.fillStyle = '#5a5046'; c.fillRect(0, 0, w, h);
-    for (let k = 0; k < 4; k++) for (let r = 0; r < 2; r++) { const g = hash(k * 7.7 + r * 3.1); c.fillStyle = `rgb(${170 + g * 20 | 0},${146 + g * 18 | 0},${112 + g * 16 | 0})`; c.fillRect(k * 32 + 1, r * 64 + 1, 30, 62); }
+  return T.canvasTex('conc24Band', 128, 320, (c, w, h) => {
+    c.fillStyle = '#4a4139'; c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 4; k++) for (let b = 0; b < 4; b++) { const g = hash(k * 7.7 + b * 3.1); c.fillStyle = `rgb(${100 + g * 24 | 0},${88 + g * 20 | 0},${78 + g * 18 | 0})`; c.fillRect(k * 32 + 1, 32 + b * 64 + 1, 30, 62); }
+    for (const y of [0, h - 32]) for (let k = 0; k < 2; k++) { const g = hash(k * 5.1 + y); c.fillStyle = `rgb(${176 + g * 16 | 0},${138 + g * 14 | 0},${98 + g * 12 | 0})`; c.fillRect(k * 64 + 1, y + 1, 62, 30); }
   });
 }
 /** Chicago common brick, buff to salmon-brown with dark ones among them, in running bond (28 September 2024, IMG025; 4 January 2025, IMG 5001). 512 px = 8 ft. */
 export function commonBrickTexture(): THREE.CanvasTexture {
   return T.canvasTex('conc24Brick', 512, 512, (c, w, h) => {
-    c.fillStyle = '#a2978a'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#83766a'; c.fillRect(0, 0, w, h);
     const bw = w / 12, bh = h / 32;
     for (let r = 0; r < 32; r++) for (let k = -1; k < 12; k++) {
       const x = (k + (r % 2) * 0.5) * bw, kk = ((k % 12) + 12) % 12, g = hash(r * 7.13 + kk * 3.71), t = hash(r * 2.9 + kk * 11.3);
-      c.fillStyle = t > 0.86 ? `rgb(${98 + g * 22 | 0},${74 + g * 16 | 0},${58 + g * 12 | 0})` : t > 0.5 ? `rgb(${164 + g * 22 | 0},${112 + g * 20 | 0},${80 + g * 16 | 0})` : `rgb(${182 + g * 20 | 0},${150 + g * 20 | 0},${108 + g * 18 | 0})`;
+      c.fillStyle = t > 0.92 ? `rgb(${112 + g * 22 | 0},${86 + g * 16 | 0},${68 + g * 12 | 0})` : t > 0.55 ? `rgb(${158 + g * 20 | 0},${117 + g * 18 | 0},${90 + g * 16 | 0})` : `rgb(${172 + g * 20 | 0},${142 + g * 20 | 0},${108 + g * 18 | 0})`;
       c.fillRect(x + 1.5, r * bh + 1.5, bw - 3, bh - 3);
     }
     for (let i = 0; i < 16; i++) { const x = hash(i * 6.1) * w, y = hash(i * 9.7) * h, r = 30 + hash(i * 3.3) * 60, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(60,50,40,0.10)'); g.addColorStop(1, 'rgba(60,50,40,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }

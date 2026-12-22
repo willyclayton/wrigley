@@ -1049,14 +1049,19 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   }
   // ---- the concourse under the stand -------------------------------------------------------------
   // At street level under the grandstand seats. From the field side: the tunnels that climb to the cross-aisle, with the
-  // concession stands and service rooms built in under the low end of the seats between them (their fronts 12 ft back from
-  // the foot of the tunnels); then the walk itself, under the sloped underside of the seats; then the back wall of the lower
-  // stand, where the ramps and back rooms start and the street gates open through. Steel: a raker beam under the seats and
+  // concession stands and service rooms built in under the low end of the seats between them; then the walk itself, under the
+  // sloped underside of the seats, 15.5 ft either side of its line of columns; then the wall on the street side, with the
+  // ramps and back rooms behind it, where the street gates open through. Steel: a raker beam under the seats and
   // a column at every third bay, with a beam along the walk over the columns. The gates open into it from the street.
   if (year >= 1923) {
     const fA = (D: number, s: Station) => crossA(D, s) + AISLE, CEIL = 16, F = 0.22, BLK = 12;
-    const fB = (D: number, s: Station) => fA(D, s) + BLK; // front of the built-in stands
-    const colD = (D: number, s: Station) => fB(D, s) + (lowL(D, s) - fB(D, s)) * 0.5; // the line of columns down the middle
+    // The line of columns down the walk, the fronts of the stands on its field side and the wall on its street side. Measured on
+    // 22 December 2026 from photographs of 2024-25, five solved together and three read roughly (research/catalog/concourse.md,
+    // 1d): the stands 14 to 17 ft from the numbered columns, the street-side row of columns and wall 14 to 16 ft. The walk was
+    // drawn 62 ft wide until then. One photograph of August 2009 gives about the same and those of 2016 look alike, so one width
+    // serves every year; before 2006 that is an assumption. By Third Base Classics (IMG 4986) the walk is wider, and is not drawn so.
+    const colD = (D: number, s: Station) => (fA(D, s) + BLK + lowL(D, s)) / 2, half = (D: number, s: Station) => Math.min(15.5, (lowL(D, s) - fA(D, s) - BLK) / 2);
+    const fB = (D: number, s: Station) => colD(D, s) - half(D, s), wS = (D: number, s: Station) => colD(D, s) + half(D, s);
     const cEra = year >= 2024 ? 3 : year >= 2016 ? 2 : year >= 1990 ? 1 : 0;
     // 1990-2015, as photographed in 2006, 2008, August 2009 and 2010 (the list is in concourseOld.ts): a floor of dark brick
     // pavers laid herringbone, the block walls, the steel and the underside of the seats all painted white, blue awnings and
@@ -1077,6 +1082,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // 2024-25: which bays the stands fill on the field side, and where the Cubs Store's upper windows run on the street side
     const stand24 = (i: number) => nowC && STANDS24.some(q => i >= q.k0 && i < q.k1), club24 = (i: number) => nowC && (i === 32 || i === 33);
     const glazed = (i: number) => nowC && i >= 42 && i <= 57, shop24 = (i: number) => nowC && i >= 53 && i <= 56;
+    const lobby = (i: number) => nowC && i >= 42 && i <= 52, way = (i: number) => gateSeg(i) || lobby(i); // where the street side is open: at the gates, and all along under the shop's windows (4 July 2024, IMG 8627)
     const floorM = nowC ? sharedMat('concPavers24', () => mat({ map: paverTexture24(), roughness: 0.8, emissive: 0x1d1a18 }))
       : oldC ? sharedMat('concPavers', () => mat({ map: paverTexture(), roughness: 0.78, emissive: 0x1b1a19 }))
       : sharedMat('concFloor', () => mat({ map: T.concreteDetail('#aaa69c', 'concF'), roughness: 0.92, emissive: 0x2a2824 }));
@@ -1102,12 +1108,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const brickM = sharedMat('concBrick24', () => mat({ map: commonBrickTexture(), roughness: 0.9, emissive: 0x23201b, side: THREE.DoubleSide }));
     const streetM = nowC ? brickM : blockM;
     const doorM = sharedMat('concDoor' + cEra, () => mat({ color: cEra === 0 ? 0x5a6a5c : oldC ? 0xb4b7b2 : 0x9a9c97, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
-    add('concourse', ribbon(st, (D, s) => [[fA(D, s) - 0.5, F], [D - 9.2, F]], [12, 12]), floorM, { cast: false });
+    add('concourse', ribbon(st, (D, s) => [[fA(D, s) - 0.5, F], [D - 9.2, F]], nowC ? [8, 8] : [12, 12]), floorM, { cast: false });
     // the underside of the seats from `from` ft out to the back wall; in 2024-25 in two parts, pale to 6 ft short of the columns
     const soffit = (run: Station[], from: (D: number, s: Station) => number) => {
-      if (!nowC) { add('concourse', ribbon(run, (D, s) => { const a = from(D, s), L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false }); return; }
+      if (!nowC) { add('concourse', ribbon(run, (D, s) => { const a = from(D, s), L = wS(D, s); return [[a, yLow(a) - 0.5], [L, yLow(wS(D, s)) - 0.5]]; }, [10, 10], true), soffM, { cast: false }); return; }
       add('concourse', ribbon(run, (D, s) => { const a = from(D, s), m = colD(D, s) - 6; return [[a, yLow(a) - 0.5], [m, yLow(m) - 0.5]]; }, [10, 10], true), soffStandM, { cast: false });
-      add('concourse', ribbon(run, (D, s) => { const m = colD(D, s) - 6, L = lowL(D, s); return [[m, yLow(m) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
+      add('concourse', ribbon(run, (D, s) => { const m = colD(D, s) - 6, L = wS(D, s); return [[m, yLow(m) - 0.5], [L, yLow(wS(D, s)) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
     };
     for (const run of runs(i => !tunnels.has(i))) {
       soffit(run, fA);
@@ -1118,24 +1124,36 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (nowC) { // 2024-25: the wall is open where a stand is, and brick round the 1914 Club's door (4 January 2025, IMG 4993)
       for (const run of runs(i => !tunnels.has(i) && !stand24(i) && !club24(i))) add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
       for (const run of runs(club24)) add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), brickM, { cast: false });
-      for (const run of runs(stand24)) add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, 9.4], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
+      for (const run of runs(stand24)) add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, 8], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
     }
-    add('concourse', ribbon(st, (D, s) => [[lowL(D, s), CEIL], [D - 9.2, CEIL]], [12, 12], true), soffM, { cast: false });
+    add('concourse', ribbon(st, (D, s) => [[wS(D, s), CEIL], [D - 9.2, CEIL]], [12, 12], true), soffM, { cast: false });
     // above the painted block the back wall is bare concrete in 1990-2015, with a dark green band along the top of the paint
     // (August 2009: white block below a green band, grey concrete and steel above)
-    add('concourse', ribbon(st, (D, s) => [[lowL(D, s), CEIL], [lowL(D, s), lowTop(D, s) - 0.5]], [10, 10]), nowC ? soffM : oldC ? sharedMat('concUpper', () => mat({ map: T.concreteDetail('#a9a69c', 'concU'), roughness: 0.95, emissive: 0x201f1d, side: THREE.DoubleSide })) : wallC, { cast: false });
-    if (oldC) add('concourse', ribbon(st, (D, s) => [[lowL(D, s) - 0.06, CEIL - 1.3], [lowL(D, s) - 0.06, CEIL]], [10, 10]), sharedMat('concBand', () => mat({ color: 0x1f3a2c, roughness: 0.7, emissive: 0x0a120e, side: THREE.DoubleSide })), { cast: false });
+    add('concourse', ribbon(st, (D, s) => [[wS(D, s), CEIL], [wS(D, s), yLow(wS(D, s)) - 0.5]], [10, 10]), nowC ? soffM : oldC ? sharedMat('concUpper', () => mat({ map: T.concreteDetail('#a9a69c', 'concU'), roughness: 0.95, emissive: 0x201f1d, side: THREE.DoubleSide })) : wallC, { cast: false });
+    if (oldC) add('concourse', ribbon(st, (D, s) => [[wS(D, s) - 0.06, CEIL - 1.3], [wS(D, s) - 0.06, CEIL]], [10, 10]), sharedMat('concBand', () => mat({ color: 0x1f3a2c, roughness: 0.7, emissive: 0x0a120e, side: THREE.DoubleSide })), { cast: false });
     // the back wall, open where a street gate leads in
-    for (const run of runs(i => !gateSeg(i))) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), F], [lowL(D, s), CEIL]], [8, 8]), streetM, { cast: false });
-    for (const run of runs(gateSeg)) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), 10], [lowL(D, s), CEIL]], [8, 8]), blockM, { cast: false });
+    // (these cast shadows: the facade's openings let the low sun in as far as this wall, and it showed on the floor beyond it)
+    for (const run of runs(i => !way(i))) add('concourse', ribbon(run, (D, s) => [[wS(D, s), F], [wS(D, s), CEIL]], [8, 8]), streetM);
+    for (const run of runs(way)) add('concourse', ribbon(run, (D, s) => [[wS(D, s), 10], [wS(D, s), CEIL]], [8, 8]), blockM);
+    // the walls at the sides of each way out to the gates
+    st.forEach((s, i) => {
+      if (i > 0 && i < st.length - 1 && way(i) === way(i - 1)) return; if (i === 0 && !way(0)) return; if (i === st.length - 1 && !way(i - 1)) return;
+      const { D, dir } = sdir(s), a = wS(D, s), b = D - 9.2, top = CEIL, Q = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
+      const g = new THREE.BufferGeometry().setFromPoints([Q(a, F), Q(b, F), Q(b, top), Q(a, F), Q(b, top), Q(a, top)]), u = (b - a) / 8, v = (top - F) / 8;
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, u, 0, u, v, 0, 0, u, v, 0, v], 2)); g.computeVertexNormals(); add('concourse', g, streetM);
+    });
+    // the bays between the marquee gates, closed with the brick of the rest of the street side (which bays are closed is the facade's; the brick here is assumed)
+    for (const run of runs(i => lobby(i) && !gateSeg(i))) add('concourse', ribbon(run, D => [[D - 9.5, F], [D - 9.5, 10.4]], [8, 8]), streetM);
+    // the low ceiling between the walk and the marquee gates, under the shop (IMG 8627)
+    for (const run of runs(lobby)) add('concourse', ribbon(run, (D, s) => [[wS(D, s), 10.4], [D - 9.2, 10.4]], [10, 10], true), soffStandM); // casts a shadow: nothing above it here keeps the sun off the floor
     if (nowC) {
       // The Cubs Store's upper floor, glazed, over the marquee gates and on over the shop's own front beside them: a dark
       // band lettered with what it sells, and the windows above (4 July 2024 IMG 8627; 4 January 2025 IMG 4995, 5314, 5319)
       const glassM = sharedMat('concShopGlass', () => { const t = shopGlassTexture(); return mat({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.2, side: THREE.DoubleSide }); });
       for (const run of runs(glazed)) {
-        add('concourse', ribbon(run, (D, s) => [[lowL(D, s) - 0.1, 12.5], [lowL(D, s) - 0.1, 21]], [8, 8]), glassM, { cast: false });
-        add('concourse', ribbon(run, (D, s) => [[lowL(D, s) - 0.14, 11.55], [lowL(D, s) - 0.14, 12.5]], [8, 8]), sharedMat('concShopBand', () => mat({ color: 0x1b2b26, roughness: 0.6, emissive: 0x0b1210, side: THREE.DoubleSide })), { cast: false });
-        add('concourse', ribbon(run, (D, s) => [[lowL(D, s) - 0.45, 9.4], [lowL(D, s) - 0.45, 10.2], [lowL(D, s), 10.2]], [8, 8]), cSteel, { cast: false }); // the beam over the gates
+        add('concourse', ribbon(run, (D, s) => [[wS(D, s) - 0.1, 12.5], [wS(D, s) - 0.1, 21]], [8, 8]), glassM, { cast: false });
+        add('concourse', ribbon(run, (D, s) => [[wS(D, s) - 0.14, 11.55], [wS(D, s) - 0.14, 12.5]], [8, 8]), sharedMat('concShopBand', () => mat({ color: 0x1b2b26, roughness: 0.6, emissive: 0x0b1210, side: THREE.DoubleSide })), { cast: false });
+        add('concourse', ribbon(run, (D, s) => [[wS(D, s), 8.9], [wS(D, s) - 0.45, 8.9], [wS(D, s) - 0.45, 11.4], [wS(D, s), 11.4]], [8, 8]), cSteel, { cast: false }); // the beam over the gates
       }
     }
     const fixtures: THREE.Vector3[] = [], walls: THREE.Vector3[] = [];
@@ -1163,15 +1181,15 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         }
       }
       for (const s of pair) { // side walls, from the floor and the stairs up to the seats
-        const D = dist(s.a, s.b), { dir } = sdir(s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), { a, ya, end } = geo(D, s), h = a + HOLE;
+        const D = dist(s.a, s.b), { dir } = sdir(s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), { a, ya, end } = geo(D, s), h = a + HOLE, out = Math.max(end, fB(D, s)); // `out`: the mouth of the stair, at the fronts of the stands
         if (litC && i === 44) {
           // Inferred steel handrails, following the pitch of the stair from the walk.
           const inset = V(-dir[1], dir[0], 0).multiplyScalar(s === pair[0] ? 0.4 : -0.4);
           // Return the wall around the stair opening instead of leaving
           // a zero-thickness cut edge at the foot of the stair.
-          const yaw = Math.atan2(-dir[0],dir[1]), top = yLow(end)-.5;
+          const yaw = Math.atan2(-dir[0],dir[1]), top = yLow(out)-.5;
           const piece = (batch:THREE.BufferGeometry[], w:number,height:number,depth:number,y:number,z:number) => {
-            const p = P(end+z,y).addScaledVector(inset,-.6);
+            const p = P(out+z,y).addScaledVector(inset,-.6);
             batch.push(new THREE.BoxGeometry(w,height,depth).rotateY(yaw).translate(p.x,p.y,p.z));
           };
           piece(trim,.62,top-F,.7,(F+top)/2,-.27);
@@ -1182,8 +1200,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           piece(trim,.58,2.36,.23,7.35,.16);
           piece(lamps,.46,1.94,.22,7.35,.33);
           for (const y of [6.39,6.86,7.35,7.84,8.31]) piece(trim,.56,.06,.31,y,.31);
-          fixtures.push(P(end+.42,7.35));
-          walls.push(P(end,F));
+          fixtures.push(P(out+.42,7.35));
+          walls.push(P(out,F));
           const rail = (p: THREE.Vector3, q: THREE.Vector3) => {
             const v = q.clone().sub(p);
             const tube = new THREE.CylinderGeometry(0.078, 0.078, v.length(), 10);
@@ -1199,7 +1217,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
             rail(P(d,y), P(d,y+3));
           }
         }
-        const A = P(a, ya), pts = [P(a, F), P(end, F), P(end, yLow(end) - 0.5), P(h, yLow(h) - 0.12), P(a, yLow(a) - 0.12)], tri: THREE.Vector3[] = [];
+        const A = P(a, ya), pts = [P(a, F), P(out, F), P(out, yLow(out) - 0.5), P(h, yLow(h) - 0.12), P(a, yLow(a) - 0.12)], tri: THREE.Vector3[] = [];
         for (let k = 0; k < pts.length - 1; k++) tri.push(A, pts[k], pts[k + 1]);
         const g = new THREE.BufferGeometry().setFromPoints(tri);
         // Use the same eight-foot courses on the tunnel returns as on the concourse.
@@ -1247,7 +1265,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       (lit ? pools : contacts).push(patch);
     };
     st.forEach((s, i) => {
-      const D = dist(s.a, s.b), { dir } = sdir(s), L = lowL(D, s), b = fB(D, s), c = colD(D, s), at = (d: number) => [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d];
+      const D = dist(s.a, s.b), { dir } = sdir(s), L = wS(D, s), b = fB(D, s), c = colD(D, s), at = (d: number) => [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d];
       // 2024-25: a column at every other station, about 19 ft apart, as the numbered columns stand (4 January 2025, IMG 5002:
       // 45, 46, 47 and 48 in a row); drawn with the other fittings below. One is left out where the 2025 walk crosses.
       if (nowC ? i % 2 === 0 && !nearWalk(at(c)[0], -at(c)[1], 5) : i % 3 === 0 && !tunnels.has(i) && !tunnels.has(i - 1)) {
@@ -1272,7 +1290,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         spot(q[0],-q[1],7);
         if (!nowC) cols2.push(new THREE.BoxGeometry(1.85,.36,1.85).translate(q[0], F+.18, -q[1]));
         const beam = (drop:number,w:number,h:number) =>
-          cols2.push(stick(s,b,yLow(b)-drop,L,lowTop(D,s)-drop,w,h));
+          cols2.push(stick(s,b,yLow(b)-drop,L,yLow(wS(D, s))-drop,w,h));
         if (litC) {
           beam(1.15,.16,1.18);
           beam(.58,1.05,.14);
@@ -1281,7 +1299,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         colAt.push(i);
       }
       // strip lights under the seats; from 2016 the lights are the photographed ones, hung with the other fittings below
-      if (!litC && i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) {
+      if (!litC && i % 2 === 1) for (const d of [b + 7, L - 7]) {
         const q = at(d), y = yLow(d) - .62;
         const angle = Math.atan2(-dir[0], dir[1]) + Math.PI / 2;
         lights.push(new THREE.BoxGeometry(5,.2,.7).rotateY(angle).translate(q[0],y,-q[1]));
@@ -1296,9 +1314,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // 2016, when the Cubhouse stand of 2009 is still there under its awning, across the walk from a block wall with the
     // restrooms. Before 1990 they are under the low end of the seats, an older guess with no photograph behind it.
     const standSkip = (i: number) => photoC ? gateSeg(i) || gateSeg(i - 1) || gateSeg(i + 1) : tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1);
-    const sd = (D: number, s: Station, off: number) => photoC ? lowL(D, s) - off : fB(D, s) + off; // `off` ft out from the stands' wall
+    const sd = (D: number, s: Station, off: number) => photoC ? wS(D, s) - off : fB(D, s) + off; // `off` ft out from the stands' wall
     // places along the walk for what hangs in it: `d` ft out from station k's inner end, `y` up
-    const M = st.map(s => { const { D, dir } = sdir(s); return { s, dir, b: fB(D, s), c: colD(D, s), L: lowL(D, s) }; });
+    const M = st.map(s => { const { D, dir } = sdir(s); return { s, dir, b: fB(D, s), c: colD(D, s), L: wS(D, s) }; });
     const P = (k: number, d: number, y: number) => V(M[k].s.a[0] + M[k].dir[0] * d, M[k].s.a[1] + M[k].dir[1] * d, y);
     const along = (k: number, d: number) => P(Math.min(k + 1, M.length - 1), d, 0).sub(P(Math.max(k - 1, 0), d, 0)).normalize();
     const nearest = (u: number, v: number) => M.reduce((best, m, k) => { const q = P(k, m.c, 0), e = (q.x - u) ** 2 + (-q.z - v) ** 2; return e < best[1] ? [k, e] as [number, number] : best; }, [0, Infinity] as [number, number])[0];
@@ -1321,14 +1339,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           for (const sg of [-1, 1]) kit.plaque(P(k, m.c, 6.9).addScaledVector(al, sg * 0.5), al.clone().multiplyScalar(sg));
           if (ntv++ % 2 === 0) kit.tv(P(k, dT, t.y - 1.5).addScaledVector(al, ntv % 4 === 1 ? 0.9 : -0.9), al.clone().multiplyScalar(ntv % 4 === 1 ? 1 : -1), t.y);
         } else kit.hanger(t.clone().setY(t.y + 0.17), ceil(dT));
-        if (k % 2 === 0) for (const d of [m.b + 8, m.c - 7, m.c + 14, m.L - 8]) {
+        if (k % 2 === 0) for (const d of [m.c - 7.5, m.c + 8]) {
           if (tunnels.has(k) && d < m.b + 12) continue;
           const q = P(k, d, Math.min(ceil(d) - 2, 13.5)); kit.pendant(q, ceil(d)); spot(q.x, q.z, 15, true);
         }
         if (year >= 2005 && k % 3 === 1 && k > 2 && k < M.length - 3) { const d = m.c + 9, top = Math.min(ceil(d) - 0.7, 18.5); kit.banner(P(k, d, top), al, Math.min(8, top - 10), nb++, ceil(d)); }
         if (k === boardA) kit.boards(P(k, m.c - 7, 12.6), al.clone().negate(), 'A', ceil(m.c - 7));
         if (k === boardB) kit.boards(P(k, m.c - 7, 12.6), al, 'B', ceil(m.c - 7), true);
-        if (k % 12 === 4 && !tunnels.has(k) && !tunnels.has(k - 1)) kit.cart(P(k, m.b + 5, F), V(m.dir[0], m.dir[1], 0));
+        if (k % 12 === 4 && !tunnels.has(k) && !tunnels.has(k - 1)) kit.cart(P(k, m.b + 3, F), V(m.dir[0], m.dir[1], 0));
       });
       // "First Aid" over the first pair of doors in the street-side wall (the sign from 13 July 2008; which door it marked is not known)
       // and two gooseneck lamps over each stand, above its awning (the stands are found as the loop below finds them)
@@ -1355,7 +1373,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const dP = m.b + 2.3, pp = P(k, dP, ceil(dP) - 1.45);
         if (prevP) kit.pipe(prevP, pp); prevP = pp; if (k % 2 === 0) kit.strap(pp.clone().setY(pp.y + 0.5), ceil(dP));
         // box lights in the rows by the walls, drum lights down the middle
-        if (k % 2 === 1) [m.b + 7, m.c + 4, m.L - 7].forEach((d, j) => {
+        if (k % 2 === 1) [m.b + 5, m.c + 3.5, m.L - 5].forEach((d, j) => {
           if (j === 0 && (tunnels.has(k) || tunnels.has(k - 1))) return; // not over the head of a stair
           const q = P(k, d, Math.min(ceil(d) - 2.4, 13.8));
           if (j === 1) kit.pendant(q, ceil(d)); else kit.boxLight(q, ceil(d));
@@ -1410,86 +1428,100 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           const al = pts[j].clone().sub(pts[j - 1]).normalize(), ac = acrossAt(Math.min(k1, k0 + j - 1));
           return { p: pts[j - 1].clone().lerp(pts[j], (s - cum[j - 1]) / (cum[j] - cum[j - 1] || 1)), al, n: ac.addScaledVector(al, -ac.dot(al)).normalize() }; } };
       };
-      // the floor's bands of buff pavers: along the columns, along both walls, and across the walk at each column (IMG 5002, 8627)
+      // the floor: a strip of grey pavers between buff courses along the columns and across the walk at each of them, and one buff course by each wall (IMG 5002, IMG021, IMG025)
       const bandM = sharedMat('concBand24', () => mat({ map: paverBandTexture(), roughness: 0.8, emissive: 0x1d1a18, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-      for (const f of [(m: typeof M[0]) => m.c, (m: typeof M[0]) => m.b + 3.3, (m: typeof M[0]) => m.L - 2.6])
-        add('concourse', ribbon(st, (_D, _s, i) => { const d = f(M[i]); return [[d - 0.8, F + 0.012], [d + 0.8, F + 0.012]]; }, [1.5, 1.5]), bandM, { cast: false });
+      add('concourse', ribbon(st, (_D, _s, i) => { const d = M[i].c; return [[d - 1.667, F + 0.018], [d + 1.667, F + 0.018]]; }, [1.333, 3.333]), bandM, { cast: false });
+      const buffM = sharedMat('concBuff24', () => mat({ color: 0xb08c64, roughness: 0.8, emissive: 0x1d1a18, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      for (const f of [(m: typeof M[0]) => m.b + 2.4, (m: typeof M[0]) => m.L - 2.2])
+        add('concourse', ribbon(st, (_D, _s, i) => { const d = f(M[i]); return [[d - 0.167, F + 0.012], [d + 0.167, F + 0.012]]; }, [1, 1]), buffM, { cast: false });
       const cross: THREE.BufferGeometry[] = [];
       // overhead: banks of conduit either side of the columns, a red conduit, three cream pipes, the conduits the lights hang from (IMG 8627, IMG020, IMG 4994)
-      let prevA: THREE.Vector3 | undefined, prevB: THREE.Vector3 | undefined, prevR: THREE.Vector3 | undefined; const prevP: (THREE.Vector3 | undefined)[] = [], prevF: (THREE.Vector3 | undefined)[] = [];
+      let prevW: THREE.Vector3 | undefined, prevA: THREE.Vector3 | undefined, prevB: THREE.Vector3 | undefined, prevR: THREE.Vector3 | undefined; const prevP: (THREE.Vector3 | undefined)[] = [], prevF: (THREE.Vector3 | undefined)[] = [];
       M.forEach((m, k) => {
         const al = along(k, m.c), across = acrossAt(k), isCol = colAt.includes(k);
         if (isCol) {
           kit.column(P(k, m.c, F), al, ceil(m.c) - 1.3, columnNumber(k));
-          const d0 = tunnels.has(k) || tunnels.has(k - 1) ? stairEnd(tunnels.has(k) ? k : k - 1, k) + 0.6 : m.b + 3.3, a = P(k, d0, F + 0.012), b = P(k, m.L - 2.6, F + 0.012), h = al.clone().multiplyScalar(0.75), len = a.distanceTo(b);
+          const d0 = tunnels.has(k) || tunnels.has(k - 1) ? stairEnd(tunnels.has(k) ? k : k - 1, k) + 0.6 : m.b + 2.4, a = P(k, d0, F + 0.012), b = P(k, m.L - 2.2, F + 0.012), h = al.clone().multiplyScalar(1.667), len = a.distanceTo(b);
           const g = new THREE.BufferGeometry().setFromPoints([a.clone().sub(h), b.clone().sub(h), b.clone().add(h), a.clone().sub(h), b.clone().add(h), a.clone().add(h)]);
-          g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, len / 1.5, 0, len / 1.5, 1, 0, 0, len / 1.5, 1, 0, 1], 2)); g.computeVertexNormals();
+          g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, len / 1.333, 0, len / 1.333, 1, 0, 0, len / 1.333, 1, 0, 1], 2)); g.computeVertexNormals();
           if (g.attributes.normal.getY(0) < 0) { const q = g.attributes.position.array as Float32Array, u = g.attributes.uv.array as Float32Array; for (let t = 0; t < 2; t++) { for (let c3 = 0; c3 < 3; c3++) { const x = q[t * 9 + 3 + c3]; q[t * 9 + 3 + c3] = q[t * 9 + 6 + c3]; q[t * 9 + 6 + c3] = x; } for (let c2 = 0; c2 < 2; c2++) { const x = u[t * 6 + 2 + c2]; u[t * 6 + 2 + c2] = u[t * 6 + 4 + c2]; u[t * 6 + 4 + c2] = x; } } g.computeVertexNormals(); }
           cross.push(g);
         }
-        const a = P(k, m.c + 2.9, 14.3); if (prevA) kit.conduits(prevA, a, 9); prevA = a;
-        const b2 = P(k, m.c - 4.4, 14.8); if (prevB) kit.conduits(prevB, b2, 5); prevB = b2;
-        const r = P(k, m.c + 1.05, 13.9); if (prevR) kit.slab(prevR, r, 0.09, 0.09, 0xa9281f); prevR = r;
-        for (let j = 0; j < 3; j++) { const q = P(k, m.c + 9.6 + j * 1.4, 15.4); if (prevP[j]) kit.pipe(prevP[j]!, q, 0.52); prevP[j] = q; }
-        // dome lights: a row over the queues on its own stems, four rows over the walk on conduits of their own
-        const rows = [m.b + 8.5, m.c - 9, m.c + 6, m.c + 17, m.L - 7];
-        rows.forEach((d, j) => { if (j === 0) return; const q = P(k, d, 14.2); if (prevF[j]) kit.slab(prevF[j]!, q, 0.12, 0.12, 0xa5a8a4); prevF[j] = q; if (k % 4 === 0) kit.slab(q, q.clone().setY(ceil(d)), 0.045, 0.045, 0x9fa29e); });
+        // It hangs about 14 ft up behind third base (IMG020) and lower toward the right-field end, where riveted girders cross
+        // from the columns to the street wall 10.4 ft up and a bank of conduit runs along the top of the brick (IMG025).
+        const lo = THREE.MathUtils.smoothstep(k, 80, 86), yA = lerp(13.9, 10.9, lo), yL = lerp(12.6, 11.2, lo);
+        const a = P(k, m.c + 2.6, yA); if (prevA) kit.conduits(prevA, a, 9); prevA = a;
+        const b2 = P(k, m.c - 4.4, yA + 0.5); if (prevB) kit.conduits(prevB, b2, 5); prevB = b2;
+        const r = P(k, m.c + 1.05, yA - 0.4); if (prevR) kit.slab(prevR, r, 0.09, 0.09, 0xa9281f); prevR = r;
+        for (let j = 0; j < 3; j++) { const q = P(k, m.c + 7.4 + j * 1.35, yA + 1.1); if (prevP[j]) kit.pipe(prevP[j]!, q, 0.5); prevP[j] = q; }
+        if (k >= 86) { const q = P(k, m.L - 1.15, 10.3); if (prevW) kit.conduits(prevW, q, 7); prevW = q; if (k % 2 === 0) { kit.rack(q, across, 0.95, 11.5); if (isCol) { const g0 = P(k, m.c + 0.4, 11.35), g1 = P(k, m.L, 11.35); kit.slab(g0, g1, 0.12, 1.7, 0xa39f8c); kit.slab(g0.clone().setY(10.45), g1.clone().setY(10.45), 0.8, 0.12, 0xa39f8c); kit.slab(g0.clone().setY(12.25), g1.clone().setY(12.25), 0.8, 0.12, 0xa39f8c); } } }
+        // dome lights, 19 in across: a row over the queues on its own stems (IMG 5002), two over the walk on conduits of their own (IMG025, IMG 8627)
+        const rows = [m.c - 7, m.c + 5.2, m.c + 11.9];
+        rows.forEach((d, j) => { if (j === 0) return; const q = P(k, d, yL); if (prevF[j]) kit.slab(prevF[j]!, q, 0.12, 0.12, 0xa5a8a4); prevF[j] = q; if (k % 4 === 0) kit.slab(q, q.clone().setY(ceil(d)), 0.045, 0.045, 0x9fa29e); });
         if (k % 2 === 0) {
-          kit.rack(a, across, 1.3, ceil(m.c + 2.9)); kit.rack(b2, across, 0.8, ceil(m.c - 4.4)); kit.rack(P(k, m.c + 11, 14.88), across, 2.3, ceil(m.c + 11));
+          kit.rack(a, across, 1.3, ceil(m.c + 2.6)); kit.rack(b2, across, 0.8, ceil(m.c - 4.4)); kit.rack(P(k, m.c + 8.75, yA + 0.6), across, 2.2, ceil(m.c + 8.75));
           rows.forEach((d, j) => {
             if (j === 0 && (tunnels.has(k) || tunnels.has(k - 1))) return; // not over the head of a stair
-            const q = P(k, d, Math.min(ceil(d) - 2.2, 12.3)); kit.dome(q, j === 0 ? ceil(d) : 14.2); fixtures.push(q);
+            const q = P(k, d, j === 0 ? lerp(11.2, 10.2, lo) : lerp(10.4, 9.9, lo)); kit.dome(q, j === 0 ? ceil(d) : yL); fixtures.push(q);
           });
+          // the row of columns along the street side, plain: standing free under the shop's windows, else let into the brick (IMG 8627, IMG025)
+          if (k !== 92) { const q = P(k, m.L + (glazed(k) || glazed(k - 1) ? 0.3 : 0.05), F); if (clear(q, 5)) kit.column(q, al, ceil(m.L) - 0.4); }
+          if (lobby(k)) for (const off of [9, 21]) { const q = P(k, m.L + off, 9.1); kit.dome(q, 10.4); fixtures.push(q); }
         }
         if (isCol) {
-          if (k % 12 === 6) { const sg = k % 24 === 6 ? 1 : -1; kit.tv(P(k, m.c - 2.4, 11.4).addScaledVector(al, sg * 1.2), al.clone().multiplyScalar(sg), 14.7); }
+          if (k % 12 === 6) { const sg = k % 24 === 6 ? 1 : -1; kit.tv(P(k, m.c - 2.4, 10.8).addScaledVector(al, sg * 1.2), al.clone().multiplyScalar(sg), yA + 0.4); }
           if (k % 8 === 4) { const q = P(k, m.c, F).addScaledVector(al, 2.4); if (clear(q)) kit.bin(q); }
-          if (k % 8 === 0) kit.antenna(P(k, m.c, 13.4), al);
+          if (k % 8 === 0) kit.antenna(P(k, m.c, lerp(11.5, 9.9, lo)), al);
         }
       });
       if (cross.length) add('concourse', mergeGeometries(cross)!, bandM, { cast: false });
       // the stands on the field side: tiled, open over a counter into a lit room, the band over the opening and the name on it
-      STANDS24.forEach((q, qi) => {
-        const front = line(q.k0, q.k1, k => M[k].b + 0.7, 0), sw = A24[('sw' + q.band) as 'swG' | 'swR' | 'swN' | 'swC'];
+      // where a flat panel `w` ft wide goes on a front that bends: square to its chord, clear of the front all along
+      const flat = (l: ReturnType<typeof line>, s: number, w: number) => {
+        const a = l.at(Math.max(0, s - w / 2)), b = l.at(Math.min(l.len, s + w / 2)), al = b.p.clone().sub(a.p).normalize(), m = l.at(s), n = m.n.clone().addScaledVector(al, -m.n.dot(al)).normalize(), p = a.p.clone().lerp(b.p, 0.5);
+        let out = 0; for (let f = 0.1; f < 1; f += 0.1) out = Math.max(out, l.at(Math.max(0, s - w / 2) + f * w).p.sub(p).dot(n)); return { p: p.addScaledVector(n, out), n };
+      };
+      const green = STANDS24.find(q => q.band === 'G' && !q.name)!, condiments = STANDS24.filter(q => q === green || q.name === 'chicagoDogs');
+      STANDS24.forEach(q => {
+        const front = line(q.k0, q.k1, k => M[k].b + 0.7, 0), sw = A24[('sw' + q.band) as 'swG' | 'swR' | 'swN' | 'swC' | 'swB'];
         const tile = !q.black; // the counter's face: white tile (4 January 2025, IMG 5318), or black at Chicago Dogs (28 September 2024, IMG021), whose white ornament is left off
         const pt = (k: number, off: number, y: number) => P(k, M[k].b + off, y);
         for (let k = q.k0; k <= q.k1; k++) { // the posts between the bays, and the walls at the two ends
-          const n = acrossAt(k); kit.block(pt(k, 0.35, (F + 9.1) / 2), n, 0.5, 9.1 - F, 0.7, PUTTY);
-          if (k === q.k0 || k === q.k1) kit.slab(pt(k, -9, 4.5), pt(k, 0, 4.5), 0.36, 8.8, 0xe3e1d9);
+          const n = acrossAt(k); kit.block(pt(k, 0.35, (F + 7.7) / 2), n, 0.5, 7.7 - F, 0.7, PUTTY);
+          if (k === q.k0 || k === q.k1) kit.slab(pt(k, -9, 3.9), pt(k, 0, 3.9), 0.36, 7.6, 0xe3e1d9);
         }
         for (let k = q.k0; k < q.k1; k++) {
           const n = acrossAt(k), mid = (off: number, y: number, f = 0.5) => pt(k, off, y).lerp(pt(k + 1, off, y), f);
-          kit.quad(pt(k, 0.7, 9.5), pt(k + 1, 0.7, 9.5), pt(k + 1, 0.7, 11.05), pt(k, 0.7, 11.05), sw, n);          // the band
-          kit.slab(pt(k, 0.35, 11.08), pt(k + 1, 0.35, 11.08), 0.8, 0.06, 0x1a1f1c); kit.slab(pt(k, 0.35, 9.3), pt(k + 1, 0.35, 9.3), 0.8, 0.4, PUTTY);
+          kit.quad(pt(k, 0.7, 8), pt(k + 1, 0.7, 8), pt(k + 1, 0.7, 9.2), pt(k, 0.7, 9.2), sw, n);                  // the band, 8.0 to 9.2 ft up (measured: IMG 5319, 4986, IMG021)
+          kit.slab(pt(k, 0.35, 9.23), pt(k + 1, 0.35, 9.23), 0.8, 0.06, 0x1a1f1c); kit.slab(pt(k, 0.35, 7.84), pt(k + 1, 0.35, 7.84), 0.8, 0.3, PUTTY);
           kit.slab(pt(k, -0.6, F + 1.6), pt(k + 1, -0.6, F + 1.6), 1.9, 3.2, tile ? 0xdedcd4 : 0x17191a);              // the counter
           kit.quad(pt(k, 0.36, F), pt(k + 1, 0.36, F), pt(k + 1, 0.36, 3.42), pt(k, 0.36, 3.42), tile ? A24.counter : A24.swBlack, n);
           kit.slab(pt(k, -0.55, 3.46), pt(k + 1, -0.55, 3.46), 2.15, 0.08, 0xb9bcbd);
-          kit.quad(pt(k, -9, F), pt(k + 1, -9, F), pt(k + 1, -9, 8.8), pt(k, -9, 8.8), q.brick ? A24.interiorBrick : A24.interior, n, true); // the room behind
-          kit.slab(pt(k, -4.5, 8.9), pt(k + 1, -4.5, 8.9), 9.2, 0.2, 0xeceae2);
-          for (const off of [-2.8, -6.4]) kit.tubeLight(mid(off, 8.76, 0.22), mid(off, 8.76, 0.78));
-          kit.duct(pt(k, 5, 14.7), pt(k + 1, 5, 14.7));                                                                 // sheet-metal duct over the queue (IMG 5002, 5319)
-          fixtures.push(mid(-4, 8.6)); standAt.push([k, 0]);
+          kit.quad(pt(k, -9, F), pt(k + 1, -9, F), pt(k + 1, -9, 7.7), pt(k, -9, 7.7), q.brick ? A24.interiorBrick : A24.interior, n, true); // the room behind
+          kit.slab(pt(k, -4.5, 7.8), pt(k + 1, -4.5, 7.8), 9.2, 0.2, 0xeceae2);
+          for (const off of [-2.8, -6.4]) kit.tubeLight(mid(off, 7.66, 0.22), mid(off, 7.66, 0.78));
+          kit.duct(pt(k, 4, 13.2), pt(k + 1, 4, 13.2));                                                                 // sheet-metal duct over the queue (IMG 5002, 5319)
+          fixtures.push(mid(-4, 7.6)); standAt.push([k, 0]);
           if (hash(k * 3.7 + year) > 0.3) { // someone serving
             const t = 0.25 + 0.5 * hash(k * 5.1), p2 = lerp2(st[k].a, st[k + 1].a, t), d = M[k].b - 3.4;
             crowd.seat(p2[0] + M[k].dir[0] * d, F + 2.95, -(p2[1] + M[k].dir[1] * d), Math.atan2(-M[k].dir[0], M[k].dir[1]) + Math.PI, hash(k * 1.9 + year), 0.9, true);
           }
         }
-        kit.sign(pt(q.k0 + 1, 0.72, 6.3), acrossAt(q.k0 + 1), 0.44, 0.6, A24.cashless);
-        const slots = q.words.length, room = front.len / slots - 0.7;
-        q.words.forEach((t, j) => { if (!t) return; const { p, n } = front.at(front.len * (j + 0.5) / slots), w = Concourse2024.wordWidth(0.95, q.band, t); kit.word(p.setY(10.27).addScaledVector(n, 0.03), n, 0.95 * Math.min(1, room / w), q.band, t); });
-        if (q.name) { const { p, n } = front.at(front.len / 2); kit.lettering(p.setY(11.0 + q.nameH * 0.44).addScaledVector(n, 0.12), n, q.nameH, q.name); }
+        if (q.k1 > q.k0 + 1) kit.sign(pt(q.k0 + 1, 0.72, 5.6), acrossAt(q.k0 + 1), 0.44, 0.6, A24.cashless);
+        const slots = q.words.length, room = front.len / slots - 0.4;
+        q.words.forEach((t, j) => { if (!t) return; const w = Concourse2024.wordWidth(1.04, q.band, t), k = Math.min(1, room / w), { p, n } = flat(front, front.len * (j + 0.5) / slots, w * k); kit.word(p.setY(8.6).addScaledVector(n, 0.03), n, 1.04 * k, q.band, t); });
+        if (q.name) { const { p, n } = flat(front, front.len / 2, Concourse2024.letteringWidth(q.nameH, q.name)); kit.lettering(p.setY(9.2 + q.nameH * 0.44).addScaledVector(n, 0.12), n, q.nameH, q.name); }
         // the queue: posts and belts in a line, two ribbed screens
-        const rope = line(q.k0, q.k1, k => M[k].b + 12.5, F), posts: THREE.Vector3[] = []; for (let s = 2.5; s < rope.len - 2; s += 6.5) posts.push(rope.at(s).p);
+        const rope = line(q.k0, q.k1, k => M[k].b + 10, F), posts: THREE.Vector3[] = []; for (let s = 2.5; s < rope.len - 2; s += 6.5) posts.push(rope.at(s).p);
         posts.forEach((p, j) => { if (!clear(p, 5)) return; kit.post(p); if (j > 0 && j % 4 !== 0 && clear(posts[j - 1], 5)) kit.belt(posts[j - 1], p); });
         for (const f of [0.3, 0.7]) { const a = line(q.k0, q.k1, k => M[k].b + 3.6, F), b = line(q.k0, q.k1, k => M[k].b + 8.6, F), pa = a.at(a.len * f).p, pb = b.at(b.len * f).p; if (clear(pa, 5) && clear(pb, 5)) kit.screen(pa, pb); }
-        if (qi === 6) { // 4 January 2025 (IMG 5002): "GRAB & GO" under this stand's band, "EXIT" on the first post of its queue
-          const g = front.at(front.len * 0.42); kit.sign(g.p.setY(8.72).addScaledVector(g.n, 0.05), g.n, 2.0, 0.6, A24.grabGo);
+        if (q === green) { // 4 January 2025 (IMG 5002): "GRAB & GO" under this stand's band, "EXIT" on the first post of its queue
+          const g = front.at(front.len * 0.42); kit.sign(g.p.setY(7.5).addScaledVector(g.n, 0.05), g.n, 2.0, 0.6, A24.grabGo);
           if (posts.length && clear(posts[0], 5)) { const e = rope.at(2.5); kit.block(posts[0].clone().setY(F + 3.9), e.n, 1.16, 1.58, 0.08, 0x152a1f); kit.sign(posts[0].clone().setY(F + 3.9).addScaledVector(e.n, 0.05), e.n, 1.1, 1.5, A24.exit); }
         }
-        if (qi === 3 || qi === 5 || qi === 6) { // a condiment station between the queue and the columns (IMG021, IMG 5002)
-          let kc = Math.round((q.k0 + q.k1) / 2); if (colAt.includes(kc)) kc++;
-          const p = P(kc, M[kc].c - 3.4, F); if (clear(p, 7)) kit.kiosk(p, along(kc, M[kc].c));
-        }
+        // A condiment station past the end of the stand, standing across the queues' side of the walk from the columns toward
+        // the stands (IMG021, IMG 5002: about 9 ft long, its near end 1 ft off the line of columns).
+        if (condiments.includes(q)) { const kc = q.k1 + 1, p = P(kc, M[kc].c - 5.9, F); if (clear(p, 8)) kit.kiosk(p, acrossAt(kc)); }
       });
       // the 1914 Club's door in its brick, on the field side past the third-base Chicago Dogs (4 January 2025, IMG 4993)
       { const k = 32, n = faceOf(k, false), at = (y: number, off: number) => P(k, M[k].b + off, y).lerp(P(k + 1, M[k + 1].b + off, y), 0.5);
@@ -1497,11 +1529,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         kit.block(at(9.75, 0.22), n, 8.8, 1.5, 0.44, 0xcfc6ad); kit.sign(at(9.75, 0.46), n, 6.6, 1.32, A24.club); }
       // lit EXIT boxes where two photographs show them: by column 19, read walking toward home plate with its arrow to the
       // left (28 September 2024, IMG020), and before the 1914 Club's door, read from the walk with its arrow to the left (4 January 2025, IMG 4991)
-      { const k = 24, d = M[k].c - 5; kit.exitBox(P(k, d, 13.1).addScaledVector(along(k, d), -3), along(k, d).negate(), true, ceil(d)); }
-      { const k = 32, d = M[k].b + 9; kit.exitBox(P(k, d, 12.6).lerp(P(k + 1, M[k + 1].b + 9, 12.6), 0.5), faceOf(k, false), true, ceil(d)); }
+      { const k = 24, d = M[k].c - 5; kit.exitBox(P(k, d, 10.3).addScaledVector(along(k, d), -3), along(k, d).negate(), true, ceil(d)); }
+      { const k = 32, d = M[k].b + 6; kit.exitBox(P(k, d, 10.2).lerp(P(k + 1, M[k + 1].b + 6, 10.2), 0.5), faceOf(k, false), true, ceil(d)); }
       // the aisles over two of the stairs to the seats, where the model's stairs fall close to the photographed ones:
       // 110-112 / 210-212 by column 16 (IMG 4986) and 123-125 / 223-225 by column 45 (IMG 5002)
-      for (const [i, reg] of [[20, A24.portal110], [76, A24.portal123]] as const) if (tunnels.has(i)) kit.portal(P(i, stairEnd(i, i) + 0.2, 10.3), P(i + 1, stairEnd(i, i + 1) + 0.2, 10.3), acrossAt(i), reg);
+      for (const [i, reg] of [[20, A24.portal110], [76, A24.portal123]] as const) if (tunnels.has(i)) kit.portal(P(i, Math.max(stairEnd(i, i), M[i].b) + 0.2, 9.1), P(i + 1, Math.max(stairEnd(i, i + 1), M[i + 1].b) + 0.2, 9.1), acrossAt(i), reg);
       // the street side. Over the marquee gates: the words along the band under the shop's upper windows, in the order the
       // photographs give them, and CUBS STORE across the glass
       { const gl = line(42, 58, k => M[k].L - 0.2, 12.02); let j = 0; for (let s = gl.len - 6; s > 4; s -= 11.5) { const { p, n } = gl.at(s); kit.glassWord(p, n.negate(), 0.62, j++); }
@@ -1522,15 +1554,20 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       { const k = 92, n = faceOf(k, true), pt = (kk: number, y: number, off = 0.12) => P(kk, M[kk].L - off, y), mid = (kk: number, y: number, off = 0.12) => pt(kk, y, off).lerp(pt(kk + 1, y, off), 0.5);
         kit.quad(pt(k, F + 0.1), pt(k + 1, F + 0.1), pt(k + 1, 8.2), pt(k, 8.2), A24.shopDoor, n, true); kit.slab(pt(k, 9.6, 0.2), pt(k + 1, 9.6, 0.2), 0.4, 2.8, 0xcfcab4); fixtures.push(mid(k, 8.4, 3));
         for (const kk of [k, k + 1]) kit.block(pt(kk, (F + 11) / 2, 0.25), acrossAt(kk), 0.7, 11 - F, 0.5, 0xcfcab4);
-        kit.lettering(mid(k, 9.7, 0.46), n, 0.95, 'cubsStore');
+        kit.lettering(mid(k, 8.95, 0.46), n, 0.95, 'cubsStore');
         kit.plainDoor(mid(90, F, 0.04), faceOf(90, true), 4.2, 7.6, 0x7b6244, 0x9a8a6a); }
+      // two more on the street side, past the Cubs Store by columns 34 and 35: Cubs Authentics, its name in blue over a lit
+      // front, and the first-aid room (4 January 2025, IMG 5319)
+      { const k = 57, n = faceOf(k, true), pt = (kk: number, y: number, off = 0.12) => P(kk, M[kk].L - off, y), mid = (y: number, off = 0.12) => pt(k, y, off).lerp(pt(k + 1, y, off), 0.5);
+        kit.quad(pt(k, F + 0.5), pt(k + 1, F + 0.5), pt(k + 1, 7.4), pt(k, 7.4), A24.shop, n, true); kit.slab(pt(k, F + 0.25, 0.2), pt(k + 1, F + 0.25, 0.2), 0.4, 0.5, PUTTY); kit.lettering(mid(8.25, 0.24), n, 0.95, 'cubsAuthentics'); fixtures.push(mid(8.4, 3)); }
+      { const k = 60, n = faceOf(k, true), at = (y: number, off = 0.04) => P(k, M[k].L - off, y).lerp(P(k + 1, M[k + 1].L - off, y), 0.5); kit.plainDoor(at(F), n, 3.6, 7.2, 0xb4b3a3); kit.sign(at(8.6, 0.09), n, 2.3, 1.49, A24.firstAid); }
       // restroom plates on the brick: the figure of a woman near columns 22 and 51 (IMG020, IMG025), of a man near column 38 (IMG 5001)
       for (const [k, reg] of [[30, A24.women], [88, A24.women], [62, A24.men]] as const) kit.sign(P(k, M[k].L - 0.07, 8.6).lerp(P(k + 1, M[k + 1].L - 0.07, 8.6), 0.5), faceOf(k, true), 1.25, 1.25, reg);
       // the green boards giving the aisles. Each is read from the side its photograph was taken from; its back is plain.
-      { const k = 16, d = M[k].b + 13.5; kit.board(P(k, d, 12.9), acrossAt(k), 11.4, 3.0, A24.signA, ceil(d)); }                 // by Third Base Classics, facing the street (IMG 4986)
-      { const k = 90, d = M[k].c + 9; kit.board(P(k, d, 12.6), along(k, d), 12.5, 2.5, A24.signB, 14.74); }                         // by column 53, read walking toward home plate (IMG025)
-      { const k = 26, d = M[k].c - 2.4; kit.board(P(k, d, 13.2), along(k, d).negate(), 2.1, 5.05, A24.blade, 14.7); }               // by column 20, read walking toward home plate (IMG020)
-      { const k = 51, d = M[k].L - 9; kit.board(P(k, d, 12.3), along(k, d).negate(), 4.8, 2.2, A24.signSmall, 14.2); }              // by the Cubs Store, read walking away from home plate (IMG 5319)
+      { const k = 15, d = M[k].c; kit.board(P(k, d, 14), acrossAt(k), 15.6, 4.1, A24.signA, ceil(d)); }                           // between columns 14 and 15, facing the street (IMG 4986)
+      { const k = 87, d = M[k].c + 7.7; kit.board(P(k, d, 10), along(k, d), 10, 2, A24.signB, 11); }                              // past column 52, read walking toward home plate (IMG025)
+      { const k = 26, d = M[k].c - 2.4; kit.board(P(k, d, 12.3), along(k, d).negate(), 1.5, 3.6, A24.blade, 14.3); }               // by column 20, read walking toward home plate (IMG020)
+      { const k = 51, d = M[k].L - 5.5; kit.board(P(k, d, 10.3), along(k, d).negate(), 3.4, 1.56, A24.signSmall, 12.6); }              // by the Cubs Store, read walking away from home plate (IMG 5319)
       kit.flush((g, m) => add('concourse', g, m, { cast: false }));
     }
     if (lights.length) add('concourse', mergeGeometries(lights)!, glowM, { cast: false });
@@ -1565,23 +1602,24 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const sign = ribbon(pair, (D, s) => { const b = sd(D, s, 0.08); return [[b, 8], [b, 10.4]]; }, [len, 2.4], !photoC);
       add('concourse', photoC ? mirrorU(sign) : sign, signM, { cast: false });
     }
+    const side = photoC ? -1 : 1; // people walk on the side of the columns away from the stands: toward the street, or in 1990-2023 toward the field
     // people: a queue at each stand, others walking or standing about, more of them in the busier modern park; fewer on a thin day
     const busy = year >= 1984 ? 2.6 : year >= 1946 ? 1.8 : 1.3;
     for (const [i] of standAt) {
       const s = st[i], s2 = st[i + 1], D = dist(s.a, s.b), { dir } = sdir(s), face = Math.atan2(-dir[0], dir[1]);
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 3; k++) {
         if (hash(i * 7.3 + k + year) > 0.8) continue;
-        const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = sd(D, s, 3.6 + k * 2.4), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
+        const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = sd(D, s, 3.4 + k * 2.1), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
         if (crowd.seat(q[0], F + 2.95, -q[1], face + (photoC ? Math.PI : 0) + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     }
     st.forEach((s, i) => {
       if (i >= st.length - 1 || tunnels.has(i)) return;
-      const s2 = st[i + 1], D = dist(s.a, s.b), { dir } = sdir(s), b = fB(D, s) + 6, L = lowL(D, s) - 3;
+      const s2 = st[i + 1], D = dist(s.a, s.b), { dir } = sdir(s), b = fB(D, s) + 5, L = wS(D, s) - 2;
       const m = Math.floor(busy + hash(i * 5.7 + year));
       for (let k = 0; k < m; k++) {
         const t = hash(i * 2.3 + k * 4.1), d = b + (L - b) * hash(i * 9.7 + k * 1.3 + 0.5), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        const off = Math.abs(d - colD(D, s)); if (off > 4.5 && off < 14) continue; // the two lines people walk along are left clear
+        const off = (d - colD(D, s)) * side; if (off > 1.2 && off < 13) continue; // the two lines people walk along are left clear
         if (crowd.seat(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     });
@@ -1603,16 +1641,19 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       patch.raycast=()=>{};
     }
     crowd.flush(park, 'concourse');
-    // People on the move along the walk, either side of the columns, keeping to the right; more of them in the busier modern
+    // People on the move along the walk, on the open side of the columns, keeping to the right; more of them in the busier modern
     // park and on a fuller day. 13 July 2008 shows the walk packed before a game (research/img/p2/park25/ov_35628160613.jpg);
     // the numbers here are far short of that and are an assumption for every year.
     {
       const path = st.map(s => { const { D, dir } = sdir(s), c = colD(D, s); return { p: V(s.a[0] + dir[0] * c, s.a[1] + dir[1] * c, 0), across: V(dir[0], dir[1], 0) }; });
       const m = path.length >> 1, right = path[m + 1].p.clone().sub(path[m].p).normalize().cross(new THREE.Vector3(0, 1, 0)), sg = right.dot(path[m].across) > 0 ? 1 : -1;
-      const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, [[sg * 5.5, sg * 13], [-sg * 13, -sg * 5.5]], F, 'concourse', spotMat(false), (lowL(dist(st[m].a, st[m].b), st[m]) - fB(dist(st[m].a, st[m].b), st[m])) / 2 - 5);
+      // two lines side by side, those with the wall on their right keeping to it; nearer the columns in 1990-2023, clear of the stairs and carts
+      const inner: [number, number] = side > 0 ? [2, 6.6] : [-5.2, -1.8], outer: [number, number] = side > 0 ? [7.4, 12.4] : [-9.4, -6];
+      const lanes: [[number, number], [number, number]] = sg * side > 0 ? [outer, inner] : [inner, outer];
+      const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, lanes, F, 'concourse', spotMat(false), (wS(dist(st[m].a, st[m].b), st[m]) - fB(dist(st[m].a, st[m].b), st[m])) / 2 - 3);
       park.add(sw.group); park.userData.stroll = sw;
     }
-    if (litC) lightConcourse(park, fixtures, walls);
+    if (litC) lightConcourse(park, fixtures, walls, nowC);
   }
 
   const roofMat = sharedMat('roof' + modern, () => new THREE.MeshStandardMaterial({ map: T.roofDetail(modern ? '#4a4d4b' : '#3d403c'), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.85, side: THREE.DoubleSide }));

@@ -48,9 +48,9 @@ Nairn McWilliams, CC BY-SA 2.0. Numbers in brackets are the columns' own numbers
 | `p2/concourse/2025-01-04_1914-club-door_IMG4991.jpg`, `…IMG4993.jpg` | 4 January 2025, 16:18 | The 1914 Club's door on the field side: common brick, a stone-coloured lintel lettered "American Airlines 1914 CLUB", black doors with gold arches. A blue band lettered PEANUTS to its left. A green beam over a stair to its right, "… / 216-2…". A lit EXIT box. Blue ropes on chrome posts. |
 | `p2/concourse/2025-01-04_cubs-store-upper_IMG4994.jpg`, `…IMG4995.jpg` | 4 January 2025, 16:18 | Opposite the marquee gates, crowded. Columns 30 and 31. The three cream pipes. The Cubs Store's glazed upper floor over a pale beam and open bays. Hanging green boards too small to read. |
 | `p2/concourse/2025-01-04_marquee-classics_IMG4996.jpg`, `…IMG5318.jpg` | 4 January 2025 | KEY for a stand close up and square on. MARQUEE CLASSICS in red neon on a red band: [DRAF]T BEER · CHICKEN TENDERS · POPCORN · CHEESE… White tile, a steel counter, shelves, menu screens. "CASHLESS PAYMENT ONLY" plates at the posts. Ribbed metal screens; black posts with green belts. |
-| `p2/concourse/2025-01-04_marquee-classics-counter_IMG4999.jpg`, `2025-01-04_marquee-classics_IMG5319.jpg` | 4 January 2025 | The stand's far end: POPCORN · CHEESEBURGERS. Columns 31 and 32. A large sheet-metal duct over the stand. Across the walk the Cubs Store's windows and a small board, an arrow up over "200 300R 400R SECTIONS". |
+| `p2/concourse/2025-01-04_marquee-classics-counter_IMG4999.jpg`, `2025-01-04_marquee-classics_IMG5319.jpg` | 4 January 2025 | The stand's far end: POPCORN · CHEESEBURGERS. Columns 31 and 32. A large sheet-metal duct over the stand. Next to Marquee Classics, toward the higher numbers, a stand named BEER & WINE in tall white letters on a grey-blue band: CRAFT BEER · WINE BY THE GLASS · PEANUTS. Across the walk the Cubs Store's windows and a small board, an arrow up over "200 300R 400R SECTIONS"; blue neon by column 34 of which "CUBS AUT" and "CS" show either side of a column; a blue plate "FIRST AID / ADVOCATE HEALTH CARE" on the brick by column 35; a men's restroom plate by columns 37 and 38. |
 | `p2/concourse/2025-01-04_brick-wall-condiments_IMG5001.jpg` | 4 January 2025, 16:20 | Columns 37 and 38 seen from the field side. The street-side wall: common brick, a vent, a small green plate with the figure of a man, a small green sign not legible. A dark green condiment station with a yellow jug and a red one. |
-| `p2/concourse/2025-01-04_columns-45-48_IMG5002.jpg` | 4 January 2025, 16:23 | KEY. Columns 45 and 46, with 47 and 48 beyond. A green band ending NACHOS · FRIES · ICE CREAM. A beam over a stair: "123-125 / 223-225". A red band starting HOT DOGS under white letters "ADDISON STREE…", the rest behind a television set. Plates "GRAB & GO" and "CASHLESS PAYMENT ONLY"; "EXIT" on a queue post. A white box high on column 45. Herringbone pavers with buff bands across the walk at the columns. |
+| `p2/concourse/2025-01-04_columns-45-48_IMG5002.jpg` | 4 January 2025, 16:23 | KEY. Columns 45 and 46, with 47 and 48 beyond. A green band ending NACHOS · FRIES · ICE CREAM. A beam over a stair: "123-125 / 223-225". A red band starting HOT DOGS under white letters "ADDISON STREE…", the rest behind a television set. Plates "GRAB & GO" and "CASHLESS PAYMENT ONLY"; "EXIT" on a queue post. A white box high on column 45. Pavers in running bond, the long side of each brick across the walk, red-brown and grey-brown mixed; strips of grey pavers between two single buff courses run along the columns and across the walk at each of them. (Read as herringbone until 22 Dec 2026: wrong.) |
 | `p2/concourse/2025-01-04_cubs-store-door_IMG5314.jpg` | 4 January 2025, 17:18 | KEY. The Cubs Store's doors by the marquee gates: CUBS STORE in blue neon on a pale beam; above it a dark green band, …SHIRTS · JACKETS · NOVELTIES · JERSEYS; above that the glazing, with club marks on the glass (not drawn). |
 | `p2/concourse/2025-01-04_crowd_IMG5317.jpg` | 4 January 2025 | A crowd; dome lights and a duct overhead. Little else. |
 
@@ -87,6 +87,41 @@ bear roundel. The left half of the big board by Third Base Classics is partly hi
 201-209" and "300L 400L SECTIONS", from the visible "3-8 / 10", "-209", "300L 40", "NS" and the right half's ranges, which
 begin at 110 and 210. That filling-in is an inference and is marked so in the code.
 
+## 1d. 2024-25: how big things are
+
+Measured 22 Dec 2026. Five photographs were solved together by least squares: IMG 5002, IMG 5319, IMG 4986, IMG021 and IMG025. The
+Commons file pages give the lens (40 mm on a full-frame Nikon; 26 mm and 14 mm equivalent on the phone), which fixes the angle each
+pixel covers. The unknowns were each camera's height, tilt and roll, where the columns and posts stand, and one height and size
+for all the number plates. What fixed them: queue posts taken as 39 in tall (assumed, the usual size), the columns' upright edges, and
+loose starting guesses of 8 in for a plate and 5 ft for a camera. The plates came out 0.68 ft tall with the lower edge 7.85 ft up.
+IMG020, IMG 8627 and IMG 8630 were read one at a time, more roughly: the first two agree with the five, the last comes out a little narrower.
+
+There is no formal error. The spread between photographs is the guide: 14 to 17 ft for the stands, 14 to 16 ft for the street side.
+Columns far from the camera are poorly placed (spacings of 4 to 28 ft came out of the solve), so the spacing below uses near ones only.
+
+| What | Measured | In the model |
+|---|---|---|
+| Numbered columns to the fronts of the stands | 14.1 (IMG021), 15.1-17.3 (5002), 16.3 (5319), 12-15 (8630) ft | 15.5 ft |
+| Numbered columns to the street-side columns or wall | 14.1-16.0 (IMG025), 15.7 (IMG020), about 16 (8627) ft | 15.5 ft |
+| Spacing of the numbered columns | about 14-20 ft between near columns, weakly fixed | every other station |
+| Column | about 8-9 in across, no plinth, a flat pad of concrete | 9 in |
+| Number plate | 8 in tall, lower edge 7.85 ft up | same |
+| Band over a stand | 7.9 to 9.1 ft up; the lit name about 1.5 ft tall on top of it | 8.0 to 9.2 ft |
+| Beam over the marquee gates | 8.9 to 11.4 ft up; the shop's glass above it to about 21.8 ft | same |
+| Dome lights | 10-11 ft up, 1.5 ft across; one row about 7 ft from the columns on the stands' side, two on the street side at 5-7 and 10.5-12 ft | 7; 5.2 and 11.9 ft |
+| Conduit | about 14 ft up at columns 19-23; at columns 53-55 a bank on the brick at 9.3-9.6 ft and girders 10.4 ft up | 13.9 ft falling to 10.9; wall bank 10.3 ft |
+| Boards | IMG025: 10 ft wide, 7.4 to 9.5 ft up. IMG 4986: 17-19 ft wide between columns 14 and 15, 9.9 to 14.5 ft up | 10 ft; 15.6 ft wide |
+| Strips in the floor | 3 to 3.3 ft wide: a buff course, grey pavers, a buff course | 3.3 ft |
+
+Not settled:
+
+- By Third Base Classics (IMG 4986, columns 14-16) the stand is about 8 ft behind the numbered columns and another row of columns
+  stands about 28 ft off on the street side. The walk is wider there. The model keeps one width.
+- Behind home plate the gates are about 35-40 ft from the numbered columns in IMG 8627. The model has about 80 ft, which comes from
+  the depth of the stand itself. Left as it is.
+- One August 2009 photograph (the Cubhouse, by a person's height) gives about 16 ft from the columns to the wall, and those of 2016 look alike: about 15-16 ft from the columns to the walls, so the same
+  section is used in every year. Before 2006 that is an assumption.
+
 ## 2. Gaps
 
 - Nothing before 2006.
@@ -102,4 +137,4 @@ begin at 110 and 210. That filling-in is an inference and is marked so in the co
   Field concourses".
 - How to reach Commons from here is in `research/LEARNINGS.md` (its search API answered 429; the category and file pages
   and `thumb.wikimedia.org` worked).
-- The width and height of the walk have not been measured from these photographs (task C2).
+- The depth of the space between the walk and the marquee gates, and the wider stretch by Third Base Classics (section 1d).
