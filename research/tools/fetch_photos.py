@@ -648,7 +648,14 @@ class Resolver:
                  'prop': 'imageinfo', 'iiprop': 'url|size|sha1|mime', 'titles': title}
         if not self.original:
             query['iiurlwidth'] = str(self.width)
-        data = self.net.json('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(query))
+        try:
+            data = self.net.json('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(query))
+        except FetchError as e:
+            direct = None if self.original else self._commons_direct(title)
+            if direct is None or e.group not in ('rate-limited', 'network or server error'):
+                raise
+            direct['via'] += ' (%s)' % e.group
+            return direct
         if isinstance(data, dict) and data.get('error'):
             err = data['error']
             raise FetchError('Commons API error', '%s: %s' % (err.get('code'), err.get('info')))
@@ -680,6 +687,31 @@ class Resolver:
         return {'url': thumb, 'via': 'Commons API, scaled copy (original is %sx%s, %s)'
                 % (w, h, mb(ii.get('size'))), 'width': ii.get('thumbwidth'), 'height': ii.get('thumbheight'),
                 'bytes': None, 'sha1': None, 'note': '', 'fallback': whole}
+
+    # Widths Commons serves scaled copies at (its standard sizes since 2025).
+    COMMONS_WIDTHS = (250, 330, 500, 960, 1280, 1920, 3840)
+
+    def _commons_direct(self, title):
+        """The scaled copy's address worked out from the file's name alone, for when the API will not answer.
+
+        A Commons file lives under the first one and two hex digits of the MD5 of its name (spaces as
+        underscores). On 22 Dec 2026 the API answered 429 from a shared address for hours while
+        thumb.wikimedia.org served these addresses at once. Only for JPEG, PNG and GIF: other types get a
+        scaled copy under a different name. If the original is narrower than the width asked for the
+        address does not exist and the download fails; --width with a smaller number then works.
+        """
+        name = title.split(':', 1)[1] if title.lower().startswith(('file:', 'image:')) else title
+        name = name.strip().replace(' ', '_')
+        if not name or os.path.splitext(name)[1].lower() not in ('.jpg', '.jpeg', '.png', '.gif'):
+            return None
+        name = name[0].upper() + name[1:]
+        digest = hashlib.md5(name.encode('utf-8')).hexdigest()
+        width = next((w for w in self.COMMONS_WIDTHS if w >= self.width), self.COMMONS_WIDTHS[-1])
+        quoted = urllib.parse.quote(name, safe='')
+        url = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/%s/%s/%s/%dpx-%s' % (
+            digest[0], digest[:2], quoted, width, quoted)
+        return {'url': url, 'via': 'scaled copy addressed from the file name, the Commons API not answering',
+                'width': width, 'height': None, 'bytes': None, 'sha1': None, 'note': ''}
 
     # -- Library of Congress -------------------------------------------------
     def r_loc(self, item, target_ext):

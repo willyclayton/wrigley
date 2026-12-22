@@ -1,6 +1,6 @@
-import { ServiceBays } from './serviceBay';
 import { lightConcourse } from './concourseLight';
 import { OldConcourse, paverTexture, whiteBlockTexture, whiteSoffitTexture } from './concourseOld';
+import { Concourse2016 } from './concourse2016';
 import { seat, gaze, walkPoint } from './arrival';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1059,28 +1059,35 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // green trim at the stands. Held back to 1990 and on to 2015 as an assumption: no dated photograph of the walk before
     // 2006 or in 2011-15 has been found.
     const oldC = cEra === 1;
+    // 2016-2025, as photographed on 10 August 2016 behind third base (research/img/p2/concourse/2016_main-concourse-crowd_IMG2353.jpg,
+    // Wikimedia Commons, SecretName101): a plain concrete floor, block walls painted a light warm grey, pale putty-coloured
+    // columns, the concrete overhead left bare, and the Cubhouse stand of August 2009 still under its blue awning. Held to
+    // 2025 and spread over the whole walk as assumptions: no photograph of the walk after 2016 is on disk, and the one
+    // of 2016 shows a single stretch. The 1060 Project's work on the park went on after that date; nothing here shows what it changed.
+    const newC = cEra === 2, photoC = cEra >= 1; // photoC: the stands are where the photographs of 2009 and 2016 show them
     const floorM = oldC ? sharedMat('concPavers', () => mat({ map: paverTexture(), roughness: 0.78, emissive: 0x1b1a19 }))
       : sharedMat('concFloor', () => mat({ map: T.concreteDetail('#aaa69c', 'concF'), roughness: 0.92, emissive: 0x2a2824 }));
     // the underside of the concrete seating, painted: plain, so the steel under it reads; in 1990-2015 its steps and ribs show
     // (2006_concourse-banners-b, August 2009)
     const soffM = oldC ? sharedMat('concSoffW', () => mat({ map: whiteSoffitTexture(), color: 0xe6e4da, roughness: 0.95, emissive: 0x2b2a27, side: THREE.DoubleSide }))
+      : newC ? sharedMat('concSoff16', () => mat({ map: T.concreteDetail('#96948c', 'concS'), roughness: 0.95, emissive: 0x24231f, side: THREE.DoubleSide }))
       : sharedMat('concSoff2', () => mat({ color: 0x8c8a83, roughness: 0.95, emissive: 0x24231f, side: THREE.DoubleSide }));
     const wallC = oldC ? sharedMat('concWhiteBlock', () => mat({ map: whiteBlockTexture(), roughness: 0.82, emissive: 0x2a2926, side: THREE.DoubleSide }))
-      : sharedMat('concWall' + modern, () => mat({ color: modern ? 0x3f5e4a : 0x56685a, roughness: 0.85, emissive: 0x141a16, side: THREE.DoubleSide }));
-    const cSteel = oldC ? steelMat(0xd6d3c8) : steel; // the columns and beams of the walk
+      : newC ? sharedMat('concGreyBlock', () => mat({ map: whiteBlockTexture(), color: 0xc6c4ba, roughness: 0.85, emissive: 0x242320, side: THREE.DoubleSide }))
+      : sharedMat('concWallfalse', () => mat({ color: 0x56685a, roughness: 0.85, emissive: 0x141a16, side: THREE.DoubleSide }));
+    const cSteel = oldC ? steelMat(0xd6d3c8) : newC ? steelMat(0xc2beaf) : steel; // the columns and beams of the walk
     // the stairs up to the seats stay concrete where the walk is paved (2006_tunnel-to-seats-bw)
     const stepM = oldC ? sharedMat('concFloor', () => mat({ map: T.concreteDetail('#aaa69c', 'concF'), roughness: 0.92, emissive: 0x2a2824 })) : floorM;
-    // the faces of the stands and rooms along the walk, and the back wall: painted block, white in 1990-2015, brick from 2016
-    const blockM = cEra === 2 ? sharedMat('concBrick', () => mat({ map: T.brickDetail('red'), normalMap: T.brickNormal(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.92, emissive: 0x1a120e, side: THREE.DoubleSide }))
-      : cEra === 1 ? wallC : sharedMat('concBlock', () => mat({ color: 0xb3ad9d, roughness: 0.9, emissive: 0x23211c, side: THREE.DoubleSide }));
+    // the faces of the stands and rooms along the walk, and the back wall: painted block, white in 1990-2015, light grey from 2016
+    const blockM = photoC ? wallC : sharedMat('concBlock', () => mat({ color: 0xb3ad9d, roughness: 0.9, emissive: 0x23211c, side: THREE.DoubleSide }));
     const glowM = sharedMat('concLight', () => mat({ color: 0xffffff, emissive: 0xfff6e6, emissiveIntensity: 1.6, side: THREE.DoubleSide }));
-    const doorM = sharedMat('concDoor' + cEra, () => mat({ color: cEra === 0 ? 0x5a6a5c : oldC ? 0xb4b7b2 : 0x1f3a2c, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
+    const doorM = sharedMat('concDoor' + cEra, () => mat({ color: cEra === 0 ? 0x5a6a5c : oldC ? 0xb4b7b2 : 0x9a9c97, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
     add('concourse', ribbon(st, (D, s) => [[fA(D, s) - 0.5, F], [D - 9.2, F]], [12, 12]), floorM, { cast: false });
     for (const run of runs(i => !tunnels.has(i))) {
       add('concourse', ribbon(run, (D, s) => { const a = fA(D, s), L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
       add('concourse', ribbon(run, (D, s) => { const a = fA(D, s); return [[a, F], [a, yLow(a) - 0.5]]; }, [10, 10]), wallC, { cast: false });
       // the fronts of the stands and rooms, floor to the seats above
-      if (year !== 2025) add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
+      add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
     }
     add('concourse', ribbon(st, (D, s) => [[lowL(D, s), CEIL], [D - 9.2, CEIL]], [12, 12], true), soffM, { cast: false });
     // above the painted block the back wall is bare concrete in 1990-2015, with a dark green band along the top of the paint
@@ -1091,19 +1098,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     for (const run of runs(i => !gateSeg(i))) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), F], [lowL(D, s), CEIL]], [8, 8]), blockM, { cast: false });
     for (const run of runs(gateSeg)) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), 10], [lowL(D, s), CEIL]], [8, 8]), blockM, { cast: false });
     const fixtures: THREE.Vector3[] = [], walls: THREE.Vector3[] = [];
-    // Inferred 2025 finishes. Keep these details in material batches so each
+    // Inferred finishes of one stair, 2016-2025 (no photograph). Keep these details in material batches so each
     // stair nosing and light cage does not become a separate draw call.
     const trim: THREE.BufferGeometry[] = [], lamps: THREE.BufferGeometry[] = [];
     const brass: THREE.BufferGeometry[] = [], rubber: THREE.BufferGeometry[] = [];
-    if (year === 2025) {
-      // Recessed base course and painted cap where brick meets concrete.
-      for (const run of runs(i => !gateSeg(i))) {
-        trim.push(ribbon(run,(D,s) => {
-          const d = lowL(D,s);
-          return [[d-.12,F],[d-.12,1.03],[d-.19,1.03],[d-.19,1.16],[d,1.16]];
-        },[8,8]));
-      }
-    }
     // the tunnels: stairs up to the aisle between side walls, rails round the hole in the seats, a light overhead
     const railM = alphaMat('rail-s' + steelHex, T.railTexture('#' + steelHex.toString(16).padStart(6, '0')));
     for (const i of tunnels) {
@@ -1113,7 +1111,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('concourse', ribbon(pair, (D, s) => { const { a, ya } = geo(D, s); return [[a, F], [a, ya]]; }, [10, 10]), wallC, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const { a, ya, n, rise, run } = geo(D, s), p: P2[] = [[a, ya]]; for (let k = 0; k < n; k++) { const y = ya - k * rise, d = a + (k + 1) * run; p.push([d, y], [d, y - rise]); } return p; }, [4, 4]), stepM, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const a = fA(D, s) + HOLE, L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
-      if (year === 2025 && i === 44) {
+      if (newC && i === 44) {
         for (let k=1;k<=n;k++) {
           rubber.push(ribbon(pair,(D,s) => {
             const {a,ya,rise,run} = geo(D,s), d = a+k*run, y = ya-(k-1)*rise;
@@ -1123,10 +1121,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       }
       for (const s of pair) { // side walls, from the floor and the stairs up to the seats
         const D = dist(s.a, s.b), { dir } = sdir(s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), { a, ya, end } = geo(D, s), h = a + HOLE;
-        if (year === 2025 && i === 44) {
+        if (newC && i === 44) {
           // Inferred steel handrails, following the pitch of the stair from the walk.
           const inset = V(-dir[1], dir[0], 0).multiplyScalar(s === pair[0] ? 0.4 : -0.4);
-          // Return the brickwork around the stair opening instead of leaving
+          // Return the wall around the stair opening instead of leaving
           // a zero-thickness cut edge at the foot of the stair.
           const yaw = Math.atan2(-dir[0],dir[1]), top = yLow(end)-.5;
           const piece = (batch:THREE.BufferGeometry[], w:number,height:number,depth:number,y:number,z:number) => {
@@ -1161,7 +1159,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const A = P(a, ya), pts = [P(a, F), P(end, F), P(end, yLow(end) - 0.5), P(h, yLow(h) - 0.12), P(a, yLow(a) - 0.12)], tri: THREE.Vector3[] = [];
         for (let k = 0; k < pts.length - 1; k++) tri.push(A, pts[k], pts[k + 1]);
         const g = new THREE.BufferGeometry().setFromPoints(tri);
-        // Use the same eight-foot brick courses on the tunnel returns as on the concourse.
+        // Use the same eight-foot courses on the tunnel returns as on the concourse.
         g.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(v => [(v.x*dir[0]-v.z*dir[1])/8,v.y/8]), 2));
         g.computeVertexNormals(); add('concourse', g, blockM, { cast: false });
         const rg = new THREE.BufferGeometry().setFromPoints([P(a, yLow(a) - 0.12), P(h, yLow(h) - 0.12), P(h, yLow(h) + 3), P(a, yLow(a) - 0.12), P(h, yLow(h) + 3), P(a, yLow(a) + 3)]);
@@ -1182,7 +1180,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     };
     const cols2: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [], colAt: number[] = [];
 
-    if (year === 2025) {
+    if (newC) {
       // Sample the base of walls at one-foot intervals for contact shading.
       for (const run of runs(i => !tunnels.has(i))) {
         let prev: THREE.Vector3 | undefined;
@@ -1214,8 +1212,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           g.rotateY(Math.atan2(-dir[0],dir[1])).translate(q[0],0,-q[1]);
           cols2.push(g);
         };
-        if (year === 2025) {
-          // Rolled steel profile with bolted foot and bearing plate.
+        if (newC) {
+          // Rolled steel profile with bolted foot and bearing plate (the profile is inferred; 10 August 2016 shows a plain pale face).
           piece(.18,top-F,1.13,0,(top+F)/2,0);
           for (const side of [-1,1]) {
             piece(1.3,top-F,.14,0,(top+F)/2,side*.58);
@@ -1229,77 +1227,44 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         cols2.push(new THREE.BoxGeometry(1.85,.36,1.85).translate(q[0], F+.18, -q[1]));
         const beam = (drop:number,w:number,h:number) =>
           cols2.push(stick(s,b,yLow(b)-drop,L,lowTop(D,s)-drop,w,h));
-        if (year === 2025) {
+        if (newC) {
           beam(1.15,.16,1.18);
           beam(.58,1.05,.14);
           beam(1.72,1.05,.14);
         } else beam(1.15,.8,1.3);
         colAt.push(i);
       }
-      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) {
-        const q = at(d), y = yLow(d) - (year === 2025 ? 1 : .62);
+      // strip lights under the seats; from 2016 the lights are the photographed ones, hung with the other fittings below
+      if (!newC && i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) {
+        const q = at(d), y = yLow(d) - .62;
         const angle = Math.atan2(-dir[0], dir[1]) + Math.PI / 2;
-        const fixture = (w:number,h:number,depth:number,dy:number) =>
-          new THREE.BoxGeometry(w,h,depth).rotateY(angle).translate(q[0],y+dy,-q[1]);
-        if (year === 2025) {
-          // Separate diffusers and a steel housing hung below the sloped soffit.
-          cols2.push(fixture(5.25,.32,.98,.17));
-          lights.push(fixture(4.98,.095,.75,-.035));
-          fixtures.push(new THREE.Vector3(q[0], y, -q[1]));
-        } else {
-          lights.push(fixture(5,.2,.7,0));
-          spot(q[0], -q[1], 19, true);
-        }
+        lights.push(new THREE.BoxGeometry(5,.2,.7).rotateY(angle).translate(q[0],y,-q[1]));
+        spot(q[0], -q[1], 19, true);
       }
     });
-    if (year === 2025) {
-      // Inferred paired utility runs suspended beneath the cross beams.
-      // Follow the column line so the ceiling depth changes with the stand.
-      const pipes: THREE.BufferGeometry[] = [];
-      const pipe = (a:THREE.Vector3,b:THREE.Vector3,r:number) => {
-        const delta = b.clone().sub(a), len = delta.length();
-        if (len < .01) return;
-        const g = new THREE.CylinderGeometry(r,r,len+.04,8);
-        g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));
-        const m = a.clone().lerp(b,.5);
-        pipes.push(g.translate(m.x,m.y,m.z));
-      };
-      for (const [offset,r] of [[-3.4,.17],[-4.06,.09]]) {
-        let last: THREE.Vector3 | undefined;
-        st.forEach((s,i) => {
-          const {dir,D} = sdir(s), d = colD(D,s)+offset;
-          const at = V(s.a[0]+dir[0]*d,s.a[1]+dir[1]*d,yLow(d)-2.28);
-          if (last) {
-            pipe(last,at,r);
-            const axis = at.clone().sub(last).normalize();
-            pipe(at.clone().addScaledVector(axis,-.13),at.clone().addScaledVector(axis,.13),r+.045);
-          }
-          if (i%2 === 0) pipe(at,at.clone().add(new THREE.Vector3(0,1.82,0)),.035);
-          last = at;
-        });
-      }
-      add('concourse',mergeGeometries(pipes)!,steelMat(0x69736e),{cast:false});
-    }
     if (cols2.length) add('concourse', mergeGeometries(cols2)!, cSteel, { cast: false });
     add('concourse', ribbon(st, (D, s) => { const c = colD(D, s), y = yLow(c) - 0.5; return [[c - 0.55, y - 1.3], [c - 0.55, y], [c + 0.55, y], [c + 0.55, y - 1.3], [c - 0.55, y - 1.3]]; }, [10, 10]), cSteel, { cast: false });
-    // Where the stands are. In 1990-2015 they are in the rooms on the street side of the walk, as in August 2009 (Flickr
+    // Where the stands are. From 1990 they are in the rooms on the street side of the walk, as in August 2009 (Flickr
     // 3783360329: shutters under blue awnings on the street side; 3784151016: a stand and doors on the street side, stairs up
-    // to the seats and a shelf on a block wall on the field side; 3784169482: doors in the street-side wall). In the other
-    // eras they are under the low end of the seats, an older guess with no photograph behind it.
-    const standSkip = (i: number) => oldC ? gateSeg(i) || gateSeg(i - 1) || gateSeg(i + 1) : tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1);
-    const sd = (D: number, s: Station, off: number) => oldC ? lowL(D, s) - off : fB(D, s) + off; // `off` ft out from the stands' wall
+    // to the seats and a shelf on a block wall on the field side; 3784169482: doors in the street-side wall) and on 10 August
+    // 2016, when the Cubhouse stand of 2009 is still there under its awning, across the walk from a block wall with the
+    // restrooms. Before 1990 they are under the low end of the seats, an older guess with no photograph behind it.
+    const standSkip = (i: number) => photoC ? gateSeg(i) || gateSeg(i - 1) || gateSeg(i + 1) : tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1);
+    const sd = (D: number, s: Station, off: number) => photoC ? lowL(D, s) - off : fB(D, s) + off; // `off` ft out from the stands' wall
+    // places along the walk for what hangs in it: `d` ft out from station k's inner end, `y` up
+    const M = st.map(s => { const { D, dir } = sdir(s); return { s, dir, b: fB(D, s), c: colD(D, s), L: lowL(D, s) }; });
+    const P = (k: number, d: number, y: number) => V(M[k].s.a[0] + M[k].dir[0] * d, M[k].s.a[1] + M[k].dir[1] * d, y);
+    const along = (k: number, d: number) => P(Math.min(k + 1, M.length - 1), d, 0).sub(P(Math.max(k - 1, 0), d, 0)).normalize();
+    const nearest = (u: number, v: number) => M.reduce((best, m, k) => { const q = P(k, m.c, 0), e = (q.x - u) ** 2 + (-q.z - v) ** 2; return e < best[1] ? [k, e] as [number, number] : best; }, [0, Infinity] as [number, number])[0];
+    const ceil = (d: number) => yLow(d) - 0.5; // the underside of the seats
     const mirrorU = (g: THREE.BufferGeometry) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k)); return g; }; // lettering read from the other side of the walk
     if (oldC) {
       // What hung in the walk and stood on its floor in 2006-2010 (concourseOld.ts lists the photographs): the cable tray along
       // the columns, drum lights, the banners of former players (2006-2009 photographs; shown 2005-2015, the years outside
       // those photographed an assumption), the aisle boards, television sets, plaques on the columns, drinks carts.
-      const kit = new OldConcourse(year <= 2007), ceil = (d: number) => yLow(d) - 0.5;
-      const M = st.map(s => { const { D, dir } = sdir(s); return { s, dir, b: fB(D, s), c: colD(D, s), L: lowL(D, s) }; });
-      const P = (k: number, d: number, y: number) => V(M[k].s.a[0] + M[k].dir[0] * d, M[k].s.a[1] + M[k].dir[1] * d, y);
-      const along = (k: number, d: number) => P(Math.min(k + 1, M.length - 1), d, 0).sub(P(Math.max(k - 1, 0), d, 0)).normalize();
+      const kit = new OldConcourse(year <= 2007);
       let prev: THREE.Vector3 | undefined, nb = 0, ntv = 0;
       // the aisle boards: the third-base set where the walk runs behind third base, the first-base set behind first
-      const nearest = (u: number, v: number) => M.reduce((best, m, k) => { const q = P(k, m.c, 0), e = (q.x - u) ** 2 + (-q.z - v) ** 2; return e < best[1] ? [k, e] as [number, number] : best; }, [0, Infinity] as [number, number])[0];
       const boardA = nearest(-95, 60), boardB = nearest(60, -95);
       M.forEach((m, k) => {
         const al = along(k, m.c), dT = m.c + 2.6, t = P(k, dT, Math.min(ceil(dT) - 1.7, 12.6));
@@ -1328,17 +1293,70 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       if (fd >= 0) kit.firstAid(P(fd, M[fd].L - 0.16, 8.7).lerp(P(fd + 1, M[fd + 1].L - 0.16, 8.7), 0.5), V(-M[fd].dir[0], -M[fd].dir[1], 0));
       kit.flush((g, m) => add('concourse', g, m, { cast: false }));
     }
+    if (newC) {
+      // What the photograph of 10 August 2016 shows hanging in the walk and standing on its floor (concourse2016.ts lists
+      // it). Held to 2025, an assumption. The aisle boards and the round sign in that photograph are too blurred to read
+      // and are left out; the banners, plaques and carts of 2006-2010 are not in it and are not drawn.
+      const kit = new Concourse2016();
+      let prevT: THREE.Vector3 | undefined, prevP: THREE.Vector3 | undefined, ncol = 0;
+      M.forEach((m, k) => {
+        const al = along(k, m.c), across = V(m.dir[0], m.dir[1], 0);
+        // the cable tray, beside the columns on the side away from the stands
+        const dT = m.c - 3.4, t = P(k, dT, Math.min(ceil(dT) - 2.3, 13.6));
+        if (prevT) kit.wideTray(prevT, t); prevT = t; kit.trapeze(t, across, ceil(dT));
+        // the white pipe, high along the wall across from the stands
+        const dP = m.b + 2.3, pp = P(k, dP, ceil(dP) - 1.45);
+        if (prevP) kit.pipe(prevP, pp); prevP = pp; if (k % 2 === 0) kit.strap(pp.clone().setY(pp.y + 0.5), ceil(dP));
+        // box lights in the rows by the walls, drum lights down the middle
+        if (k % 2 === 1) [m.b + 7, m.c + 4, m.L - 7].forEach((d, j) => {
+          if (j === 0 && (tunnels.has(k) || tunnels.has(k - 1))) return; // not over the head of a stair
+          const q = P(k, d, Math.min(ceil(d) - 2.4, 13.8));
+          if (j === 1) kit.pendant(q, ceil(d)); else kit.boxLight(q, ceil(d));
+          fixtures.push(q);
+        });
+        if (colAt.includes(k)) { // a television set by every other column, a bin at the foot of the others
+          const sg = ncol % 4 < 2 ? 1 : -1;
+          if (ncol++ % 2 === 0) kit.tvOnColumn(P(k, m.c + 2.6, 9.9).addScaledVector(al, sg * 0.3), al.clone().multiplyScalar(sg), P(k, m.c, 9.9));
+          else { const q = P(k, m.c, F).addScaledVector(al, sg * 2.2); if (!crowd.avoid.some(a => (a.x - q.x) ** 2 + (a.z - q.z) ** 2 < 36)) kit.bin(q); } // not in the way of the 2025 walk
+        }
+      });
+      // two gooseneck lamps over each stand, above its awning (one lit over the Cubhouse sign on 10 August 2016)
+      for (let i = 2, n2 = 0; i < st.length - 3; i += 3) {
+        if (standSkip(i) || n2++ % 4 === 3) continue;
+        for (const f of [0.25, 0.75]) { const q = P(i, M[i].L - 0.1, 13.5).lerp(P(i + 1, M[i + 1].L - 0.1, 13.5), f), n = V(-M[i].dir[0], -M[i].dir[1], 0); kit.gooseneck(q, n); fixtures.push(q.clone().addScaledVector(n, 4.2).setY(12.9)); }
+      }
+      // The restroom wall, across the walk from the stands: the "Women's Restroom" board standing out over the door, the
+      // WOMEN plate beside it, grey doors set back in the block, and above the block green-framed mesh with plant behind.
+      // The photograph is taken by the aisle boards for the 110s and 210s, so behind third base; which bay is an assumption.
+      const free = (k: number) => k > 1 && k < M.length - 2 && !tunnels.has(k) && !tunnels.has(k - 1);
+      let rb = nearest(-95, 60); while (!free(rb) && rb < M.length - 3) rb++;
+      const wallN = (k: number) => V(M[k].dir[0], M[k].dir[1], 0), mid = (k: number, y: number, f = 0.5) => P(k, M[k].b, y).lerp(P(k + 1, M[k + 1].b, y), f);
+      kit.door(mid(rb, F), wallN(rb), 5.4, 8.2); kit.restroomSign(P(rb, M[rb].b, 10.5), wallN(rb)); kit.womenPlate(mid(rb, 7.7, 0.1).addScaledVector(wallN(rb), 0.06), wallN(rb));
+      for (const k of [rb - 2, rb + 2]) if (free(k) && free(k + 1)) kit.door(mid(k, F), wallN(k), 6.4, 9);
+      const meshM = alphaMat('concMesh16', T.chainLinkTexture('#2f6a4c', 0.9), { roughness: 0.6 }), roomM = sharedMat('concPlant16', () => mat({ color: 0xa3a49c, roughness: 0.9, emissive: 0x4a4a44, side: THREE.DoubleSide })); // the room behind is lit
+      for (let k = rb - 3; k <= rb + 3; k++) {
+        if (!free(k) || tunnels.has(k + 1)) continue;
+        const pair = [st[k], st[k + 1]], y0 = 11.4;
+        add('concourse', ribbon(pair, (D, s) => { const d = fB(D, s) + 0.05; return [[d, y0], [d, ceil(d) - 0.12]]; }, [8, 8], true), roomM, { cast: false });
+        add('concourse', ribbon(pair, (D, s) => { const d = fB(D, s) + 0.16; return [[d, y0], [d, ceil(d) - 0.12]]; }, [1.5, 1.5], true), meshM, { cast: false });
+        const a0 = P(k, M[k].b + 0.2, y0), a1 = P(k + 1, M[k + 1].b + 0.2, y0), top = ceil(M[k].b) - 0.2;
+        kit.frame(a0, a1); kit.frame(a0.clone().setY(top), a1.clone().setY(top)); kit.frame(a0, a0.clone().setY(top)); kit.frame(a1, a1.clone().setY(top));
+        kit.frame(a0.clone().lerp(a1, 0.5), a0.clone().lerp(a1, 0.5).setY(top));
+      }
+      kit.flush((g, m) => add('concourse', g, m, { cast: false }));
+    }
     if (lights.length) add('concourse', mergeGeometries(lights)!, glowM, { cast: false });
     // concession stands in the fronts: a lit menu board over a steel counter, the name on a sign above
-    // 1990-2015: only names a photograph shows - CHICAGO DOGS (2006), THIRST QUENCHING DRINKS (13 July 2008), THE CUBHOUSE
-    // (August 2009), GIFT SHOP (2010, inside Gate F). Which stand stood where is not known. The other eras' names are older
-    // guesses with no photograph behind them.
+    // From 1990: only names a photograph shows - CHICAGO DOGS (2006), THIRST QUENCHING DRINKS (13 July 2008), THE CUBHOUSE
+    // (August 2009; its red lettering is there again on 10 August 2016), GIFT SHOP (2010, inside Gate F). Which stand stood
+    // where is not known, and the four names are held from 2016 to 2025 as an assumption: work on the park went on
+    // after 2016 and no photograph of the stands after that date is on disk. The names before 1990 are older guesses
+    // with no photograph behind them.
     const names = year < 1950 ? ['REFRESHMENTS', 'HOT DOGS', 'SCORE CARDS', 'BEER', 'PEANUTS', 'SOFT DRINKS'] : year < 1990 ? ['HOT DOGS', 'BEER', 'SOUVENIRS', 'REFRESHMENTS', 'PEANUTS', 'FROSTY MALT']
-      : oldC ? ['CHICAGO DOGS', 'THIRST QUENCHING DRINKS', 'THE CUBHOUSE', 'GIFT SHOP'] : ['CHICAGO DOGS', 'BEER', 'SOUVENIRS', 'PIZZA', 'FROSTY MALT', 'BURGERS & BRATS'];
+      : ['CHICAGO DOGS', 'THIRST QUENCHING DRINKS', 'THE CUBHOUSE', 'GIFT SHOP'];
     const awnM = sharedMat('concAwning', () => mat({ color: 0x2452b4, roughness: 0.5, metalness: 0.3, emissive: 0x070e20, side: THREE.DoubleSide }));
     const backT = sharedMat('concBackM', () => mat({ map: T.concessionBackTexture(), emissive: 0xffffff, emissiveMap: T.concessionBackTexture(), emissiveIntensity: 0.35, roughness: 0.8 }));
     const counterM = sharedMat('concCounter' + modern, () => mat({ color: modern ? 0x8a8f8a : 0x6b5a45, roughness: 0.5, metalness: modern ? 0.4 : 0 }));
-    const bays = new ServiceBays(), openings = new Set<number>(), menus: THREE.BufferGeometry[] = [];
     let n = 0; const standAt: [number, number][] = [];
     const shelfM = sharedMat('concShelf', () => mat({ color: 0x1c1d1e, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }));
     for (let i = 2; i < st.length - 3; i += 3) {
@@ -1347,58 +1365,17 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       if (oldC && i % 2 === 0 && !tunnels.has(i) && !tunnels.has(i - 1) && !tunnels.has(i + 1)) add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 1.5, 3.22], [b + 1.5, 3.42], [b, 3.42]]; }, [len, 4], true), shelfM, { cast: false });
       if (standSkip(i)) continue;
       if (n % 4 === 3) { // every fourth opening a pair of doors to the rooms behind
-        add('concourse', ribbon(pair, (D, s) => { const b = sd(D, s, 0.06); return [[b, F], [b, 7.2]]; }, [len, 7.2], !oldC), doorM, { cast: false }); n++; continue;
+        add('concourse', ribbon(pair, (D, s) => { const b = sd(D, s, 0.06); return [[b, F], [b, 7.2]]; }, [len, 7.2], !photoC), doorM, { cast: false }); n++; continue;
       }
       const name = names[n++ % names.length]; standAt.push([i, len]);
       const signM = sharedMat('concSign' + name + (year < 1950), () => { const t = T.concessionSignTexture(name, year < 1950); return mat({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.7 }); });
-      if (year === 2025) {
-        openings.add(i);
-        const [a,b] = pair.map(s => {
-          const {D,dir} = sdir(s), d = fB(D,s);
-          return V(s.a[0]+d*dir[0],s.a[1]+d*dir[1],0);
-        });
-        const {dir} = sdir(pair[0]);
-        const {center,front,yaw} = bays.build(a,b,V(dir[0],dir[1],0));
-        const lamp = center.clone().addScaledVector(front,1.26);
-        fixtures.push(lamp.setY(7.41));
-        const clerk = center.clone().addScaledVector(front,-1.18);
-        crowd.seat(clerk.x,F+2.95,clerk.z,yaw,hash(i*43.72),.9,true);
-        // Mount just the menu portion of the original artwork above the back bar.
-        const menu = new THREE.PlaneGeometry(a.distanceTo(b)*.81,1.4);
-        const uv = menu.attributes.uv;
-        for (let k=0;k<uv.count;k++) uv.setY(k,.57+.35*uv.getY(k));
-        const at = center.clone().addScaledVector(front,-3.62);
-        menu.rotateY(yaw).translate(at.x,6.2,at.z);
-        menus.push(menu);
-      } else {
-        const back = ribbon(pair, (D, s) => { const b = sd(D, s, 0.06); return [[b, 3.4], [b, 7.4]]; }, [len, 4], !oldC);
-        add('concourse', oldC ? mirrorU(back) : back, backT, { cast: false });
-        add('concourse', ribbon(pair, (D, s) => [[sd(D, s, 2.6), F], [sd(D, s, 2.6), 3.5], [sd(D, s, 0), 3.5]], [len, 4], !oldC), counterM);
-        // a blue metal awning over the stand (13 July 2008, August 2009)
-        if (oldC) add('concourse', ribbon(pair, (D, s) => [[sd(D, s, 0.1), 13.1], [sd(D, s, 3.1), 10.9], [sd(D, s, 3.1), 10.3]], [len, 3.6], true), awnM, { cast: false }); // sloped, with a fascia along its front edge
-      }
-      const sign = ribbon(pair, (D, s) => { const b = sd(D, s, 0.08); return [[b, 8], [b, 10.4]]; }, [len, 2.4], !oldC);
-      add('concourse', oldC ? mirrorU(sign) : sign, signM, { cast: false });
-    }
-    if (year === 2025) {
-      // Full-height brick between service windows keeps mortar courses
-      // continuous. Use the same vertical texture origin on each lintel.
-      const fronts: THREE.BufferGeometry[] = [];
-      for (const window of [false,true]) {
-        for (const run of runs(i => !tunnels.has(i) && openings.has(i) === window)) {
-          const base = window ? 7.5 : F;
-          const wall = ribbon(run,(D,s) => {
-            const d = fB(D,s);
-            return [[d,base],[d,yLow(d)-.5]];
-          },[8,8],true);
-          const uv = wall.attributes.uv;
-          for (let k=0;k<uv.count;k++) uv.setY(k,uv.getY(k)+(base-F)/8);
-          fronts.push(wall);
-        }
-      }
-      add('concourse',mergeGeometries(fronts)!,blockM,{cast:false});
-      if (menus.length) add('concourse',mergeGeometries(menus)!,backT,{cast:false});
-      bays.flush((g,m) => add('concourse',g,m,{cast:false}));
+      const back = ribbon(pair, (D, s) => { const b = sd(D, s, 0.06); return [[b, 3.4], [b, 7.4]]; }, [len, 4], !photoC);
+      add('concourse', photoC ? mirrorU(back) : back, backT, { cast: false });
+      add('concourse', ribbon(pair, (D, s) => [[sd(D, s, 2.6), F], [sd(D, s, 2.6), 3.5], [sd(D, s, 0), 3.5]], [len, 4], !photoC), counterM);
+      // a blue metal awning over the stand (13 July 2008, August 2009, 10 August 2016)
+      if (photoC) add('concourse', ribbon(pair, (D, s) => [[sd(D, s, 0.1), 13.1], [sd(D, s, 3.1), 10.9], [sd(D, s, 3.1), 10.3]], [len, 3.6], true), awnM, { cast: false }); // sloped, with a fascia along its front edge
+      const sign = ribbon(pair, (D, s) => { const b = sd(D, s, 0.08); return [[b, 8], [b, 10.4]]; }, [len, 2.4], !photoC);
+      add('concourse', photoC ? mirrorU(sign) : sign, signM, { cast: false });
     }
     // people: a queue at each stand, others walking or standing about, more of them in the busier modern park; fewer on a thin day
     const busy = year >= 1984 ? 2.6 : year >= 1946 ? 1.8 : 1.3;
@@ -1407,7 +1384,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       for (let k = 0; k < 4; k++) {
         if (hash(i * 7.3 + k + year) > 0.8) continue;
         const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = sd(D, s, 3.6 + k * 2.4), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        if (crowd.seat(q[0], F + 2.95, -q[1], face + (oldC ? Math.PI : 0) + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true)) spot(q[0],-q[1],3.8);
+        if (crowd.seat(q[0], F + 2.95, -q[1], face + (photoC ? Math.PI : 0) + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     }
     st.forEach((s, i) => {
@@ -1447,7 +1424,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, [[sg * 5.5, sg * 13], [-sg * 13, -sg * 5.5]], F, 'concourse', spotMat(false), (lowL(dist(st[m].a, st[m].b), st[m]) - fB(dist(st[m].a, st[m].b), st[m])) / 2 - 5);
       park.add(sw.group); park.userData.stroll = sw;
     }
-    if (year === 2025) lightConcourse(park, fixtures, walls);
+    if (newC) lightConcourse(park, fixtures, walls);
   }
 
   const roofMat = sharedMat('roof' + modern, () => new THREE.MeshStandardMaterial({ map: T.roofDetail(modern ? '#4a4d4b' : '#3d403c'), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.85, side: THREE.DoubleSide }));

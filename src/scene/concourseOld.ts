@@ -42,9 +42,10 @@ const BOARDS: Record<'A' | 'B', [string, string][]> = {
 
 // places on the sheet of artwork, in pixels: x, y, width, height
 const AW = 2048, AH = 1024, BW = 200, BH = 400;
-const R = {
+export const R = {
   boardsA: [0, 420, 840, 240], boardsB: [0, 680, 840, 180], restroom: [860, 420, 420, 110], firstAid: [860, 550, 420, 96],
   soda: [860, 670, 420, 60], plaque: [1300, 420, 84, 126], screen: [1400, 420, 256, 150], dark: [1700, 430, 40, 40],
+  women: [1300, 600, 240, 64], restroom16: [860, 760, 420, 110],
 } as const;
 
 function art(orange: boolean): THREE.CanvasTexture {
@@ -89,8 +90,9 @@ function art(orange: boolean): THREE.CanvasTexture {
       c.textAlign = 'left'; c.font = serif(44); c.fillText(nums, x0 + w - 232, y + h / 2 + 2, 224);
     });
     boards('A', R.boardsA); boards('B', R.boardsB);
-    // "Women's Restroom" under the first-base boards (2006, 2008)
-    { const [x, y, w, h] = R.restroom; c.fillStyle = '#1b2a22'; c.fillRect(x, y, w, h); c.strokeStyle = '#f1efe8'; c.lineWidth = 3; c.strokeRect(x + 12, y + 12, 86, h - 24);
+    // "Women's Restroom" under the first-base boards (2006, 2008), and the same board in green over the restroom's door
+    // on 10 August 2016
+    for (const [[x, y, w, h], ground] of [[R.restroom, '#1b2a22'], [R.restroom16, '#24573f']] as const) { c.fillStyle = ground; c.fillRect(x, y, w, h); c.strokeStyle = '#f1efe8'; c.lineWidth = 3; c.strokeRect(x + 12, y + 12, 86, h - 24);
       c.fillStyle = '#f1efe8'; c.beginPath(); c.arc(x + 55, y + 34, 9, 0, 7); c.fill(); c.beginPath(); c.moveTo(x + 55, y + 44); c.lineTo(x + 38, y + 84); c.lineTo(x + 72, y + 84); c.closePath(); c.fill();
       c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = serif(38); c.fillText('Women\u2019s', x + 116, y + 36, 290); c.fillText('Restroom', x + 116, y + 78, 290); }
     // "First Aid": a white cross on red, the words in white on green (13 July 2008)
@@ -107,32 +109,35 @@ function art(orange: boolean): THREE.CanvasTexture {
     { const [x, y, w, h] = R.screen; const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#1b3350'); g.addColorStop(0.5, '#27496f'); g.addColorStop(1, '#152a44'); c.fillStyle = g; c.fillRect(x, y, w, h);
       c.fillStyle = 'rgba(210,230,255,0.16)'; c.beginPath(); c.moveTo(x + w * 0.2, y); c.lineTo(x + w * 0.5, y); c.lineTo(x + w * 0.3, y + h); c.lineTo(x, y + h); c.closePath(); c.fill(); }
     { const [x, y, w, h] = R.dark; c.fillStyle = '#141a17'; c.fillRect(x - 6, y - 6, w + 12, h + 12); }
+    // the small plate by the restroom's door: WOMEN in pale capitals on black (10 August 2016, Commons IMG 2353)
+    { const [x, y, w, h] = R.women; c.fillStyle = '#0d0f10'; c.fillRect(x, y, w, h); c.strokeStyle = '#8f9290'; c.lineWidth = 3; c.strokeRect(x + 3, y + 3, w - 6, h - 6);
+      c.fillStyle = '#d6d7d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif(38, 600); c.fillText('WOMEN', x + w / 2, y + h / 2 + 2, w - 28); }
   }, false);
 }
 
 export class OldConcourse {
-  private paint: THREE.BufferGeometry[] = [];
-  private glow: THREE.BufferGeometry[] = [];
-  private sheet: THREE.BufferGeometry[] = [];
+  protected paint: THREE.BufferGeometry[] = [];
+  protected glow: THREE.BufferGeometry[] = [];
+  protected sheet: THREE.BufferGeometry[] = [];
   constructor(private orange: boolean) {}
 
-  private tint(g: THREE.BufferGeometry, hex: number) {
+  protected tint(g: THREE.BufferGeometry, hex: number) {
     const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.paint.push(g.index ? g.toNonIndexed() : g);
   }
   /** A box with its long axis from a to b. */
-  private bar(a: THREE.Vector3, b: THREE.Vector3, w: number, h: number, hex: number) {
+  protected bar(a: THREE.Vector3, b: THREE.Vector3, w: number, h: number, hex: number) {
     const len = a.distanceTo(b); if (len < 0.01) return;
     const g = new THREE.BoxGeometry(w, h, len), up = Math.abs(b.y - a.y) > len * 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     const m = new THREE.Matrix4().lookAt(a, b, up); m.setPosition(a.clone().add(b).multiplyScalar(0.5)); g.applyMatrix4(m); this.tint(g, hex);
   }
   /** A box at p, turned to face n: w across, h up, d deep. */
-  private box(p: THREE.Vector3, n: THREE.Vector3, w: number, h: number, d: number, hex: number) {
+  protected box(p: THREE.Vector3, n: THREE.Vector3, w: number, h: number, d: number, hex: number) {
     const g = new THREE.BoxGeometry(w, h, d); g.rotateY(Math.atan2(n.x, n.z)); g.translate(p.x, p.y, p.z); this.tint(g, hex);
   }
   /** A panel of the artwork, its centre at p, facing n (unit, level): read the right way round from the side n points to. */
-  private panel(p: THREE.Vector3, n: THREE.Vector3, w: number, h: number, [x, y, pw, ph]: readonly number[]) {
+  protected panel(p: THREE.Vector3, n: THREE.Vector3, w: number, h: number, [x, y, pw, ph]: readonly number[]) {
     const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * pw) / AW, 1 - (y + (1 - uv.getY(i)) * ph) / AH);
     g.rotateY(Math.atan2(n.x, n.z)); g.translate(p.x, p.y, p.z); this.sheet.push(g.toNonIndexed());

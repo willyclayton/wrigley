@@ -1016,7 +1016,7 @@ type Chapter = { photo:string; view:string; title:string; note:string; seconds:n
   walk?:[number,number]; settle?:number; pan?:number; compare?:boolean; night?:boolean; archive?:boolean };
 const chapters: Chapter[] = [
   {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start at Clark and Addison. Drag to look around as you walk in.',seconds:6,walk:[0,34]},
-  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Pass the concession windows and follow the light up the stairs.',seconds:7,walk:[135,177]},
+  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Cross the concourse and follow the light up the stairs.',seconds:7,walk:[135,177]},
   {photo:'home-plate-action-1930',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[177,walkLength],settle:5},
   {photo:'cubs-reds-1970',view:'upper',title:'1970 meets 2025',note:'The two video boards arrived in 2015. Drag the divider to see the outfield change.',seconds:9,compare:true},
   {photo:'bleacher-gate-2007',view:'wavelandSt',title:'Beyond the ivy',note:'On Waveland Avenue, even a spot on the sidewalk comes with a chance to catch a home run.',seconds:6,pan:14},
