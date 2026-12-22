@@ -7,7 +7,7 @@ import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
-import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, nearCrowd, walkClock } from './seating';
+import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
 import { videoBoardTexture } from './textures';
 import { V } from './geom';
@@ -17,7 +17,7 @@ import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
   /** People walking along the concourse (seating.ts strollers), placed for a time on the city clock. */
-  stroll?: (t: number) => void;
+  stroll?: Strollers;
   /** The featured game, once its plays have arrived: drawn by `tickGame` at a time on its own clock, which stands at
    *  `anchor` seconds when the time of day is `anchorMin`. */
   game?: Game; tickGame?: (gs: number) => Frame | null; anchor?: number; anchorMin?: number;
@@ -552,7 +552,7 @@ export class Engine {
       const dt = Math.min(0.25, (now - this.lastAnim) / 1000);
       this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t; crowdPitch.value = t; crowdCheer.value = 0;
       this.cityT = this.cityFreeze ?? this.cityT + dt; walkClock.value = this.cityT;
-      for (const y of [this.yearA, this.yearB]) { const c = y !== null ? this.worlds.get(y)?.ctx : undefined; (c?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, dt); if (y !== null) this.worlds.get(y)?.stroll?.(this.cityT); }
+      for (const y of [this.yearA, this.yearB]) { const c = y !== null ? this.worlds.get(y)?.ctx : undefined; (c?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, dt); if (y !== null) this.worlds.get(y)?.stroll?.tick(this.cityT); }
       // the players: the featured game where its plays have arrived, otherwise the ten-second loop
       [this.yearA, this.yearB].forEach((y, k) => {
         const w = y !== null ? this.worlds.get(y) : undefined; if (!w) return;
@@ -576,7 +576,7 @@ export class Engine {
     for (const w of this.worlds.values()) { w.root.visible = false; w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
-    for (const w of [a, b]) if (w) nearCrowd(w.root, this.camera.position);
+    for (const w of [a, b]) if (w) { nearCrowd(w.root, this.camera.position); w.stroll?.see(this.camera.position); }
     if (a && b) {
       this.renderer.setScissorTest(true);
       const sx = Math.round(size.x * this.split);

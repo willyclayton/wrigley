@@ -326,11 +326,12 @@ interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; p
  *   path: points along the middle of the walk with the level direction across it; bands: how far to the side of the path
  *   those going out and those coming back walk, ft; floor: its height.
  */
-export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string): { group: THREE.Group; tick: (t: number) => void } {
+export interface Strollers { group: THREE.Group; /** place everyone for a time, s */ tick: (t: number) => void; /** show them only from where the walk can be seen */ see: (cam: THREE.Vector3) => void }
+export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string): Strollers {
   const group = new THREE.Group(); group.name = 'strollers';
   const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + path[k].p.distanceTo(path[k - 1].p));
   const total = cum[cum.length - 1], crowd = new Crowd(year), heads: Head[] = ['hair', 'long', 'cap', 'brim'];
-  if (count < 1 || total < 40) return { group, tick: () => {} };
+  if (count < 1 || total < 40) return { group, tick: () => {}, see: () => {} };
   const who = Array.from({ length: count }, (_, i) => { const h = year * 0.137 + i * 1.618, d = crowd.dress(h); // spaced out round the circuit, at nearly one pace, neighbours on different lines: so two seldom walk through each other
     return { d, head: heads.indexOf(d.head), slot: 0, s0: (i + 0.15 + 0.7 * hash(h * 3.3)) / count * 2 * total, v: 3.55 + hash(h * 5.1) * 0.5, lat: (i % 2 ? 0.6 : 0) + hash(h * 7.7) * 0.4, phase: hash(h * 9.9) * 6.28 }; });
   const meshes = heads.map((hd, hi) => {
@@ -355,7 +356,9 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     A.copy(path[k - 1].p).addScaledVector(path[k - 1].across, off); B.copy(path[k].p).addScaledVector(path[k].across, off); return out.lerpVectors(A, B, f);
   };
   const ahead = new THREE.Vector3();
+  let last = 0;
   const tick = (t: number) => {
+    last = t; if (!group.visible) return;
     for (const w of who) {
       const m = meshes[w.head]; if (!m) continue;
       const u = ((w.s0 + w.v * t) % (2 * total) + 2 * total) % (2 * total), out = u < total, s = Math.min(total - 0.5, Math.max(0.5, out ? u : 2 * total - u));
@@ -366,8 +369,17 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     }
     for (const m of meshes) if (m) m.instanceMatrix.needsUpdate = true;
   };
-  tick(0);
-  return { group, tick };
+  // They are under the seats: seen only from the level of the walk and near it (from the walk itself, a tunnel's stair, a gate
+  // on the street). From anywhere else they are not drawn, which matters: there are a hundred or more detailed figures.
+  const eye = new THREE.Vector3();
+  const see = (cam: THREE.Vector3) => {
+    group.worldToLocal(eye.copy(cam));
+    let near = false;
+    if (eye.y < floor + 24) for (let k = 0; k < path.length && !near; k += 2) { const dx = path[k].p.x - eye.x, dz = path[k].p.z - eye.z; near = dx * dx + dz * dz < 200 * 200; }
+    if (near && !group.visible) { group.visible = true; tick(last); } else if (!near) group.visible = false;
+  };
+  group.visible = false;
+  return { group, tick, see };
 }
 /** What a crowd mesh holds (userData.crowd), so the people nearest the camera can be drawn again in detail (nearCrowd). */
 interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: number }

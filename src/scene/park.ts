@@ -1,6 +1,6 @@
 import { ServiceBays } from './serviceBay';
 import { lightConcourse } from './concourseLight';
-import { OldConcourse, paverTexture, whiteBlockTexture } from './concourseOld';
+import { OldConcourse, paverTexture, whiteBlockTexture, whiteSoffitTexture } from './concourseOld';
 import { seat, gaze, walkPoint } from './arrival';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1061,8 +1061,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const oldC = cEra === 1;
     const floorM = oldC ? sharedMat('concPavers', () => mat({ map: paverTexture(), roughness: 0.78, emissive: 0x1b1a19 }))
       : sharedMat('concFloor', () => mat({ map: T.concreteDetail('#aaa69c', 'concF'), roughness: 0.92, emissive: 0x2a2824 }));
-    // the underside of the concrete seating, painted: plain, so the steel under it reads
-    const soffM = oldC ? sharedMat('concSoffW', () => mat({ color: 0xc9c7bd, roughness: 0.95, emissive: 0x2b2a27, side: THREE.DoubleSide }))
+    // the underside of the concrete seating, painted: plain, so the steel under it reads; in 1990-2015 its steps and ribs show
+    // (2006_concourse-banners-b, August 2009)
+    const soffM = oldC ? sharedMat('concSoffW', () => mat({ map: whiteSoffitTexture(), color: 0xe6e4da, roughness: 0.95, emissive: 0x2b2a27, side: THREE.DoubleSide }))
       : sharedMat('concSoff2', () => mat({ color: 0x8c8a83, roughness: 0.95, emissive: 0x24231f, side: THREE.DoubleSide }));
     const wallC = oldC ? sharedMat('concWhiteBlock', () => mat({ map: whiteBlockTexture(), roughness: 0.82, emissive: 0x2a2926, side: THREE.DoubleSide }))
       : sharedMat('concWall' + modern, () => mat({ color: modern ? 0x3f5e4a : 0x56685a, roughness: 0.85, emissive: 0x141a16, side: THREE.DoubleSide }));
@@ -1281,6 +1282,13 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     }
     if (cols2.length) add('concourse', mergeGeometries(cols2)!, cSteel, { cast: false });
     add('concourse', ribbon(st, (D, s) => { const c = colD(D, s), y = yLow(c) - 0.5; return [[c - 0.55, y - 1.3], [c - 0.55, y], [c + 0.55, y], [c + 0.55, y - 1.3], [c - 0.55, y - 1.3]]; }, [10, 10]), cSteel, { cast: false });
+    // Where the stands are. In 1990-2015 they are in the rooms on the street side of the walk, as in August 2009 (Flickr
+    // 3783360329: shutters under blue awnings on the street side; 3784151016: a stand and doors on the street side, stairs up
+    // to the seats and a shelf on a block wall on the field side; 3784169482: doors in the street-side wall). In the other
+    // eras they are under the low end of the seats, an older guess with no photograph behind it.
+    const standSkip = (i: number) => oldC ? gateSeg(i) || gateSeg(i - 1) || gateSeg(i + 1) : tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1);
+    const sd = (D: number, s: Station, off: number) => oldC ? lowL(D, s) - off : fB(D, s) + off; // `off` ft out from the stands' wall
+    const mirrorU = (g: THREE.BufferGeometry) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k)); return g; }; // lettering read from the other side of the walk
     if (oldC) {
       // What hung in the walk and stood on its floor in 2006-2010 (concourseOld.ts lists the photographs): the cable tray along
       // the columns, drum lights, the banners of former players (2006-2009 photographs; shown 2005-2015, the years outside
@@ -1310,9 +1318,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         if (k === boardB) kit.boards(P(k, m.c - 7, 12.6), al, 'B', ceil(m.c - 7), true);
         if (k % 12 === 4 && !tunnels.has(k) && !tunnels.has(k - 1)) kit.cart(P(k, m.b + 5, F), V(m.dir[0], m.dir[1], 0));
       });
-      // "First Aid" over the first pair of doors along the walk (the sign from 13 July 2008; which door it marked is not known)
-      let fd = -1; for (let i = 2, n2 = 0; i < st.length - 3 && fd < 0; i += 3) { if (tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1)) continue; if (n2++ % 4 === 3) fd = i; }
-      if (fd >= 0) kit.firstAid(P(fd, M[fd].b + 0.16, 8.7).lerp(P(fd + 1, M[fd + 1].b + 0.16, 8.7), 0.5), V(M[fd].dir[0], M[fd].dir[1], 0));
+      // "First Aid" over the first pair of doors in the street-side wall (the sign from 13 July 2008; which door it marked is not known)
+      // and two gooseneck lamps over each stand, above its awning (the stands are found as the loop below finds them)
+      let fd = -1; for (let i = 2, n2 = 0; i < st.length - 3; i += 3) {
+        if (standSkip(i)) continue;
+        if (n2++ % 4 === 3) { if (fd < 0) fd = i; continue; }
+        for (const f of [0.25, 0.75]) { const q = P(i, M[i].L - 0.1, 13.5).lerp(P(i + 1, M[i + 1].L - 0.1, 13.5), f), n = V(-M[i].dir[0], -M[i].dir[1], 0); kit.gooseneck(q, n); spot(q.x + n.x * 4.2, q.z + n.z * 4.2, 9, true); }
+      }
+      if (fd >= 0) kit.firstAid(P(fd, M[fd].L - 0.16, 8.7).lerp(P(fd + 1, M[fd + 1].L - 0.16, 8.7), 0.5), V(-M[fd].dir[0], -M[fd].dir[1], 0));
       kit.flush((g, m) => add('concourse', g, m, { cast: false }));
     }
     if (lights.length) add('concourse', mergeGeometries(lights)!, glowM, { cast: false });
@@ -1327,11 +1340,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const counterM = sharedMat('concCounter' + modern, () => mat({ color: modern ? 0x8a8f8a : 0x6b5a45, roughness: 0.5, metalness: modern ? 0.4 : 0 }));
     const bays = new ServiceBays(), openings = new Set<number>(), menus: THREE.BufferGeometry[] = [];
     let n = 0; const standAt: [number, number][] = [];
+    const shelfM = sharedMat('concShelf', () => mat({ color: 0x1c1d1e, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }));
     for (let i = 2; i < st.length - 3; i += 3) {
-      if (tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1)) continue;
       const pair = [st[i], st[i + 1]], len = dist(lerp2(pair[0].a, pair[0].b, 0.4), lerp2(pair[1].a, pair[1].b, 0.4));
+      // 1990-2015, field side: a dark shelf on the block wall at every other of these bays (August 2009, Flickr 3784151016, 3783360329)
+      if (oldC && i % 2 === 0 && !tunnels.has(i) && !tunnels.has(i - 1) && !tunnels.has(i + 1)) add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 1.5, 3.22], [b + 1.5, 3.42], [b, 3.42]]; }, [len, 4], true), shelfM, { cast: false });
+      if (standSkip(i)) continue;
       if (n % 4 === 3) { // every fourth opening a pair of doors to the rooms behind
-        add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.06; return [[b, F], [b, 7.2]]; }, [len, 7.2], true), doorM, { cast: false }); n++; continue;
+        add('concourse', ribbon(pair, (D, s) => { const b = sd(D, s, 0.06); return [[b, F], [b, 7.2]]; }, [len, 7.2], !oldC), doorM, { cast: false }); n++; continue;
       }
       const name = names[n++ % names.length]; standAt.push([i, len]);
       const signM = sharedMat('concSign' + name + (year < 1950), () => { const t = T.concessionSignTexture(name, year < 1950); return mat({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.7 }); });
@@ -1355,12 +1371,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         menu.rotateY(yaw).translate(at.x,6.2,at.z);
         menus.push(menu);
       } else {
-        add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.06; return [[b, 3.4], [b, 7.4]]; }, [len, 4], true), backT, { cast: false });
-        add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 2.6, F], [b + 2.6, 3.5], [b, 3.5]]; }, [len, 4], true), counterM);
+        const back = ribbon(pair, (D, s) => { const b = sd(D, s, 0.06); return [[b, 3.4], [b, 7.4]]; }, [len, 4], !oldC);
+        add('concourse', oldC ? mirrorU(back) : back, backT, { cast: false });
+        add('concourse', ribbon(pair, (D, s) => [[sd(D, s, 2.6), F], [sd(D, s, 2.6), 3.5], [sd(D, s, 0), 3.5]], [len, 4], !oldC), counterM);
         // a blue metal awning over the stand (13 July 2008, August 2009)
-        if (oldC) add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 0.1, 12.5], [b + 3.4, 10.9]]; }, [len, 3.6], true), awnM, { cast: false });
+        if (oldC) add('concourse', ribbon(pair, (D, s) => [[sd(D, s, 0.1), 13.1], [sd(D, s, 3.1), 10.9], [sd(D, s, 3.1), 10.3]], [len, 3.6], true), awnM, { cast: false }); // sloped, with a fascia along its front edge
       }
-      add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.08; return [[b, 8], [b, 10.4]]; }, [len, 2.4], true), signM, { cast: false });
+      const sign = ribbon(pair, (D, s) => { const b = sd(D, s, 0.08); return [[b, 8], [b, 10.4]]; }, [len, 2.4], !oldC);
+      add('concourse', oldC ? mirrorU(sign) : sign, signM, { cast: false });
     }
     if (year === 2025) {
       // Full-height brick between service windows keeps mortar courses
@@ -1388,8 +1406,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const s = st[i], s2 = st[i + 1], D = dist(s.a, s.b), { dir } = sdir(s), face = Math.atan2(-dir[0], dir[1]);
       for (let k = 0; k < 4; k++) {
         if (hash(i * 7.3 + k + year) > 0.8) continue;
-        const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = fB(D, s) + 3.6 + k * 2.4, p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        if (crowd.seat(q[0], F + 2.95, -q[1], face + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true)) spot(q[0],-q[1],3.8);
+        const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = sd(D, s, 3.6 + k * 2.4), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
+        if (crowd.seat(q[0], F + 2.95, -q[1], face + (oldC ? Math.PI : 0) + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     }
     st.forEach((s, i) => {
@@ -1426,7 +1444,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const path = st.map(s => { const { D, dir } = sdir(s), c = colD(D, s); return { p: V(s.a[0] + dir[0] * c, s.a[1] + dir[1] * c, 0), across: V(dir[0], dir[1], 0) }; });
       const m = path.length >> 1, right = path[m + 1].p.clone().sub(path[m].p).normalize().cross(new THREE.Vector3(0, 1, 0)), sg = right.dot(path[m].across) > 0 ? 1 : -1;
       const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, [[sg * 5.5, sg * 13], [-sg * 13, -sg * 5.5]], F, 'concourse');
-      park.add(sw.group); park.userData.stroll = sw.tick;
+      park.add(sw.group); park.userData.stroll = sw;
     }
     if (year === 2025) lightConcourse(park, fixtures, walls);
   }

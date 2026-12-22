@@ -8,7 +8,7 @@ import { hash } from './geom';
 //
 // From photographs of 2006 (research/img/p2/concourse/2006_concourse-banners-a/b/c, 2006_chicago-dogs-stand,
 // 2006_tunnel-to-seats-bw), 13 July 2008 (research/img/p2/park25/ov_35628160613.jpg), August 2009 (Flickr
-// 3783322659, 3784151016, 3784108470, 3784169482: a tour of the empty park) and 2010 (research/img/p2/facade-old/
+// 3783360329, 3784151016, 3784108470, 3784169482: a tour of the empty park) and 2010 (research/img/p2/facade-old/
 // 2010_concourse_inside_gateF_4437328630.jpg):
 //   - a galvanised ladder tray of cables run along the columns, hung from the steel; bundles of conduit beside it
 //   - black drum lights on stems from the underside of the seats
@@ -17,6 +17,7 @@ import { hash } from './geom';
 //   - stacked dark boards giving the aisles, white lettering, an arrow at the left end
 //   - television sets hung from the steel, green "No smoking" plaques on the columns, a First Aid sign
 //   - blue carts with a pitched roof and a red band lettered ICE COLD SODA
+//   - green gooseneck lamps over the stands
 // Only wording a photograph shows is used. Where each thing hung along the walk is not known: the spacing is an assumption.
 //
 // Feet; y up. Everything is merged into three batches.
@@ -158,6 +159,20 @@ export class OldConcourse {
     this.bar(p.clone().setY(p.y + 0.9), p.clone().setY(top), 0.07, 0.07, 0x2a2c2d);
     const lens = new THREE.CircleGeometry(0.5, 14); lens.rotateX(Math.PI / 2); lens.translate(p.x, p.y + 0.04, p.z); this.glow.push(lens.toNonIndexed());
   }
+  /**
+   * A gooseneck lamp over a stand: a green arm out of the wall at p, up, over and down to a bell shade, toward n. As over
+   * the stands on 13 July 2008 and in August 2009 (Flickr 3783360329, 3784108470).
+   */
+  gooseneck(p: THREE.Vector3, n: THREE.Vector3) {
+    const G = 0x4f7f72, yaw = Math.atan2(n.x, n.z), put = (g: THREE.BufferGeometry, hex: number) => { g.rotateY(yaw); g.translate(p.x, p.y, p.z); this.tint(g, hex); };
+    // the arm clears the awning below it and carries the shade out past the awning's edge (shade about 1.7 ft across)
+    const arm = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.15, 0.8], [0, 0.9, 1.9], [0, 1.2, 3.0], [0, 0.75, 4.0], [0, 0.1, 4.2]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    put(new THREE.TubeGeometry(arm, 14, 0.07, 6), G);
+    const plate = new THREE.CylinderGeometry(0.26, 0.26, 0.1, 10); plate.rotateX(Math.PI / 2); plate.translate(0, 0, 0.05); put(plate, G);
+    const bell = new THREE.CylinderGeometry(0.18, 0.85, 0.7, 14, 1, true); bell.translate(0, -0.25, 4.2); put(bell, G);
+    const cap = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 10); cap.translate(0, 0.1, 4.2); put(cap, G);
+    const lens = new THREE.CircleGeometry(0.78, 14); lens.rotateX(Math.PI / 2); lens.translate(0, -0.57, 4.2); lens.rotateY(yaw); lens.translate(p.x, p.y, p.z); this.glow.push(lens.toNonIndexed());
+  }
   /** A banner, k-th of BANNERS: the middle of its top edge at p, facing n and, on its other side, the other way. */
   banner(p: THREE.Vector3, n: THREE.Vector3, h: number, k: number, top: number) {
     const w = h * BW / BH, side = new THREE.Vector3(n.z, 0, -n.x), c = p.clone().setY(p.y - h / 2), r = [(k % BANNERS.length) * BW, 0, BW, BH];
@@ -234,5 +249,23 @@ export function whiteBlockTexture(): THREE.CanvasTexture {
     }
     // scuffs low down are left to the floor's contact shading; a little grime overall
     for (let i = 0; i < 18; i++) { const x = hash(i * 6.1) * w, y = hash(i * 9.7) * h, r = 30 + hash(i * 3.3) * 60, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(90,86,74,0.10)'); g.addColorStop(1, 'rgba(90,86,74,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  });
+}
+/**
+ * The underside of the seats, painted white: the steps of the seating run along the walk, ribs cross them (2006 and August
+ * 2009 photographs). One tile is four steps deep and two ribs long: 10 ft each way on the soffit's ribbon.
+ */
+export function whiteSoffitTexture(): THREE.CanvasTexture {
+  return T.canvasTex('concWhiteSoffit', 256, 256, (c, w, h) => {
+    c.fillStyle = '#d3d1c7'; c.fillRect(0, 0, w, h);
+    const st = h / 4;
+    for (let k = 0; k < 4; k++) { // each step: its flat underside, darker toward the riser, and the riser's shadow
+      const g = c.createLinearGradient(0, k * st, 0, (k + 1) * st); g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(0.8, 'rgba(0,0,0,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.22)');
+      c.fillStyle = g; c.fillRect(0, k * st, w, st); c.fillStyle = 'rgba(40,38,32,0.5)'; c.fillRect(0, (k + 1) * st - 3, w, 3);
+    }
+    for (let k = 0; k < 2; k++) { // the ribs: a pale face between two shadows
+      const x = (k + 0.5) * w / 2; c.fillStyle = 'rgba(40,38,32,0.42)'; c.fillRect(x - 9, 0, 3, h); c.fillRect(x + 6, 0, 3, h); c.fillStyle = '#dddbd1'; c.fillRect(x - 6, 0, 12, h);
+    }
+    for (let i = 0; i < 14; i++) { const x = hash(i * 4.7) * w, y = hash(i * 8.3) * h, r = 18 + hash(i * 2.9) * 40, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(96,90,76,0.10)'); g.addColorStop(1, 'rgba(96,90,76,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
   });
 }
