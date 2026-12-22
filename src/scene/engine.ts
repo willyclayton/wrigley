@@ -37,6 +37,7 @@ export class Engine {
   private worlds = new Map<number, World>();
   yearA = 2025; yearB: number | null = null; split = 0.5;
   overlay = false; walking = false; pinsVisible = true;
+  tapToMove = true;
   onPick: (p: Pick | null) => void = () => {};
   onCamera: () => void = () => {};
   /** Called when the camera starts or stops standing at a viewpoint. */
@@ -359,7 +360,8 @@ export class Engine {
   private headYaw = 0;
   private headPitch = 0;
   panStanding(delta:number) {
-    if (!this.walking || this.guide || this.tween || !delta) return;
+    // Resume relative to the visitor's new heading once the drag ends.
+    if (this.touches.size || !this.walking || this.guide || this.tween || !delta) return;
     this.yaw += delta;
     this.dirty = true;
   }
@@ -417,7 +419,7 @@ export class Engine {
       } else if (!this.guide && this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
       lx = e.clientX; ly = e.clientY;
     });
-    cv.addEventListener('pointerup', e => { if (!this.guide && down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
+    cv.addEventListener('pointerup', e => { if (this.tapToMove && !this.guide && down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
     cv.addEventListener('pointercancel', () => { down = null; });
     window.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT') return; this.keys.add(e.key.toLowerCase()); });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
