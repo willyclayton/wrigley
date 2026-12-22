@@ -49,12 +49,12 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
     fragmentShader: common + /* glsl */`
       varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
       void main() {
-        vec3 n = normalize(vN), c = vC; float glow = 0.0;
+        vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0;
         ${kind === 'bld' || kind === 'sky' ? `
         // windows: wall.x along the wall, wall.y up it (feet), wall.z the kind of wall (0 roof, 1 flats, 2 shop fronts, 3 tower)
         if (vWall.z > 0.5) {
           vec2 q = vWall.xy; bool tower = vWall.z > 2.5;
-          vec2 cell = tower ? vec2(6.0, 10.0) : vec2(8.5, 10.5);
+          vec2 cell = tower ? vec2(8.0, 9.6) : vec2(8.5, 10.5);
           vec2 f = fract(q / cell); vec2 fw = fwidth(q / cell);
           float wx = smoothstep(0.26 - fw.x, 0.26 + fw.x, f.x) * (1.0 - smoothstep(0.74 - fw.x, 0.74 + fw.x, f.x));
           float wy = smoothstep(0.34 - fw.y, 0.34 + fw.y, f.y) * (1.0 - smoothstep(0.8 - fw.y, 0.8 + fw.y, f.y));
@@ -62,18 +62,51 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
           float win = wx * wy * step(${kind === 'sky' ? '-1.0' : '3.5'}, q.y);
           if (vWall.z > 1.5 && vWall.z < 2.5 && q.y < 11.0) win = wx * smoothstep(1.5, 2.5, q.y) * (1.0 - smoothstep(9.0, 10.0, q.y)) * 1.2;
           float far = smoothstep(0.25, 0.6, max(fw.x, fw.y));
-          win = mix(win, tower ? 0.5 : 0.24, far);
+          // On a foreshortened face the vertical bays can disappear while the floors are
+          // still distinct. Filter the two axes independently instead of flattening both.
+          if (tower) {
+            vec2 footprint = max(fw * 0.36, vec2(0.001));
+            vec2 edge = abs(f - 0.5);
+            vec2 pane = 1.0 - smoothstep(vec2(0.40, 0.32) - footprint, vec2(0.40, 0.32) + footprint, edge);
+            pane = mix(pane, vec2(0.80, 0.64), smoothstep(vec2(0.52), vec2(1.1), fw));
+            win = pane.x * pane.y;
+            float room = hh(floor(q / cell));
+            float band = hh(vec2(floor(q.x / 24.0), floor(q.y / 38.4)));
+            vec3 glass = vec3(0.064,0.106,0.148) + vec3(0.19,0.2,0.21) *
+              (mix(room, 0.48, far) + (band - 0.5) * 0.6);
+            c = mix(c, glass, win);
+          } else {
+          win = mix(win, 0.24, far);
           c = mix(c, vec3(0.13, 0.15, 0.18) + 0.12 * max(n.y, 0.0), clamp(win, 0.0, 1.0) * 0.8);
+          }
           // after dark about a third of the windows are lit; from far off, an even glow
           float on = step(0.64, hh(floor(q / cell) + floor(vW.xz / 97.0)));
           glow = clamp(win, 0.0, 1.0) * mix(on, 0.36, far) * (vWall.z > 1.5 && vWall.z < 2.5 && q.y < 11.0 ? 1.6 : 1.0);
+          if (tower && night > 0.0) {
+            // Preserve groups of lit apartments when individual window bays
+            // fall below pixel size. A broad floor pattern fades out last.
+            vec2 unit = vec2(floor(q.x / 24.0),floor(q.y / 9.6)) + floor(vW.xz / 181.0);
+            float occupied = hh(unit);
+            float warm = hh(unit + 13.4);
+            float blur = smoothstep(.55,1.35,max(fw.x / 3.0,fw.y));
+            float lit = mix(smoothstep(.56,.74,occupied),.35,blur);
+            lamp = mix(vec3(.64,.78,1.),vec3(1.,.75,.42),smoothstep(.1,.52,warm));
+            lamp = mix(lamp,vec3(.9,.77,.6),blur);
+            glow = win * lit * mix(mix(.78,1.7,warm),1.24,blur) * 2.15;
+          }
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
         ${kind === 'tree' ? 'float amb = 0.5 + 0.22 * n.y;' : 'float amb = 0.52 + 0.14 * n.y;'}
         c *= amb * dayAmb + 0.62 * sunL * sunK * sunCol;
-        c += vec3(1.0, 0.78, 0.48) * glow * night * ${kind === 'sky' ? '0.55' : '0.42'};
+        c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.42'};
         ${kind === 'bld' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
         ${kind === 'sky' ? 'c = mix(c, haze, 0.55);' : ''}
+        // The haze uniform is already display-referred. Lift the shaded masonry
+        // before blending it into the sky, keeping the darker base of each tower.
+        if (vWall.z > 2.5) {
+          c = pow(max(c, vec3(0.0)), vec3(0.76)) * (0.81 + 0.19 * smoothstep(20.0, 350.0, vW.y));
+          c = mix(c, haze, 0.18 * smoothstep(800.0, 3500.0, length(vW - cameraPosition)));
+        }
         gl_FragColor = vec4(hazeIt(c, vW), 1.0);
       }`,
   });
@@ -117,6 +150,23 @@ class FB {
     for (let i = 0; i < m; i++) {
       const j = (i + 1) % m, len = Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]);
       this.quad(P(p[2 * i], p[2 * i + 1], base), P(p[2 * j], p[2 * j + 1], base), P(p[2 * j], p[2 * j + 1], y1), P(p[2 * i], p[2 * i + 1], y1), wallK, s, s + len, base + 1.5, y1 + 1.5, kind);
+      // Relief on the nearest lakefront slabs. Grid of light masonry and recessed
+      // glass as in the 1988 and 1995 outfield views (catalog/towers.md). Bay spacing
+      // and depth are illustrative. Batch the returns into the existing tower mesh.
+      if (kind === 3 && len > 38 && y1 - base > 85 && Math.hypot(p[2*i], p[2*i+1]) < 4900) {
+        const dx = (p[2*j] - p[2*i]) / len, dz = (p[2*j+1] - p[2*i+1]) / len;
+        const pt = (x: number, h: number, out: number) =>
+          P(p[2*i] + dx*x + dz*out, p[2*i+1] + dz*x - dx*out, h);
+        const rib = wallK.clone().multiplyScalar(1.38);
+        const strip = (x: number, a: number, b: number, y: number) =>
+          this.quad(pt(x,base,a),pt(y,base,b),pt(y,y1,b),pt(x,y1,a),rib,0,0,0,0,0);
+        const bays = Math.round(len / 23);
+        for (let k = 0; k <= bays; k++) {
+          const left = k * (len - 2.6) / bays, right = left + 2.6;
+          strip(left,0,1.3,left); strip(left,1.3,1.3,right); strip(right,1.3,0,right);
+        }
+        this.quad(pt(0,y1-4,1.4), pt(len,y1-4,1.4), pt(len,y1,1.4), pt(0,y1,1.4), rib,0,0,0,0,0);
+      }
       s += len;
     }
     const pts = Array.from({ length: m }, (_, i) => new THREE.Vector2(p[2 * i], p[2 * i + 1]));

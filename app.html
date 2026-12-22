@@ -4,28 +4,67 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0c1116" />
-<title>Wrigley Field through time</title>
+<title>Wrigley Field Through Time · 1914–2025</title>
+<meta name="description" content="Walk from Clark and Addison to a seat behind home plate. Explore Wrigley Field in 3D, compare seasons and discover more than a century of ballpark history." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23082722'/%3E%3Cpath d='M16 4 28 16 16 28 4 16Z' fill='%23e54639' stroke='%23fff1ce' stroke-width='2'/%3E%3C/svg%3E" />
 <meta name="claude:search" content="An interactive 3D model of Wrigley Field in Chicago with a year slider from 1914 to 2025. Drag the timeline to see the ballpark in 1938 or today, walk around it, compare two years side by side, and read the history, home schedule and results for each season. Dark interface over a 3D ballpark scene; a historical stadium explorer or time machine." />
 </head>
 <body>
-<div id="stage"><canvas id="gl" aria-label="3D model of Wrigley Field"></canvas><div id="divider" hidden><span></span></div></div>
+<div id="stage"><canvas id="gl" aria-label="3D model of Wrigley Field"></canvas><div id="divider" role="slider" aria-label="Comparison split" aria-valuemin="5" aria-valuemax="95" tabindex="0" hidden><span></span></div></div>
 <canvas id="fade" hidden aria-hidden="true"></canvas>
+<section id="walk" hidden aria-label="Walk to your seat">
+  <div class="tour-head"><span><i></i> Wrigley Field</span><button class="year-launch" aria-label="Choose a year, currently 2025">2025</button><button id="walk-exit">Explore</button></div>
+  <div class="walk-footer">
+    <div aria-live="polite"><h1 id="walk-title"></h1><p id="walk-note"></p></div>
+    <input id="walk-progress" type="range" min="0" step="any" aria-label="Position along walk to home plate" />
+    <div class="tour-actions"><button id="walk-toggle"></button><button id="walk-demo" class="play-demo">Watch demo</button><button id="walk-skip">Skip to seat</button></div>
+  </div>
+</section>
+<section id="tour" hidden aria-label="Ballpark tour">
+  <div class="tour-head"><span><i></i> <strong id="tour-park"></strong> <b id="tour-year"></b></span><button class="year-launch">Years</button><button id="tour-exit">Exit tour</button></div>
+  <div class="tour-caption">
+    <div aria-live="polite" aria-atomic="true"><small id="tour-count"></small><h1 id="tour-title"></h1><p id="tour-note"></p></div>
+    <div class="tour-actions"><button id="tour-back" aria-label="Previous stop">Back</button><button id="tour-next"></button><button id="tour-reset" aria-label="Return to this viewpoint" title="Return to this viewpoint">Reset</button></div>
+  </div>
+</section>
+<section id="demo" hidden aria-label="Interactive demo">
+  <div class="tour-head"><span><i></i> Wrigley Field</span><button id="demo-chapters" aria-haspopup="dialog" aria-controls="chapter-list">Chapters</button><button id="demo-exit" aria-label="Exit demo">Exit</button></div>
+  <dialog id="chapter-list" aria-labelledby="chapter-heading">
+    <header><button id="archive-back" hidden>‹ Chapters</button><h2 id="chapter-heading">Explore Wrigley</h2><button id="chapter-close" aria-label="Close chapters">×</button></header>
+    <div class="chapter-labels"><span>Play chapter</span><span>Archive</span></div>
+    <nav aria-label="Go to a chapter"></nav>
+    <article id="chapter-photo" hidden></article>
+  </dialog>
+  <div class="walk-footer">
+    <div id="demo-stops" aria-label="Demo chapters"></div>
+    <div aria-live="polite"><small id="demo-count"></small><h1 id="demo-title"></h1><p id="demo-note"></p></div>
+    <label id="sunset" hidden>
+      <span>Chicago <output for="sunset-time"></output></span>
+      <input id="sunset-time" type="range" aria-label="Chicago time at Wrigley Field" step="1" />
+    </label>
+    <div id="demo-archive" hidden>
+      <button data-archive="season">Season</button><button data-archive="photos">Photos</button>
+    </div>
+    <div class="tour-actions">
+      <button id="demo-pause">Pause</button><button id="demo-next">Next</button><button id="demo-take">Explore here</button>
+    </div>
+  </div>
+</section>
 <div id="scrim" aria-hidden="true"></div>
 <div id="building" hidden role="status"><i></i><span></span></div>
 
 <header id="head">
-  <div class="brand">Wrigley Field <i>through time</i></div>
-  <div class="yearrow"><button id="year" aria-label="Choose a year" aria-haspopup="dialog" aria-expanded="false" title="Choose a year">2025</button><div class="steps"><button id="prev" aria-label="Previous year" title="Previous year (&#8592;)">&#8249;</button><button id="next" aria-label="Next year" title="Next year (&#8594;)">&#8250;</button></div></div>
+  <div class="yearrow"><button id="year" aria-label="Choose a year" aria-haspopup="dialog" aria-expanded="false" title="Choose a year">2025</button></div>
   <div id="parkname"></div>
-  <div class="badges"><div id="clublogo" hidden><img alt="" /><span></span></div><div id="kitstrip" hidden aria-label="This season’s uniforms"></div></div>
 </header>
 
 <nav id="top">
-  <button id="q-time" aria-label="Time of day" aria-expanded="false" title="Time of day and sky (T)"><span id="q-time-icon"></span><span id="q-time-label"></span></button>
-  <button id="q-compare" title="Compare two years side by side (C)">Compare</button>
   <button id="q-info" aria-label="History, season, photos and sources" aria-expanded="false" title="History, season, photos and sources (H)">History</button>
   <button id="more" aria-label="More options" aria-expanded="false" title="More">&#8943;</button>
   <div id="menu" hidden>
+    <button id="q-time" aria-label="Time of day" aria-expanded="false" title="Time of day and sky (T)"><span id="q-time-icon"></span>Light &amp; sky <span id="q-time-label"></span></button>
+    <button id="t-score" aria-pressed="false">Show score</button>
+    <button id="t-tour">Ballpark tour</button>
     <button id="t-accuracy">How we know</button>
     <button id="t-eras" hidden>Era collages</button>
     <button id="t-pins">Photo pins</button>
@@ -33,15 +72,27 @@
     <button id="t-game" class="on">Game in motion</button>
     <button id="t-reel" class="on" title="Only the game's biggest plays, looping. Off: the whole game, on the clock">Highlights only</button>
     <hr />
-    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy link</button>
+    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy view link</button>
+    <button id="demo-link" class="act">Copy demo link</button>
     <button id="t-help" class="act">Controls and shortcuts</button>
   </div>
 </nav>
 
-<nav id="views" aria-label="Viewpoints"></nav>
-<div id="pad" hidden aria-label="Move"><button data-k="w" aria-label="Forward">&#9650;</button><button data-k="a" aria-label="Left">&#9664;</button><button data-k="s" aria-label="Back">&#9660;</button><button data-k="d" aria-label="Right">&#9654;</button></div>
+<div id="dock">
+  <button id="places" aria-expanded="false" aria-controls="views" title="Choose a viewpoint">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>
+    <span>Views</span>
+  </button>
+  <button id="q-compare" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H4v14h5m6-14h5v14h-5"/></svg>Compare</button>
+  <button id="demo-launch" class="play-demo">Demo</button>
+</div>
+<nav id="views" hidden aria-label="Viewpoints"></nav>
+<aside id="memory" hidden aria-live="polite">
+  <h2></h2><p></p>
+  <button id="alternate"></button><button id="return-year"></button>
+</aside>
 
-<div id="yearpick" hidden role="dialog" aria-label="Choose a year"><div class="yp-top"><input id="yp-in" type="number" inputmode="numeric" min="1914" max="2025" placeholder="Type a year" aria-label="Year" /><button id="yp-x" aria-label="Close">&times;</button></div><div id="yp-grid"></div></div>
+<div id="yearpick" hidden role="dialog" aria-label="Choose a year"><div class="yp-heading"><strong>Jump to a year</strong><button id="yp-x" aria-label="Close">&times;</button></div><form class="yp-top"><input id="yp-in" type="number" inputmode="numeric" min="1914" max="2025" placeholder="Enter a year · 1914–2025" required aria-label="Year" /><button type="submit">Go</button></form><div class="jumps" aria-label="Quick years"></div><div id="yp-grid"></div></div>
 <div id="timebox" hidden>
   <div class="tb-row"><b id="tb-clock"></b><span id="tb-note"></span></div>
   <input id="tb-range" type="range" min="300" max="1410" step="10" value="800" aria-label="Time of day" />

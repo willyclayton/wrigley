@@ -363,6 +363,22 @@ export function buildFacade(x: Ctx): Path {
         kit.box(path, s0, pierW, L.ground, 1.7, 0, stuccoM, -1.3); if (k === k1 || bayOf(year, k + 1).ground !== b.ground) kit.box(path, s1, pierW, L.ground, 1.7, 0, stuccoM, -1.3);
         kit.wall(path, g0, g1, gh, L.ground, L.band ? steelMat(L.band) : era === 'p' ? steel : stuccoM, 0.1);                                  // lintel
         kit.slab(path, g0, g1, gh, -7, 0.1, slabM, false);
+        // Gate 3 (November 2025 corner photo, catalog/facade-new.md).
+        // Open bay 28 for the walk. Gate position and depth inside are inferred.
+        if (year === 2025 && k === 28) {
+          kit.slab(path, g0, g1, 0.22, -10, 0.25, slabM);
+          for (const side of [-1, 1]) {
+            const jamb = side < 0 ? g0 : g1;
+            kit.box(path, jamb, 0.55, gh, 8, 0, stuccoM, -8, 6);
+            // Iron gate leaves folded back into the reveals.
+            const post = jamb - side * 0.46;
+            for (const y of [0.35, 3.4, gh-0.45]) kit.box(path, post, 0.18, 0.19, 6.8, y, steelAll, -7.3);
+            for (let j = 0; j < 16; j++) {
+              const w = j % 15 === 0 ? 0.22 : 0.08;
+              kit.box(path, post, w, gh-0.45, w, 0.2, steelAll, -7.28+j*0.44);
+            }
+          }
+        } else {
         kit.wall(path, g0, g1, 0, gh, darkM, -7);
         if (b.ground === 'gate') kit.wall(path, g0, g1, 0, gh, ironM, -0.9, era === 'r' ? [0, 0, 1, 1] : [0, 0, 2, 1]);
         else if (b.ground === 'roll' && era === 'p' && year >= 1990 && k >= 28 && k <= 32) {
@@ -379,6 +395,7 @@ export function buildFacade(x: Ctx): Path {
         }
         else if (b.ground === 'roll') { const half = (g1 - g0) / 2; for (const q of [0, 1]) kit.wall(path, g0 + q * half + 0.3, g0 + (q + 1) * half - 0.3, 0, gh, sharedMat('fRoll', () => mat({ map: rollDoorTex('#59625f'), roughness: 0.6, metalness: 0.4 })), -0.9); kit.box(path, sm, 0.6, gh, 0.9, 0, stuccoM, -1.1); }
         else { for (const q of [0.33, 0.67]) kit.box(path, g0 + (g1 - g0) * q, 0.35, gh, 0.35, 0, steel, -1.2); kit.wall(path, g0, g1, 0, 3.6, alphaMat('fTurn', ironTex(hex, 'turnstile'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), -2.2, [0, 0, 3, 1]); }
+        }
       } else kit.wall(path, a, z, 0, G, lit('G' + era + L.steel + b.ground + G + (b.tix ?? ''), groundTex(era, L, b.ground, inner, G, b.tix)), 0.02);
       if (era === 'r' && b.ground === 'tix') {
         // 2016 on: TICKETS in dark green steel letters standing on the front edge of a thin flat green canopy about 12 ft long

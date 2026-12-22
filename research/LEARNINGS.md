@@ -266,3 +266,44 @@ npm run deploy                                # builds, copies to index.html + a
 - The CF scoreboard face 1923-36; ivy 1938-53; the foul-pole screen 1979-98.
 - No exterior street photo for 1924-38, and only one for 1960-96 (Clark and Addison, 1987, Flickr 30124670243); no photo of the back of the scoreboard before 2003.
 - Bars with dates but no viewed photo (bars.json): Bernie's, Casey Moran's, Merkle's, Wrigleyville Dogs, Old Crow, Deuces. 45 Commons candidates are listed there with metadata only (upload.wikimedia.org refused this client).
+
+## 7. Marquee walk and rendering progress
+
+### Live walkthrough · c11ff10
+
+- GitHub Pages served the previous build briefly after push. Verified the deployed HTML, JS and CSS by SHA-256 against the commit with a fresh query parameter.
+- In 2025, start outside Gate 3 and walk the 235-foot route in about 43 seconds. A point on the old route could pass through a closed gate. The new gate is open and the camera follows the stair pitch at stations 44–45. The path, concessions and seat are interpretations of the model, not a survey.
+- Sampled the route every two feet at three heights against 879 opaque, non-instanced meshes. No intersections in that sample. Crowd clearance is separate. Look around at the turns and after sitting when testing changes.
+- Touch and desktop control checks covered pause, skip, explore and the 1937 → 1936 → 2025 comparison. Physical phone frame rate remains unknown.
+
+### Rendering work · crowd-detail
+
+- The audience is most visible at the stairs and in the last rows before the camera sits down. Reuse the crowd batches and ten-second clock. Let heads turn separately and settle as the pitch arrives. The 2025 clothing mix and the fan jerseys with retired numbers are illustrative, not counts from a game photograph. Preserve the S7 palette and historical clothing elsewhere.
+- Bake the strip positions and wall edges into a 512 × 512 RGBA plan. Red carries broad falloff, green the concentrated light near the ceiling, blue wall contact and alpha the fixture height. This gives the concourse its own lighting without adding a shadow-casting light per fixture. The spill is an approximation and does not trace occlusion.
+- A paused camera polling its clock was forcing a render on every browser frame. Only redraw on changes, including drag, game updates and time-of-day changes.
+- The first shirt shader passed TypeScript but dropped nearby fans in Chromium. A literal escaped newline hid a varying declaration. Check the WebGL console as well as page errors and inspect front and back numbers. Use scripts/walk-check.cjs against the built site to capture five repeatable angles at each screen size.
+- In the touch test scene, the first jersey build gave 603 seated fans close detail. Limiting that detail to the seat and cross aisle cut this to 153. The lower deck kept all 15,106 spectators and 24 crowd batches. Summing instance count × indexed triangles across these batches dropped from 2,429,994 to 1,801,434 (−25.9%). This measures modeled geometry before culling, not GPU time.
+- Compare the 164-foot frame at the brick stair entrance for warm light around fixtures and darkening along wall bases. Next checks are frame pacing and thermal behavior on a real phone, then replacing the flat concession artwork with recessed windows and modeled counters using dated references.
+
+### Concourse architecture · crowd-detail
+
+- Review the walk at 139 feet from the side to judge depth and again at 164 feet facing the stairs. The previous back bar was a single texture in front of a solid brick wall. Opening the wall let us put the menu, bottles and server behind the register while retaining the old counter footprint.
+- The service bays, rolled steel profiles and overhead utilities are an interpretation for the 2025 walk. The source photographs described in the feature record do not locate individual fixtures. Keep these details out of historical years pending dated evidence.
+- A wall split horizontally at the height of the shutters restarted its brick UVs. Build full-height sections between windows and align the vertical texture origin on the headers. Batch the menus and the sections separately. The bay equipment uses one batch each for painted parts, steel and lamps.
+- The final geometry check counted 128 opaque non-instanced concourse meshes with 55,778 triangles and finite positions. There were 153 meshes and 38,766 triangles in the first recessed-window build. Batching reduced mesh count even with the additional pipes and housings. These counts exclude crowds and transparent effects.
+- Rechecked the 234.69-foot walk against 841 opaque non-instanced meshes in the park and facade. Two-foot segments at eye height, 2.3 feet below and 0.7 feet above found no crossings. This covers the guided centerline, not free exploration.
+
+### Navigation and live demo · showcase
+
+- The year was behind an exit on first arrival. Expose it from both tours, keep the six season shortcuts visible above the full grid, and let either side of Compare open the same picker. On desktop the six shortcuts also live in the explorer dock. On a phone the route from 1914 to 1970 is Year → 1970.
+- The direct entry point is #demo. Eight chapters use the real scene and clock. Two short excerpts use the walk path. The upper deck compares 1970 and 2025 from the same camera. A drag or a divider arrow key pauses autoplay. Chapter timing begins after the model is ready. Reduced-motion visitors start paused and can step through still views. The last stop reads the season record from the data file and opens the existing archive tabs.
+- The first phone check exercised all eight stops. The live divider moved off center on its own and accepted a drag to 29% width. Independently rendered a 1970/2025 split in Chromium and verified the season handoff and a 1914/1970 pair using the two separate pickers. A one-frame capture is useful for appearance, not for estimating frame rate.
+- In the 2025 concourse, increasingly positive station depth faces the queue. Using the opposite sign hid the lanterns inside the stair jambs. Verified the corrected fixtures in a portrait render. The lamps, trims and second rail are inferred. Sampled the 234.69 ft walk at three heights against 831 opaque non-instanced meshes with no crossings.
+- Run scripts/showcase-check.cjs against a frozen build for keyboard, reduced-motion and year-picker regression checks. LAYOUT_ONLY=1 bypasses GPU draw calls. Use actual rendered frames separately to catch visual problems. Check the entire demo on a physical phone and a presentation laptop before an external presentation.
+
+### Field reveal and the evening demo · field-reveal
+
+- The old demo stopped the concourse excerpt at 172 feet and cut straight to the seat. Join the second and third chapters at 177 feet on the existing route. Preserve orientation and zoom across the join, skip the snapshot transition there and slow the final descent into the seat. A mobile-layout trace measured 0.18 feet between samples at the join with no fade. The final position matched the seat within 0.001 foot. This test suppressed rendering and does not measure frame rate.
+- The chapter list pairs each stop with a related image from public/data/photos.json. Approximate dates, source links, credit and license come from that catalog. These archival views are context, not alignment references. Pause for the dialog and return to the same playback state on dismissal. The header keeps the back control reachable above long captions.
+- The upper-deck evening chapter runs from 68 minutes before local sunset to 60 minutes after on the featured game's date. The visitor can drag the time control and retain that light with Explore here. The tower shader groups lit windows by apartment, with simulated colors and occupancy. Reduced motion opens on the lit field with manual controls.
+- Inspected phone and desktop Chromium frames at twilight, night and the seat. The automatic lighting test reached over 95% floodlight intensity. The archive checks in scripts/showcase-check.cjs exercise all eight photos, their credits and keyboard time selection. Real phone thermal performance and playback on a presentation laptop remain unmeasured.

@@ -1,3 +1,4 @@
+import { walkLength } from './scene/arrival';
 import '@fontsource/fraunces/latin-500.css';
 import '@fontsource/fraunces/latin-600.css';
 import '@fontsource-variable/inter/wght.css';
@@ -43,8 +44,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-point
 const REDUCED = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Resolves once the browser has painted what was just changed: two frames on. Used before work that blocks the page. */
 const paint = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-/** Remembered between visits (first-visit hints); a sandboxed frame may refuse storage, which only means the hints repeat. */
-const store = { get(k: string) { try { return localStorage.getItem(k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* no storage */ } } };
+
 
 function clampYear(y: number) { return Math.max(FIRST_YEAR, Math.min(LAST_YEAR, Math.round(y) || LAST_YEAR)); }
 
@@ -171,11 +171,11 @@ engine.onGame = (f: Frame | null, g: Plays | null) => {
 function renderHead() {
   const y = state.year, era = eraOf(y);
   $('#year').textContent = String(y);
+  document.querySelectorAll<HTMLElement>('.jumps button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.y! === y)));
   $('#parkname').innerHTML = `${parkName(y)}<small>${esc(era.name)} era, ${era.from}–${era.to === LAST_YEAR ? 'today' : era.to}</small>`;
-  const lg = logoFor(y), box = $('#clublogo');
-  box.hidden = !lg;
-  if (lg) { const img = box.querySelector('img')!; if (img.getAttribute('src') !== BASE + lg.file) img.src = BASE + lg.file; img.alt = lg.title; box.title = `${lg.title}. ${lg.license}.`; box.querySelector('span')!.textContent = `${lg.title}, ${lg.from}–${lg.to >= LAST_YEAR ? 'today' : lg.to}`; }
-  renderKitStrip(y);
+  $('#year').setAttribute('aria-label', `Choose a year, currently ${y}`);
+  $('#t-tour').textContent = y === 2025 ? 'Walk to my seat' : 'Ballpark tour';
+  updateDock();
   renderViews();
   placeGameBar();
 }
@@ -196,14 +196,6 @@ function placeGameBar() {
 const KIND: Record<Kit['kind'], string> = { home: 'Home', road: 'Road', alt: 'Alternate', special: 'Special' };
 const kitYears = (k: Kit) => k.from === k.to ? String(k.from) : `${k.from}–${k.to >= LAST_YEAR ? 'today' : k.to}`;
 const kitNum = (y: number) => { const h = sums[String(y)]?.hitter; return h?.num ?? null; };
-/** Small drawings of the season's home and road uniforms (and an alternate), beside the logo. */
-function renderKitStrip(y: number) {
-  const ks = kitsFor(y).filter(k => k.kind !== 'special').slice(0, 3), box = $('#kitstrip'), key = y + ':' + ks.map(k => k.id).join(',');
-  box.hidden = !ks.length;
-  if (box.dataset.key === key) return;
-  box.dataset.key = key;
-  box.innerHTML = ks.map(k => `<button data-kit="${k.id}" title="${esc(`${k.label}, ${kitYears(k)}: tap for details`)}">${kitSvg(k, BASE, { cls: 'kit mini', num: kitNum(y) })}<span>${KIND[k.kind]}</span></button>`).join('');
-}
 function kitCard(k: Kit, y: number) {
   const src = k.sources.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>` : esc(s.label)).join(' · ');
   return `<div class="kitcard ${k.kind}"><figure>${kitSvg(k, BASE, { title: `${k.label}, ${kitYears(k)}`, num: kitNum(y) })}</figure><div>` +
@@ -383,19 +375,16 @@ $('#lightbox').addEventListener('click', e => {
 
 // ---- compare --------------------------------------------------------------------------------
 const BUILD_YEARS = new Map(EVENTS.filter(e => e.kind === 'build').map(e => [e.year, e.title] as [number, string]));
-function yearOptions(sel: number) {
-  let h = '';
-  for (let y = MODEL_FROM; y <= LAST_YEAR; y++) h += `<option value="${y}"${y === sel ? ' selected' : ''}>${y}${BUILD_YEARS.has(y) ? ' · ' + esc(BUILD_YEARS.get(y)!) : ''}</option>`;
-  return h;
-}
 function renderCompare() {
   const bar = $('#comparebar'), div = $('#divider'), on = state.compare !== null;
+  $('#q-compare').setAttribute('aria-pressed',String(on));
   $('#q-compare').classList.toggle('on', on); document.body.classList.toggle('cmp', on);
   if (state.compare === null) { bar.hidden = true; div.hidden = true; engine.setCompare(null); return; }
   bar.hidden = false; div.hidden = false;
-  const side = (k: string, label: string, y: number) => `<div class="side"><small>${label}</small><button data-${k}="-1" aria-label="${label}: earlier year">&#8249;</button><select data-sel="${k}" aria-label="${label} year">${yearOptions(y)}</select><button data-${k}="1" aria-label="${label}: later year">&#8250;</button></div>`;
+  const side = (k:string, label:string, y:number) =>
+    `<button data-side="${k}" aria-haspopup="dialog" aria-label="Choose ${label} year, currently ${y}"><small>${label}</small>${y}</button>`;
   bar.innerHTML = side('a', 'Left', modelYear(state.year)) + `<button class="swap" data-swap="1" title="Swap sides" aria-label="Swap sides">&#8644;</button>` + side('b', 'Right', state.compare) + `<button data-close="1" aria-label="Close comparison">&times;</button>`;
-  div.style.left = engine.split * 100 + '%';
+  moveSplit(engine.split);
   div.querySelectorAll('.splitlabel').forEach(n => n.remove());
   div.insertAdjacentHTML('beforeend', `<div class="splitlabel l">${modelYear(state.year)}</div><div class="splitlabel r">${state.compare}</div>`);
   placeGameBar();
@@ -403,28 +392,49 @@ function renderCompare() {
 /** Show `y` on the right of the split. With `fade` false the year about to be set on the left brings it in, in a single
  *  crossfade (loadModel), rather than one fade to the same year on both sides and a second to the new left. */
 async function setCompare(y: number | null, fade = true) {
+  clearMemory(); closePlaces();
   state.compare = y === null ? null : Math.max(MODEL_FROM, clampYear(y));
   const c = state.compare;
-  if (c !== null) { await season(c); if (state.compare !== c) return; if (fade) await swapModel(c, () => engine.setCompare(c)); }
+  if (c !== null) { await season(c); if (state.compare !== c || demoActive()) return; if (fade) await swapModel(c, () => engine.setCompare(c)); }
   renderCompare(); fit(); writeHash();
 }
 /** Turn the split on with the earlier year on the left, or off. */
 function toggleCompare() {
   if (state.compare !== null) { setCompare(null); return; }
+  engine.split = .5;
   const y = modelYear(state.year), other = y >= 1960 ? 1938 : LAST_YEAR;
   if (other < y) { setCompare(y, false); setYear(other); } else setCompare(other);
 }
 $('#comparebar').addEventListener('click', e => {
   const d = ((e.target as HTMLElement).closest('button') as HTMLElement | null)?.dataset; if (!d || state.compare === null) return;
-  if (d.a) setYear(state.year + +d.a); else if (d.b) setCompare(state.compare + +d.b);
+  if (d.side) openYearPick(true,d.side === 'b');
   else if (d.swap) { const a = modelYear(state.year), b = state.compare; if (a !== b) { setCompare(a, false); setYear(b); } }
   else if (d.close) setCompare(null);
 });
-$('#comparebar').addEventListener('change', e => { const t = e.target as HTMLSelectElement; if (t.dataset.sel === 'a') setYear(+t.value); else if (t.dataset.sel === 'b') setCompare(+t.value); });
+function moveSplit(fraction:number) {
+  const div = $('#divider');
+  engine.split = THREE.MathUtils.clamp(fraction,.05,.95);
+  div.style.left = engine.split * 100 + '%';
+  div.setAttribute('aria-valuenow',String(Math.round(engine.split*100)));
+  div.classList.toggle('near-left',engine.split*innerWidth < 92);
+  div.classList.toggle('near-right',(1-engine.split)*innerWidth < 92);
+  engine.requestRender();
+}
 {
   const div = $('#divider');
-  div.addEventListener('pointerdown', e => { div.setPointerCapture(e.pointerId); e.preventDefault(); });
-  div.addEventListener('pointermove', e => { if (!div.hasPointerCapture(e.pointerId)) return; engine.split = Math.max(0.05, Math.min(0.95, e.clientX / window.innerWidth)); div.style.left = engine.split * 100 + '%'; engine.requestRender(); });
+  div.addEventListener('pointerdown', e => {
+    if (demoActive()) pauseDemo(true);
+    div.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  div.addEventListener('pointermove', e => {
+    if (div.hasPointerCapture(e.pointerId)) moveSplit(e.clientX/window.innerWidth);
+  });
+  div.addEventListener('keydown', e => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    e.stopPropagation(); e.preventDefault();
+    if (demoActive()) pauseDemo(true);
+    moveSplit(e.key === 'Home' ? .05 : e.key === 'End' ? .95 : engine.split + (e.key === 'ArrowLeft' ? -.05 : .05));
+  });
 }
 
 // ---- year -----------------------------------------------------------------------------------
@@ -452,6 +462,7 @@ $('#fade').addEventListener('transitionend', () => { const f = $('#fade'); if (f
 let modelTimer = 0, pendingModel: (() => void) | null = null;
 function setYear(y: number, wait = 140) {
   y = clampYear(y); if (y === state.year) return;
+  if (memory && y !== memory.year && y !== memory.year - 1) clearMemory();
   state.year = y; renderHead(); renderTimeline(); showCard(null); applyFilm(); writeHash();
   clearTimeout(modelTimer);
   pendingModel = () => { void loadModel(y); };
@@ -461,7 +472,7 @@ function setYear(y: number, wait = 140) {
 function flushYear() { clearTimeout(modelTimer); const f = pendingModel; pendingModel = null; f?.(); }
 async function loadModel(y: number) {
   await Promise.all([season(y), season(modelYear(y))]);
-  if (state.year !== y) return;
+  if (state.year !== y || demoActive()) return;
   const prev = engine.viewYear, my = modelYear(y);
   const after = () => { renderPanel(); renderTime(); if (state.compare !== null) { engine.setCompare(state.compare); renderCompare(); } };
   if (prev === my) { after(); return; }
@@ -471,7 +482,7 @@ async function loadModel(y: number) {
  *  once the page is up: the render scripts load a link with t=, g= and the like and reload it, and must get it back whole. */
 let hashLive = false;
 function writeHash() {
-  if (!hashLive) return;
+  if (!hashLive || demoActive() || touring() || walkingIn()) return;
   const v = state.view && state.view !== 'aerial' && VIEWS[state.view] ? state.view : '';
   const h = !v && state.compare === null ? String(state.year) : new URLSearchParams({ y: String(state.year), ...(v ? { v } : {}), ...(state.compare !== null ? { c: String(state.compare) } : {}) }).toString();
   try { history.replaceState(null, '', '#' + h); } catch { /* sandboxed frame */ }
@@ -488,22 +499,14 @@ const VIEW_KEY = (id: string) => { const i = VIEW_IDS.indexOf(id); return i < 9 
 {
   const groups: [string, (id: string) => boolean][] = [['', id => !!VIEWS[id].orbit], ['In the park', id => !VIEWS[id].orbit && !VIEWS[id].street], ['Around the block', id => !!VIEWS[id].street]];
   $('#views').innerHTML = groups.map(([name, f], i) => (i ? `<i class="sep" aria-hidden="true"></i>` : '') +
-    `<div class="vgroup" role="group"${name ? ` aria-label="${name}"` : ''}>` + VIEW_IDS.filter(f).map(id => `<button data-view="${id}" title="${esc(VIEWS[id].label)}${VIEW_KEY(id) ? ` (${VIEW_KEY(id)})` : ''}">${VIEWS[id].label}</button>`).join('') + `</div>`).join('');
+    `<div class="vgroup" role="group"${name ? ` aria-label="${name}"` : ''}>` + VIEW_IDS.filter(f).map(id => `<button data-view="${id}" title="${esc(VIEWS[id].label)}${VIEW_KEY(id) ? ` (${VIEW_KEY(id)})` : ''}">${VIEWS[id].label}</button>`).join('') + `</div>`).join('') + '<button id="rewind"><span></span></button>';
 }
 /** Views of things that were not built yet (the concourse under the 1923 stand, the 1927 upper deck) are hidden in earlier years. */
-function renderViews() { const y = modelYear(state.year); document.querySelectorAll<HTMLElement>('#views button').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); }); viewFades(); }
-function setView(id: string) { state.view = id; document.querySelectorAll('#views button').forEach(b => { const on = (b as HTMLElement).dataset.view === id; b.classList.toggle('on', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }); writeHash(); }
-/** The strip scrolls sideways where it does not fit (phones, or beside the panel): the wheel scrolls it, and its edges fade
- *  where there is more to see. */
-function viewFades() { const v = $('#views'); v.classList.toggle('fl', v.scrollLeft > 2); v.classList.toggle('fr', v.scrollLeft + v.clientWidth < v.scrollWidth - 2); }
-{
-  const v = $('#views');
-  v.addEventListener('scroll', viewFades, { passive: true }); new ResizeObserver(viewFades).observe(v);
-  v.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && v.scrollWidth > v.clientWidth) { v.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-}
+function renderViews() { const y = modelYear(state.year); document.querySelectorAll<HTMLElement>('#views button[data-view]').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); }); }
+function setView(id: string) { if (id !== state.view) clearMemory(); state.view = id; document.querySelectorAll('#views button').forEach(b => { const on = (b as HTMLElement).dataset.view === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); updateDock(); writeHash(); }
 /** Fly to a view as it stands in the year being shown (the model may still be catching up), or to the overview where it has none. */
 let station = ''; // the era of the view the camera was last sent to (viewAt's key)
-function goView(id: string) { const y = modelYear(state.year); if (!engine.setView(id, false, y)) { id = 'aerial'; engine.setView(id, false, y); } station = viewAt(id, y)!.key; setView(id); }
+function goView(id: string) { const y = modelYear(state.year); if (!engine.setView(id, REDUCED(), y)) { id = 'aerial'; engine.setView(id, false, y); } station = viewAt(id, y)!.key; setView(id); }
 /** Keep a standing view with the year: when the year moves to another era of the view (another stand, or the pre-1923 diamond),
  *  move to that era's station; where the view has no station, go back to the overview. Orbit and walking are left alone. */
 function followView(prev: number, next: number) {
@@ -511,24 +514,18 @@ function followView(prev: number, next: number) {
   const v = viewAt(id, next);
   if (!v) goView('aerial'); else if (v.key !== station) { engine.setView(id, true, next); station = v.key; }
 }
-$('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) goView(v); });
+$('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) { closePlaces(); goView(v); } });
 engine.onGo = () => setView('');
-engine.onMode = standing => {
-  $('#pad').hidden = !standing;
-  // the first few times the camera stands somewhere, say how to look around and get back
-  const n = +(store.get('wf-stand') ?? 0);
-  if (standing && n < 3 && hashLive) { store.set('wf-stand', String(n + 1)); toast(TOUCH ? '<b>Drag</b> to look around · hold the <b>arrows</b> to walk · <b>tap</b> somewhere to go there · <b>Overview</b> to fly back' : '<b>Drag</b> to look around · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <b>click</b> somewhere to go there · <kbd>Esc</kbd> back to the overview', 6500); }
-};
-{ // hold an arrow to walk; the model's own taps and drags are untouched
-  const pad = $('#pad'); let held = '';
-  const stop = () => { if (held) engine.hold(held, false); held = ''; };
-  pad.addEventListener('pointerdown', e => { const k = (e.target as HTMLElement).dataset.k; if (!k) return; stop(); held = k; engine.hold(k, true); try { pad.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } e.preventDefault(); });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, stop);
-  pad.addEventListener('contextmenu', e => e.preventDefault());
-}
 function setWalk(on: boolean) { if (!on && engine.walking) goView('aerial'); }
 function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${Object.values(TIERS).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
-$('#q-compare').addEventListener('click', toggleCompare);
+$('#q-compare').addEventListener('click', () => { closeMenu(); toggleCompare(); });
+$('#t-score').onclick = () => {
+  const active = document.body.classList.toggle('score-open');
+  $('#t-score').classList.toggle('on', active);
+  $('#t-score').setAttribute('aria-pressed', String(active));
+  closeMenu(); placeGameBar();
+  if (active && $('#gamebar').hidden) toast('No play-by-play available at this time.');
+};
 
 // ---- era pictures: one stitched photograph per structural era ----
 interface EraSrc { title: string; year: number | string; credit: string; license: string; sourceUrl?: string; rect: [number, number, number, number] }
@@ -563,11 +560,21 @@ document.addEventListener('pointerdown', e => {
   if (!$('#menu').hidden && !t.closest('#menu, #more')) closeMenu();
   if (!$('#timebox').hidden && !t.closest('#timebox, #q-time')) closeTime();
 }, true);
-$('#t-link').addEventListener('click', async () => {
-  closeMenu(); hashLive = true; writeHash();
-  try { await navigator.clipboard.writeText(location.href); toast('Link copied: it opens this year and viewpoint', 2600); }
-  catch { toast(`Copy this link: <input class="linkbox" readonly value="${esc(location.href)}">`, 9000); ($('#toast input') as HTMLInputElement | null)?.select(); }
-});
+async function copyLink(demo:boolean) {
+  closeMenu();
+  if (!demo) { hashLive = true; writeHash(); }
+  const link = new URL(location.href);
+  if (demo) link.hash = 'demo';
+  try {
+    await navigator.clipboard.writeText(link.href);
+    toast(demo ? 'Demo link copied' : 'View link copied', 2600);
+  } catch {
+    toast(`<input class="linkbox" aria-label="Copy link" readonly value="${esc(link.href)}">`, 9000);
+    $<HTMLInputElement>('#toast input').select();
+  }
+}
+$('#t-link').onclick = () => void copyLink(false);
+$('#demo-link').onclick = () => void copyLink(true);
 $('#t-help').addEventListener('click', () => { closeMenu(); openHelp(true); });
 /** A photographic tint for the selected year: black-and-white plates, early colour, warm print film. */
 function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('film-a', 'film-b', 'film-c', 'film-d'); if (state.film) c.add(y < 1936 ? 'film-a' : y < 1958 ? 'film-b' : y < 1996 ? 'film-c' : 'film-d'); }
@@ -577,30 +584,62 @@ $('#t-reel').addEventListener('click', () => { engine.setHighlights(!engine.high
 $('#t-game').addEventListener('click', () => { engine.animOn = !engine.animOn; $('#t-game').classList.toggle('on', engine.animOn); if (!engine.animOn) engine.onGame(null, null); engine.requestRender(); closeMenu(); });
 $('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins); closeMenu(); });
 // ---- year picker: the big year opens a grid of every season ----
+const shortcuts = [1914,1937,1970,1988,2016,2025];
+const jumpButtons = shortcuts.map(y => '<button data-y="'+y+'">'+y+'</button>').join('');
+$('#yearpick .jumps').innerHTML = jumpButtons;
+$('#dock').insertAdjacentHTML('afterbegin','<div class="jumps">'+jumpButtons+'</div>');
+let pickingRight = false;
+function jumpYear(y:number) {
+  const right = pickingRight && state.compare !== null;
+  openYearPick(false);
+  if (right) { void setCompare(y); return; }
+  if (walkingIn()) finishWalk();
+  if (touring()) endTour();
+  clearMemory(); closePlaces(); closeTime(); showCard(null);
+  if (panelOpen) setPanel(false);
+  if (!state.view) goView('aerial');
+  setYear(y,0);
+  $('#year').focus({preventScroll:true});
+}
+for (const group of document.querySelectorAll<HTMLElement>('.jumps,#yp-grid')) {
+  group.onclick = e => {
+    const y = (e.target as HTMLElement).dataset.y;
+    if (y) jumpYear(+y);
+  };
+}
+document.querySelectorAll<HTMLElement>('.year-launch').forEach(b => b.onclick = () => {
+  if (walkingIn() && playing) walkButton.click();
+  openYearPick($('#yearpick').hidden === true);
+});
 function renderYearPick() {
+  const selected = pickingRight ? state.compare : state.year;
+  $('#yearpick .yp-heading strong').textContent = state.compare === null ? 'Jump to a year' : pickingRight ? 'Right side' : 'Left side';
+  document.querySelectorAll<HTMLElement>('#yearpick .jumps button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.y! === selected)));
   let h = '';
   for (let d = Math.floor(FIRST_YEAR / 10) * 10; d <= LAST_YEAR; d += 10) {
     h += `<div class="yp-row"><b>${d}s</b>`;
-    for (let y = d; y < d + 10; y++) h += y < FIRST_YEAR || y > LAST_YEAR ? '<i></i>' : `<button data-y="${y}" class="${y === state.year ? 'on' : ''} ${BUILD_YEARS.has(y) ? 'yk' : ''}"${BUILD_YEARS.has(y) ? ` title="${esc(BUILD_YEARS.get(y)!)}"` : ''}>${y}</button>`;
+    for (let y = d; y < d + 10; y++) h += y < FIRST_YEAR || y > LAST_YEAR ? '<i></i>' : `<button data-y="${y}" class="${y === selected ? 'on' : ''} ${BUILD_YEARS.has(y) ? 'yk' : ''}"${BUILD_YEARS.has(y) ? ` title="${esc(BUILD_YEARS.get(y)!)}"` : ''}>${y}</button>`;
     h += '</div>';
   }
   $('#yp-grid').innerHTML = h;
 }
-function openYearPick(open: boolean) {
-  const p = $('#yearpick'); p.hidden = !open; $('#year').setAttribute('aria-expanded', String(open));
+function openYearPick(open: boolean, right = false) {
+  pickingRight = open && right;
+  document.body.classList.toggle('choose-right',pickingRight);
+  const p = $('#yearpick'); p.hidden = !open;
+  document.querySelectorAll('.year-launch').forEach(b => b.setAttribute('aria-expanded',String(open)));
+  $('#year').setAttribute('aria-expanded', String(open));
   if (!open) return;
-  closeMenu(); closeTime(); renderYearPick(); ($('#yp-in') as HTMLInputElement).value = '';
-  if (!PHONE()) p.style.top = Math.round($('#year').getBoundingClientRect().bottom + 6) + 'px'; else p.style.top = '';
-  requestAnimationFrame(() => { const on = p.querySelector('.yp-row button.on') as HTMLElement | null; on?.scrollIntoView({ block: 'center' }); if (!PHONE()) ($('#yp-in') as HTMLInputElement).focus(); });
+  closeMenu(); closeTime(); closePlaces(); clearMemory(); if (panelOpen) setPanel(false); renderYearPick(); ($('#yp-in') as HTMLInputElement).value = '';
+  if (!PHONE() && !walkingIn() && !touring()) p.style.top = Math.round($('#year').getBoundingClientRect().bottom + 6) + 'px'; else p.style.top = '';
+  requestAnimationFrame(() => { const on = p.querySelector('.yp-row button.on') as HTMLElement | null; on?.scrollIntoView({ block: 'center' }); if (!PHONE() && !p.hidden) ($('#yp-in') as HTMLInputElement).focus(); });
 }
 $('#year').addEventListener('click', () => openYearPick($('#yearpick').hidden === true));
 $('#yp-x').addEventListener('click', () => openYearPick(false));
-$('#yp-grid').addEventListener('click', e => { const y = (e.target as HTMLElement).dataset.y; if (y) { setYear(+y); openYearPick(false); } });
-$('#yp-in').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = +(e.target as HTMLInputElement).value; if (v >= FIRST_YEAR && v <= LAST_YEAR) { setYear(v); openYearPick(false); } } if (e.key === 'Escape') openYearPick(false); });
+$('#yearpick form').onsubmit = e => { e.preventDefault(); jumpYear($<HTMLInputElement>('#yp-in').valueAsNumber); };
+$('#yp-in').addEventListener('keydown', e => { if (e.key === 'Escape') openYearPick(false); });
 $('#yp-in').addEventListener('input', e => { const v = +(e.target as HTMLInputElement).value; const b = $('#yp-grid').querySelector(`[data-y="${v}"]`) as HTMLElement | null; $('#yp-grid').querySelectorAll('.yp-row button.on').forEach(x => x.classList.remove('on')); if (b) { b.classList.add('on'); b.scrollIntoView({ block: 'nearest' }); } });
-document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick') && !t.closest('#year')) openYearPick(false); });
-$('#prev').addEventListener('click', () => setYear(state.year - 1));
-$('#next').addEventListener('click', () => setYear(state.year + 1));
+document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick, #timeline') && !t.closest('#year,.year-launch')) openYearPick(false); });
 /** The year of the history event before or after this one (Shift with an arrow). */
 function eventStep(dir: 1 | -1): number {
   const ys = [...new Set(EVENTS.map(e => e.year))].sort((a, b) => a - b);
@@ -609,8 +648,35 @@ function eventStep(dir: 1 | -1): number {
 window.addEventListener('keydown', e => {
   const tag = (e.target as HTMLElement).tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (demoActive()) {
+    if (chapterList.open) return;
+    if (e.key === 'Escape') endDemo();
+    if (e.key === 'ArrowRight') void demoStop(demoIndex+1);
+    if (e.key === 'ArrowLeft') void demoStop(Math.max(0,demoIndex-1));
+    if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); pauseDemo(!demoPaused); }
+    return;
+  }
+  if (!$('#yearpick').hidden) {
+    if (e.key === 'Escape') openYearPick(false);
+    if (e.target !== $('#timeline')) return;
+  }
+  if (walkingIn()) {
+    if (e.key === 'Escape') finishWalk();
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault(); seekWalk(distance + (e.key === 'ArrowRight' ? 5 : -5));
+    } else if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); walkButton.click(); }
+    return;
+  }
+  if (touring()) {
+    if (e.key === 'Escape') endTour();
+    if (e.key === 'ArrowRight') advanceTour();
+    if (e.key === 'ArrowLeft' && stopIndex) visitStop(stopIndex - 1);
+    return;
+  }
   // Escape closes the topmost thing open, and last of all brings a standing camera back to the overview
   if (e.key === 'Escape') {
+    if (!$('#views').hidden) { closePlaces(); $('#places').focus(); return; }
+    if (!$('#memory').hidden) { leaveMemory(); return; }
     if (!$('#help').hidden) openHelp(false); else if (!$('#yearpick').hidden) openYearPick(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true;
     else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#menu').hidden) closeMenu(); else if (!$('#timebox').hidden) closeTime();
     else if (!$('#card').hidden) showCard(null); else if (engine.walking) setWalk(false); else if (panelOpen) setPanel(false);
@@ -633,9 +699,9 @@ function openHelp(open: boolean) {
   const row = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
   const kb = (...ks: string[]) => ks.map(x => `<kbd>${x}</kbd>`).join('');
   $('#help-body').innerHTML = TOUCH
-    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Hold an arrow', 'Walk, while standing')}${row('Overview', 'Fly back up')}</dl></section>` +
+    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Overview', 'Fly back up')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row('Slide the timeline', 'Change the year')}${row('Tap the year', 'Pick any season')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
-    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, in strip order')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
+    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('1') + '–' + kb('0'), 'Viewpoints')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('?'), 'This list')}</dl></section>`;
   ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
 }
@@ -651,11 +717,6 @@ function toast(html: string, ms = 5000) {
 function hideToast() { const t = $('#toast'); if (t.hidden) return; clearTimeout(toastTimer); t.classList.add('out'); toastTimer = window.setTimeout(() => { t.hidden = true; t.classList.remove('out'); }, 220); }
 $('#toast').addEventListener('click', e => { if ((e.target as HTMLElement).tagName !== 'INPUT') hideToast(); });
 document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; state.tab = t; setPanel(true); renderPanel(); });
-$('#kitstrip').addEventListener('click', e => {
-  if (!(e.target as HTMLElement).closest('[data-kit]')) return;
-  closeMenu(); closeTime(); state.tab = 'season'; setPanel(true); renderPanel();
-  requestAnimationFrame(() => document.getElementById('uniforms')?.scrollIntoView({ block: 'start' }));
-});
 $('#panel-toggle').addEventListener('click', () => setPanel(false));
 $('#panel-x').addEventListener('click', () => setPanel(false));
 $('#q-info').addEventListener('click', () => { closeMenu(); closeTime(); setPanel(!panelOpen); });
@@ -666,6 +727,7 @@ let panelOpen = false, panelTimer = 0;
 /** The panel slides in from the side (from the bottom on phones) and out again before it is hidden; the park slides over
  *  with it so it stays centred in the space left free. */
 function setPanel(open: boolean) {
+  if (open) { closePlaces(); clearMemory(); openYearPick(false); }
   panelOpen = open; const p = $('#panel'); clearTimeout(panelTimer);
   if (open) { p.hidden = false; void p.offsetWidth; p.classList.add('open'); if (state.tab === 'history') scrollToNow(); hideToast(); }
   else { p.classList.remove('open'); panelTimer = window.setTimeout(() => { if (!panelOpen) p.hidden = true; }, REDUCED() ? 0 : 320); }
@@ -705,16 +767,505 @@ $('#panel-body').addEventListener('click', e => {
   if (kj) { setYear(+kj.dataset.year!); requestAnimationFrame(() => document.getElementById('uniforms')?.scrollIntoView({ block: 'start' })); return; }
   const ph = (e.target as HTMLElement).closest('.ph') as HTMLElement | null; if (ph) openPhoto(ph.dataset.photo!);
 });
-engine.onPick = showCard;
+engine.onPick = p => { if (!demoActive()) showCard(p); };
+
+// A tour uses the same dated camera stations and walking controls as free exploration.
+const tourStops = [
+  ['marquee', 'Clark & Addison', 'The marquee arrived in 1934. Its original colors were green and gold.'],
+  ['concourse', 'Under the stands', 'In 1923, crews rolled sections of the steel grandstand apart and filled the gaps with new seats.'],
+  ['upper', 'The upper deck', 'The upper deck started on the third-base side in 1927 and reached first base the following year.'],
+  ['bleachers', 'The bleachers', 'In 1937 the Cubs rebuilt the bleachers in brick. That September, ivy went in along the wall.'],
+  ['plate', 'Home plate', 'The 1923 rebuild moved home plate about 60 feet west. The original spot is near the modern first-base coach’s box.'],
+];
+let route = tourStops, stopIndex = 0;
+const touring = () => !$('#tour').hidden;
+function visitStop(index: number, initial = false) {
+  stopIndex = index;
+  const [id, title, note] = route[index];
+  const year = modelYear(state.year);
+  const move = () => {
+    // Frame the marquee beyond the traffic signals. Leave extra width on portrait screens.
+    if (id === 'marquee' && year >= 1934) {
+      const corner = window.innerWidth < window.innerHeight ? -232 : -211;
+      engine.flyTo(V(corner, corner, 5.8), V(-162, -162, 22), true, true);
+    } else engine.setView(id, true, year);
+  };
+  if (initial || engine.viewYear !== year || REDUCED()) move();
+  else void swapModel(year, move);
+  station = viewAt(id, year)!.key;
+  setView(id);
+  $('#tour-park').textContent = parkName(year);
+  $('#tour-year').textContent = String(year);
+  $('#tour-count').textContent = `Ballpark tour   /   0${index + 1} of 0${route.length}`;
+  $('#tour-title').textContent = title;
+  $('#tour-note').textContent = year < 1937 && id === 'bleachers' ? 'The brick bleachers and ivy are still to come. Look across the outfield before the 1937 rebuild.'
+    : year < 1934 && id === 'marquee' ? 'The corner gate predates the marquee. The first sign above the entrance goes up in 1934.'
+    : year < 1923 && id === 'plate' ? 'Home plate is about 60 feet east of its future position. In 1923, crews will lower the field and turn the diamond.' : note;
+  $<HTMLButtonElement>('#tour-back').disabled = index === 0;
+  $('#tour-next').textContent = route[index + 1] ? 'Next stop' : 'Finish tour';
+}
+function startTour() {
+  closeMenu(); closeTime(); hideToast(); showCard(null);
+  if (state.compare !== null) void setCompare(null);
+  if (panelOpen) setPanel(false);
+  route = tourStops.filter(([id]) => viewAt(id, modelYear(state.year)));
+  $('#tour').hidden = false;
+  document.body.classList.add('touring');
+  if (state.overlay) engine.setOverlay(false);
+  engine.setPins(false);
+  clearMemory(); closePlaces(); fit(); visitStop(0, true);
+  if (location.hash) $('#tour-next').focus({ preventScroll: true });
+}
+function endTour() {
+  $('#tour').hidden = true;
+  document.body.classList.remove('touring');
+  if (state.overlay) engine.setOverlay(true);
+  engine.setPins(state.pins);
+  fit(); placeGameBar(); setView(state.view);
+  $('#places').focus({ preventScroll: true });
+}
+function advanceTour() {
+  if (stopIndex + 1 === route.length) endTour();
+  else visitStop(stopIndex + 1);
+}
+$('#tour-back').onclick = () => visitStop(stopIndex - 1);
+$('#tour-next').onclick = advanceTour;
+$('#tour-reset').onclick = () => visitStop(stopIndex);
+$('#tour-exit').onclick = endTour;
+// One continuous 2025 walk. The progress control can also be used as a
+// manual scrubber, including for visitors who prefer still views.
+const walkButton = $('#walk-toggle'), progress = $<HTMLInputElement>('#walk-progress');
+let distance = 0, playing = false, chapter = -1;
+const walkingIn = () => document.body.classList.contains('arriving');
+function syncWalk() {
+  const left = walkLength - distance;
+  const next = left < 0.01 ? 4 : left < 24 ? 3 : left < 58 ? 2 : distance > 80 ? 1 : 0;
+  const changed = chapter !== next;
+  if (changed) {
+    chapter = next;
+    $('#walk-title').textContent = ['Clark & Addison', 'Main concourse', 'Up the steps', 'Lower grandstand', 'Behind home plate'][chapter];
+    $('#walk-note').textContent = [
+      'The first marquee went up here in 1934, in green and gold.',
+      'The 1923 expansion moved the grandstand apart on rollers.',
+      'These steps lead to the aisle between the box seats and the grandstand.',
+      'Home plate moved about 60 feet west in the 1923 rebuild.',
+      'The hand-operated scoreboard and the first ivy arrived in 1937.',
+    ][chapter];
+  }
+  progress.value = String(distance);
+  progress.style.setProperty("--progress", (distance / walkLength * 100) + "%");
+  if (!changed && playing && walkButton.textContent === 'Pause') return;
+  progress.setAttribute('aria-valuetext', $('#walk-title').textContent! + ', ' + Math.round(distance / walkLength * 100) + '%');
+  walkButton.textContent = playing ? 'Pause' : chapter === 4 ? 'Explore from here' :
+    REDUCED() ? 'Next stop' : distance === 0 ? 'Walk to my seat' : 'Resume walk';
+  $('#walk-skip').hidden = chapter === 4 || (!playing && distance === 0);
+  $('#walk-demo').hidden = playing || distance !== 0;
+  document.body.classList.toggle('in-motion', playing);
+}
+function walkClock(seconds: number) {
+  if (playing && !document.hidden && seconds > 0) {
+    const left = walkLength - distance;
+    // Feet per second. Slow for stairs, the cross-aisle turn and sitting.
+    const pace = left < 3 ? 1.7 : left < 21 ? 3.2 : left < 52 ? 4.3 : 6.8;
+    distance = Math.min(walkLength, distance + pace * seconds);
+    if (distance === walkLength) playing = false;
+    syncWalk();
+  }
+  return distance / walkLength;
+}
+function seekWalk(feet: number) {
+  distance = THREE.MathUtils.clamp(feet, 0, walkLength);
+  playing = false;
+  engine.guideWalk(walkClock);
+  syncWalk();
+}
+function startWalk() {
+  closeMenu(); closeTime(); closePlaces(); clearMemory(); hideToast(); showCard(null);
+  if (panelOpen) setPanel(false);
+  if (state.compare !== null) void setCompare(null);
+  document.body.classList.add('arriving');
+  $('#walk').hidden = false;
+  engine.setPins(false);
+  if (state.overlay) engine.setOverlay(false);
+  progress.max = String(walkLength);
+  fit(); seekWalk(0);
+}
+function finishWalk() {
+  playing = false;
+  engine.guideWalk(null);
+  document.body.classList.remove('arriving', 'in-motion');
+  $('#walk').hidden = true;
+  engine.setPins(state.pins);
+  if (state.overlay) engine.setOverlay(true);
+  const view = chapter === 4 ? 'seat' : distance === 0 ? 'marquee' : '';
+  station = viewAt(view, engine.viewYear)?.key ?? '';
+  setView(view); fit(); placeGameBar();
+  $('#places').focus({preventScroll: true});
+}
+walkButton.onclick = () => {
+  if (chapter === 4) return finishWalk();
+  if (REDUCED()) {
+    seekWalk([95, walkLength - 49, walkLength - 17, walkLength].find(d => d > distance + 0.1) ?? walkLength);
+  } else {
+    playing = !playing;
+    if (playing) engine.guideWalk(walkClock);
+    syncWalk();
+  }
+};
+progress.oninput = () => seekWalk(progress.valueAsNumber);
+$('#walk-skip').onclick = () => seekWalk(walkLength);
+$('#walk-exit').onclick = finishWalk;
+
+$('#t-tour').onclick = () => state.year === 2025 ? startWalk() : startTour();
+
+// Each location pairs a dated change with the preceding season. Preserve the
+// visitor's camera across both years, substituting the era station if needed.
+const milestones: Record<string, number> = {
+  upper: 1937, marquee: 1934, plate: 1937, infield: 2015, concourse: 1989,
+  bleachers: 2015, wavelandSt: 2006, sheffieldSt: 2006, waveland: 2015,
+  wrigleyville: 2018, aerial: 1923,
+};
+let memory: { year: number; origin: number } | null = null;
+function landmark() {
+  const year = milestones[state.view] ?? 1937;
+  return EVENTS.find(e => e.year === year && e.kind === 'build')!;
+}
+function updateDock() {
+  $('#places').title = 'Views · ' + (VIEWS[state.view]?.label ?? 'Explore');
+  const year = landmark().year;
+  $('#rewind span').textContent = 'See ' + (state.year === year ? year - 1 : year) + ' · ' + landmark().title;
+  if (!memory) return;
+  const before = state.year < year;
+  $('#memory h2').textContent = landmark().title;
+  $('#memory p').textContent = landmark().text;
+  $('#alternate').textContent = before ? `After · ${year}` : `Before · ${year - 1}`;
+  $('#return-year').textContent = memory.origin === year || memory.origin === year - 1 ? 'Done' : 'Back to ' + memory.origin;
+}
+function clearMemory() {
+  memory = null;
+  $('#memory').hidden = true;
+}
+function leaveMemory() {
+  if (!memory) return;
+  const origin = memory.origin;
+  clearMemory();
+  setYear(origin, 0);
+  $('#places').focus({preventScroll: true});
+}
+$('#rewind').onclick = () => {
+  const year = landmark().year;
+  closePlaces();
+  memory = { year, origin: state.year };
+  $('#memory').hidden = false;
+  setYear(state.year === year ? year - 1 : year, 0);
+  $('#alternate').focus({preventScroll: true});
+};
+$('#alternate').onclick = () => {
+  if (memory) setYear(state.year === memory.year ? memory.year - 1 : memory.year, 0);
+};
+$('#return-year').onclick = leaveMemory;
+function closePlaces() {
+  $('#views').hidden = true;
+  $('#places').setAttribute('aria-expanded', 'false');
+}
+$('#places').onclick = () => {
+  if (!$('#views').hidden) return closePlaces();
+  $('#views').hidden = false;
+  $('#places').setAttribute('aria-expanded', 'true');
+  (document.querySelector<HTMLElement>('#views .on:not([hidden])') ?? $('#views button:not([hidden])')).focus({ preventScroll: true });
+};
+document.addEventListener('pointerdown', e => {
+  if (!(e.target as HTMLElement).closest('#views, #places')) closePlaces();
+});
+
+// The demo drives the same camera, clock and split renderer as the explorer.
+// The route excerpts are in feet. Let a loading chapter finish before timing it.
+type Chapter = { photo:string; view:string; title:string; note:string; seconds:number;
+  walk?:[number,number]; settle?:number; pan?:number; compare?:boolean; night?:boolean; archive?:boolean };
+const chapters: Chapter[] = [
+  {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start at Clark and Addison. Drag to look around as you walk in.',seconds:6,walk:[0,34]},
+  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Pass the concession windows and follow the light up the stairs.',seconds:7,walk:[135,177]},
+  {photo:'home-plate-action-1930',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[177,walkLength],settle:5},
+  {photo:'cubs-reds-1970',view:'upper',title:'1970 meets 2025',note:'The two video boards arrived in 2015. Drag the divider to see the outfield change.',seconds:9,compare:true},
+  {photo:'bleacher-gate-2007',view:'wavelandSt',title:'Beyond the ivy',note:'On Waveland Avenue, even a spot on the sidewalk comes with a chance to catch a home run.',seconds:6,pan:14},
+  {photo:'left-field-rooftops-1978',view:'waveland',title:'A rooftop seat',note:'Look back over the left-field bleachers from across Waveland Avenue.',seconds:6,pan:-12},
+  {photo:'night-from-rooftop-2004',view:'upper',title:'Under the lights',note:'Wrigley’s first night game began on August 8, 1988. Rain stopped it in the fourth inning.',seconds:11,night:true},
+  {photo:'federal-league-park-panorama-1914',view:'aerial',title:'Pick your season',note:'Jump to any year from 1914 to 2025. Open History for photos, home schedules and game results.',seconds:10,archive:true},
+];
+const demoActive = () => !$('#demo').hidden;
+let demoIndex = 0, demoPaused = false, elapsed = 0, demoFrame = 0, demoToken = 0;
+let savedClock = 0, savedSplit = .5, demoBusy = false;
+const stops = $('#demo-stops');
+const chapterList = $<HTMLDialogElement>('#chapter-list');
+const sunsetTime = $<HTMLInputElement>('#sunset-time');
+let resumeAfterMenu = false;
+$('#demo-chapters').onclick = () => {
+  if (demoBusy) return;
+  resumeAfterMenu = !demoPaused;
+  pauseDemo(true);
+  closeChapterPhoto();
+  chapterList.showModal();
+  chapterList.querySelector<HTMLElement>('[aria-current=true]')?.focus();
+};
+$('#chapter-close').addEventListener('click', () => chapterList.close());
+chapterList.onclose = () => {
+  if (resumeAfterMenu && demoActive()) pauseDemo(false);
+  resumeAfterMenu = false;
+};
+chapterList.onclick = e => {
+  if (e.target === chapterList) chapterList.close();
+};
+// Short captions for the tour. The Photos tab retains full catalog notes.
+const captions: Record<string,string> = {
+  'marquee-snapshot-1939': 'The marquee advertises two September dates against Cincinnati. The family album places this snapshot around 1939.',
+  'aerial-postcard-tichnor': 'Trace the grandstand from the corner of Clark and Addison. The new center-field scoreboard dates this view to 1937 or later.',
+  'home-plate-action-1930': 'On April 22, Frankie Frisch takes off from the batter’s box as Cubs catcher Gabby Hartnett watches.',
+  'cubs-reds-1970': 'A view from under the upper deck in May, the month crews added the basket along the outfield wall.',
+  'bleacher-gate-2007': 'At Waveland and Sheffield, the expanded bleachers rise above the corner entrance.',
+  'left-field-rooftops-1978': 'Look beyond the left-field bleachers. These Waveland Avenue houses predate the rooftop clubs.',
+  'night-from-rooftop-2004': 'From across the street on May 24, the banks of lights outline the grandstand roof.',
+  'federal-league-park-panorama-1914': 'Only one deck of seats surrounded home plate in the park’s first season. Look for the original scoreboard on the left-field wall.',
+};
+const archiveBack = $('#archive-back');
+const chapterPhoto = $('#chapter-photo');
+function closeChapterPhoto() {
+  archiveBack.hidden = chapterPhoto.hidden = true;
+  $('#chapter-heading').textContent = 'Explore Wrigley';
+}
+function browsePhoto(p:Photo, from:HTMLButtonElement) {
+  $('#chapter-heading').textContent = (p.yearApprox ? 'Circa ' : '') + p.year;
+  chapterPhoto.innerHTML = `
+    <a href="${esc(p.file)}" target="_blank" rel="noopener" aria-label="Open full resolution image">
+      <img src="${esc(p.file)}" alt="${esc(p.title)}">
+    </a>
+    <h3>${esc(p.title)}</h3><p>${esc(captions[p.id] ?? p.description)}</p>
+    <p class="photo-credit">${esc(p.credit)} · ${p.licenseUrl
+      ? `<a href="${esc(p.licenseUrl)}" target="_blank" rel="noopener">${esc(p.license)}</a>`
+      : esc(p.license)} · <a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">Source</a></p>
+    `;
+  archiveBack.hidden = chapterPhoto.hidden = false;
+  chapterList.scrollTop = 0;
+  archiveBack.onclick = () => { closeChapterPhoto(); from.focus(); };
+  archiveBack.focus({preventScroll:true});
+}
+chapterList.oncancel = e => {
+  if (!chapterPhoto.hidden) { e.preventDefault(); archiveBack.click(); }
+};
+function setSunset(minutes:number) {
+  const m = Math.round(minutes);
+  if (engine.time !== m) engine.setTime(m);
+  sunsetTime.value = String(m);
+  const label = clock(m);
+  sunsetTime.setAttribute('aria-valuetext',label);
+  $('#sunset output').textContent = label;
+}
+sunsetTime.oninput = () => {
+  pauseDemo(true);
+  const t = (sunsetTime.valueAsNumber - +sunsetTime.min) / (+sunsetTime.max - +sunsetTime.min);
+  elapsed = chapters[demoIndex].seconds * .82 * t;
+  (stops.children[demoIndex] as HTMLElement).style.setProperty('--fill',(t*82)+'%');
+  setSunset(sunsetTime.valueAsNumber);
+};
+chapters.forEach((chapter,i) => {
+  const button = document.createElement('button');
+  button.title = chapter.title;
+  button.setAttribute('aria-label',chapter.title);
+  button.onclick = () => void demoStop(i);
+  stops.append(button);
+  const item = document.createElement('button');
+  item.innerHTML = `<span>0${i+1}</span><strong>${esc(chapter.title)}</strong><small>${chapter.seconds}s</small>`;
+  item.onclick = () => {
+    resumeAfterMenu = false;
+    chapterList.close();
+    pauseDemo(REDUCED());
+    void demoStop(i);
+  };
+  const row = document.createElement('div');
+  item.className = 'chapter-play';
+  row.append(item);
+  const p = photos.find(photo => photo.id === chapter.photo);
+  if (p) {
+    const card = document.createElement('button');
+    card.className = 'chapter-thumb';
+    card.setAttribute('aria-label',`Open archive image, ${p.year}, ${p.title}`);
+    card.title = p.title;
+    card.innerHTML = `<img loading="lazy" src="${esc(p.thumb)}" alt=""><b>${p.year}</b>`;
+    card.onclick = () => browsePhoto(p,card);
+    row.append(card);
+  }
+  chapterList.querySelector('nav')!.append(row);
+});
+function pauseDemo(pause:boolean) {
+  demoPaused = pause;
+  if (pause) $('#demo').classList.remove('clear-field');
+  $('#demo-pause').textContent = pause ? 'Play' : 'Pause';
+}
+function startDemo() {
+  if (walkingIn()) finishWalk();
+  openYearPick(false); closePlaces(); closeTime(); closeMenu(); clearMemory(); showCard(null); hideToast();
+  if (panelOpen) setPanel(false);
+  savedClock = engine.time; savedSplit = engine.split;
+  demoIndex = 0;
+  clearTimeout(modelTimer); pendingModel = null;
+  $('#demo').hidden = false;
+  document.body.classList.add('showcase');
+  engine.setOverlay(false); engine.setPins(false);
+  $('#gl').classList.remove('film-a','film-b','film-c','film-d');
+  pauseDemo(REDUCED());
+  fit();
+  $('#demo-exit').focus({preventScroll:true});
+  void demoStop(0);
+}
+async function demoStop(index:number) {
+  if (!demoActive() || demoBusy) return;
+  if (index >= chapters.length) return endDemo();
+  const chapter = chapters[index], year = chapter.compare ? 1970 : LAST_YEAR;
+  const token = ++demoToken;
+  cancelAnimationFrame(demoFrame);
+  demoBusy = true;
+  $('#demo').setAttribute('aria-busy','true');
+  await Promise.all([season(year),season(LAST_YEAR)]);
+  if (token !== demoToken) return;
+  // A cut on the stairs breaks the field reveal. Continue the same camera
+  // and head orientation only when the prior clip actually reached its end.
+  const joined = chapter.walk && chapters[demoIndex].walk?.[1] === chapter.walk[0]
+    && elapsed >= chapters[demoIndex].seconds && !REDUCED();
+  const enter = () => {
+    if (token !== demoToken) return;
+    demoIndex = index; elapsed = 0;
+    $('#demo').classList.remove('clear-field');
+    if (!joined) engine.guideWalk(null);
+    state.year = year;
+    state.compare = chapter.compare ? LAST_YEAR : null;
+    engine.setCompare(null);
+    if (engine.viewYear !== year) engine.setYear(year);
+    if (chapter.compare) engine.setCompare(LAST_YEAR);
+    $('#sunset').hidden = !chapter.night;
+    if (chapter.night) {
+      const dusk = Math.round(sunsetMinute());
+      sunsetTime.min = String(dusk-68);
+      sunsetTime.max = String(dusk+60);
+      setSunset(REDUCED() ? +sunsetTime.max : +sunsetTime.min);
+    } else if (engine.time !== 800) engine.setTime(800);
+    engine.split = .5;
+    renderCompare();
+    if (chapter.walk) {
+      const [a,b] = chapter.walk;
+      engine.guideWalk(() => {
+        if (REDUCED()) return (chapter.settle ? b : (a+b)/2) / walkLength;
+        const t = Math.min(1,elapsed/(chapter.seconds-(chapter.settle ?? 0)));
+        // Ease into the last few feet so the camera comes to rest in the seat.
+        const u = chapter.settle ? t + t*t*t*(1-t) : t;
+        return (a + (b-a)*u)/walkLength;
+      }, !!joined);
+    } else engine.setView(chapter.view,true,year);
+    station = viewAt(chapter.view,year)!.key;
+    setView(chapter.view);
+    $('#demo-title').textContent = chapter.title;
+    const stats = sums[String(year)];
+    $('#demo-archive').hidden = !chapter.archive;
+    $('#demo-note').textContent = chapter.archive && stats
+      ? `The Cubs went ${stats.w}–${stats.l} in ${year}. Browse that season or jump back as far as 1914.`
+      : chapter.note;
+    $('#demo-count').textContent = 'Demo   /   '+(index+1)+' of '+chapters.length+'   ·   '+(chapter.compare?'Compare years':year);
+    $('#demo-next').textContent = chapter.archive ? 'Explore' : 'Next';
+    $('#demo-take').textContent = chapter.archive ? 'History' : 'Explore here';
+    chapterList.querySelectorAll('.chapter-play').forEach((b,i) => b.setAttribute('aria-current',String(i === index)));
+    [...stops.children].forEach((b,i) => {
+      b.setAttribute('aria-current',String(i === index));
+      (b as HTMLElement).style.setProperty('--fill',i < index ? '100%' : '0%');
+    });
+  };
+  if (joined) enter(); else await swapModel(year,enter);
+  if (token !== demoToken) return;
+  demoBusy = false;
+  $('#demo').removeAttribute('aria-busy');
+  let last = performance.now();
+  const tick = (now:number) => {
+    if (token !== demoToken) return;
+    const dt = THREE.MathUtils.clamp((now-last)/1000,0,.25);
+    last = now;
+    if (!demoPaused && !document.hidden) {
+      const prev = elapsed/chapter.seconds;
+      elapsed = Math.min(chapter.seconds,elapsed+dt);
+      const t = elapsed/chapter.seconds;
+      (stops.children[index] as HTMLElement).style.setProperty('--fill', (t*100)+'%');
+      if (chapter.settle) {
+        $('#demo').classList.toggle('clear-field',elapsed > 3.4);
+      }
+      if (chapter.pan && !REDUCED()) {
+        const amount = THREE.MathUtils.smoothstep(t,.08,.94)-THREE.MathUtils.smoothstep(prev,.08,.94);
+        engine.panStanding(THREE.MathUtils.degToRad(chapter.pan)*amount);
+      }
+      if (chapter.night && !REDUCED()) {
+        const minute = THREE.MathUtils.lerp(+sunsetTime.min,+sunsetTime.max,Math.min(1,t/.82));
+        if (Math.round(minute) !== engine.time) setSunset(minute);
+      }
+      if (chapter.compare && !REDUCED()) {
+        // Start and end centered, easing to a stop at each extreme.
+        const phase = THREE.MathUtils.smoothstep(t,.05,.95);
+        moveSplit(.5+.32*Math.sin(phase*Math.PI*2));
+      }
+      if (t >= 1) { void demoStop(index+1); return; }
+    }
+    demoFrame = requestAnimationFrame(tick);
+  };
+  demoFrame = requestAnimationFrame(tick);
+}
+function endDemo(keep = false) {
+  if (!demoActive()) return;
+  ++demoToken; ++swapping;
+  cancelAnimationFrame(demoFrame);
+  demoBusy = false;
+  if (chapterList.open) chapterList.close();
+  $('#demo').hidden = true;
+  $('#demo').removeAttribute('aria-busy');
+  $('#building').hidden = $('#fade').hidden = true;
+  $('#fade').classList.remove('go','wait');
+  document.body.classList.remove('showcase');
+  engine.guideWalk(null);
+  if (!keep) {
+    state.compare = null; engine.setCompare(null);
+    engine.split = savedSplit;
+    if (engine.viewYear === 1970 && chapters[demoIndex].compare) {
+      engine.setYear(LAST_YEAR);
+      engine.setView('upper',true);
+    }
+    state.year = engine.viewYear;
+  }
+  if (keep && chapters[demoIndex].night) ownClock = true;
+  else engine.setTime(ownClock ? savedClock : gameClock(state.year));
+  if (!ownSky) engine.setSky(gameSky(state.year));
+  engine.setPins(state.pins); engine.setOverlay(state.overlay);
+  applyFilm(); renderHead(); renderTimeline(); renderPanel(); renderTime(); renderCompare(); fit(); writeHash();
+  $('#places').focus({preventScroll:true});
+}
+$('#demo-archive').onclick = e => {
+  const tab = (e.target as HTMLElement).dataset.archive;
+  if (!tab || demoBusy) return;
+  endDemo(true); state.tab = tab; renderPanel(); setPanel(true);
+};
+$('#demo-launch').onclick = $('#walk-demo').onclick = startDemo;
+$('#demo-exit').onclick = () => endDemo();
+$('#demo-pause').onclick = () => pauseDemo(!demoPaused);
+$('#demo-next').onclick = () => void demoStop(demoIndex+1);
+$('#demo-take').onclick = () => {
+  if (demoBusy) return;
+  endDemo(true);
+  if (chapters[demoIndex].archive) { state.tab = 'history'; renderPanel(); setPanel(true); }
+};
+$('#gl').addEventListener('pointerdown', () => { if (demoActive()) pauseDemo(true); });
+$('#gl').addEventListener('wheel', () => { if (demoActive()) pauseDemo(true); },{passive:true});
 
 // ---- go -------------------------------------------------------------------------------------
-function fit(ease = false) { const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 130 : 150, ease); }
+function fit(ease = false) { if (demoActive()) return engine.setPad(0,94); if (walkingIn()) return engine.setPad(0, 58); if (touring()) return engine.setPad(0, 104); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 42 : 24, ease); }
 fit(); window.addEventListener('resize', () => { fit(); placeGameBar(); });
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
 $('#load-msg').textContent = `Building the park as it stood in ${modelYear(state.year)}`; await paint();
 engine.setYear(modelYear(state.year)); engine.setSky(gameSky(modelYear(state.year))); engine.setTime(gameClock(modelYear(state.year)));
 engine.setPins(state.pins); $('#t-pins').classList.toggle('on', state.pins);
 setView('aerial');
+if (!rawHash) startWalk();
 if (hash.get('v') && engine.setView(hash.get('v')!, true)) { setView(hash.get('v')!); station = viewAt(hash.get('v')!, engine.viewYear)!.key; }
 if (hash.get('c')) setCompare(+hash.get('c')!);
 if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); }
@@ -729,15 +1280,13 @@ if (hash.get('film')) $('#t-film').click();
 void THREE;
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1), q = new URLSearchParams(/^\d{4}$/.test(h) ? 'y=' + h : h), v = q.get('v');
+  if (demoActive()) endDemo();
+  if (h === 'demo') { startDemo(); return; }
+  if (walkingIn()) finishWalk();
+  if (touring()) endTour();
   if (q.get('y')) setYear(+q.get('y')!);
   if (v && VIEWS[v] && v !== state.view) goView(v);
 });
 requestAnimationFrame(() => $('#loading').classList.add('done'));
 hashLive = true;
-// on a first visit, a line on how to get around, gone after the first drag or a few seconds
-if (!store.get('wf-intro')) window.setTimeout(() => {
-  store.set('wf-intro', '1');
-  toast(TOUCH ? '<b>Drag</b> to turn · <b>pinch</b> to zoom · <b>tap</b> the park to stand there · slide the <b>timeline</b> to travel in time'
-    : '<b>Drag</b> to turn · <b>scroll</b> to zoom · <b>click</b> the park to stand there · <kbd>←</kbd><kbd>→</kbd> change the year · <kbd>?</kbd> all controls', 12000);
-  $('#gl').addEventListener('pointerdown', () => window.setTimeout(hideToast, 1500), { once: true });
-}, 1600);
+if (rawHash === 'demo') startDemo();

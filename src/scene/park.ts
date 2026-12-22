@@ -1,3 +1,6 @@
+import { ServiceBays } from './serviceBay';
+import { lightConcourse } from './concourseLight';
+import { seat, gaze, walkPoint } from './arrival';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, Station, V, densify, dist, flatPoly, hash, lerp, lerp2, ribbon, smooth } from './geom';
@@ -187,6 +190,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   const dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
   const chalk = sharedMat('white', () => mat({ color: 0xf4f2ea }));
   const crowd = new Crowd(year); crowd.avoid = viewSpots(year); if (o.crowd !== undefined) crowd.setShare(o.crowd);
+  // Reserve clearance in the narrow passage and around the last row.
+  if (year === 2025) for (let i = 46; i < 100; i += 2) crowd.avoid.push(walkPoint(i / 100));
   // seats: dark green wooden slats, then green plastic (upper deck 1968-72, lower boxes after); benches mustard-green from 1944.
   // From 2012 a grey-green: #3c5450 close to in 2012 (research/img/p2/interior/2012_seats_seats.jpg), #46555e in 2024
   // (research/img/measure/c33_stand_behind_plate_1280.jpg). When the colour changed before 2012 is unknown.
@@ -1052,13 +1057,27 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('concourse', ribbon(run, (D, s) => { const a = fA(D, s), L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
       add('concourse', ribbon(run, (D, s) => { const a = fA(D, s); return [[a, F], [a, yLow(a) - 0.5]]; }, [10, 10]), wallC, { cast: false });
       // the fronts of the stands and rooms, floor to the seats above
-      add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
+      if (year !== 2025) add('concourse', ribbon(run, (D, s) => { const b = fB(D, s); return [[b, F], [b, yLow(b) - 0.5]]; }, [8, 8], true), blockM, { cast: false });
     }
     add('concourse', ribbon(st, (D, s) => [[lowL(D, s), CEIL], [D - 9.2, CEIL]], [12, 12], true), soffM, { cast: false });
     add('concourse', ribbon(st, (D, s) => [[lowL(D, s), CEIL], [lowL(D, s), lowTop(D, s) - 0.5]], [10, 10]), wallC, { cast: false });
     // the back wall, open where a street gate leads in
     for (const run of runs(i => !gateSeg(i))) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), F], [lowL(D, s), CEIL]], [8, 8]), blockM, { cast: false });
     for (const run of runs(gateSeg)) add('concourse', ribbon(run, (D, s) => [[lowL(D, s), 10], [lowL(D, s), CEIL]], [8, 8]), blockM, { cast: false });
+    const fixtures: THREE.Vector3[] = [], walls: THREE.Vector3[] = [];
+    // Inferred 2025 finishes. Keep these details in material batches so each
+    // stair nosing and light cage does not become a separate draw call.
+    const trim: THREE.BufferGeometry[] = [], lamps: THREE.BufferGeometry[] = [];
+    const brass: THREE.BufferGeometry[] = [], rubber: THREE.BufferGeometry[] = [];
+    if (year === 2025) {
+      // Recessed base course and painted cap where brick meets concrete.
+      for (const run of runs(i => !gateSeg(i))) {
+        trim.push(ribbon(run,(D,s) => {
+          const d = lowL(D,s);
+          return [[d-.12,F],[d-.12,1.03],[d-.19,1.03],[d-.19,1.16],[d,1.16]];
+        },[8,8]));
+      }
+    }
     // the tunnels: stairs up to the aisle between side walls, rails round the hole in the seats, a light overhead
     const railM = alphaMat('rail-s' + steelHex, T.railTexture('#' + steelHex.toString(16).padStart(6, '0')));
     for (const i of tunnels) {
@@ -1068,17 +1087,67 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('concourse', ribbon(pair, (D, s) => { const { a, ya } = geo(D, s); return [[a, F], [a, ya]]; }, [10, 10]), wallC, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const { a, ya, n, rise, run } = geo(D, s), p: P2[] = [[a, ya]]; for (let k = 0; k < n; k++) { const y = ya - k * rise, d = a + (k + 1) * run; p.push([d, y], [d, y - rise]); } return p; }, [4, 4]), floorM, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const a = fA(D, s) + HOLE, L = lowL(D, s); return [[a, yLow(a) - 0.5], [L, lowTop(D, s) - 0.5]]; }, [10, 10], true), soffM, { cast: false });
+      if (year === 2025 && i === 44) {
+        for (let k=1;k<=n;k++) {
+          rubber.push(ribbon(pair,(D,s) => {
+            const {a,ya,rise,run} = geo(D,s), d = a+k*run, y = ya-(k-1)*rise;
+            return [[d-.16,y+.012],[d+.015,y+.012],[d+.015,y-.047]];
+          },[4,4],true));
+        }
+      }
       for (const s of pair) { // side walls, from the floor and the stairs up to the seats
         const D = dist(s.a, s.b), { dir } = sdir(s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), { a, ya, end } = geo(D, s), h = a + HOLE;
+        if (year === 2025 && i === 44) {
+          // Inferred steel handrails, following the pitch of the stair from the walk.
+          const inset = V(-dir[1], dir[0], 0).multiplyScalar(s === pair[0] ? 0.4 : -0.4);
+          // Return the brickwork around the stair opening instead of leaving
+          // a zero-thickness cut edge at the foot of the stair.
+          const yaw = Math.atan2(-dir[0],dir[1]), top = yLow(end)-.5;
+          const piece = (batch:THREE.BufferGeometry[], w:number,height:number,depth:number,y:number,z:number) => {
+            const p = P(end+z,y).addScaledVector(inset,-.6);
+            batch.push(new THREE.BoxGeometry(w,height,depth).rotateY(yaw).translate(p.x,p.y,p.z));
+          };
+          piece(trim,.62,top-F,.7,(F+top)/2,-.27);
+          piece(trim,.84,1.2,.92,F+.6,-.24);
+          piece(trim,.94,.2,1.02,top-.17,-.24);
+          for (const y of [F+1.22,top-.43]) piece(brass,.87,.07,.96,y,-.24);
+          // Flush lanterns on both jambs, with guards over warm glass.
+          piece(trim,.58,2.36,.23,7.35,.16);
+          piece(lamps,.46,1.94,.22,7.35,.33);
+          for (const y of [6.39,6.86,7.35,7.84,8.31]) piece(trim,.56,.06,.31,y,.31);
+          fixtures.push(P(end+.42,7.35));
+          walls.push(P(end,F));
+          const rail = (p: THREE.Vector3, q: THREE.Vector3) => {
+            const v = q.clone().sub(p);
+            const tube = new THREE.CylinderGeometry(0.078, 0.078, v.length(), 10);
+            tube.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), v.normalize()));
+            const mid = p.lerp(q,0.5).add(inset);
+            tube.translate(mid.x, mid.y, mid.z);
+            trim.push(tube);
+          };
+          rail(P(a,ya+3), P(end,F+3));
+          rail(P(a,ya+1.42), P(end,F+1.42));
+          for (let j=0; j<=4; j++) {
+            const d=lerp(a,end,j/4), y=lerp(ya,F,j/4);
+            rail(P(d,y), P(d,y+3));
+          }
+        }
         const A = P(a, ya), pts = [P(a, F), P(end, F), P(end, yLow(end) - 0.5), P(h, yLow(h) - 0.12), P(a, yLow(a) - 0.12)], tri: THREE.Vector3[] = [];
         for (let k = 0; k < pts.length - 1; k++) tri.push(A, pts[k], pts[k + 1]);
-        const g = new THREE.BufferGeometry().setFromPoints(tri); g.computeVertexNormals(); add('concourse', g, blockM, { cast: false });
+        const g = new THREE.BufferGeometry().setFromPoints(tri);
+        // Use the same eight-foot brick courses on the tunnel returns as on the concourse.
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(v => [(v.x*dir[0]-v.z*dir[1])/8,v.y/8]), 2));
+        g.computeVertexNormals(); add('concourse', g, blockM, { cast: false });
         const rg = new THREE.BufferGeometry().setFromPoints([P(a, yLow(a) - 0.12), P(h, yLow(h) - 0.12), P(h, yLow(h) + 3), P(a, yLow(a) - 0.12), P(h, yLow(h) + 3), P(a, yLow(a) + 3)]);
         rg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, HOLE / 3, 0, HOLE / 3, 1, 0, 0, HOLE / 3, 1, 0, 1], 2)); rg.computeVertexNormals(); add('lowerDeck', rg, railM, { cast: false });
       }
       add('lowerDeck', ribbon(pair, (D, s) => { const h = fA(D, s) + HOLE; return [[h, yLow(h) - 0.12], [h, yLow(h) + 3]]; }, [3, 3]), railM, { cast: false });
       add('concourse', ribbon(pair, (D, s) => { const d = fA(D, s) + HOLE + 6; return [[d - 1, yLow(d) - 0.6], [d + 1, yLow(d + 1) - 0.6]]; }, [2, 2], true), glowM, { cast: false });
     }
+    if (trim.length) add('concourse',mergeGeometries(trim)!,steel,{cast:false});
+    if (lamps.length) add('concourse',mergeGeometries(lamps)!,glowM,{cast:false});
+    if (brass.length) add('concourse',mergeGeometries(brass)!,steelMat(0xb1915b),{cast:false});
+    if (rubber.length) add('concourse',mergeGeometries(rubber)!,mat({color:0x565754,side:THREE.DoubleSide}),{cast:false});
     // steel: a column down the middle of the walk at every third bay, a raker beam under the seats over it, a beam along the
     // walk on the column heads; strip lights between
     const stick = (s: Station, d0: number, y0: number, d1: number, y1: number, w: number, h: number) => {
@@ -1086,14 +1155,103 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const g = new THREE.BoxGeometry(w, h, A.distanceTo(B)), m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0)); m.setPosition(A.clone().add(B).multiplyScalar(0.5)); g.applyMatrix4(m); return g;
     };
     const cols2: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
+
+    if (year === 2025) {
+      // Sample the base of walls at one-foot intervals for contact shading.
+      for (const run of runs(i => !tunnels.has(i))) {
+        let prev: THREE.Vector3 | undefined;
+        for (const s of run) {
+          const d = fB(dist(s.a,s.b),s), {dir} = sdir(s);
+          const end = V(s.a[0]+d*dir[0],s.a[1]+d*dir[1],F);
+          if (prev) {
+            const count = Math.ceil(prev.distanceTo(end));
+            for (let k=0;k<count;k++) walls.push(prev.clone().lerp(end,k/count));
+          }
+          prev = end;
+        }
+      }
+    }
+    // Soft pools under the strip lights and contact shadows beneath the columns
+    // and visitors. Two batches keep this inexpensive on a phone.
+    const pools: THREE.BufferGeometry[] = [], contacts: THREE.BufferGeometry[] = [];
+    const spot = (x:number, z:number, size:number, lit=false) => {
+      const patch = new THREE.PlaneGeometry(size, size * (lit ? 1 : .72));
+      patch.rotateX(-Math.PI/2).translate(x,F + (lit ? .012 : .018),z);
+      (lit ? pools : contacts).push(patch);
+    };
     st.forEach((s, i) => {
       const D = dist(s.a, s.b), { dir } = sdir(s), L = lowL(D, s), b = fB(D, s), c = colD(D, s), at = (d: number) => [s.a[0] + dir[0] * d, s.a[1] + dir[1] * d];
       if (i % 3 === 0 && !tunnels.has(i) && !tunnels.has(i - 1)) {
-        const top = yLow(c) - 0.5 - 1.3, q = at(c), col = new THREE.BoxGeometry(1.3, top - F, 1.3); col.rotateY(Math.atan2(-dir[0], dir[1])); col.translate(q[0], F + (top - F) / 2, -q[1]); cols2.push(col);
-        cols2.push(stick(s, b, yLow(b) - 0.5 - 0.65, L, lowTop(D, s) - 0.5 - 0.65, 0.8, 1.3));
+        const top = yLow(c) - 0.5 - 1.3, q = at(c);
+        const piece = (w:number,h:number,d:number,x:number,y:number,z:number) => {
+          const g = new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+          g.rotateY(Math.atan2(-dir[0],dir[1])).translate(q[0],0,-q[1]);
+          cols2.push(g);
+        };
+        if (year === 2025) {
+          // Rolled steel profile with bolted foot and bearing plate.
+          piece(.18,top-F,1.13,0,(top+F)/2,0);
+          for (const side of [-1,1]) {
+            piece(1.3,top-F,.14,0,(top+F)/2,side*.58);
+            for (const x of [-.52,.52]) piece(.16,.13,.16,x,F+.42,side*.77);
+          }
+          piece(1.72,.2,1.66,0,top-.1,0);
+          piece(1.65,.12,1.54,0,F+.42,0);
+        } else piece(1.3,top-F,1.3,0,(top+F)/2,0);
+        spot(q[0],-q[1],7);
+        cols2.push(new THREE.BoxGeometry(1.85,.36,1.85).translate(q[0], F+.18, -q[1]));
+        const beam = (drop:number,w:number,h:number) =>
+          cols2.push(stick(s,b,yLow(b)-drop,L,lowTop(D,s)-drop,w,h));
+        if (year === 2025) {
+          beam(1.15,.16,1.18);
+          beam(.58,1.05,.14);
+          beam(1.72,1.05,.14);
+        } else beam(1.15,.8,1.3);
       }
-      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) { const q = at(d), y = yLow(d) - 0.62; const l = new THREE.BoxGeometry(5, 0.2, 0.7); l.rotateY(Math.atan2(-dir[0], dir[1]) + Math.PI / 2); l.translate(q[0], y, -q[1]); lights.push(l); }
+      if (i % 2 === 1) for (const d of [b + 7, (b + L) / 2 + 4, L - 7]) {
+        const q = at(d), y = yLow(d) - (year === 2025 ? 1 : .62);
+        const angle = Math.atan2(-dir[0], dir[1]) + Math.PI / 2;
+        const fixture = (w:number,h:number,depth:number,dy:number) =>
+          new THREE.BoxGeometry(w,h,depth).rotateY(angle).translate(q[0],y+dy,-q[1]);
+        if (year === 2025) {
+          // Separate diffusers and a steel housing hung below the sloped soffit.
+          cols2.push(fixture(5.25,.32,.98,.17));
+          lights.push(fixture(4.98,.095,.75,-.035));
+          fixtures.push(new THREE.Vector3(q[0], y, -q[1]));
+        } else {
+          lights.push(fixture(5,.2,.7,0));
+          spot(q[0], -q[1], 19, true);
+        }
+      }
     });
+    if (year === 2025) {
+      // Inferred paired utility runs suspended beneath the cross beams.
+      // Follow the column line so the ceiling depth changes with the stand.
+      const pipes: THREE.BufferGeometry[] = [];
+      const pipe = (a:THREE.Vector3,b:THREE.Vector3,r:number) => {
+        const delta = b.clone().sub(a), len = delta.length();
+        if (len < .01) return;
+        const g = new THREE.CylinderGeometry(r,r,len+.04,8);
+        g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));
+        const m = a.clone().lerp(b,.5);
+        pipes.push(g.translate(m.x,m.y,m.z));
+      };
+      for (const [offset,r] of [[-3.4,.17],[-4.06,.09]]) {
+        let last: THREE.Vector3 | undefined;
+        st.forEach((s,i) => {
+          const {dir,D} = sdir(s), d = colD(D,s)+offset;
+          const at = V(s.a[0]+dir[0]*d,s.a[1]+dir[1]*d,yLow(d)-2.28);
+          if (last) {
+            pipe(last,at,r);
+            const axis = at.clone().sub(last).normalize();
+            pipe(at.clone().addScaledVector(axis,-.13),at.clone().addScaledVector(axis,.13),r+.045);
+          }
+          if (i%2 === 0) pipe(at,at.clone().add(new THREE.Vector3(0,1.82,0)),.035);
+          last = at;
+        });
+      }
+      add('concourse',mergeGeometries(pipes)!,steelMat(0x69736e),{cast:false});
+    }
     if (cols2.length) add('concourse', mergeGeometries(cols2)!, steel, { cast: false });
     add('concourse', ribbon(st, (D, s) => { const c = colD(D, s), y = yLow(c) - 0.5; return [[c - 0.55, y - 1.3], [c - 0.55, y], [c + 0.55, y], [c + 0.55, y - 1.3], [c - 0.55, y - 1.3]]; }, [10, 10]), steel, { cast: false });
     if (lights.length) add('concourse', mergeGeometries(lights)!, glowM, { cast: false });
@@ -1101,6 +1259,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const names = year < 1950 ? ['REFRESHMENTS', 'HOT DOGS', 'SCORE CARDS', 'BEER', 'PEANUTS', 'SOFT DRINKS'] : year < 1990 ? ['HOT DOGS', 'BEER', 'SOUVENIRS', 'REFRESHMENTS', 'PEANUTS', 'FROSTY MALT'] : ['CHICAGO DOGS', 'BEER', 'SOUVENIRS', 'PIZZA', 'FROSTY MALT', 'BURGERS & BRATS'];
     const backT = sharedMat('concBackM', () => mat({ map: T.concessionBackTexture(), emissive: 0xffffff, emissiveMap: T.concessionBackTexture(), emissiveIntensity: 0.35, roughness: 0.8 }));
     const counterM = sharedMat('concCounter' + modern, () => mat({ color: modern ? 0x8a8f8a : 0x6b5a45, roughness: 0.5, metalness: modern ? 0.4 : 0 }));
+    const bays = new ServiceBays(), openings = new Set<number>(), menus: THREE.BufferGeometry[] = [];
     let n = 0; const standAt: [number, number][] = [];
     for (let i = 2; i < st.length - 3; i += 3) {
       if (tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1)) continue;
@@ -1110,9 +1269,50 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       }
       const name = names[n++ % names.length]; standAt.push([i, len]);
       const signM = sharedMat('concSign' + name + (year < 1950), () => { const t = T.concessionSignTexture(name, year < 1950); return mat({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.7 }); });
-      add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.06; return [[b, 3.4], [b, 7.4]]; }, [len, 4], true), backT, { cast: false });
-      add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 2.6, F], [b + 2.6, 3.5], [b, 3.5]]; }, [len, 4], true), counterM);
+      if (year === 2025) {
+        openings.add(i);
+        const [a,b] = pair.map(s => {
+          const {D,dir} = sdir(s), d = fB(D,s);
+          return V(s.a[0]+d*dir[0],s.a[1]+d*dir[1],0);
+        });
+        const {dir} = sdir(pair[0]);
+        const {center,front,yaw} = bays.build(a,b,V(dir[0],dir[1],0));
+        const lamp = center.clone().addScaledVector(front,1.26);
+        fixtures.push(lamp.setY(7.41));
+        const clerk = center.clone().addScaledVector(front,-1.18);
+        crowd.seat(clerk.x,F+2.95,clerk.z,yaw,hash(i*43.72),.9,true);
+        // Mount just the menu portion of the original artwork above the back bar.
+        const menu = new THREE.PlaneGeometry(a.distanceTo(b)*.81,1.4);
+        const uv = menu.attributes.uv;
+        for (let k=0;k<uv.count;k++) uv.setY(k,.57+.35*uv.getY(k));
+        const at = center.clone().addScaledVector(front,-3.62);
+        menu.rotateY(yaw).translate(at.x,6.2,at.z);
+        menus.push(menu);
+      } else {
+        add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.06; return [[b, 3.4], [b, 7.4]]; }, [len, 4], true), backT, { cast: false });
+        add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s); return [[b + 2.6, F], [b + 2.6, 3.5], [b, 3.5]]; }, [len, 4], true), counterM);
+      }
       add('concourse', ribbon(pair, (D, s) => { const b = fB(D, s) + 0.08; return [[b, 8], [b, 10.4]]; }, [len, 2.4], true), signM, { cast: false });
+    }
+    if (year === 2025) {
+      // Full-height brick between service windows keeps mortar courses
+      // continuous. Use the same vertical texture origin on each lintel.
+      const fronts: THREE.BufferGeometry[] = [];
+      for (const window of [false,true]) {
+        for (const run of runs(i => !tunnels.has(i) && openings.has(i) === window)) {
+          const base = window ? 7.5 : F;
+          const wall = ribbon(run,(D,s) => {
+            const d = fB(D,s);
+            return [[d,base],[d,yLow(d)-.5]];
+          },[8,8],true);
+          const uv = wall.attributes.uv;
+          for (let k=0;k<uv.count;k++) uv.setY(k,uv.getY(k)+(base-F)/8);
+          fronts.push(wall);
+        }
+      }
+      add('concourse',mergeGeometries(fronts)!,blockM,{cast:false});
+      if (menus.length) add('concourse',mergeGeometries(menus)!,backT,{cast:false});
+      bays.flush((g,m) => add('concourse',g,m,{cast:false}));
     }
     // people: a queue at each stand, others walking or standing about, more of them in the busier modern park; fewer on a thin day
     const busy = year >= 1984 ? 2.6 : year >= 1946 ? 1.8 : 1.3;
@@ -1121,7 +1321,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       for (let k = 0; k < 4; k++) {
         if (hash(i * 7.3 + k + year) > 0.8) continue;
         const t = 0.3 + 0.4 * hash(i * 3.1 + k * 1.7), d = fB(D, s) + 3.6 + k * 2.4, p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        crowd.seat(q[0], F + 2.95, -q[1], face + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true);
+        if (crowd.seat(q[0], F + 2.95, -q[1], face + (hash(i + k * 9.1) - 0.5) * 0.6, hash(i * 1.37 + k * 3.3 + year), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     }
     st.forEach((s, i) => {
@@ -1130,10 +1330,27 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const m = Math.floor(busy + hash(i * 5.7 + year));
       for (let k = 0; k < m; k++) {
         const t = hash(i * 2.3 + k * 4.1), d = b + (L - b) * hash(i * 9.7 + k * 1.3 + 0.5), p = lerp2(s.a, s2.a, t), q: P2 = [p[0] + dir[0] * d, p[1] + dir[1] * d];
-        crowd.seat(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), 0.9, true);
+        if (crowd.seat(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     });
+    for (const batch of [pools,contacts]) {
+      if (!batch.length) continue;
+      const lit = batch === pools;
+      const material = sharedMat('floorSpot'+lit, () => {
+        const map = T.canvasTex('concFalloff',64,64,c => {
+          const g=c.createRadialGradient(32,32,0,32,32,32);
+          g.addColorStop(0,'white'); g.addColorStop(.4,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)');
+          c.fillStyle=g; c.fillRect(0,0,64,64);
+        }, false);
+        return new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,
+          color:lit ? 0xffe3b9 : 0x080909, opacity:lit ? .16 : .65, toneMapped:false});
+      });
+      const patch=add('concourse',mergeGeometries(batch)!,material,{cast:false,receive:false});
+      patch.renderOrder=lit ? 1 : 2;
+      patch.raycast=()=>{};
+    }
     crowd.flush(park, 'concourse');
+    if (year === 2025) lightConcourse(park, fixtures, walls);
   }
 
   const roofMat = sharedMat('roof' + modern, () => new THREE.MeshStandardMaterial({ map: T.roofDetail(modern ? '#4a4d4b' : '#3d403c'), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.85, side: THREE.DoubleSide }));
@@ -1508,7 +1725,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         if (!thin) { P(s, -0.4, 3.6); P(s, -0.4, topAt(s.t)); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      const lm = sharedMat('cable', () => new THREE.LineBasicMaterial({ color: 0x1c1d1c }));
+      const lm = sharedMat('cable', () => new THREE.LineBasicMaterial({ color: 0x1c1d1c, transparent: true, opacity: 0.21, depthWrite: false }));
       const ls = new THREE.LineSegments(g, lm); ls.raycast = () => {}; ls.userData.feature = 'lowerDeck'; park.add(ls);
     }
   }
@@ -1929,13 +2146,15 @@ export const VIEWS: Record<string, ViewDef> = {
   // just in front of the shortstop's spot (players.ts SPOTS[6]), looking in at the plate over the pitcher's shoulder
   infield: { label: 'Infield', pos: [62, 110, 5.6], look: [0, 0, 3.5] },
   // the upper deck was built over the third-base side in 1927 and carried round to first in 1928 (deckOf, above)
-  upper: { label: 'Upper deck', pos: [-112, -112, 68], look: [160, 160, 0], from: 1927, eras: [
+  upper: { label: 'Upper deck', pos: [-118, -106, 68], look: [115, 115, -6], from: 1927, eras: [
     // 1927: the deck ends behind the plate, so stand a little way along it on the third-base side (deck surface about 64.6 ft there)
     { to: 1927, pos: [-148, -55, 70], look: [110, 190, 0] },
   ] },
   // in the concourse under the third-base stand (1923 on), halfway between the stands at the front and the street wall,
   // looking along it toward home plate (the line stays inside the concourse all the way: see standStations)
-  concourse: { label: 'Concourse', pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5], from: 1923 },
+  concourse: { label: 'Concourse', pos: [-120,-91,5.8], look: [-104,-72.1,6.2], from: 1923, eras: [
+    { to: 2024, pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5] },
+  ] },
   // the top row of whichever outfield stand stood that year, eyes about 4 ft over the bench
   bleachers: { label: 'Bleachers', pos: [150, 352, 30], look: [40, 30, 0], eras: [
     // 1914: the right-field "jury box" against the Sheffield wall, removed before 1915 (early.md 1.5; KWF panorama, April 1914;
@@ -1962,6 +2181,7 @@ export const VIEWS: Record<string, ViewDef> = {
     { to: 2009, pos: [50, 470.2, 54.4] },
   ] },
   // on Clark by the park, a little north of Addison, looking south-south-east down the street through Wrigleyville
+  seat: { label: 'Behind home plate', pos: seat, look: gaze, from: 1923 },
   wrigleyville: { label: 'Wrigleyville', pos: [-326, 22, 6.2], look: [-128, -420, 14], street: true },
 };
 /** A view as it stands in a year, or null when it has no station that year. `key` changes when the station does
