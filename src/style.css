@@ -717,3 +717,7 @@ body.showcase > :not(#demo,#stage,#loading,#building,#fade) { display:none!impor
   #chapter-list .chapter-play { font-size:13px; padding:0 7px }
   #chapter-list .chapter-play small { display:none }
 }
+/* what drawing costs on this device: ?fps in the address, or Shift+F (main.ts showPerf) */
+#perf { position: fixed; left: 8px; top: 92px; z-index: 60; padding: 8px 10px; border-radius: 10px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: left; white-space: nowrap; color: #c9d0d5; background: rgba(8, 12, 16, 0.84); border: 1px solid var(--line); cursor: pointer; }
+@media (max-width: 820px) { #perf { top: 66px; } }
+#perf b { color: #fff; font-weight: 600; } #perf b.ok { color: var(--ivy); } #perf b.mid { color: var(--gold); } #perf b.late { color: #ff9c8a; }

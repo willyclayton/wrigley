@@ -5,6 +5,7 @@ import '@fontsource-variable/inter/wght.css';
 import './style.css';
 import * as THREE from 'three';
 import { Engine, Pick, PinSpec } from './scene/engine';
+import { LEVELS } from './scene/quality';
 import { VIEWS, viewAt } from './scene/park';
 import { V } from './scene/geom';
 import { skyNow, sunsetMinute, type Sky } from './scene/daylight';
@@ -139,6 +140,36 @@ const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
       crowd: g ? crowdShare(y, g.att) : undefined, start: g ? gameStart(y, g) : undefined, dur: g?.mins ?? undefined }; },
   pinsFor);
 (window as any).engine = engine;
+
+// ---- drawing quality and its readout --------------------------------------------------------
+// The engine lowers the drawing quality when frames come late and raises it again when there is room (scene/quality.ts).
+// In the address, before the #: ?q=0 (full) to ?q=4 (lowest) holds one step, ?q=auto lets an automated browser choose too,
+// and ?fps shows what drawing costs on this device. Shift+F shows or hides the same readout. A tap on it goes through the
+// steps: automatic, then each step held, then automatic again.
+const query = new URLSearchParams(location.search);
+if (query.has('q')) engine.setQuality(query.get('q') === 'auto' ? null : THREE.MathUtils.clamp(Math.round(+query.get('q')!) || 0, 0, LEVELS.length - 1));
+let perfTimer = 0;
+function showPerf(on: boolean) {
+  let el = document.querySelector<HTMLElement>('#perf');
+  clearInterval(perfTimer);
+  if (!on) { el?.remove(); return; }
+  if (!el) { el = document.createElement('button'); el.id = 'perf'; el.setAttribute('aria-label', 'Drawing cost. Press to change the quality step'); document.body.append(el); }
+  const box = el, big = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : String(n));
+  const draw = () => {
+    const p = engine.perf(), cls = !p.ms ? '' : p.p75 <= p.due * 1.12 ? 'ok' : p.p75 > p.due * 1.4 ? 'late' : 'mid';
+    box.innerHTML = (p.ms ? `<b class="${cls}">${p.ms.toFixed(1)} ms</b> a frame · 3 in 4 within ${p.p75.toFixed(1)} · worst ${p.worst.toFixed(0)}<br>${p.fps.toFixed(0)} drawn a second · due every ${p.due.toFixed(1)} ms`
+      : 'Measuring: needs a second of drawn frames') +
+      `<br>script ${p.js.toFixed(1)} ms · ${big(p.calls)} draw calls · ${big(p.tris)} triangles<br>${p.w} × ${p.h} px (× ${p.ratio.toFixed(2)}) · shadow map ${p.shadow}` +
+      `<br>Quality <b>${p.name}</b> · ${p.auto ? 'automatic' : 'held'} · tap to change`;
+  };
+  box.onclick = () => { const p = engine.perf(); engine.setQuality(p.auto ? 0 : p.level + 1 < LEVELS.length ? p.level + 1 : null); draw(); };
+  draw(); perfTimer = window.setInterval(draw, 500);
+}
+if (query.has('fps')) showPerf(true);
+window.addEventListener('keydown', e => {
+  const tag = (e.target as HTMLElement).tagName;
+  if (e.code === 'KeyF' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') showPerf(!document.querySelector('#perf'));
+});
 /** The featured game's plays, from Retrosheet's event files (scripts/build-plays.mjs), where the file is for the same game. */
 const playsFiles = new Map<number, Promise<PlaysFile | null>>();
 engine.playsFor = async y => {
@@ -564,6 +595,7 @@ async function copyLink(demo:boolean) {
   closeMenu();
   if (!demo) { hashLive = true; writeHash(); }
   const link = new URL(location.href);
+  link.searchParams.delete('fps'); link.searchParams.delete('q'); // the measuring settings stay with whoever set them
   if (demo) link.hash = 'demo';
   try {
     await navigator.clipboard.writeText(link.href);
@@ -702,7 +734,7 @@ function openHelp(open: boolean) {
     ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Overview', 'Fly back up')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row('Slide the timeline', 'Change the year')}${row('Tap the year', 'Pick any season')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
     : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('1') + '–' + kb('0'), 'Viewpoints')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
-      `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('?'), 'This list')}</dl></section>`;
+      `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('Shift') + ' ' + kb('F'), 'Frame rate and drawing quality')}${row(kb('?'), 'This list')}</dl></section>`;
   ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
 }
 $('#help').addEventListener('click', e => { const t = e.target as HTMLElement; if (t.id === 'help' || t.closest('.x')) openHelp(false); });

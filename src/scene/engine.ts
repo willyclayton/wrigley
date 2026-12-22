@@ -7,11 +7,12 @@ import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
-import { crowdCheer, crowdClock, crowdPitch, walkClock } from './seating';
+import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
 import { videoBoardTexture } from './textures';
 import { V } from './geom';
 import { forget } from './cache';
+import { Governor, LEVELS } from './quality';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
@@ -55,6 +56,14 @@ export class Engine {
   private keys = new Set<string>(); private yaw = 0; private pitch = 0; private pressed = 0; private ghostUntil = 0;
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true; private coarse = false;
+  /** Drawing quality follows the device (quality.ts): when drawn frames come late, the canvas's resolution, the shadow map's
+   *  size, how often moving things redraw it and the crowd's figure step down, and step back up when there is room. Step 0
+   *  is the picture at full quality. An automated browser (the render scripts) is held at step 0, so renders stay the same
+   *  on any machine. */
+  readonly quality = new Governor(l => this.applyQuality(l));
+  private basePR = 1; private baseShadow = 4096; private shadowEvery = 1; private shadowN = 0; private animMs = 33; private liteCrowd = false;
+  /** What the last drawn frame cost, for the readout (main.ts). */
+  private cost = { calls: 0, tris: 0, js: 0 };
   animOn = true; animFreeze: number | null = null; private lastAnim = 0;
   /** The city clock, seconds since the page opened: trains, traffic and people on foot (context.ts, city.ts). `cityFreeze` holds
    *  it at one moment (renders and the k= link parameter). */
@@ -88,7 +97,9 @@ export class Engine {
     private lineupFor: (y: number) => Lineup | null, private namesFor: (y: number) => ParkOpts, private pinsFor: (y: number) => PinSpec[]) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const coarse = matchMedia('(pointer: coarse)').matches; this.coarse = coarse;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
+    this.basePR = Math.min(window.devicePixelRatio, coarse ? 1.5 : 2); this.renderer.setPixelRatio(this.basePR);
+    this.renderer.info.autoReset = false; // counted per drawn frame, both halves of a split together (draw)
+    if (navigator.webdriver) this.quality.auto = false;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false; // see shadowDirty
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
     this.camera = new THREE.PerspectiveCamera(48, 1, 1, 12000);
@@ -160,7 +171,7 @@ export class Engine {
     this.scene.fog = new THREE.FogExp2(HAZE_LIN.getHex(), FOG_DENSITY); (this.scene.fog as THREE.FogExp2).color.copy(HAZE_LIN);
     this.hemi = new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2); this.scene.add(this.hemi);
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); this.sunLight = d; d.target.position.set(150, 0, -150);
-    d.castShadow = true; d.shadow.mapSize.set(this.coarse ? 2048 : 4096, this.coarse ? 2048 : 4096);
+    this.baseShadow = this.coarse ? 2048 : 4096; d.castShadow = true; d.shadow.mapSize.set(this.baseShadow, this.baseShadow);
     const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6;
     this.scene.add(d, d.target);
     for (let i = 0; i < 6; i++) { const s = new THREE.SpotLight(0xfff4e2, 0, 1100, 0.62, 0.75, 0); s.castShadow = false; this.rig.push(s); this.scene.add(s, s.target); }
@@ -217,6 +228,7 @@ export class Engine {
       const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'] };
       park.traverse(o => { if (o.userData.lineBoard) nw.board = o as THREE.Mesh; });
       w = nw; this.worlds.set(year, w); this.scene.add(root);
+      if (this.liteCrowd) crowdDetail(root, true); // built while frames are late: the lighter crowd from the start
       // the game itself, play by play, once its file arrives
       this.playsFor(year).then(p => {
         if (!p || this.worlds.get(year) !== nw) return;
@@ -250,8 +262,8 @@ export class Engine {
   }
 
   /** Show a year. The sun moves to the date of its featured game (daylight.ts setSunDate); the clock is main.ts's to set. */
-  setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; }
-  setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; this.shadowDirty = true; }
+  setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
+  setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
   setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
   setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }
 
@@ -294,6 +306,7 @@ export class Engine {
     this.lens();
   }
   private endTween(stand: boolean, look: THREE.Vector3) {
+    this.quality.scene(performance.now()); // a new place: what is in view, and so what a frame costs, has changed
     if (stand) {
       const d = look.clone().sub(this.camera.position).normalize();
       this.yaw = Math.atan2(-d.x, -d.z); this.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)); this.walking = true; this.controls.enabled = false;
@@ -351,6 +364,7 @@ export class Engine {
   guideWalk(clock: ((seconds: number) => number) | null, keepHeading = false) {
     this.guide = clock;
     this.guidePosition = -1;
+    this.quality.scene(performance.now());
     if (!keepHeading) this.headYaw = this.headPitch = 0;
     if (clock) {
       this.tween = null;
@@ -444,6 +458,7 @@ export class Engine {
   private vw = 1; private vh = 1;
   resize() {
     const p = this.canvas.parentElement!; const w = p.clientWidth, h = p.clientHeight;
+    if (w !== this.vw || h !== this.vh) this.quality.scene(performance.now());
     this.vw = w; this.vh = h;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
     if (this.matched) { this.applyMatch(); return; }
@@ -463,8 +478,28 @@ export class Engine {
     this.camera.updateProjectionMatrix(); this.dirty = true;
   }
 
+  /** Put a quality step into effect (quality.ts LEVELS). Never fewer than half the window's own pixels each way. */
+  private applyQuality(i: number) {
+    const q = LEVELS[i], pr = Math.max(Math.min(this.basePR, 0.5), this.basePR * q.res);
+    if (Math.abs(pr - this.renderer.getPixelRatio()) > 1e-3) this.renderer.setPixelRatio(pr);
+    const side = Math.max(1024, Math.round(this.baseShadow * q.shadow)), sh = this.sunLight.shadow;
+    if (sh.mapSize.x !== side) { sh.mapSize.set(side, side); this.shadowDirty = true; } // three resizes the map when it next draws it
+    if (q.lite !== this.liteCrowd) { this.liteCrowd = q.lite; for (const w of this.worlds.values()) crowdDetail(w.root, q.lite); }
+    this.shadowEvery = q.shadowEvery; this.animMs = q.animMs; this.dirty = true;
+  }
+  /** Hold one quality step (0 is full), or with null let the frame times choose again. */
+  setQuality(level: number | null) { this.quality.fix(level, performance.now()); }
+  /** What drawing costs now, for the readout: the last window of frame times, the last drawn frame's draw calls, triangles
+   *  and script time, the canvas in device pixels, the shadow map's side, and the quality step. */
+  perf() {
+    const g = this.quality, gl = this.renderer.getContext();
+    return { ...g.stats, ...this.cost, w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, ratio: this.renderer.getPixelRatio(), shadow: this.sunLight.shadow.mapSize.x,
+      level: g.level, name: LEVELS[g.level].name, auto: g.auto, due: g.due };
+  }
+
   private frame() {
-    const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.prev = this.last; this.last = now;
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this.last) / 1000); this.prev = this.last; this.last = now;
     // the panels' share of the window and the standing zoom ease toward their goals
     const pd = this.padNow, pg = this.pad;
     if (pd.right !== pg.right || pd.bottom !== pg.bottom) {
@@ -510,7 +545,8 @@ export class Engine {
     } else if (this.free) { this.dirty = true; } else { this.controls.update(); const t = this.controls.target; if (t.y !== 0) { this.camera.position.y -= t.y; t.y = 0; } if (this.camera.position.y < 12) this.camera.position.y = 12; }
     // the game loop: one pitch every ten seconds, players and crowd moving with it; drawn at most 30 times a second, and not
     // at all in a hidden tab. `animFreeze` holds it at one moment (renders and the g= link parameter).
-    if (this.animOn && !document.hidden && now - this.lastAnim > 33) {
+    const view = this.dirty; // the view itself has changed (the camera, a fade, the light), as against the scene's clock below
+    if (this.animOn && !document.hidden && now - this.lastAnim > this.animMs) {
       const dt = Math.min(0.25, (now - this.lastAnim) / 1000);
       this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t; crowdPitch.value = t; crowdCheer.value = 0;
       this.cityT = this.cityFreeze ?? this.cityT + dt; walkClock.value = this.cityT;
@@ -524,14 +560,17 @@ export class Engine {
         if (k === 0) { crowdPitch.value = isNaN(fr.rel) || fr.rel > 5.3 ? 0 : 4.6 + fr.rel; crowdCheer.value = fr.cheer; this.onGame(fr, w.game!); }
         this.lineBoard(w, fr);
       });
-      this.dirty = true; this.shadowDirty = true;
+      this.dirty = true;
+      if (++this.shadowN >= this.shadowEvery) { this.shadowN = 0; this.shadowDirty = true; } // at lower quality, moving shadows follow less often
     }
+    // the quality rule times every frame; a change of step it makes here goes into this frame's picture
+    this.quality.frame(now, this.dirty, view);
     if (!this.dirty) return; this.dirty = false;
-    this.draw();
+    this.draw(); this.cost.js = performance.now() - now;
   }
   /** Draw the year (or the two years, split) as things stand. */
   private draw() {
-    const size = this.renderer.getSize(new THREE.Vector2());
+    const size = this.renderer.getSize(new THREE.Vector2()), info = this.renderer.info; info.reset();
     for (const w of this.worlds.values()) { w.root.visible = false; w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     if (a && b) {
@@ -543,6 +582,7 @@ export class Engine {
       b.root.visible = true; this.aimRig(b); this.renderer.setScissor(sx, 0, size.x - sx, size.y); sm.needsUpdate = true; this.renderer.render(this.scene, this.camera);
       this.renderer.setScissorTest(false); this.shadowDirty = true;
     } else if (a) { a.root.visible = true; this.aimRig(a); this.renderer.shadowMap.needsUpdate = this.shadowDirty; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
+    this.cost.calls = info.render.calls; this.cost.tris = info.render.triangles;
   }
   requestRender() { this.dirty = true; }
   /** Draw the current frame now and copy it into `to` at the canvas's size in CSS pixels: the picture a change of year fades
@@ -586,6 +626,7 @@ function makePin(): THREE.Sprite {
 function resourcesOf(root: THREE.Object3D, out = new Set<object>()): Set<object> {
   root.traverse(o => {
     const m = o as THREE.Mesh; if (m.geometry) out.add(m.geometry);
+    const fig = o.userData.figure as Figure | undefined; if (fig) { out.add(fig.full); if (fig.lite) out.add(fig.lite); } // the crowd's two figures (seating.ts)
     for (const mat of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) {
       out.add(mat);
       for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) out.add(v as THREE.Texture);

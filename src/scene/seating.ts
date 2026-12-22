@@ -227,7 +227,7 @@ const HAIR = ['#2a2018', '#3c2c1c', '#151312', '#5a4630', '#8a6a3e', '#b9a98a', 
 const SKIN = ['#e6b99a', '#dca887', '#c98f6c', '#f0c8ac', '#a8714e', '#7a5238', '#e2b08e', '#d49a78'];
 function pick(list: [string, number][], h: number): string { let tot = 0; for (const [, w] of list) tot += w; let x = h * tot; for (const [c, w] of list) { x -= w; if (x <= 0) return c; } return list[0][0]; }
 
-/** Phones get a lighter figure (about 60 triangles instead of 200). */
+/** Phones get a lighter figure (100 to 116 triangles for 180 to 216, counted in the 2025 crowd). */
 /** The exponent g for a share of seats taken (see Crowd.seat). Solved against the seats of the model's park: their
  *  likelihoods p (the fills in park.ts, varied by section and group) are much the same in every year from 1950 to 2024. With g = 1
  *  the park is about 70% full, the crowd every year had before the featured game set it. Below 3% the share is about 0.9 / g. */
@@ -315,6 +315,16 @@ function crowdMaterial(close: boolean): THREE.MeshStandardMaterial {
 }
 
 interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; pants: number[]; hair: number[] }
+/** A crowd mesh's two geometries (userData.figure): the full figure, and the lighter one once it has been wanted. */
+export interface Figure { full: THREE.BufferGeometry; lite?: THREE.BufferGeometry; make: () => THREE.BufferGeometry }
+/** Draw a year's crowd with the lighter figure (100 to 116 triangles a person) or the full one (180 to 216): a step of drawing
+ *  quality (quality.ts). The engine frees both geometries with the year (engine.ts resourcesOf). */
+export function crowdDetail(root: THREE.Object3D, lite: boolean) {
+  root.traverse(o => {
+    const f = o.userData.figure as Figure | undefined; if (!f) return;
+    (o as THREE.InstancedMesh).geometry = lite ? (f.lite ??= f.make()) : f.full;
+  });
+}
 /** Collects spectators and turns them into instanced meshes (one per pose and headwear) per flush. */
 export class Crowd {
   private groups = new Map<string, Group>();
@@ -381,6 +391,13 @@ export class Crowd {
       const mesh = new THREE.InstancedMesh(g, crowdMaterial(close), n);
       mesh.instanceMatrix.array.set(gr.m); mesh.instanceMatrix.needsUpdate = true;
       mesh.userData.feature = feature; mesh.name = 'crowd';
+      // The lighter figure, for when frames come late (crowdDetail). Phones have it already, and the few people beside the
+      // 2025 walk keep their detail. It is made when first wanted and shares this geometry's per-person buffers.
+      if (!LITE && !close) {
+        const sleeves = this.year < 1950;
+        const figure: Figure = { full: g, make: () => { const l = personGeometry(pose, head, sleeves, true).clone(); for (const k of ['iCloth', 'iSkin', 'iHat', 'iPants', 'iHair']) l.setAttribute(k, g.getAttribute(k)); return l; } };
+        mesh.userData.figure = figure;
+      }
       mesh.castShadow = false; mesh.receiveShadow = true;
       mesh.raycast = () => {}; // the stand underneath answers clicks; testing 20,000 instances per tap is too slow for a phone
       mesh.computeBoundingSphere(); mesh.frustumCulled = true;

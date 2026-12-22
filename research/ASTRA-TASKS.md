@@ -1,6 +1,6 @@
 # Astra tasks
 
-Written 21 Dec 2026 for Astra (GPT 6.3). The model is at commit 41e2561 on `main`.
+Written 21 Dec 2026 for Astra (GPT 6.3) and brought up to date on 22 Dec 2026. It matches `main` at 8adf430 (the marquee walk, the `#demo` tour, the concourse) plus the drawing-quality work of 22 Dec 2026.
 
 This is every open task on the Wrigley Field model that needs pictures: reading photographs, rendering the model and looking at the result, or both. Work that needs neither is left out.
 
@@ -98,12 +98,16 @@ npx tsc --noEmit
 | `scripts/sheet.py` | A contact sheet of renders, for before and after. |
 | `scripts/errors.cjs` | Page errors for one year. |
 | `scripts/ui.cjs` | The whole page with the interface, at any size, with clicks and key presses. For group B. |
+| `scripts/walk-check.cjs` | The marquee walk at five stops, phone and desktop, with a screenshot of each. Give it `BASE` and `OUT`. |
+| `scripts/showcase-check.cjs` | The eight-stop demo, its archive photos, year jumps and compare. `LAYOUT_ONLY=1` skips the slow draws. |
+| `scripts/quality.mts` | The drawing-quality rule on made-up devices: `node --experimental-strip-types scripts/quality.mts`. Run it after any change to `src/scene/quality.ts`. |
 | `scripts/simcheck.cjs` | Counts broken street rules (people in the road, cars overlapping). |
 | `scripts/motion.mts` | Counts player-motion glitches in every featured game. |
 
 Things that go wrong:
 
 - **Render "before" images from `main` first.** A snapshot does not update when the code does.
+- **Renders are always at full quality.** The page lowers its drawing quality on a slow device, but not in an automated browser. To render a lower step, put `?q=1` to `?q=4` in `BASE` before the `#`: `BASE='http://127.0.0.1:5210/app.html?q=2'`. `LEARNINGS.md` §4, "Drawing quality follows the device".
 - **Software WebGL is slow.** Each shot takes 1–3 minutes. Run one shot per command, in the background, and never two batches into one folder.
 - **A street camera a few feet off the kerb lands inside a building.** Check the first frame before queueing more. Near Clark, see `LEARNINGS.md` §4, "Cameras near Clark".
 - **Before 1923 the park sits in a different place.** Use `views.cjs`, or see `LEARNINGS.md` §4, "Frame-by-frame renders before 1923".
@@ -132,6 +136,11 @@ The viewer's moves and layout were changed on 21 Dec 2026 (commits 24e69ea and 4
 
 What was built, and the traps: `LEARNINGS.md` §4, "The shadow map is not redrawn every frame" and "Viewer UI (21 Dec 2026)". The controls are listed in the app under `?`.
 
+Two things came after those commits:
+
+- **The walk and the demo.** A link with no `#` now opens on the walk from the marquee to a seat, and `#demo` runs eight stops. To reach the plain viewer for B1 to B9, open a link with a year, such as `#y=2025`. `LEARNINGS.md` §7.
+- **Drawing quality follows the frame rate** (22 Dec 2026). Add `?fps` before the `#` (`…/wrigley/?fps#y=2025`), or press Shift+F, for a readout of frame time, frames drawn a second, script time, draw calls, triangles, canvas size and the quality step. Tap the readout to hold a step. `LEARNINGS.md` §4, "Drawing quality follows the device".
+
 | ID | Check | What right looks like |
 | --- | --- | --- |
 | B1 | **Flights between viewpoints**, in 2025 and in 1914 (the pre-1923 shift): overview to each street view, and street to street (Waveland Ave to Clark & Addison). | The camera turns the short way round with no roll, and rises over the park on a long move. It never passes through the grandstand or a building, and it ends exactly on the preset. |
@@ -143,7 +152,9 @@ What was built, and the traps: `LEARNINGS.md` §4, "The shadow map is not redraw
 | B7 | **Phone touch.** Drag the timeline, swipe the viewpoint strip, open the History sheet, tap to stand, use the walking pad. | The first-visit hint goes when the sheet opens. Nothing sits on top of anything else. |
 | B8 | **Reduced motion** (the system setting). | Flights, fades and slides are immediate. Nothing is left half-way. |
 | B9 | **Other browsers**: Safari and Firefox, desktop and phone. "Copy link" in each, and opening a copied link such as `#y=1938&c=2025&v=marquee`. | The link opens the same year, view and compare year. Where copying is refused, the link shows in a box to copy by hand. |
-| B10 | **Frame rate** while orbiting and during a flight, in 2025 with the game playing, on a mid-range laptop and a phone. | Report the numbers. Nothing was measured on real hardware. Under software WebGL a camera-only frame fell from 1,539 draw calls to 974. |
+| B10 | **Frame rate**, read from the `?fps` readout, on a mid-range laptop and a phone. In 2025 with the game playing: at rest on the overview, orbiting, during a flight, with compare on, through the whole walk (`?fps` with no `#`) and through `#demo`. Then the same with the step held at Full (tap the readout) and at Low. | Report for each: device and browser, frame time (middle, 3 in 4, worst), frames a second, script time, draw calls, triangles, canvas size and the step. Nothing was measured on real hardware. Full against Low tells whether pixels or triangles are the limit on that device. |
+| B11 | **The quality rule on a real device.** Open with `?fps` and leave it on automatic. Rest for 10 s, orbit for 20 s, rest again, change the year, turn compare on. On a phone, repeat with low-power mode on. | The step settles within about 10 s and then changes rarely. A change of step shows no flash, no blank frame and no jump in the shadows or the crowd. After a rest of a few seconds the picture may sharpen, and it goes back as the view moves, without a stutter. In low-power mode (30 frames a second) the step may dip for about 7 s after loading and then return. A step that keeps flipping, or frames that stay late at Lowest, is a finding: note the readout. |
+| B12 | **The walk and the demo in motion**, on a phone and a laptop: the walk from Clark & Addison to the seat, with pause, skip and explore; all eight demo stops; the twilight stop. `scripts/walk-check.cjs` and `scripts/showcase-check.cjs` cover the order of events only. | The camera moves evenly, with no hitch at the stair or where the demo joins two chapters at 177 ft. `LEARNINGS.md` §7 lists what each part should show, and says twice that frame pacing and heat on a real phone are unknown. |
 
 ### C. Details the photographs already show
 
