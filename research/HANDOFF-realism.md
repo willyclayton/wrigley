@@ -14,6 +14,8 @@ Written 18 Dec 2026 for whoever picks this up next. It lists everything known to
 
 Items 1–5 have full instructions in part 2. The rest are one row each: enough to start, but read the catalog section named in the row before building.
 
+**21 Dec 2026:** `research/ASTRA-TASKS.md` lists every row still open that needs a photograph or a render, with what is left of each, and adds the checks of the viewer's interface. Mark a finished row in both files.
+
 ## Contents
 - Part 1. How to work (rules, setup, checks, photo files)
 - Overview of the batches
@@ -99,7 +101,7 @@ npx tsc --noEmit
 | Waveland 2006–08 (`ov/169955121.jpg`) | `2007:x:-70,392,5.5,130,470,28,52` |
 
 **Tooling items:**
-- **T1. Photo fetch script (S–M).** Write `research/tools/fetch_photos.py`. It reads every `research/catalog/*.json` and `research/matches/*.json` and downloads each missing `file` from its `sourceUrl`. Many `sourceUrl`s are pages, not image files: resolve Commons pages through the API, LoC items through their JSON (`?fo=json`), and Flickr through the Openverse record. Use a generic User-Agent and no personal details. Report what could not be fetched.
+- **T1. Photo fetch script (S–M).** Write `research/tools/fetch_photos.py`. It reads every `research/catalog/*.json` and `research/matches/*.json` and downloads each missing `file` from its `sourceUrl`. Many `sourceUrl`s are pages, not image files: resolve Commons pages through the API, LoC items through their JSON (`?fo=json`), and Flickr through the Openverse record. Use a generic User-Agent and no personal details. Report what could not be fetched. **Status, 22 Dec 2026: written, partly proven; Commons files now come by name from `thumb.wikimedia.org` when the API will not answer (see `research/ASTRA-TASKS.md`, A1).** `python3 -I research/tools/fetch_photos.py --dry-run` lists what is present and missing with no network request; `--resolve` asks the sources without downloading; with neither it downloads. It never overwrites a file. Proven against the live services: a Commons original (SHA-1 checked), Library of Congress items, Flickr photos through a saved Openverse answer. Not proven: Commons scaled copies, the script's own Openverse search, a full rebuild. It cannot rebuild the folder from this environment today: 481 Flickr files need Openverse searches and an anonymous client gets 10 a day; Commons (366 files) refuses the script's User-Agent under its robot policy, which asks for a contact address, and `thumb.wikimedia.org` is not an allowed host here; 794 of the 1,560 files on disk are in no JSON catalog (their sources are in the `.md` catalogs). So keep a copy of `research/img` somewhere durable. The user decides whether a contact address may go in the User-Agent.
 - **T2. `scripts/views.cjs`.** Done (commit e97c408). It renders presets through the real view buttons.
 
 ---
@@ -447,6 +449,7 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 | S10 | **Vehicles.** | The 1951 aerial shows both kerbs of Waveland and Sheffield parked solid; `ph/west-facade-gallagher-way-2024.jpg` shows police SUVs and tents. The model's cars are simple rounded shapes, thinly parked. | Better era car shapes (1930s, 1950s, 1970s, 1990s, 2010s), game-day parking density, buses and taxis by era, police cars. | M |
 | S11 (16) | **People on the streets.** | Every street photo shows crowds walking to the gates, vendors, police, and ballhawks on Waveland. The model's sidewalks are empty. | Pedestrian groups by era, denser before the first pitch; Waveland ballhawks from the years photographed. | L |
 | S12 (17) | **Season.** | Every year looks like midsummer. April games have bare trees and brown ivy (`int/2005_bare-vines-door_apr05.jpg`); the ivy reddens in late September. | Tie to the featured game's date (S3). | M |
+| | *S12 status, 22 Dec 2026:* the late-September ivy is done (see LEARNINGS §3, "The ivy turns"). April's bare vines and bare trees are not: no featured game is that early. | | | |
 | S13 (18) | **Sound.** | None: no crowd, PA announcer or organ (the organ arrived in 1941). | Ask the user first: it needs recordings with a licence or synthesis. | M |
 | S14 (19) | **Motion.** | Pose changes jump; outfielders don't walk. | Ease between poses; a walk cycle for fielders. | M |
 | S15 | **Banners and street dressing, 2016+.** | `ph/west-facade-gallagher-way-2024.jpg`: blue Cubs banners on lamp poles, game-day tents and planters along Clark. | With 2E.10 lamps; banner text only where read. | S |
@@ -455,7 +458,7 @@ These change how the whole scene reads, not one object. S1–S5 are the most vis
 - **S1.** Years come from the City of Chicago's Building Footprints (`year_built`, joined on OSM's `chicago:building_id`) and building permits, not Wikipedia; Wikipedia and Commons were rate-limited all session, so only Park Place Tower (1971) comes from them. Seven outlines with no year stand from 1965, an assumption. Colours were read by eye from the 1970, 1995 and 2022 photographs and OSM tags; the rest follow their decade. The 1970 photograph shows two towers on each of the 3550 and 3600 N Lake Shore Drive lots; their footprints are estimates. The c.1954 postcard shows more mid-rises behind right-centre than the model has (towers.md, Open). `scoreboard-2003` and `junipers-2005` were not fitted.
 - **S2.** Paid attendance is not the same as the people present, and no-shows are not known, so everyone who paid is seated. Which seats fill first is an assumption. In 2020 the stands are empty. The cardboard cut-outs are not drawn: no photo found shows where they sat.
 - **S3.** The first pitches (1:20 pm day, 7:05 pm night) are assumptions until a source gives each game's time. Daylight saving follows the tz database rules for Chicago.
-- **S4.** The bloom is glow and halo sprites, not a post-process pass. The city sky glow is not done.
+- **S4.** The bloom is glow and halo sprites, not a post-process pass. The city sky glow is not done. It should stay undone: in `ph/night-from-rooftop-2004.jpg` the sky is black, because the lamp racks set the exposure (LEARNINGS §3, "At night"). A glow would be invented (decided 22 Dec 2026).
 
 **Status, 19 Dec 2026.** S5 is done on `claude/vibrant-darwin-mx3ycz` (e748e36). The build follows it (feb1d4a). On `main` since feb1d4a.
 - **The sky comes from the game.** Retrosheet's event files give each game's sky (sunny, cloudy or overcast), rain, temperature and first pitch; `scripts/build-weather.mjs` adds them to the schedule files (Q.20). Coverage: 6% of games before 1960, 63% in 1960–79, 46% in 1980–91, 87% from 1992. Of the home openers then shown, 24 were sunny, 18 cloudy and 16 overcast; 2009's had rain and no sky, drawn overcast; the other 53 have no record and are drawn in fair weather (an assumption). Since the peak-season default (below) the counts are 40 sunny, 16 cloudy, 2 overcast, 54 not recorded.

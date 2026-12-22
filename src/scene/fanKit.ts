@@ -59,10 +59,11 @@ export function fanKit() {
 
 // Use the same instanced batches and pitch clock as the rest of the park.
 // For the closest spectators, let the head turn independently of the torso.
-export function dressFans(sh: THREE.WebGLProgramParametersWithUniforms) {
+/** `kit` false keeps the turning head and leaves the jerseys off: the detailed figure in years before the fan jerseys. */
+export function dressFans(sh: THREE.WebGLProgramParametersWithUniforms, kit = true) {
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>
-      varying vec4 vKit;
+      ${kit ? 'varying vec4 vKit;' : ''}
     `)
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       float seed = fract(dot(instanceMatrix[3].xz, vec2(0.75487766, 0.56984029)));
@@ -70,12 +71,13 @@ export function dressFans(sh: THREE.WebGLProgramParametersWithUniforms) {
                    (1.0 - smoothstep(3.2,4.6,uP) * (1.0-smoothstep(5.0,6.8,uP)));
       mat2 yaw = mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
       if (uv.x == 2.0) objectNormal.xz = yaw * objectNormal.xz;
-      vKit = vec4(uv.x, normal.z, floor(seed * 4.0), fract(seed * 13.7));
-      vMapUv = vec2(position.x / 1.32 + 0.5, (1.92-position.y)/1.56);
+      ${kit ? `vKit = vec4(uv.x, normal.z, floor(seed * 4.0), fract(seed * 13.7));
+      vMapUv = vec2(position.x / 1.32 + 0.5, (1.92-position.y)/1.56);` : ''}
     `)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       if (uv.x == 2.0) transformed.xz = yaw * (position.xz-vec2(0.,uv.y)) + vec2(0.,uv.y);
     `);
+  if (!kit) return;
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec4 vKit;')
     .replace('#include <map_fragment>', '')

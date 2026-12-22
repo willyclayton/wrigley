@@ -7,7 +7,7 @@ const path = require('node:path');
 
 async function check(browser, width, height) {
   const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600});
-  page.set_default_timeout(240000);
+  page.setDefaultTimeout(240000);
   const issues = [];
   page.on('pageerror', e => issues.push(e.message));
   // WebGL program compilation failures can leave a working UI and missing meshes.

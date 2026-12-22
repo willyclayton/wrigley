@@ -126,8 +126,8 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     b.setAttribute('cw', new THREE.Float32BufferAttribute(Array(4).fill([0, 0, 1, 0]).flat(), 4)); b.setAttribute('cw2', new THREE.Float32BufferAttribute([0, 0, 0, 0], 1)); b.computeVertexNormals(); parts.push(b);
   }
   if (head === 'brim') { // felt hat or straw boater: a crown and a brim all round
-    parts.push(tube([{ c: [0, hy + 0.12, hz], ru: 0.31, rv: 0.34 }, { c: [0, hy + 0.42, hz], ru: 0.28, rv: 0.31 }], lite ? 5 : 6, HAT, { capA: false }));
-    parts.push(tube([{ c: [0, hy + 0.1, hz], ru: 0.56, rv: 0.6 }, { c: [0, hy + 0.15, hz], ru: 0.56, rv: 0.6 }], lite ? 5 : 8, HAT));
+    parts.push(tube([{ c: [0, hy + 0.12, hz], ru: 0.31, rv: 0.34 }, { c: [0, hy + 0.42, hz], ru: 0.28, rv: 0.31 }], close ? 14 : lite ? 5 : 6, HAT, { capA: false }));
+    parts.push(tube([{ c: [0, hy + 0.1, hz], ru: 0.56, rv: 0.6 }, { c: [0, hy + 0.15, hz], ru: 0.56, rv: 0.6 }], close ? 18 : lite ? 5 : 8, HAT));
   }
   const headEnd = parts.length;
   // arms: shoulder, elbow, wrist

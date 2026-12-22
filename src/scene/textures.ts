@@ -757,9 +757,21 @@ export function brickNormal(): THREE.CanvasTexture {
   });
 }
 
-/** Boston ivy: overlapping three-lobed leaves, lit from above, dark gaps. 1024 px = 16 ft along, 512 px = 12 ft up. */
-export function ivyLeafTexture(): THREE.CanvasTexture {
-  return canvasTex('ivyLeaf', 1024, 512, (c, w, h) => {
+/** Leaf colour of ivy that is turning, at a place on a tiling canvas: patches of red and of yellow among the green, as on
+ *  30 September 1988 (research/img/p2/interior/1988_cf-wall-door-basket_reagan1.jpg: about a quarter of the wall red or
+ *  yellow, in patches a few feet across). Returns null for a leaf that is still green. */
+function turnedLeaf(x: number, y: number, w: number, h: number, g: number, lum: number): string | null {
+  const u = x / w * Math.PI * 2, v = y / h * Math.PI * 2;
+  const n = 0.5 + 0.25 * (Math.sin(u * 3 + 1.3) * Math.sin(v * 2 + 0.4) + Math.sin(u * 5 + v * 3 + 2.1) * 0.6 + Math.sin(u * 2 - v * 4 + 4.0) * 0.4) + (g - 0.5) * 0.3;
+  // dull, as the print shows them: its red patches sample #8a6e5a and its yellow #7c7856 against a green of #6e7852
+  if (n > 0.66) return rgb((104 + g * 30) * lum, (50 + g * 18) * lum, (34 + g * 12) * lum); // red-brown
+  if (n > 0.58) return rgb((112 + g * 26) * lum, (108 + g * 24) * lum, (42 + g * 16) * lum); // olive yellow
+  return null;
+}
+/** Boston ivy: overlapping three-lobed leaves, lit from above, dark gaps. 1024 px = 16 ft along, 512 px = 12 ft up.
+ *  `turning`: late September, some of it red and yellow (turnedLeaf). */
+export function ivyLeafTexture(turning = false): THREE.CanvasTexture {
+  return canvasTex(turning ? 'ivyLeafTurn' : 'ivyLeaf', 1024, 512, (c, w, h) => {
     c.fillStyle = '#0f2410'; c.fillRect(0, 0, w, h);
     const leaf = (x: number, y: number, s: number, a: number, col: string, hi: string) => {
       c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col;
@@ -770,7 +782,7 @@ export function ivyLeafTexture(): THREE.CanvasTexture {
     for (let i = 0; i < 5200; i++) {
       const layer = i / 5200, x = hash(i * 3.17) * w, y = hash(i * 5.71) * h, g = hash(i * 9.3), s = 7 + hash(i * 2.3) * 7;
       const lum = 0.5 + layer * 0.55 + (g - 0.5) * 0.25; // later leaves sit on top and catch more light
-      const col = rgb(30 * lum + g * 26, 92 * lum + g * 34, 20 * lum + g * 12), hi = `rgba(190,220,130,${0.10 + layer * 0.12})`;
+      const col = (turning && turnedLeaf(x, y, w, h, g, lum)) || rgb(30 * lum + g * 26, 92 * lum + g * 34, 20 * lum + g * 12), hi = `rgba(190,220,130,${0.10 + layer * 0.12})`;
       for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -20 && x + ox < w + 20 && y + oy > -20 && y + oy < h + 20) leaf(x + ox, y + oy, s, Math.PI + (g - 0.5) * 1.6, col, hi);
     }
     blotches(c, w, h, 40, 0.16, 12, 30, 90);
@@ -786,15 +798,15 @@ export function ivyNormal(): THREE.CanvasTexture {
   });
 }
 /** Young ivy on brick: alpha map of vines climbing from the base. `cover` 0..1. Tiles along; one wall tall. */
-export function ivyYoungTexture(cover: number): THREE.CanvasTexture {
-  return canvasTex('ivyYoung' + cover.toFixed(2), 1024, 512, (c, w, h) => {
+export function ivyYoungTexture(cover: number, turning = false): THREE.CanvasTexture {
+  return canvasTex('ivyYoung' + cover.toFixed(2) + (turning ? 'T' : ''), 1024, 512, (c, w, h) => {
     c.clearRect(0, 0, w, h);
     const n = Math.floor(5200 * cover);
     for (let i = 0; i < n; i++) {
       const col = Math.floor(hash(i * 1.3) * 46), cx = (col + 0.5) / 46 * w + (hash(i * 4.4) - 0.5) * 34;
       const reach = h * Math.min(1, cover * (0.5 + 1.0 * hash(col * 7.7)));     // each strand climbs to its own height
       const y = h - Math.pow(hash(i * 5.7), 1.25) * reach, g = hash(i * 9.3), s = 5 + g * 6;
-      c.fillStyle = rgb(34 + g * 40, 88 + g * 62, 24 + g * 24);
+      c.fillStyle = (turning && turnedLeaf(cx, y, w, h, g, 0.95)) || rgb(34 + g * 40, 88 + g * 62, 24 + g * 24);
       for (const ox of [-w, 0, w]) { c.beginPath(); c.ellipse(cx + ox, y, s, s * 0.8, g * 6, 0, 7); c.fill(); }
     }
     // bittersweet strung top to bottom (Sept 1937): thin stems

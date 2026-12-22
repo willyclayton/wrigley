@@ -374,7 +374,7 @@ kbd { display: inline-block; min-width: 21px; padding: 3px 5px 2px; margin: 0 1p
 #lightbox:not([hidden]), #help:not([hidden]) { animation: fadein 0.18s ease-out; }
 #help:not([hidden]) .help-card { animation: rise 0.22s ease-out; }
 button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-#gl:focus-visible { outline: none; }
+#gl:focus-visible, .help-card:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; } }
 
 /* Guided visit. Keep the view draggable through the caption and edge shading. */
@@ -717,3 +717,7 @@ body.showcase > :not(#demo,#stage,#loading,#building,#fade) { display:none!impor
   #chapter-list .chapter-play { font-size:13px; padding:0 7px }
   #chapter-list .chapter-play small { display:none }
 }
+/* what drawing costs on this device: ?fps in the address, or Shift+F (main.ts showPerf) */
+#perf { position: fixed; left: 8px; top: 92px; z-index: 60; padding: 8px 10px; border-radius: 10px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: left; white-space: nowrap; color: #c9d0d5; background: rgba(8, 12, 16, 0.84); border: 1px solid var(--line); cursor: pointer; }
+@media (max-width: 820px) { #perf { top: 66px; } }
+#perf b { color: #fff; font-weight: 600; } #perf b.ok { color: var(--ivy); } #perf b.mid { color: var(--gold); } #perf b.late { color: #ff9c8a; }
