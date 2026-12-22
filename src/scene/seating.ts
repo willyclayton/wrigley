@@ -318,6 +318,57 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
 }
 
 interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; pants: number[]; hair: number[] }
+/**
+ * People walking along a path under cover: the concourse (park.ts). Each keeps to a line beside the path, to the right of
+ * those coming the other way, and turns back at the path's end. Where everyone is at a time is worked out from that time
+ * alone, so a frozen clock gives the same picture every time. Close to, they are the detailed figure (people.ts); the legs and
+ * arms swing in the walker shader, as on the streets.
+ *   path: points along the middle of the walk with the level direction across it; bands: how far to the side of the path
+ *   those going out and those coming back walk, ft; floor: its height.
+ */
+export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string): { group: THREE.Group; tick: (t: number) => void } {
+  const group = new THREE.Group(); group.name = 'strollers';
+  const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + path[k].p.distanceTo(path[k - 1].p));
+  const total = cum[cum.length - 1], crowd = new Crowd(year), heads: Head[] = ['hair', 'long', 'cap', 'brim'];
+  if (count < 1 || total < 40) return { group, tick: () => {} };
+  const who = Array.from({ length: count }, (_, i) => { const h = year * 0.137 + i * 1.618, d = crowd.dress(h); // spaced out round the circuit, at nearly one pace, neighbours on different lines: so two seldom walk through each other
+    return { d, head: heads.indexOf(d.head), slot: 0, s0: (i + 0.15 + 0.7 * hash(h * 3.3)) / count * 2 * total, v: 3.55 + hash(h * 5.1) * 0.5, lat: (i % 2 ? 0.6 : 0) + hash(h * 7.7) * 0.4, phase: hash(h * 9.9) * 6.28 }; });
+  const meshes = heads.map((hd, hi) => {
+    const mine = who.filter(w => w.head === hi), n = mine.length; if (!n) return null;
+    mine.forEach((w, k) => { w.slot = k; });
+    const g = personGeometry('walk', hd, year < 1950, LITE, !LITE).clone();
+    // the hair weight and the limb tags in one attribute, for the walker shader (walkerMaterial), as traffic.ts packs them
+    const c2 = g.getAttribute('cw2'), lb = g.getAttribute('limb'), cwl = new Float32Array(c2.count * 3);
+    for (let i = 0; i < c2.count; i++) { cwl[i * 3] = c2.getX(i); cwl[i * 3 + 1] = lb.getX(i); cwl[i * 3 + 2] = lb.getY(i); }
+    g.setAttribute('cwl', new THREE.BufferAttribute(cwl, 3)); g.deleteAttribute('cw2'); g.deleteAttribute('limb'); if (g.getAttribute('uv')) g.deleteAttribute('uv');
+    const cols = ['cloth', 'skin', 'hat', 'pants', 'hair'] as const, arr = cols.map(() => new Float32Array(n * 3)), gait = new Float32Array(n * 3);
+    mine.forEach((w, k) => { cols.forEach((c, j) => arr[j].set(w.d[c], k * 3)); gait[k * 3] = w.phase; gait[k * 3 + 1] = 2 * Math.PI * 0.95 * w.v / 3.9; gait[k * 3 + 2] = 0.42; });
+    I_COLS.forEach((k, j) => g.setAttribute(k, new THREE.InstancedBufferAttribute(arr[j], 3)));
+    g.setAttribute('iGait', new THREE.InstancedBufferAttribute(gait, 3));
+    const m = new THREE.InstancedMesh(g, walkerMaterial(), n); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.userData.feature = feature; m.name = 'strollers'; m.raycast = () => {};
+    group.add(m); return m;
+  });
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3();
+  const at = (s: number, off: number, out: THREE.Vector3) => {
+    let k = 1; while (k < cum.length - 1 && cum[k] < s) k++;
+    const f = (s - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]);
+    A.copy(path[k - 1].p).addScaledVector(path[k - 1].across, off); B.copy(path[k].p).addScaledVector(path[k].across, off); return out.lerpVectors(A, B, f);
+  };
+  const ahead = new THREE.Vector3();
+  const tick = (t: number) => {
+    for (const w of who) {
+      const m = meshes[w.head]; if (!m) continue;
+      const u = ((w.s0 + w.v * t) % (2 * total) + 2 * total) % (2 * total), out = u < total, s = Math.min(total - 0.5, Math.max(0.5, out ? u : 2 * total - u));
+      const band = bands[out ? 0 : 1], off = band[0] + w.lat * (band[1] - band[0]);
+      at(s, off, P); at(s + (out ? 0.4 : -0.4), off, ahead);
+      Q.setFromAxisAngle(UP, Math.atan2(ahead.x - P.x, ahead.z - P.z));
+      P.y = floor + 2.93 * w.d.sy; M.compose(P, Q, S.set(w.d.s, w.d.sy, w.d.s)); m.setMatrixAt(w.slot, M);
+    }
+    for (const m of meshes) if (m) m.instanceMatrix.needsUpdate = true;
+  };
+  tick(0);
+  return { group, tick };
+}
 /** What a crowd mesh holds (userData.crowd), so the people nearest the camera can be drawn again in detail (nearCrowd). */
 interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: number }
 /** The detail reaches this far from the camera, ft, and covers at most this many people; it is worked out again when the

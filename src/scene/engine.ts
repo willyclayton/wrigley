@@ -16,6 +16,8 @@ import { Governor, LEVELS } from './quality';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
+  /** People walking along the concourse (seating.ts strollers), placed for a time on the city clock. */
+  stroll?: (t: number) => void;
   /** The featured game, once its plays have arrived: drawn by `tickGame` at a time on its own clock, which stands at
    *  `anchor` seconds when the time of day is `anchorMin`. */
   game?: Game; tickGame?: (gs: number) => Frame | null; anchor?: number; anchorMin?: number;
@@ -225,7 +227,7 @@ export class Engine {
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
       const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
-      const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'] };
+      const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'], stroll: park.userData.stroll as World['stroll'] };
       park.traverse(o => { if (o.userData.lineBoard) nw.board = o as THREE.Mesh; });
       w = nw; this.worlds.set(year, w); this.scene.add(root);
       if (this.liteCrowd) crowdDetail(root, true); // built while frames are late: the lighter crowd from the start
@@ -550,7 +552,7 @@ export class Engine {
       const dt = Math.min(0.25, (now - this.lastAnim) / 1000);
       this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t; crowdPitch.value = t; crowdCheer.value = 0;
       this.cityT = this.cityFreeze ?? this.cityT + dt; walkClock.value = this.cityT;
-      for (const y of [this.yearA, this.yearB]) { const c = y !== null ? this.worlds.get(y)?.ctx : undefined; (c?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, dt); }
+      for (const y of [this.yearA, this.yearB]) { const c = y !== null ? this.worlds.get(y)?.ctx : undefined; (c?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, dt); if (y !== null) this.worlds.get(y)?.stroll?.(this.cityT); }
       // the players: the featured game where its plays have arrived, otherwise the ten-second loop
       [this.yearA, this.yearB].forEach((y, k) => {
         const w = y !== null ? this.worlds.get(y) : undefined; if (!w) return;
