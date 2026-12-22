@@ -25,7 +25,16 @@ export interface ParkOpts { home: string; vis: string; year?: number; hitter?: B
   /** The featured game's first pitch, minutes after midnight (main.ts gameStart): when the crowd walks in (context.ts walkShare). */
   start?: number;
   /** How long the featured game ran, in minutes (Retrosheet's time of game): when the crowd walks out. */
-  dur?: number }
+  dur?: number;
+  /** The featured game's date, yyyymmdd: the season the ivy shows (ivyTurning). */
+  date?: string }
+
+/** Is the ivy turning on this date? From 21 September to the end of the season it shows patches of red and yellow among the
+ *  green: 30 September 1988 (research/img/p2/interior/1988_cf-wall-door-basket_reagan1.jpg). The day it starts is an
+ *  assumption (no photograph between 4 September, green in 1995, and the 30th has been found), and so is carrying 1988's
+ *  week to every year. Bare vines in April (April 1996 and April 2005 photographs, research/catalog/interior.md 1.1) and
+ *  bare trees are not drawn: no game the model shows falls before July. Trees are left green in late September (an assumption). */
+export const ivyTurning = (date?: string) => !!date && date.slice(4) >= '0921';
 
 // ---------------------------------------------------------------------------------------------
 // Plan geometry (feet, field coordinates). Traced from the OpenStreetMap outline of the park and
@@ -265,8 +274,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // From 1970 a band of bare brick about 1-1.5 ft shows between the top of the ivy and the basket (1988, 1995 and April 2005
     // photographs; research/catalog/interior.md 1.1); c.1954 the ivy reaches the top and no brick shows. The trim is placed with
     // the basket in 1970; the 1955-69 state is an assumption.
-    if (ivyCover > 0.8) add('wall', ivyGeometry(bl, along, WALL, gaps, year >= 1970 ? 1.25 : 0), sharedMat('ivy', () => mat({ map: T.ivyLeafTexture(), normalMap: T.ivyNormal(), normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.82 })));
-    else add('wall', ribbon(bl, () => [[-0.12, 0], [-0.12, WALL]], [16, WALL]), sharedMat('ivyY' + ivyCover, () => new THREE.MeshStandardMaterial({ map: T.ivyYoungTexture(ivyCover), transparent: true, alphaTest: 0.35, roughness: 0.9 })), { cast: false });
+    const turn = ivyTurning(o.date);
+    if (ivyCover > 0.8) add('wall', ivyGeometry(bl, along, WALL, gaps, year >= 1970 ? 1.25 : 0), sharedMat(turn ? 'ivyTurn' : 'ivy', () => mat({ map: T.ivyLeafTexture(turn), normalMap: T.ivyNormal(), normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.82 })));
+    else add('wall', ribbon(bl, () => [[-0.12, 0], [-0.12, WALL]], [16, WALL]), sharedMat('ivyY' + ivyCover + turn, () => new THREE.MeshStandardMaterial({ map: T.ivyYoungTexture(ivyCover, turn), transparent: true, alphaTest: 0.35, roughness: 0.9 })), { cast: false });
     // corners: a green board fence on top of the brick (15.9 ft in left, 15.5 in right; Green Cathedrals) until an LED ribbon in a
     // green surround took its place: in right field, on the 70 ft nearest the pole, by August 2012 (photograph: display about
     // 66 x 6.9 ft, surround about 70 ft, standing behind the basket), and over both corners on the rebuilt bleachers from 2015

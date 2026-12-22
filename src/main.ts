@@ -137,7 +137,7 @@ const engine = new Engine($<HTMLCanvasElement>('#gl'), ctxData,
   (y) => { const g = featured(y), h = sums[String(y)]?.hitter ?? null;
     return { home: 'Chicago', vis: g ? teamName(g.vis).replace(/ \(.*/, '') : 'Visitor', year: y, hitter: h,
       line: g ? { vis: g.vis, home: g.home, vline: g.vline, hline: g.hline, vs: g.vs, hs: g.hs, hlu: g.hlu } : null,
-      crowd: g ? crowdShare(y, g.att) : undefined, start: g ? gameStart(y, g) : undefined, dur: g?.mins ?? undefined }; },
+      crowd: g ? crowdShare(y, g.att) : undefined, start: g ? gameStart(y, g) : undefined, dur: g?.mins ?? undefined, date: g?.date }; },
   pinsFor);
 (window as any).engine = engine;
 
