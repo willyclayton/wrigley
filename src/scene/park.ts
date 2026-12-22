@@ -1420,18 +1420,19 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         if (crowd.seat(q[0], F + 2.95, -q[1], hash(i * 3.9 + k) * Math.PI * 2, hash(i * 0.71 + k * 5.9 + year * 0.1), 0.9, true)) spot(q[0],-q[1],3.8);
       }
     });
+    const spotMat = (lit: boolean) => sharedMat('floorSpot'+lit, () => {
+      const map = T.canvasTex('concFalloff',64,64,c => {
+        const g=c.createRadialGradient(32,32,0,32,32,32);
+        g.addColorStop(0,'white'); g.addColorStop(.4,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)');
+        c.fillStyle=g; c.fillRect(0,0,64,64);
+      }, false);
+      return new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,
+        color:lit ? 0xffe3b9 : 0x080909, opacity:lit ? .16 : .65, toneMapped:false});
+    });
     for (const batch of [pools,contacts]) {
       if (!batch.length) continue;
       const lit = batch === pools;
-      const material = sharedMat('floorSpot'+lit, () => {
-        const map = T.canvasTex('concFalloff',64,64,c => {
-          const g=c.createRadialGradient(32,32,0,32,32,32);
-          g.addColorStop(0,'white'); g.addColorStop(.4,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)');
-          c.fillStyle=g; c.fillRect(0,0,64,64);
-        }, false);
-        return new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,
-          color:lit ? 0xffe3b9 : 0x080909, opacity:lit ? .16 : .65, toneMapped:false});
-      });
+      const material = spotMat(lit);
       const patch=add('concourse',mergeGeometries(batch)!,material,{cast:false,receive:false});
       patch.renderOrder=lit ? 1 : 2;
       patch.raycast=()=>{};
@@ -1443,7 +1444,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     {
       const path = st.map(s => { const { D, dir } = sdir(s), c = colD(D, s); return { p: V(s.a[0] + dir[0] * c, s.a[1] + dir[1] * c, 0), across: V(dir[0], dir[1], 0) }; });
       const m = path.length >> 1, right = path[m + 1].p.clone().sub(path[m].p).normalize().cross(new THREE.Vector3(0, 1, 0)), sg = right.dot(path[m].across) > 0 ? 1 : -1;
-      const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, [[sg * 5.5, sg * 13], [-sg * 13, -sg * 5.5]], F, 'concourse');
+      const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, [[sg * 5.5, sg * 13], [-sg * 13, -sg * 5.5]], F, 'concourse', spotMat(false));
       park.add(sw.group); park.userData.stroll = sw;
     }
     if (year === 2025) lightConcourse(park, fixtures, walls);

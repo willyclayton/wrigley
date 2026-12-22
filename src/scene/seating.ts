@@ -324,16 +324,17 @@ interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; p
  * alone, so a frozen clock gives the same picture every time. Close to, they are the detailed figure (people.ts); the legs and
  * arms swing in the walker shader, as on the streets.
  *   path: points along the middle of the walk with the level direction across it; bands: how far to the side of the path
- *   those going out and those coming back walk, ft; floor: its height.
+ *   those going out and those coming back walk, ft; floor: its height; shade: the material of the soft dark patch that
+ *   follows each of them on the floor, as under the people standing about (without it they seem to float).
  */
 export interface Strollers { group: THREE.Group; /** place everyone for a time, s */ tick: (t: number) => void; /** show them only from where the walk can be seen */ see: (cam: THREE.Vector3) => void }
-export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string): Strollers {
+export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string, shade?: THREE.Material): Strollers {
   const group = new THREE.Group(); group.name = 'strollers';
   const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + path[k].p.distanceTo(path[k - 1].p));
   const total = cum[cum.length - 1], crowd = new Crowd(year), heads: Head[] = ['hair', 'long', 'cap', 'brim'];
   if (count < 1 || total < 40) return { group, tick: () => {}, see: () => {} };
   const who = Array.from({ length: count }, (_, i) => { const h = year * 0.137 + i * 1.618, d = crowd.dress(h); // spaced out round the circuit, at nearly one pace, neighbours on different lines: so two seldom walk through each other
-    return { d, head: heads.indexOf(d.head), slot: 0, s0: (i + 0.15 + 0.7 * hash(h * 3.3)) / count * 2 * total, v: 3.55 + hash(h * 5.1) * 0.5, lat: (i % 2 ? 0.6 : 0) + hash(h * 7.7) * 0.4, phase: hash(h * 9.9) * 6.28 }; });
+    return { d, i, head: heads.indexOf(d.head), slot: 0, s0: (i + 0.15 + 0.7 * hash(h * 3.3)) / count * 2 * total, v: 3.55 + hash(h * 5.1) * 0.5, lat: (i % 2 ? 0.6 : 0) + hash(h * 7.7) * 0.4, phase: hash(h * 9.9) * 6.28 }; });
   const meshes = heads.map((hd, hi) => {
     const mine = who.filter(w => w.head === hi), n = mine.length; if (!n) return null;
     mine.forEach((w, k) => { w.slot = k; });
@@ -349,6 +350,12 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     const m = new THREE.InstancedMesh(g, walkerMaterial(), n); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.userData.feature = feature; m.name = 'strollers'; m.raycast = () => {};
     group.add(m); return m;
   });
+  let ground: THREE.InstancedMesh | undefined;
+  if (shade) {
+    const g = new THREE.PlaneGeometry(3.8, 2.7); g.rotateX(-Math.PI / 2);
+    ground = new THREE.InstancedMesh(g, shade, count); ground.frustumCulled = false; ground.castShadow = false; ground.receiveShadow = false; ground.renderOrder = 2; ground.userData.feature = feature; ground.name = 'strollers'; ground.raycast = () => {};
+    group.add(ground);
+  }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3();
   const at = (s: number, off: number, out: THREE.Vector3) => {
     let k = 1; while (k < cum.length - 1 && cum[k] < s) k++;
@@ -356,27 +363,52 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     A.copy(path[k - 1].p).addScaledVector(path[k - 1].across, off); B.copy(path[k].p).addScaledVector(path[k].across, off); return out.lerpVectors(A, B, f);
   };
   const ahead = new THREE.Vector3();
+  // Someone standing on the walk is given room: within 20 ft along the walk a walker's line bends to pass 9 ft to one side
+  // of them (5 ft filled the frame of the guided walk's stop), and never along the columns down the middle of the path.
+  // `eyeS`, `eyeOff`: where the viewer stands in the walk's own terms (NaN: not on it), found in `see`.
+  let eyeS = NaN, eyeOff = 0;
+  const aside = (s: number, off: number) => {
+    if (eyeS !== eyeS) return off;
+    const ds = Math.abs(s - eyeS), dl = off - eyeOff; if (ds >= 20 || Math.abs(dl) >= 9) return off;
+    const sg = dl >= 0 ? 1 : -1, k = 1 - ds / 20; let to = eyeOff + sg * 9; if (Math.abs(to) < 2.5) to = sg * 2.5; // not along the columns: on past them
+    return off + (to - off) * k * k * (3 - 2 * k);
+  };
+
   let last = 0;
   const tick = (t: number) => {
     last = t; if (!group.visible) return;
     for (const w of who) {
       const m = meshes[w.head]; if (!m) continue;
       const u = ((w.s0 + w.v * t) % (2 * total) + 2 * total) % (2 * total), out = u < total, s = Math.min(total - 0.5, Math.max(0.5, out ? u : 2 * total - u));
-      const band = bands[out ? 0 : 1], off = band[0] + w.lat * (band[1] - band[0]);
-      at(s, off, P); at(s + (out ? 0.4 : -0.4), off, ahead);
+      const band = bands[out ? 0 : 1], off = band[0] + w.lat * (band[1] - band[0]), s2 = s + (out ? 0.4 : -0.4);
+      at(s, aside(s, off), P); at(s2, aside(s2, off), ahead);
       Q.setFromAxisAngle(UP, Math.atan2(ahead.x - P.x, ahead.z - P.z));
       P.y = floor + 2.93 * w.d.sy; M.compose(P, Q, S.set(w.d.s, w.d.sy, w.d.s)); m.setMatrixAt(w.slot, M);
+      if (ground) { P.y = floor + 0.02; M.compose(P, Q, S.set(1, 1, 1)); ground.setMatrixAt(w.i, M); }
     }
     for (const m of meshes) if (m) m.instanceMatrix.needsUpdate = true;
+    if (ground) ground.instanceMatrix.needsUpdate = true;
   };
   // They are under the seats: seen only from the level of the walk and near it (from the walk itself, a tunnel's stair, a gate
   // on the street). From anywhere else they are not drawn, which matters: there are a hundred or more detailed figures.
-  const eye = new THREE.Vector3();
+  const eye = new THREE.Vector3(), placed = new THREE.Vector3(1e9, 0, 0);
   const see = (cam: THREE.Vector3) => {
     group.worldToLocal(eye.copy(cam));
     let near = false;
     if (eye.y < floor + 24) for (let k = 0; k < path.length && !near; k += 2) { const dx = path[k].p.x - eye.x, dz = path[k].p.z - eye.z; near = dx * dx + dz * dz < 200 * 200; }
-    if (near && !group.visible) { group.visible = true; tick(last); } else if (!near) group.visible = false;
+    if (!near) { group.visible = false; return; }
+    // where the viewer stands on the walk, if they do: the nearest point of its middle line
+    eyeS = NaN;
+    if (eye.y > floor && eye.y < floor + 11) {
+      let best = 34 * 34;
+      for (let k = 1; k < path.length; k++) {
+        const a = path[k - 1].p, b = path[k].p, vx = b.x - a.x, vz = b.z - a.z, f = Math.min(1, Math.max(0, ((eye.x - a.x) * vx + (eye.z - a.z) * vz) / (vx * vx + vz * vz || 1)));
+        const dx = eye.x - (a.x + vx * f), dz = eye.z - (a.z + vz * f), d2 = dx * dx + dz * dz;
+        if (d2 < best) { best = d2; eyeS = cum[k - 1] + f * (cum[k] - cum[k - 1]); eyeOff = dx * path[k - 1].across.x + dz * path[k - 1].across.z; }
+      }
+    }
+    // placed again when first seen and whenever the viewer has moved, so the bend follows them even with the clock held
+    if (!group.visible || placed.distanceToSquared(eye) > 0.25) { group.visible = true; placed.copy(eye); tick(last); }
   };
   group.visible = false;
   return { group, tick, see };
