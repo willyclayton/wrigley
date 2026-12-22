@@ -1444,7 +1444,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     {
       const path = st.map(s => { const { D, dir } = sdir(s), c = colD(D, s); return { p: V(s.a[0] + dir[0] * c, s.a[1] + dir[1] * c, 0), across: V(dir[0], dir[1], 0) }; });
       const m = path.length >> 1, right = path[m + 1].p.clone().sub(path[m].p).normalize().cross(new THREE.Vector3(0, 1, 0)), sg = right.dot(path[m].across) > 0 ? 1 : -1;
-      const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, [[sg * 5.5, sg * 13], [-sg * 13, -sg * 5.5]], F, 'concourse', spotMat(false));
+      const sw = strollers(year, Math.round((year >= 1984 ? 150 : year >= 1946 ? 90 : 56) * (0.3 + 0.7 * (o.crowd ?? 0.7))), path, [[sg * 5.5, sg * 13], [-sg * 13, -sg * 5.5]], F, 'concourse', spotMat(false), (lowL(dist(st[m].a, st[m].b), st[m]) - fB(dist(st[m].a, st[m].b), st[m])) / 2 - 5);
       park.add(sw.group); park.userData.stroll = sw;
     }
     if (year === 2025) lightConcourse(park, fixtures, walls);

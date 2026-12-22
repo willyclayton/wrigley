@@ -325,10 +325,11 @@ interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; p
  * arms swing in the walker shader, as on the streets.
  *   path: points along the middle of the walk with the level direction across it; bands: how far to the side of the path
  *   those going out and those coming back walk, ft; floor: its height; shade: the material of the soft dark patch that
- *   follows each of them on the floor, as under the people standing about (without it they seem to float).
+ *   follows each of them on the floor, as under the people standing about (without it they seem to float); reach: how far
+ *   to the side of the path the floor is clear, ft (`across` points to the street side).
  */
 export interface Strollers { group: THREE.Group; /** place everyone for a time, s */ tick: (t: number) => void; /** show them only from where the walk can be seen */ see: (cam: THREE.Vector3) => void }
-export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string, shade?: THREE.Material): Strollers {
+export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string, shade?: THREE.Material, reach = 28): Strollers {
   const group = new THREE.Group(); group.name = 'strollers';
   const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + path[k].p.distanceTo(path[k - 1].p));
   const total = cum[cum.length - 1], crowd = new Crowd(year), heads: Head[] = ['hair', 'long', 'cap', 'brim'];
@@ -363,17 +364,18 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     A.copy(path[k - 1].p).addScaledVector(path[k - 1].across, off); B.copy(path[k].p).addScaledVector(path[k].across, off); return out.lerpVectors(A, B, f);
   };
   const ahead = new THREE.Vector3();
-  // Someone standing on the walk is given room: within 20 ft along the walk a walker's line bends to pass 9 ft to one side
-  // of them (5 ft filled the frame of the guided walk's stop), and never along the columns down the middle of the path.
-  // `eyeS`, `eyeOff`: where the viewer stands in the walk's own terms (NaN: not on it), found in `see`.
+  // Someone standing on the walk is given room: within 20 ft along the walk a walker's line bends to pass 9 ft to the street
+  // side of them, where there is room, and never along the columns down the middle of the path. The street side, because the
+  // guided walk stops facing the stairs on the field side: passing in front, walkers crossed every composed view (5 ft away
+  // one filled the frame). `eyeS`, `eyeOff`: where the viewer stands in the walk's own terms (NaN: not on it), found in `see`.
   let eyeS = NaN, eyeOff = 0;
-  const aside = (s: number, off: number) => {
+  // `more`: a little extra for this walker, so the two streams do not all bend onto one line and meet on it.
+  const aside = (s: number, off: number, more: number) => {
     if (eyeS !== eyeS) return off;
     const ds = Math.abs(s - eyeS), dl = off - eyeOff; if (ds >= 20 || Math.abs(dl) >= 9) return off;
-    const sg = dl >= 0 ? 1 : -1, k = 1 - ds / 20; let to = eyeOff + sg * 9; if (Math.abs(to) < 2.5) to = sg * 2.5; // not along the columns: on past them
+    const street = eyeOff + 13 <= reach, k = 1 - ds / 20; let to = eyeOff + (street ? 9 + more : -9 - more); if (Math.abs(to) < 2.5) to = street ? 2.5 + more : -2.5 - more;
     return off + (to - off) * k * k * (3 - 2 * k);
   };
-
   let last = 0;
   const tick = (t: number) => {
     last = t; if (!group.visible) return;
@@ -381,7 +383,8 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
       const m = meshes[w.head]; if (!m) continue;
       const u = ((w.s0 + w.v * t) % (2 * total) + 2 * total) % (2 * total), out = u < total, s = Math.min(total - 0.5, Math.max(0.5, out ? u : 2 * total - u));
       const band = bands[out ? 0 : 1], off = band[0] + w.lat * (band[1] - band[0]), s2 = s + (out ? 0.4 : -0.4);
-      at(s, aside(s, off), P); at(s2, aside(s2, off), ahead);
+      const more = (out ? 0 : 2.4) + w.lat * 1.6;
+      at(s, aside(s, off, more), P); at(s2, aside(s2, off, more), ahead);
       Q.setFromAxisAngle(UP, Math.atan2(ahead.x - P.x, ahead.z - P.z));
       P.y = floor + 2.93 * w.d.sy; M.compose(P, Q, S.set(w.d.s, w.d.sy, w.d.s)); m.setMatrixAt(w.slot, M);
       if (ground) { P.y = floor + 0.02; M.compose(P, Q, S.set(1, 1, 1)); ground.setMatrixAt(w.i, M); }
