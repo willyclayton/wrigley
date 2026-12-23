@@ -14,7 +14,7 @@ function geo(): THREE.InstancedBufferGeometry {
     const a = r() * Math.PI * 2, x = (r() - 0.5) * 0.26, z = (r() - 0.5) * 0.26, w = 0.011 + r() * 0.007, h = H * (0.7 + r() * 0.5), lean = h * (0.25 + r() * 0.7), la = r() * Math.PI * 2;
     const c = Math.cos(a) * w, s = Math.sin(a) * w, lx = Math.cos(la) * lean, lz = Math.sin(la) * lean;
     pos.push(x - c, 0, z - s, x + c, 0, z + s, x + lx, h, z + lz); tip.push(0, 0, 1);
-    const n = new THREE.Vector3(lx * 1.5 + (r() - 0.5) * 0.05, 0.36, lz * 1.5 + (r() - 0.5) * 0.05).normalize(); for (let k = 0; k < 3; k++) nor.push(n.x, n.y, n.z);
+    const n = new THREE.Vector3(lx * 1.5 + (r() - 0.5) * 0.05, 0.6, lz * 1.5 + (r() - 0.5) * 0.05).normalize(); for (let k = 0; k < 3; k++) nor.push(n.x, n.y, n.z);
   }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1));
   const at = new Float32Array(TUFTS * 3), n = Math.ceil(Math.sqrt(TUFTS)); for (let i = 0; i < TUFTS; i++) { at[i * 3] = ((i % n) + r()) / n * S; at[i * 3 + 1] = (Math.floor(i / n) + r()) / n * S; at[i * 3 + 2] = r(); }

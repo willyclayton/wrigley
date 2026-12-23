@@ -297,7 +297,9 @@ export class Engine {
     w.root.traverse(o => {
       const m = o as THREE.Mesh; if (!m.isMesh || !m.userData.feature) return;
       if (!m.userData.orig) m.userData.orig = m.material;
-      m.material = this.overlay ? this.tierMats.get(tierOf(m.userData.feature, w.year))! : m.userData.orig;
+      // nets, wire and leaves keep their own look: in a solid color the netting is a wall in front of the seats
+      const own = m.userData.orig as THREE.Material, thin = !Array.isArray(own) && (own.transparent || own.alphaTest > 0);
+      m.material = this.overlay && !thin ? this.tierMats.get(tierOf(m.userData.feature, w.year))! : m.userData.orig;
     });
   }
 
@@ -647,7 +649,8 @@ export class Engine {
     const tok = (n: number) => (n >= 10 ? `(${n})` : String(n)), sum = (l: number[]) => l.reduce((a, x) => a + x, 0);
     const vl = fr.line[0].map(tok).join(''), hl = fr.line[1].map(tok).join('') + (fr.hud.phase === 'post' && fr.line[1].length < fr.line[0].length ? 'x' : '');
     if (w.boardKey === vl + '|' + hl) return;
-    const mat = w.board!.material as THREE.MeshBasicMaterial, old = w.boardKey !== undefined ? mat.map : null; w.boardKey = vl + '|' + hl;
+    // its own material: under "How sure are we?" the board wears a color shared by many walls, which must not take its picture
+    const mat = (w.board!.userData.orig ?? w.board!.material) as THREE.MeshBasicMaterial, old = w.boardKey !== undefined ? mat.map : null; w.boardKey = vl + '|' + hl;
     mat.map = videoBoardTexture('lf', b.home, b.vis, w.year, null, { ...b.line, vline: vl, hline: hl, vs: sum(fr.line[0]), hs: sum(fr.line[1]) }, false);
     old?.dispose(); mat.needsUpdate = true;
   }

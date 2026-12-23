@@ -1943,7 +1943,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // cars: parked at the curb, a few moving, and in the lots
     const share = year < 1918 ? 0.02 : year < 1925 ? 0.07 : year < 1932 ? 0.16 : year < 1946 ? 0.32 : year < 1958 ? 0.5 : 0.72;
     const fl = fleet(year), cols = carColors(year), cars = new Map<string, Place[]>();
+    const cams = viewSpots(year); // no car parked right in front of a street view's camera
     const car = (u: number, v: number, ang: number, seed: number) => {
+      if (cams.some(q => q.y < 12 && Math.hypot(q.x - u, q.z + v) < 27)) return;
       let pick = hash(seed * 1.31 + 4), style = fl[0][0]; for (const [s, w] of fl) { if (pick < w) { style = s; break; } pick -= w; }
       if (!cars.has(style)) cars.set(style, []); cars.get(style)!.push({ u, v, ang, y: Y_ROAD, color: cols[Math.floor(hash(seed * 2.77 + 1) * cols.length)] });
     };
