@@ -31,6 +31,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/parkEarly.ts` | Weeghman Park, 1914–22, in its own position and orientation |
 | `research/` | Era-by-era research notes and traced map data the model is built from |
 | `src/scene/context.ts` | Streets and everything around the park, by year |
+| `src/scene/light.ts`, `skyvis.ts`, `lampvol.ts`, `sky.ts`, `post.ts` | Light: sky, sun, lamps, clouds, and what happens to the picture before it reaches the screen |
 | `src/scene/players.ts` | Figures in era uniforms, placed from a real line-up |
 | `src/scene/plays.ts` | The featured game, play by play: parses Retrosheet events and times every pitch, run and throw |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |

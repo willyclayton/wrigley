@@ -1,3 +1,4 @@
+import { EXPOSURE, HDR } from './light'; // first: it changes three.js's shader chunks before any material is made
 import { walkFor } from './arrival';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -5,7 +6,7 @@ import { buildPark, ParkOpts, viewAt } from './park';
 import { placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
-import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
+import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, hazeLight, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
 import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
@@ -13,9 +14,15 @@ import { videoBoardTexture } from './textures';
 import { V, fromEarly } from './geom';
 import { forget } from './cache';
 import { Governor, LEVELS } from './quality';
+import { Post } from './post';
+import { Sky as SkyDome } from './sky';
+import { SkyVis } from './skyvis';
+import { LampVol } from './lampvol';
+import { turf, turfSee } from './turf';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
-export interface World { year: number; root: THREE.Group; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
+export interface World { year: number; root: THREE.Group;
+  /** How much of the sky each point sees (skyvis.ts), and the light of its lamps (lampvol.ts). */ vis?: SkyVis; lamps?: LampVol; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
   /** People walking along the concourse (seating.ts strollers), placed for a time on the city clock. */
   stroll?: Strollers;
   /** The featured game, once its plays have arrived: drawn by `tickGame` at a time on its own clock, which stands at
@@ -30,6 +37,10 @@ export interface World { year: number; root: THREE.Group; pins: THREE.Group; ban
  *  page stands at its first pitch, or (`at: 'last'`, a game remembered for its end) at the start of its last turn at bat. */
 export interface PlaysSpec { file: PlaysFile; minutes: number | null; minute: number; at: 'first' | 'last' }
 export interface Pick { feature: string; year: number; point: THREE.Vector3; player?: { who: string; role: string; team: string }; photoId?: string }
+/** Render scripts may ask for small light maps (`&lq` in the link): the same picture, softer clouds, in half the time. */
+const QUICK = navigator.webdriver && /[#&]lq\b/.test(location.hash);
+/** Half the width of the ground the finer shadow map covers, ft. */
+const NEAR_SHADOW = 130;
 export interface PinSpec { id: string; pos: [number, number, number] }
 
 export class Engine {
@@ -70,7 +81,7 @@ export class Engine {
   private basePR = 1; private baseShadow = 4096; private shadowEvery = 1; private shadowN = 0; private animMs = 33; private liteCrowd = false;
   /** What the last drawn frame cost, for the readout (main.ts). */
   private cost = { calls: 0, tris: 0, js: 0 };
-  animOn = true; animFreeze: number | null = null; private lastAnim = 0;
+  animOn = true; animFreeze: number | null = null; private lastAnim = 0; private lastDraw = 0; private settle = 0; private settling = false;
   /** The city clock, seconds since the page opened: trains, traffic and people on foot (context.ts, city.ts). `cityFreeze` holds
    *  it at one moment (renders and the k= link parameter). */
   cityT = 0; cityFreeze: number | null = null;
@@ -101,8 +112,10 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement, private ctxData: ContextData,
     private lineupFor: (y: number) => Lineup | null, private namesFor: (y: number) => ParkOpts, private pinsFor: (y: number) => PinSpec[]) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const coarse = matchMedia('(pointer: coarse)').matches; this.coarse = coarse;
+    // drawn as linear light into a multisampled half-float buffer, finished by post.ts, tone-mapped last
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', outputBufferType: HDR ? THREE.HalfFloatType : THREE.UnsignedByteType });
+    if (HDR) { this.post = new Post(!coarse); this.renderer.setEffects([this.post as never]); }
     this.basePR = Math.min(window.devicePixelRatio, coarse ? 1.5 : 2); this.renderer.setPixelRatio(this.basePR);
     this.renderer.info.autoReset = false; // counted per drawn frame, both halves of a split together (draw)
     if (navigator.webdriver) this.quality.auto = false;
@@ -121,12 +134,16 @@ export class Engine {
     this.renderer.setAnimationLoop(() => this.frame());
     // A phone short of graphics memory can take the WebGL context away. three.js keeps everything to upload again when it comes
     // back, but the sky's lighting map was drawn on the card itself: draw it again.
-    canvas.addEventListener('webglcontextrestored', () => { this.setTime(this.time, true); this.dirty = true; this.shadowDirty = true; });
+    canvas.addEventListener('webglcontextrestored', () => { this.dome.lost(); this.post?.cut(); for (const w of this.worlds.values()) this.freeVis(w); this.setTime(this.time, true); this.dirty = true; this.shadowDirty = true; });
   }
 
+  private post: Post | null = null; private dome!: SkyDome;
+  /** The sun again, with a finer shadow map of the ground near the camera (light.ts, part 3); it adds no light of its own.
+   *  None on a phone. `nearAt` is where its map was last drawn. */
+  private nearSun: THREE.DirectionalLight | null = null; private nearAt = new THREE.Vector3(1e9, 0, 0); private nearOn = true;
   private sunLight!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private sky!: THREE.Mesh;
   /** Floodlights for the banks on the grandstand roof (1988 on); the same rig serves each year drawn, set before each draw. */
-  private rig: THREE.SpotLight[] = []; private flood = 0; private envTimer = 0;
+  private rig: THREE.SpotLight[] = []; private flood = 0; private street = 0; private envTimer = 0;
   /** At a night game the seats are lit too: the banks spill across onto the far stands, and lamps under the upper deck light
    *  the rows beneath it. Three wide, soft lamps high over the infield stand in for both, aimed at the lower deck behind the
    *  plate and down each line; no shadows, so the upper deck does not hide the rows under it. */
@@ -134,43 +151,7 @@ export class Engine {
   /** Minutes after midnight, Central Daylight Time. */
   time = 800; // 1:20 pm, the usual first pitch of a Wrigley day game
   private light() {
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(7000, 32, 16), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sun: DAY.sun, zen: DAY.zen, low: DAY.low, haze: DAY.haze, sunSky: DAY.sunSky, cloud: DAY.cloud, gnd: DAY.gnd, night: DAY.night, dusk: DAY.dusk, cover: DAY.cover, ovc: DAY.ovc },
-      vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 d; uniform vec3 sun, zen, low, haze, sunSky, cloud, gnd, ovc; uniform float night, dusk, cover;
-        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + 17.0; a *= 0.5; } return s; }
-        void main(){ vec3 n = normalize(d); float h = clamp(n.y, 0.0, 1.0);
-          vec3 c = mix(low, zen, pow(h, 0.5));
-          // the sunset band on the sun's side of the sky
-          float side = max(dot(normalize(sun.xz + vec2(1e-4)), normalize(n.xz + vec2(1e-4))), 0.0);
-          float deck = smoothstep(0.55, 1.0, cover);
-          c = mix(c, sunSky, dusk * pow(side, 3.0) * pow(1.0 - h, 5.0) * 0.85 * (1.0 - 0.85 * deck));
-          float sd = max(dot(n, sun), 0.0), up = smoothstep(-0.02, 0.02, sun.y) * (1.0 - night) * (1.0 - deck);
-          c += sunSky * (pow(sd, 6.0) * 0.12 + pow(sd, 320.0) * 1.2) * up;
-          // a few stars over the city glow
-          if (night > 0.01) { vec3 p = n * 340.0, i = floor(p); float s = h3(i); vec3 f = fract(p) - 0.5;
-            c += vec3(0.85, 0.88, 1.0) * night * (1.0 - cover) * step(0.9972, s) * smoothstep(0.32, 0.05, length(f)) * smoothstep(0.08, 0.35, n.y) * (0.35 + 0.65 * h3(i + 7.0)); }
-          // cumulus on a flat layer overhead: fair-weather puffs, more and greyer on a cloudy day
-          vec2 q = n.xz / (n.y + 0.12) * 1.4;
-          float th = 0.52 - 0.17 * min(cover * 2.0, 1.0);
-          float cl = smoothstep(th, th + 0.26, fbm(q + 3.0)) * smoothstep(0.02, 0.22, n.y);
-          float lit = 0.78 + 0.22 * fbm(q * 2.3 + sun.xz * 4.0);
-          c = mix(c, cloud * lit * (1.0 - 0.16 * min(cover * 2.0, 1.0) * (1.0 - fbm(q * 1.7 + 5.0))), cl * 0.82);
-          // an overcast deck: grey, darker where it is thick, paler toward the horizon
-          vec3 o = ovc * (0.80 + 0.40 * fbm(q * 0.55 + 11.0));
-          c = mix(c, mix(o, haze, pow(1.0 - h, 3.0) * 0.85), deck);
-          c = mix(c, haze, smoothstep(0.07, 0.0, n.y));
-          c = mix(c, gnd, smoothstep(0.0, -0.45, n.y));
-          gl_FragColor = vec4(c, 1.0); }`,
-    }));
-    sky.frustumCulled = false; sky.renderOrder = -2; this.scene.add(sky); this.sky = sky;
-    // the dome travels with the camera, so its horizon stays level with the eye wherever the camera is
-    sky.onBeforeRender = (_r, _s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
+    this.dome = new SkyDome(this.renderer, QUICK ? 384 : this.coarse ? 768 : 1280); this.sky = this.dome.mesh; this.scene.add(this.sky);
     this.renderer.clippingPlanes = modelEdge();
     // the land beyond the modelled blocks is part of each year's far city (far.ts); a light haze over everything, the same
     // haze the far city and the sky's horizon fade into
@@ -178,8 +159,12 @@ export class Engine {
     this.hemi = new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2); this.scene.add(this.hemi);
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); this.sunLight = d; d.target.position.set(150, 0, -150);
     this.baseShadow = this.coarse ? 2048 : 4096; d.castShadow = true; d.shadow.mapSize.set(this.baseShadow, this.baseShadow);
-    const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6;
+    const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6; d.shadow.radius = 1.4;
     this.scene.add(d, d.target);
+    if (!this.coarse && HDR) {
+      const n = new THREE.DirectionalLight(0xffffff, 0), k = n.shadow.camera; n.castShadow = true; n.shadow.mapSize.set(2048, 2048); k.left = k.bottom = -NEAR_SHADOW; k.right = k.top = NEAR_SHADOW; k.near = 10; k.far = 1400;
+      n.shadow.bias = -0.00025; n.shadow.normalBias = 0.2; n.shadow.radius = 1.6; this.nearSun = n; this.scene.add(n, n.target);
+    }
     for (let i = 0; i < 6; i++) { const s = new THREE.SpotLight(0xfff4e2, 0, 1100, 0.62, 0.75, 0); s.castShadow = false; this.rig.push(s); this.scene.add(s, s.target); }
     for (const [from, to, ang] of [[[70, 70, 120], [-80, -80, 18], 0.5], [[150, 20, 120], [-70, 150, 18], 0.62], [[20, 150, 120], [150, -70, 18], 0.62]] as [number[], number[], number][]) {
       const s = new THREE.SpotLight(0xfff1dc, 0, 0, ang, 1, 0); s.castShadow = false; s.position.copy(V(from[0], from[1], from[2])); s.target.position.copy(V(to[0], to[1], to[2])); s.target.updateMatrixWorld();
@@ -196,14 +181,15 @@ export class Engine {
     d.position.copy(sunUp ? L.sunDir : MOON).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150));
     d.intensity = sunUp ? L.sunI : L.moonI; d.color.copy(sunUp ? L.sunColor : new THREE.Color(0.62, 0.72, 1.0));
     this.hemi.intensity = L.hemiI; this.hemi.color.copy(L.hemiSky); this.hemi.groundColor.copy(L.hemiGnd);
-    this.renderer.toneMappingExposure = L.exposure; this.flood = L.flood;
-    const fog = this.scene.fog as THREE.FogExp2; untone(DAY.haze.value, L.exposure, fog.color); fog.density = DAY.fogD.value;
+    this.renderer.toneMappingExposure = EXPOSURE.value = L.exposure; this.flood = L.flood; this.street = L.street; if (this.post) this.post.night = L.night;
+    this.nearAt.x = 1e9; this.dome.ask(now || navigator.webdriver);
+    const fog = this.scene.fog as THREE.FogExp2; fog.color.copy(hazeLight(L.exposure, DAY.hazeL.value)); fog.density = DAY.fogD.value;
     this.scene.environmentIntensity = L.envI;
     for (const w of this.worlds?.values() ?? []) if (w.ctx) showWalkers(w.ctx, this.time); // the crowd on the streets comes and goes with the game
     // the sky, blurred, lights every surface from all directions and gives glass and steel something to reflect; rebuilt
     // once the time has settled
     clearTimeout(this.envTimer);
-    const env = () => { const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(); sc.add(this.sky); const rt = pm.fromScene(sc, 0.04, 10, 8000), old = this.envRT; this.scene.environment = rt.texture; this.envRT = rt; old?.dispose(); /* the target, not its texture: three.js frees neither otherwise */ pm.dispose(); this.scene.add(this.sky); this.dirty = true; };
+    const env = () => { this.dome.lighting = true; const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(); sc.add(this.sky); const rt = pm.fromScene(sc, 0.04, 10, 8000), old = this.envRT; this.scene.environment = rt.texture; this.envRT = rt; old?.dispose(); /* the target, not its texture: three.js frees neither otherwise */ pm.dispose(); this.dome.lighting = false; this.scene.add(this.sky); this.dirty = true; };
     if (now) env(); else this.envTimer = window.setTimeout(env, 220);
     this.dirty = true; this.shadowDirty = true;
   }
@@ -234,6 +220,7 @@ export class Engine {
       const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
       const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'], stroll: park.userData.stroll as World['stroll'] };
       park.traverse(o => { if (o.userData.lineBoard) nw.board = o as THREE.Mesh; });
+      { const f = park.children.find(o => o.userData.feature === 'field' && ((o as THREE.Mesh).material as THREE.MeshStandardMaterial)?.map) as THREE.Mesh | undefined; if (f) park.add(turf((f.material as THREE.MeshStandardMaterial).map!)); }
       w = nw; this.worlds.set(year, w); this.scene.add(root);
       if (this.liteCrowd) crowdDetail(root, true); // built while frames are late: the lighter crowd from the start
       // the game itself, play by play, once its file arrives
@@ -260,7 +247,7 @@ export class Engine {
    *  their entries in the module caches (cache.ts). Anything still drawn elsewhere in the scene is kept. */
   private dropWorld(year: number) {
     const w = this.worlds.get(year); if (!w) return;
-    this.scene.remove(w.root); this.worlds.delete(year);
+    this.scene.remove(w.root); this.freeVis(w); this.worlds.delete(year);
     const keep = resourcesOf(this.scene), dead = new Set<object>();
     for (const r of resourcesOf(w.root)) if (!keep.has(r)) dead.add(r);
     for (const r of dead) (r as { dispose?: () => void }).dispose?.();
@@ -273,6 +260,37 @@ export class Engine {
   setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
   setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
   setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }
+
+  /** The year's sky-light volume, made when first wanted (and again after the graphics card has lost it). */
+  private visOf(w: World): SkyVis {
+    if (!w.vis) { w.vis = new SkyVis(w.root, this.coarse || QUICK); w.lamps = new LampVol(w.root); w.vis.visible = w.lamps.visible = false; this.scene.add(w.vis, w.lamps); }
+    return w.vis;
+  }
+  private freeVis(w: World) { for (const v of [w.vis, w.lamps]) { v?.removeFromParent(); v?.free(); } w.vis = w.lamps = undefined; }
+  /** Work left over from building: the sky-light volume (a step a frame, then eased in) and the clouds (a strip a frame). An
+   *  automated browser does it all at once, so that a render never shows it half done. */
+  private background(dt: number) {
+    const robot = navigator.webdriver;
+    for (const y of [this.yearA, this.yearB]) {
+      const w = y !== null ? this.worlds.get(y) : undefined; if (!w || !HDR) continue;
+      const v = this.visOf(w); if (!v.done) { do v.advance(this.renderer, this.scene); while (robot && !v.done); this.dirty ||= robot; }
+      if (v.ease(dt, robot)) this.dirty = true;
+    }
+    if (this.dome.busy) { this.dome.advance(); if (!this.dome.busy) { this.dirty = true; this.dome.ask(); } }
+  }
+  /** Bring the finer shadow map to where the visitor looks, in steps, and only when it has to be drawn again. */
+  private aimNear() {
+    const n = this.nearSun; if (!n) return; const c = this.camera, on = this.nearOn && c.position.y < 190; n.shadow.autoUpdate = false; n.shadow.intensity = on ? 1 : 0;
+    if (!on) { n.shadow.needsUpdate = false; this.nearAt.x = 1e9; return; }
+    const at = c.getWorldDirection(new THREE.Vector3()); if (at.y < -0.05 && c.position.y > 12) at.multiplyScalar(Math.min(NEAR_SHADOW * 0.72, c.position.y / -at.y)); else at.setY(0).normalize().multiplyScalar(NEAR_SHADOW * 0.72);
+    at.add(c.position);
+    if (at.distanceToSquared(this.nearAt) < 22 * 22 && !this.shadowDirty) { n.shadow.needsUpdate = false; return; }
+    if (at.distanceToSquared(this.nearAt) >= 22 * 22) this.nearAt.copy(at);
+    // whole texels, so that edges do not crawl as the map follows
+    const dir = this.sunLight.position.clone().sub(this.sunLight.target.position).normalize(), x = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), y = dir.clone().cross(x), px = 2 * NEAR_SHADOW / n.shadow.mapSize.x, p = this.nearAt;
+    const f = new THREE.Vector3().addScaledVector(x, Math.round(p.dot(x) / px) * px).addScaledVector(y, Math.round(p.dot(y) / px) * px).addScaledVector(dir, p.dot(dir));
+    n.position.copy(f).addScaledVector(dir, 900); n.target.position.copy(f); n.updateMatrixWorld(); n.target.updateMatrixWorld(); n.shadow.needsUpdate = true;
+  }
 
   private applyOverlay(w: World) {
     w.root.traverse(o => {
@@ -312,6 +330,7 @@ export class Engine {
     this.controls.enabled = false; this.walking = this.strolled = false; this.zoomK = this.zoomTo = 1;
     this.onMode(stand);
     this.tween = { t: instant ? 1 : 0, dur, p0, p1: pos.clone(), q1: look.clone(), yaw0, pitch0, yaw1, pitch1, lift, dip, fov0: cam.fov, stand };
+    if (instant) this.post?.cut();
     this.lens();
   }
   private endTween(stand: boolean, look: THREE.Vector3) {
@@ -497,7 +516,7 @@ export class Engine {
     const side = Math.max(1024, Math.round(this.baseShadow * q.shadow)), sh = this.sunLight.shadow;
     if (sh.mapSize.x !== side) { sh.mapSize.set(side, side); this.shadowDirty = true; } // three resizes the map when it next draws it
     if (q.lite !== this.liteCrowd) { this.liteCrowd = q.lite; for (const w of this.worlds.values()) crowdDetail(w.root, q.lite); }
-    this.shadowEvery = q.shadowEvery; this.animMs = q.animMs; this.dirty = true;
+    this.nearOn = q.near; if (this.post) this.post.ao = q.ao; this.shadowEvery = q.shadowEvery; this.animMs = q.animMs; this.dirty = true;
   }
   /** Hold one quality step (0 is full), or with null let the frame times choose again. */
   setQuality(level: number | null) { this.quality.fix(level, performance.now()); }
@@ -578,27 +597,34 @@ export class Engine {
       this.dirty = true;
       if (++this.shadowN >= this.shadowEvery) { this.shadowN = 0; this.shadowDirty = true; } // at lower quality, moving shadows follow less often
     }
+    this.background(dt);
+    // with the scene standing still, draw on for a moment after the last move, until the eye (post.ts) has adjusted
+    if (this.post && !navigator.webdriver) { if (this.dirty && !this.settling) this.settle = now + 1600; this.settling = !this.dirty && now < this.settle; if (this.settling) this.dirty = true; }
     // the quality rule times every frame; a change of step it makes here goes into this frame's picture
     this.quality.frame(now, this.dirty, view);
     if (!this.dirty) return; this.dirty = false;
+    if (this.post) this.post.dt = navigator.webdriver ? 0 : Math.min(0.1, (now - this.lastDraw) / 1000); this.lastDraw = now;
     this.draw(); this.cost.js = performance.now() - now;
   }
   /** Draw the year (or the two years, split) as things stand. */
   private draw() {
     const size = this.renderer.getSize(new THREE.Vector2()), info = this.renderer.info; info.reset();
-    for (const w of this.worlds.values()) { w.root.visible = false; w.pins.visible = this.pinsVisible && !this.overlay; }
+    if (this.post) this.post.camera = this.camera;
+    for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
-    for (const w of [a, b]) if (w) { nearCrowd(w.root, this.camera.position); w.stroll?.see(this.camera.position); }
+    for (const w of [a, b]) if (w) { nearCrowd(w.root, this.camera.position); turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); }
+    const sm = this.renderer.shadowMap, sun = this.sunLight.shadow; sun.autoUpdate = false; this.aimNear();
+    const show = (w: World, on: boolean) => { w.root.visible = on; if (w.vis) w.vis.visible = w.lamps!.visible = on; if (on) this.aimRig(w); };
     if (a && b) {
       this.renderer.setScissorTest(true);
       const sx = Math.round(size.x * this.split);
       // one shadow map serves both halves, so each half draws its own
-      const sm = this.renderer.shadowMap;
-      a.root.visible = true; this.aimRig(a); this.renderer.setScissor(0, 0, sx, size.y); sm.needsUpdate = true; this.renderer.render(this.scene, this.camera); a.root.visible = false;
-      b.root.visible = true; this.aimRig(b); this.renderer.setScissor(sx, 0, size.x - sx, size.y); sm.needsUpdate = true; this.renderer.render(this.scene, this.camera);
+      const own = () => { sm.needsUpdate = sun.needsUpdate = true; if (this.nearSun) this.nearSun.shadow.needsUpdate = this.nearSun.shadow.intensity > 0; };
+      show(a, true); this.renderer.setScissor(0, 0, sx, size.y); own(); this.renderer.render(this.scene, this.camera); show(a, false);
+      show(b, true); this.renderer.setScissor(sx, 0, size.x - sx, size.y); own(); this.renderer.render(this.scene, this.camera);
       this.renderer.setScissorTest(false); this.shadowDirty = true;
-    } else if (a) { a.root.visible = true; this.aimRig(a); this.renderer.shadowMap.needsUpdate = this.shadowDirty; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
+    } else if (a) { show(a, true); sun.needsUpdate = this.shadowDirty; sm.needsUpdate = this.shadowDirty || !!this.nearSun?.shadow.needsUpdate; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
     this.cost.calls = info.render.calls; this.cost.tris = info.render.triangles;
   }
   requestRender() { this.dirty = true; }

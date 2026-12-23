@@ -1968,7 +1968,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
     }
     const near = (q: Place) => dist([q.u, q.v], PARK);
-    for (const [style, places] of cars) put(instances(carGeo(style as 't'), carMaterial(), places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), 'streets'));
+    for (const [style, places] of cars) {
+      const all = places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), n = LITE ? 24 : 90; // the whole detail only on the cars nearest the park
+      put(instances(carGeo(style as 't'), carMaterial(), all.slice(0, n), 'streets')); if (all.length > n) put(instances(carGeo(style as 't', true), carMaterial(), all.slice(n), 'streets'));
+    }
     void CAR_LEN;
 
     // people on the streets. A thin scatter all day (tier 0: people about, vendors, latecomers); and the crowd walking to the

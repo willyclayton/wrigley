@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { registerCache } from './cache';
+import { detailTexture, RELIEF } from './textures';
 
 /**
  * Canvas-drawn textures and cached materials for the neighbourhood (context.ts).
@@ -88,7 +89,7 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
     c.fillStyle = base; c.fillRect(0, 0, w, h);
     blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' ? 0.05 : 0.16, r);
     blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : 0.09, r);
-    grain(c, w, h, 16000, kind === 'macadam' || kind === 'cinder' || kind === 'alleyDirt' ? 0.16 : 0.1, r);
+    grain(c, w, h, 16000, kind === 'macadam' || kind === 'cinder' || kind === 'alleyDirt' ? 0.10 : 0.045, r, 1);
     if (kind === 'macadam' || kind === 'alleyDirt' || kind === 'cinder' || kind === 'gravel') {
       // wheel ruts and puddled low spots
       blotch(c, w, h, 14, 12, 40, '58,48,38', kind === 'gravel' ? 0.07 : 0.3, r);
@@ -721,5 +722,30 @@ export function groundMat(key: string, map: () => THREE.CanvasTexture, layer: nu
   const k = 'g' + key + layer; const hit = mats.get(k); if (hit) return hit;
   const t = map();
   const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: bump ? bumpOf(t) : null, bumpScale: bump, roughness: rough, vertexColors: true, polygonOffset: layer > 0, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer });
-  mats.set(k, m); return m;
+  mats.set(k, withPavementDetail(m, /^(yard|lot|dig|planterBrick)/.test(key) ? 0.4 : 1)); return m;
+}
+/** What a painted tile is too coarse for, in world feet: the stones in asphalt and the sand in concrete close to the eye, with
+ *  their relief, and broad worn and stained patches that never repeat with the tile. Colour in the mean is unchanged. */
+function withPavementDetail(m: THREE.MeshStandardMaterial, k: number): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.detailMap = { value: detailTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetailP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvDetailP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetailP;\nuniform sampler2D detailMap;')
+      .replace('void main() {', 'float reliefH = 0.0, worn = 0.0;\nvoid main() {')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          float far = length(vDetailP - cameraPosition), fade = 1.0 - smoothstep(25.0, 130.0, far);
+          vec2 g = vDetailP.xz; float a = texture2D(detailMap, g / 1.9).g, b = texture2D(detailMap, g / 5.3 + 0.41).g;
+          float w1 = texture2D(detailMap, g / 61.0 + 0.13).b, w2 = texture2D(detailMap, g / 217.0 + 0.57).b, w3 = texture2D(detailMap, mat2(0.8, 0.6, -0.6, 0.8) * g / 23.0).b;
+          worn = clamp((w1 + w2 + w3 - 1.5) * 1.6, -1.0, 1.0);
+          diffuseColor.rgb *= 1.0 + worn * 0.16 * ${k.toFixed(2)};
+          diffuseColor.rgb *= mix(1.0, 0.62 + 0.76 * (a * 0.6 + b * 0.4), fade * ${k.toFixed(2)});
+          reliefH = a * 0.012 * (1.0 - smoothstep(8.0, 40.0, far)) * ${k.toFixed(2)};
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - 0.12 - worn * 0.14, 0.5, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`);
+  };
+  m.customProgramCacheKey = () => 'pavement-v1-' + k;
+  return m;
 }

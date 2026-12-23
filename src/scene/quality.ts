@@ -15,13 +15,15 @@ export interface Level {
   /** The crowd drawn with the lighter figure that phones always get (100 to 116 triangles a person for 180 to 216). In 2025
    *  the crowd is 5.4 of the scene's 8.6 million triangles on a desktop, and resolution does nothing for those. */
   lite: boolean;
+  /** Contact shading (post.ts), and the finer shadow map round the visitor (light.ts). Never on a phone. */
+  ao: boolean; near: boolean;
 }
 export const LEVELS: Level[] = [
-  { name: 'Full', res: 1, shadow: 1, shadowEvery: 1, animMs: 33, lite: false },
-  { name: 'High', res: 0.88, shadow: 1, shadowEvery: 2, animMs: 33, lite: false },
-  { name: 'Medium', res: 0.76, shadow: 0.5, shadowEvery: 2, animMs: 33, lite: true },
-  { name: 'Low', res: 0.64, shadow: 0.5, shadowEvery: 3, animMs: 33, lite: true },
-  { name: 'Lowest', res: 0.54, shadow: 0.25, shadowEvery: 4, animMs: 50, lite: true },
+  { name: 'Full', res: 1, shadow: 1, shadowEvery: 1, animMs: 33, lite: false, ao: true, near: true },
+  { name: 'High', res: 0.88, shadow: 1, shadowEvery: 2, animMs: 33, lite: false, ao: true, near: true },
+  { name: 'Medium', res: 0.76, shadow: 0.5, shadowEvery: 2, animMs: 33, lite: true, ao: true, near: true },
+  { name: 'Low', res: 0.64, shadow: 0.5, shadowEvery: 3, animMs: 33, lite: true, ao: false, near: true },
+  { name: 'Lowest', res: 0.54, shadow: 0.25, shadowEvery: 4, animMs: 50, lite: true, ao: false, near: false },
 ];
 
 /** A frame at 60 a second. Quality is never given up to go faster than this, on a 120 Hz screen either. */
