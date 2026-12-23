@@ -213,7 +213,7 @@ function renderHead() {
   $('#year').setAttribute('aria-label', `Choose a year, currently ${y}`);
   document.querySelectorAll('#walk .year-launch, #tour .year-launch').forEach(b => { b.textContent = String(y); });
   $('#walk .year-launch').setAttribute('aria-label', `Choose a year, currently ${y}`);
-  $('#walk-in').title = `Walk in from Clark and Addison to a seat behind home plate in ${y} (G)`;
+  $('#walk-in').title = `Walk in from ${y < MARQUEE ? 'Clark & Addison' : 'the marquee'} to a seat behind home plate in ${y} (G)`;
   $('#walk-park').textContent = parkName(y);
   if (!$('#yearpick').hidden) document.querySelectorAll<HTMLElement>('#yp-grid button').forEach(b => press(b, +b.dataset.y! === (pickingRight ? state.compare : y)));
   updateDock();
@@ -367,7 +367,7 @@ function renderPanel() {
       <li>Each change is dated from a photograph or document of the time. Where none settles a year, the last state seen is kept.</li>
       <li>Turn on <b>How sure are we?</b> in the ⋯ menu to color the model by how sure it is, then tap anything for its source.</li>
       <li>Seasons, schedules and line-ups come from Retrosheet and Wikipedia; photos are public domain or Creative Commons.</li>
-      <li>The crowd, street and train sounds are public-domain field recordings from other places, not from Wrigley. The vendors are a computer voice, and the organ is played by the computer from tunes of 1892 to 1908.</li></ul>
+      <li>The crowd, street and train sounds are public-domain field recordings from other places, not from Wrigley. The announcer is a computer voice, not a recording or an imitation of anyone who has had the job, and the organ is played by the computer from tunes of 1892 to 1908.</li></ul>
       <p class="credits">Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. An independent project, not affiliated with the Chicago Cubs or Major League Baseball.</p>`;
   }
 }
@@ -561,7 +561,8 @@ function writeHash() {
 const EVENT_VIEW: Record<number, string> = { 1914: 'aerial', 1923: 'aerial', 1927: 'aerial', 1934: 'marquee', 1937: 'plate', 1938: 'plate', 1941: 'plate', 1944: 'plate', 1952: 'plate', 1960: 'marquee', 1968: 'upper', 1970: 'plate', 1988: 'bleachers', 1989: 'infield', 2006: 'wavelandSt', 2015: 'upper', 2017: 'aerial', 2018: 'aerial' };
 
 // ---- views and options ---------------------------------------------------------------------
-const SHORT: Record<string, string> = { seat: 'My seat', wavelandSt: 'Waveland', sheffieldSt: 'Sheffield' };
+/** The sign over the corner of Clark and Addison went up in 1934 (features.ts, marquee); before that the corner is the main entrance. */
+const MARQUEE = FEATURES.marquee.from, SHORT: Record<string, string> = { seat: 'My seat', marquee: 'Marquee', wavelandSt: 'Waveland', sheffieldSt: 'Sheffield' };
 /** The viewpoints stand in one row over the dock, each a tap away: the overview, places in the park, then the streets and
  *  roofs around it. The row scrolls sideways where it does not fit. Keys 1 to 9 and 0 pick the first ten, in the row's order. */
 const VIEW_ROW: [string, string[]][] = [['', ['aerial']], ['In the park', ['seat', 'plate', 'infield', 'upper', 'bleachers', 'concourse']], ['Around the block', ['marquee', 'wavelandSt', 'sheffieldSt', 'waveland', 'wrigleyville']]];
@@ -572,7 +573,7 @@ const VIEW_KEY = (id: string) => { const i = VIEW_IDS.indexOf(id); return i < 9 
     `<div class="vgroup" role="group"${name ? ` aria-label="${name}"` : ''}>` + ids.map(id => `<button data-view="${id}" title="${esc(VIEWS[id].label)}${VIEW_KEY(id) ? ` (${VIEW_KEY(id)})` : ''}">${SHORT[id] ?? VIEWS[id].label}</button>`).join('') + `</div>`).join('') + '<button id="rewind"><span></span></button>';
 }
 /** Views of things that were not built yet (the concourse under the 1923 stand, the 1927 upper deck) are hidden in earlier years. */
-function renderViews() { const y = standYear(); document.querySelectorAll<HTMLElement>('#views button[data-view]').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); }); rowEnds(); }
+function renderViews() { const y = standYear(); document.querySelectorAll<HTMLElement>('#views button[data-view]').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); if (b.dataset.view === 'marquee') { b.textContent = y < MARQUEE ? 'Main entrance' : 'Marquee'; b.title = `${b.textContent} (Clark & Addison)${VIEW_KEY('marquee') ? `, ${VIEW_KEY('marquee')}` : ''}`; } }); rowEnds(); }
 function setView(id: string) { if (id !== state.view) clearMemory(); state.view = id; markView(id); updateDock(); writeHash(); }
 /** Light the view in the row, and bring it into sight. */
 function markView(id: string) {
@@ -685,6 +686,9 @@ $('#t-pins').addEventListener('click', () => { state.pins = !state.pins; engine.
 const shortcuts = [1914,1937,1970,1988,2016,2025];
 const jumpButtons = shortcuts.map(y => '<button data-y="'+y+'">'+y+'</button>').join('');
 $('#yearpick .jumps').innerHTML = jumpButtons;
+// at the start of the walk: the same park gate in another year, a tap away
+$('#walk-years .jumps').innerHTML = jumpButtons + '<button id="walk-any" aria-haspopup="dialog">All years</button>';
+$('#walk-any').onclick = () => $('#walk .year-launch').click();
 $('#dock').insertAdjacentHTML('afterbegin','<div class="jumps">'+jumpButtons+'</div>');
 let pickingRight = false;
 function jumpYear(y:number) {
@@ -748,7 +752,7 @@ $('#year').addEventListener('click', () => { if ($('#yearpick').hidden) openYear
 $('#yp-x').addEventListener('click', dismissYearPick);
 $('#yearpick form').onsubmit = e => { e.preventDefault(); jumpYear($<HTMLInputElement>('#yp-in').valueAsNumber); };
 $('#yp-in').addEventListener('input', e => { const v = +(e.target as HTMLInputElement).value; const b = $('#yp-grid').querySelector(`[data-y="${v}"]`) as HTMLElement | null; $('#yp-grid').querySelectorAll('.yp-row button.on').forEach(x => x.classList.remove('on')); if (b) { b.classList.add('on'); b.scrollIntoView({ block: 'nearest' }); } });
-document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick, #timeline') && !t.closest('#year,.year-launch')) dismissYearPick(); });
+document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick, #timeline') && !t.closest('#year,.year-launch,#walk-any')) dismissYearPick(); });
 /** The year of the history event before or after this one (Shift with an arrow). */
 function eventStep(dir: 1 | -1): number {
   const ys = [...new Set(EVENTS.map(e => e.year))].sort((a, b) => a - b);
@@ -904,7 +908,7 @@ engine.onPick = p => { if (!demoActive()) showCard(p); };
 
 // A tour uses the same dated camera stations and walking controls as free exploration.
 const tourStops = [
-  ['marquee', 'Clark & Addison', 'The marquee arrived in 1934. Its original color was light green.'],
+  ['marquee', 'Marquee (Clark & Addison)', 'The marquee arrived in 1934. Its original color was light green.'],
   ['concourse', 'Under the stands', 'In 1923, crews rolled sections of the steel grandstand apart and filled the gaps with new seats.'],
   ['upper', 'The upper deck', 'The upper deck started on the third-base side in 1927 and reached first base the following year.'],
   ['bleachers', 'The bleachers', 'In 1937 the Cubs rebuilt the bleachers in brick. That September, ivy went in along the wall.'],
@@ -969,7 +973,7 @@ const walkingIn = () => document.body.classList.contains('arriving');
 function walkText(stage: number, y: number): [string, string] {
   const early = y < 1923;
   switch (stage) {
-    case 0: return ['Clark & Addison',
+    case 0: return [y < MARQUEE ? 'Main entrance (Clark & Addison)' : 'Marquee (Clark & Addison)',
       y === 1914 ? 'Charles Weeghman’s new park went up in about two months and opened on April 23, 1914.'
       : y === 1915 ? 'The Chicago Whales won the Federal League title this year. The league folded that winter.'
       : y < 1920 ? 'The Cubs moved here from the West Side Grounds in April 1916.'
@@ -1003,7 +1007,7 @@ function syncWalk(fresh = false) {
   const changed = fresh || chapter !== next;
   if (changed) {
     chapter = next;
-    [$('#walk-title').textContent, $('#walk-note').textContent] = walkText(chapter, state.year);
+    const [title, note] = walkText(chapter, state.year); $('#walk-title').innerHTML = esc(title).replace(/\(.*\)$/, '<span>$&</span>'); $('#walk-note').textContent = note;
     const g = featured(state.year); // the game on the field, from Retrosheet
     $('#walk-game').textContent = g ? `${fmtDate(g.date)}, ${state.year} · ${teamName(g.vis)} at ${teamName(g.home)}` : '';
   }
@@ -1012,7 +1016,7 @@ function syncWalk(fresh = false) {
   if (!changed && playing && walkButton.textContent === 'Pause') return;
   progress.setAttribute('aria-valuetext', $('#walk-title').textContent! + ', ' + Math.round(distance / way.length * 100) + '%');
   walkButton.textContent = playing ? 'Pause' : chapter === 4 ? 'Explore from here' :
-    REDUCED() ? 'Next stop' : distance === 0 ? 'Walk to my seat' : 'Resume walk';
+    REDUCED() ? 'Next stop' : distance === 0 ? `Walk into ${state.year}` : 'Resume walk';
   $('#walk-skip').hidden = !playing && distance === 0;
   $('#walk-skip').textContent = chapter === 4 ? 'Start over' : 'Skip to seat';
   $('#walk-demo').hidden = playing || distance !== 0;
@@ -1157,7 +1161,7 @@ type Chapter = { photo:string; view:string; title:string; note:string; seconds:n
   walk?:[number,number]; settle?:number; pan?:number; compare?:boolean; night?:boolean; archive?:boolean };
 const walk25 = walkFor(LAST_YEAR);
 const chapters: Chapter[] = [
-  {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start at Clark and Addison. Drag to look around as you walk in.',seconds:6,walk:[0,34]},
+  {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start under the marquee at Clark and Addison. Drag to look around as you walk in.',seconds:6,walk:[0,34]},
   {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Cross the concourse and follow the light up the stairs.',seconds:7,walk:[135,177]},
   {photo:'home-plate-action-1930',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[177,walk25.length],settle:5},
   {photo:'cubs-reds-1970',view:'upper',title:'1970 meets 2025',note:'The two video boards arrived in 2015. Drag the divider to see the outfield change.',seconds:9,compare:true},

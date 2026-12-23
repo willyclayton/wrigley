@@ -164,6 +164,8 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
         q(at(f, BENCH_H, t0), at(f, BENCH_H, t1), at(f + BENCH_D, BENCH_H, t1), at(f + BENCH_D, BENCH_H, t0), fv0, fv1);
         q(at(f + BENCH_D, BENCH_H, t1), at(f + BENCH_D, BENCH_H, t0), at(f + BENCH_D, 0, t0), at(f + BENCH_D, 0, t1), rv0, rv1);
       }
+      if (crowd && r === 0) { const near = (j: number) => crowd.aisles.find(x => x.spec === spec && x.i === j); // the aisles, for the vendors (vendors.ts)
+        for (const [on, j, S, rake] of [[aisA, i, A, rakeA], [aisB, i + 1, Bs, rakeB]] as [boolean, number, Span, number][]) { if (!on) continue; const was = near(j), first = spec.hole ? Math.ceil(Math.max(0, spec.hole(i) - S.d0) / pitch) : 0; if (was) { was.rows = Math.min(was.rows, n); was.first = Math.max(was.first, first); } else crowd.aisles.push({ spec, i: j, at: P(j, S.d0, S.y0), dir: dirs[j], pitch, rise: pitch * rake, rows: n, first, feature: spec.feature, fill: fillAt(j) }); } }
       // aisle steps: half an aisle on each side of an aisle station
       for (const [on, ta, tb] of [[aisA, 0, t0], [aisB, t1, 1]] as [boolean, number, number][]) {
         if (!on || tb - ta < 1e-4) continue;
@@ -551,7 +553,10 @@ export function crowdDetail(root: THREE.Object3D, lite: boolean) {
   });
 }
 /** Collects spectators and turns them into instanced meshes (one per pose and headwear) per flush. */
+/** An aisle's steps: `at` the front of the lowest, `dir` the way they climb (u, v), each `pitch` ft deep and `rise` ft up; people sit beside `rows` of them, from `first`. */
+export interface Aisle { spec: SeatSpec; i: number; at: number[]; dir: P2; pitch: number; rise: number; rows: number; first: number; feature: string; fill: number }
 export class Crowd {
+  aisles: Aisle[] = [];
   private groups = new Map<string, Group>();
   private pal: Palette; private pantsPal: [string, number][]; private tmp = new THREE.Color(); private mtx = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); total = 0;
   /** Keep-clear points (three.js coordinates): nobody is seated within `clear` ft, so a preset camera is not inside a head.

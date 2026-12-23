@@ -45,7 +45,9 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `public/data/context.json` | Block geometry in field coordinates (generated) |
 | `public/data/people/` | The people seen close: shapes, poses and pictures (generated: `scripts/people/build.py`), and the players' body and recorded movements (`player.py`, `moves.py`) |
 | `public/data/sound/crowd.mp3` | A stadium crowd cheering, for the W button (generated: `scripts/crowd-sound.py`) |
-| `public/data/sound/` (the rest) | The crowd's murmur, the street, things going by, bat and glove, the vendors and the organ (generated: `scripts/vendor-calls.py`, then `scripts/ballpark-sound.py`) |
+| `public/data/sound/` (the rest) | The crowd's murmur, the street, things going by, bat and glove, and the organ (generated: `scripts/ballpark-sound.py`) |
+| `public/data/sound/said/` | The announcer: each year's batters by name, and the words round them (generated: `scripts/announcer.py`; how names are read: `scripts/announcer-names.txt`) |
+| `src/scene/vendors.ts` | The vendors in the aisles, dressed for the year |
 | `scripts/` | Generators for the data sets above |
 
 Coordinates are in feet with home plate at the origin, `+u` along the right-field line and `+v` along the left-field line.
@@ -59,7 +61,7 @@ Coordinates are in feet with home plate at the origin, `+u` along the right-fiel
 - “Go Cubs Go” (Steve Goodman, 1984) is not included here. The W button loads Spotify's own player, which plays it from Spotify under Spotify's terms.
 - The crowd's noise after a win is cut from two public-domain field recordings in the Radio Aporee collection at the Internet Archive, of goals at the Estádio da Luz in Lisbon ([aporee_22905_26605](https://archive.org/details/aporee_22905_26605)) and at the stadium in Naples ([aporee_67254_77805](https://archive.org/details/aporee_67254_77805)). It is not Wrigley's own crowd, and nobody in it sings the song.
 - The ballpark sound is made from public-domain field recordings in the same collection, none of them of Wrigley Field: a crowd in a hall in Lisbon ([64542](https://archive.org/details/aporee_64542_74486), Piotrek Zyla), a crossing in Pasadena ([21417](https://archive.org/details/aporee_21417_24865), o.metz), cars and a vintage car in Poznań ([40410](https://archive.org/details/aporee_40410_46149), maciej janasik), a tram in Brussels ([67819](https://archive.org/details/aporee_67819_78504), Flavien Gillié), horses in Seville ([69071](https://archive.org/details/aporee_69071_80144), Tiago CarvE), a subway train in New York ([62756](https://archive.org/details/aporee_62756_72197), Peter Stets), a ball game in New Taipei City ([19106](https://archive.org/details/aporee_19106_22158), Wu Tsan-Cheng) and a batting range in Fukuoka ([56474](https://archive.org/details/aporee_56474_64598), thomasmartinnutt).
-- The vendors are a computer voice, made with Kokoro-82M (Apache 2.0, hexgrad). The organ is synthetic and plays “Take Me Out to the Ball Game” (Albert Von Tilzer, 1908), “Daisy Bell” (Harry Dacre, 1892) and “The Entertainer” (Scott Joplin, 1902), all out of copyright.
+- The announcer is a computer voice, made with Kokoro-82M (Apache 2.0, hexgrad). It is no real announcer's voice, and imitates none. Names are read with the help of misaki's word lists (Apache 2.0, hexgrad) and the CMU Pronouncing Dictionary (BSD, Carnegie Mellon University). The organ is synthetic and plays “Take Me Out to the Ball Game” (Albert Von Tilzer, 1908), “Daisy Bell” (Harry Dacre, 1892) and “The Entertainer” (Scott Joplin, 1902), all out of copyright.
 - Players' movement: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The recordings were read from Bruce Hahne's BVH conversion of it (cgspeed.com). `scripts/people/moves.py` fits them to the figures.
 
 An independent personal project, not affiliated with the Chicago Cubs or Major League Baseball.

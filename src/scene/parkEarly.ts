@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { EARLY_FRAME, P2, Station, V, dist, flatPoly, lerp2, ribbon } from './geom';
 import * as T from './textures';
 import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat, viewSpots } from './park';
+import { staff } from './staff';
 import { Crowd, buildSeating } from './seating';
 import { walkFor } from './arrival';
 import * as TE from './texturesEarly';
@@ -339,5 +340,6 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   }
   // foul poles
   for (const p of [[-0.5, f[0][1]], [SHEFF - 0.5, -0.5]] as P2[]) { const m = add('foulPoles', new THREE.CylinderGeometry(0.3, 0.4, 30, 8), white); m.position.copy(V(p[0], p[1], 15)); }
+  staff(park, year, crowd, o.crowd);
   return park;
 }

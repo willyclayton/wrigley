@@ -1,4 +1,5 @@
-// Run against a frozen Pages build. BASE=http://127.0.0.1:5181/ node scripts/walk-check.cjs
+// Run against a frozen Pages build. BASE=http://127.0.0.1:5181/ node scripts/walk-check.cjs [390|1120]
+// It draws, which is slow without a graphics card: give a width to run the two sizes side by side.
 // Requires Playwright and Chromium. Set CHROME to use a system executable.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -14,9 +15,10 @@ async function check(browser, width, height) {
   page.on('console', m => { if (m.type() === 'error') issues.push(m.text()); });
   await page.goto(process.env.BASE || 'http://127.0.0.1:5181/');
   await page.waitForSelector('#loading.done', {state: 'attached'});
+  await page.evaluate(() => { engine.animOn = false; }); // one frame for each picture, not one after another; scripts/errors.cjs runs the moving park
   const out = process.env.OUT || '/tmp/wrigley-walk';
   fs.mkdirSync(out, {recursive:true});
-  for (const [feet, title] of [[0,'Clark & Addison'], [164,'Main concourse'], [190,'Up the steps'], [220,'Lower grandstand'], [Infinity,'Behind home plate']]) {
+  for (const [feet, title] of [[0,'Marquee (Clark & Addison)'], [164,'Main concourse'], [190,'Up the steps'], [220,'Lower grandstand'], [Infinity,'Behind home plate']]) {
     await page.locator('#walk-progress').evaluate((el, d) => {
       el.value = String(Math.min(+el.max, d));
       el.dispatchEvent(new Event('input', {bubbles:true}));
@@ -33,7 +35,6 @@ async function check(browser, width, height) {
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROME, args:['--enable-unsafe-swiftshader']});
   try {
-    await check(browser,390,740);
-    await check(browser,1120,660);
+    for (const [w, h] of [[390, 740], [1120, 660]]) if (!process.argv[2] || +process.argv[2] === w) await check(browser, w, h);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

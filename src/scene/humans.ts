@@ -37,8 +37,8 @@ export function loadHumans(small = false): Promise<boolean> {
       };
       const [raw, color, normal] = await Promise.all([get('people.bin').then(r => new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), pic('color.webp', true), pic('normal.webp', false)]);
       const n = new DataView(raw).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 8, n))) as Head, base = 8 + n;
-      const names = head.sexes.m.poses, W = head.bones.length * 3, H = names.length * 2, px = new Float32Array(W * H * 4), row = { m: 0, f: names.length };
-      for (const s of ['m', 'f'] as Sex[]) px.set(new Float32Array(raw, base + head.sexes[s].at, W * names.length * 4), row[s] * W * 4);
+      const made = head.sexes.m.poses, names = [...made, ...LADEN], W = head.bones.length * 3, H = names.length * 2, px = new Float32Array(W * H * 4), row = { m: 0, f: names.length };
+      for (const s of ['m', 'f'] as Sex[]) { const t = new Float32Array(raw, base + head.sexes[s].at, W * made.length * 4), at = row[s] * W * 4; px.set(t, at); px.set(laden(head, s, t, W * 4), at + t.length); }
       const bones = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.FloatType); bones.minFilter = bones.magFilter = THREE.NearestFilter; bones.needsUpdate = true;
       data = { head, buf: raw, base, bones, row, pose: Object.fromEntries(names.map((k, i) => [k, i])), color, normal };
       for (const f of waiting.splice(0)) f();
@@ -47,8 +47,52 @@ export function loadHumans(small = false): Promise<boolean> {
   })();
 }
 
+// ---- poses with a load ------------------------------------------------------------------------
+/** A vendor's poses (vendors.ts), worked out from the ones in the file: standing with a tray held at the waist, holding something
+ *  out to one side, holding it up; and the walk with the tray, whose legs are the walk's own. */
+const LADEN = ['carry', 'offer', 'call', ...Array.from({ length: 16 }, (_, i) => 'carry' + String(i).padStart(2, '0'))];
+type V3 = [number, number, number];
+/** An arm: where the wrist goes, which way the elbow points, the fingers, and the palm. As scripts/people/pose.py has them. */
+type Arm = [V3, V3, V3, V3];
+const HOLD: Arm = [[0.70, 0.50, 0.86], [0.9, -0.55, -0.35], [-0.18, 0.12, 0.98], [-1, 0.05, 0]], flipX = (a: Arm) => a.map(v => [-v[0], v[1], v[2]]) as Arm;
+const OUT: Arm = [[-1.25, 1.22, 1.12], [-0.5, -0.85, -0.2], [-0.62, 0.22, 0.75], [0.1, 0.95, -0.2]], UP: Arm = [[-0.98, 2.62, 0.62], [-0.9, -0.3, 0.1], [-0.05, 0.98, 0.18], [0.35, -0.1, 0.93]];
+function laden(head: Head, s: Sex, t: Float32Array, W: number): Float32Array {
+  const J = head.sexes[s].joints as Record<string, V3>, B = head.bones, P = head.sexes[s].poses, out = new Float32Array(LADEN.length * W), k = s === 'f' ? 0.93 : 1;
+  const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: V3) => Math.sqrt(dot(a, a)), mul = (a: V3, x: number): V3 => [a[0] * x, a[1] * x, a[2] * x], add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], u = (a: V3) => mul(a, 1 / (len(a) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const axes = (d: V3, h: V3): V3[] => { d = u(d); h = u(sub(h, mul(d, dot(h, d)))); return [d, h, cross(d, h)]; };
+  /** The turn that takes one direction and one side of it to another: rows of a 3 x 3 matrix. */
+  const turn = (d0: V3, h0: V3, d1: V3, h1: V3): V3[] => { const a = axes(d0, h0), b = axes(d1, h1); return [0, 1, 2].map(r => [0, 1, 2].map(c => b[0][r] * a[0][c] + b[1][r] * a[1][c] + b[2][r] * a[2][c]) as V3); };
+  LADEN.forEach((name, n) => {
+    const from = P.indexOf(name.length === 7 ? name.replace('carry', 'walk') : 'stand') * W, M = out.subarray(n * W, (n + 1) * W); M.set(t.subarray(from, from + W));
+    for (const side of ['L', 'R'] as const) {
+      const arm: Arm = side === 'L' ? HOLD : name === 'offer' ? OUT : name === 'call' ? UP : flipX(HOLD), [wr, pole, fd, pn] = arm, a = J['uarm' + side], f = J['farm' + side], h = J['hand' + side], c = B.indexOf('clav' + side) * 12;
+      const S = [0, 1, 2].map(r => M[c + r * 4] * a[0] + M[c + r * 4 + 1] * a[1] + M[c + r * 4 + 2] * a[2] + M[c + r * 4 + 3]) as V3, l1 = len(sub(f, a)), l2 = len(sub(h, f));
+      let d = sub(mul(wr, k), S); const D = Math.min(Math.max(len(d), Math.abs(l1 - l2) + 0.01), (l1 + l2) * 0.9985); d = u(d); const x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), q = u(sub(pole, mul(d, dot(pole, d))));
+      const E = add(add(S, mul(d, x)), mul(q, Math.sqrt(Math.max(0, l1 * l1 - x * x)))), H = add(S, mul(d, D)), n0 = cross(sub(f, a), sub(h, f)), n1 = cross(sub(E, S), sub(H, E));
+      const palm = mul(cross(sub(J['f' + side], h), sub(J['i' + side], J['p' + side])), side === 'L' ? 1 : -1);
+      for (const [bone, R, at, to] of [['uarm', turn(sub(f, a), n0, sub(E, S), n1), a, S], ['farm', turn(sub(h, f), n0, sub(H, E), n1), f, E], ['hand', turn(sub(J['f' + side], h), palm, fd, pn), h, H]] as [string, V3[], V3, V3][]) {
+        const o = B.indexOf(bone + side) * 12; for (let r = 0; r < 3; r++) { for (let j = 0; j < 3; j++) M[o + r * 4 + j] = R[r][j]; M[o + r * 4 + 3] = to[r] - dot(R[r], at); }
+      }
+    }
+  });
+  return out;
+}
+
 // ---- shapes -----------------------------------------------------------------------------------
 const shapes = new Map<string, Record<string, THREE.BufferAttribute> & { index: THREE.BufferAttribute }>();
+/** The scalp under a head of hair pokes through it in places, and shows through its gaps: bare patches on the back of the head. Marks
+ *  that skin with a shade of 0, which no other skin keeps, for the picture to give it the colour of the hair. */
+function scalp(pos: Float32Array, nrm: Int8Array, reg: Uint8Array, wgt: Uint8Array, lod: number) {
+  const hair: number[] = []; let lo = 1e9, hi = -1e9; for (let i = 0; i < reg.length; i++) { if (reg[i] === HAIR) hair.push(i); else if (reg[i] === SKIN) { lo = Math.min(lo, pos[i * 3 + 1]); hi = Math.max(hi, pos[i * 3 + 1]); } }
+  const wide = lod ? 0.15 : 0.1;
+  for (let i = 0; i < reg.length; i++) {
+    if (reg[i] !== SKIN) continue; const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], nx = nrm[i * 4] / 127, ny = nrm[i * 4 + 1] / 127, nz = nrm[i * 4 + 2] / 127, k = Math.min(1, Math.max(0, (z - 0.05) / 0.3)); let under = false;
+    if (y > lo + (hi - lo) * (0.33 + 0.42 * k * k * (3 - 2 * k))) for (const h of hair) { // over the nape behind, over the hairline in front
+      const dx = pos[h * 3] - x, dy = pos[h * 3 + 1] - y, dz = pos[h * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > -0.06 && out < 0.3 && dx * dx + dy * dy + dz * dz - out * out < wide * wide) { under = true; break; }
+    }
+    wgt[i * 4 + 3] = under ? 0 : Math.max(wgt[i * 4 + 3], 34);
+  }
+}
 /** One piece's vertex buffers, shared by every pool that draws it. */
 function shape(piece: string, lod: number) {
   const key = piece + '|' + lod, hit = shapes.get(key); if (hit) return hit;
@@ -57,6 +101,7 @@ function shape(piece: string, lod: number) {
   const b3 = new Uint8Array(d.buf, at(L.bone), L.v * 3), w3 = new Uint8Array(d.buf, at(L.wgt), L.v * 3), reg = new Uint8Array(d.buf, at(L.reg), L.v), ao = new Uint8Array(d.buf, at(L.ao), L.v), bone = new Uint8Array(L.v * 4), wgt = new Uint8Array(L.v * 4);
   for (let i = 0; i < L.v; i++) { for (let k = 0; k < 3; k++) { bone[i * 4 + k] = b3[i * 3 + k]; wgt[i * 4 + k] = w3[i * 3 + k]; } bone[i * 4 + 3] = reg[i]; wgt[i * 4 + 3] = ao[i]; }
   const N = new Int8Array(d.buf, at(L.nrm), L.v * 3), nrm = new Int8Array(L.v * 4); for (let i = 0; i < L.v; i++) for (let k = 0; k < 3; k++) nrm[i * 4 + k] = N[i * 3 + k];
+  if (piece.startsWith('head.')) scalp(pos, nrm, reg, wgt, lod); else for (let i = 0; i < L.v; i++) if (reg[i] === SKIN) wgt[i * 4 + 3] = Math.max(wgt[i * 4 + 3], 34); // a shade of 0 is the scalp's alone
   // the pictures are not flipped (an ImageBitmap cannot be), so v runs down
   const U = new Uint16Array(d.buf, at(L.uv), L.v * 2), uv = new Uint16Array(L.v * 2); for (let i = 0; i < L.v; i++) { uv[i * 2] = U[i * 2]; uv[i * 2 + 1] = 65535 - U[i * 2 + 1]; }
   const s = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nrm, 4, true), uv: new THREE.BufferAttribute(uv, 2, true), aBone: new THREE.BufferAttribute(bone, 4), aWgt: new THREE.BufferAttribute(wgt, 4, true), index: new THREE.BufferAttribute(new Uint16Array(d.buf, at(L.idx), L.t * 3), 1) };
@@ -101,10 +146,11 @@ void human(inout vec3 p, inout vec3 n) {
     q.yz = vec2(cb * q.y - sb * q.z, sb * q.y + cb * q.z); n.yz = vec2(cb * n.y - sb * n.z, sb * n.y + cb * n.z);
     q.xz = vec2(c * q.x + s * q.z, c * q.z - s * q.x); n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x); p = q + vec3(0.0, J.x, J.y);
   }
-  float o = base * ${d.head.sexes.m.poses.length}.0;
+  float o = base * ${d.row.f}.0;
   ${mode === 'walk' ? `
-  float w = clamp(iGait.z / 0.42, 0.0, 1.0), fr = fract((iGait.x + uWalk * iGait.y) / 6.2831853) * 16.0, a0 = floor(fr), a1 = mod(a0 + 1.0, 16.0), k = fr - a0;
-  row(o + ${id('walk00')}.0 + a0, w * (1.0 - k), 0.0, 0.0); row(o + ${id('walk00')}.0 + a1, w * k, 0.0, 0.0); row(o + iPose.x, 1.0 - w, 0.0, 0.0);
+  // two poses given: somebody carrying a load (vendors.ts), whose arms do not swing and whose steps are given, not timed; iGait.y goes from one pose to the other
+  bool full = iPose.y != iPose.x; float w = clamp(iGait.z / 0.42, 0.0, 1.0), fr = fract((full ? iGait.x : iGait.x + uWalk * iGait.y) / 6.2831853) * 16.0, a0 = floor(fr), a1 = mod(a0 + 1.0, 16.0), k = fr - a0, wk = o + (full ? ${id('carry00')}.0 : ${id('walk00')}.0), to = full ? iGait.y : 0.0;
+  row(wk + a0, w * (1.0 - k), 0.0, 0.0); row(wk + a1, w * k, 0.0, 0.0); row(o + iPose.x, (1.0 - w) * (1.0 - to), 0.0, 0.0); row(o + iPose.y, (1.0 - w) * to, 0.0, 0.0);
   bool cup = false;` : `
   bool cup = iPose.x == ${id('drink')}.0 || iPose.x == ${id('sip')}.0 || iPose.x == ${id('standDrink')}.0, seated = iPose.x < ${id('stand')}.0 - 0.5;
   float kAB = iPose.y == iPose.x ? 0.0 : smoothstep(0.35, 0.8, sin(cW * uT + sd * 6.2831853));
@@ -133,15 +179,17 @@ function materials(mode: Mode, c: Clocks) {
   const hit = mats.get(mode); if (hit) return hit;
   const d = data!, vh = vertexHead(mode), uni = (sh: THREE.WebGLProgramParametersWithUniforms) => { sh.uniforms.uBones = { value: d.bones }; sh.uniforms.uT = c.t; sh.uniforms.uP = c.pitch; sh.uniforms.uCheer = c.cheer; sh.uniforms.uWalk = c.walk; sh.uniforms.uSong = c.song; };
   const look = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, map: d.color, normalMap: d.normal, side: THREE.DoubleSide, alphaTest: 0.42, normalScale: new THREE.Vector2(0.9, 0.9) });
-  const kit = mode === 'seat' ? fanKit() : null;
+  const kit = mode === 'seat' ? fanKit() : null, smock = mode === 'walk';
   look.onBeforeCompile = sh => {
     uni(sh); if (kit) sh.uniforms.uKit = { value: kit };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 iA, iB, iC;\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit ? 'varying vec4 vKit;' : '') + vh)
+      .replace('#include <common>', '#include <common>\nattribute vec3 iA, iB, iC;\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit || smock ? 'varying vec4 vKit;' : '') + vh)
       .replace('#include <beginnormal_vertex>', `
         vec3 hp = position, objectNormal = normal; float reg = aBone.w, fl0 = mod(iPose.z, 8.0), sd0 = fract(iPose.w);
         ${kit ? `vKit = vec4(position.x / 1.42 + 0.5, (2.16 - position.y) / 1.86, normal.z, 0.0); { float ks = fract(dot(instanceMatrix[3].xz, vec2(0.75487766, 0.56984029))), kw = fract(ks * 13.7); // who wears which: as fanKit.ts dressFans
           if (reg < 0.5 && mod(floor(fl0 / 2.0), 2.0) > 0.5 && kw < 0.36) vKit.w = (abs(position.x) > 0.78 ? 2.0 : 1.0) + 4.0 * (floor(ks * 4.0) + (kw < 0.21 ? 0.0 : 4.0)); }` : ''}
+        ${smock ? `vKit = vec4(position.xy, normal.z, 0.0); if (iPose.w > 3.5 && reg < 0.5) vKit.w = 1.0;` : ''}
+        if (reg > ${SKIN - 0.5} && reg < ${SKIN + 0.5} && aWgt.w < 0.02) hp -= normal * 0.045; // the scalp, tucked in under the hair
         human(hp, objectNormal);
         // the palette's light skins are screen colours, brighter than any skin is: down to what skin reflects, a little warmer
         float sl = dot(iB, vec3(0.2126, 0.7152, 0.0722)); vec3 skin = iB * mix(vec3(1.0), vec3(0.74, 0.69, 0.65), smoothstep(0.10, 0.50, sl));
@@ -152,24 +200,27 @@ function materials(mode: Mode, c: Clocks) {
         vHu = vec4(aWgt.w, reg, 0.0, 0.0); vMop = iA;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = hp;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit ? 'varying vec4 vKit; uniform sampler2D uKit;' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit ? 'varying vec4 vKit; uniform sampler2D uKit;' : smock ? 'varying vec4 vKit;' : ''))
       .replace('#include <map_fragment>', `
         vec4 tx = texture2D(map, vMapUv); diffuseColor = vec4(tx.rgb * vTint.rgb, vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5} ? tx.a : 1.0);
         if (vHu.y > ${SKIN - 0.5} && vHu.y < ${SKIN + 0.5}) diffuseColor.rgb = mix(diffuseColor.rgb, vMop * (0.5 + tx.g), clamp(2.0 - 2.0 * tx.a, 0.0, 1.0)); // brows, stubble and the scalp under the hair, painted in the skin's alpha (build.py facecell)
+        float bald = vHu.y > ${SKIN - 0.5} && vHu.y < ${SKIN + 0.5} ? 1.0 - smoothstep(0.03, 0.11, vHu.x) : 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, vMop * 1.15, bald); // and what of it shows through (scalp)
         ${kit ? `if (vKit.w > 0.5) { // the fan jerseys (fanKit.ts), printed on the shirt
           float kq = floor(vKit.w + 0.5), who = floor(kq / 4.0), part = kq - who * 4.0, rw = who < 3.5 ? 0.0 : 2.0; bool front = vKit.z > 0.0; vec2 panel = clamp(vKit.xy, 0.02, 0.98); if (!front) panel.x = 1.0 - panel.x; if (part > 1.5) panel = vec2(0.05, 0.75);
           vec2 page = (vec2(mod(who, 4.0), rw + (front ? 1.0 : 0.0)) + panel) * 0.25; vec2 gx = dFdx(vKit.xy) * 0.25, gy = dFdy(vKit.xy) * 0.25; diffuseColor.rgb = textureGrad(uKit, vec2(page.x, 1.0 - page.y), gx, gy).rgb * (0.55 + 0.9 * tx.g);
-        }` : ''}`)
+        }` : `if (vKit.w > 0.5) { // the vendors' smock of the 1970s, in red, white and blue stripes
+          float sx = fract(vKit.x / 0.46); diffuseColor.rgb = (sx < 0.25 ? vec3(0.44, 0.02, 0.03) : sx < 0.5 ? vec3(0.72) : sx < 0.75 ? vec3(0.02, 0.05, 0.26) : vec3(0.72)) * (0.55 + 0.9 * tx.g);
+        }`}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vTint.w;')
       // hair is shaded as one rounded mass from either side; skin and hair have no cloth folds
       .replace('#include <normal_fragment_maps>', `if (vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5}) normal = normalize(vNormal); else if (vHu.y < 0.5 || (vHu.y > 1.5 && vHu.y < 3.5)) {\n#include <normal_fragment_maps>\n}`)
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = clamp(vHu.x * 1.12, 0.0, 1.0); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = mix(clamp(vHu.x * 1.12, 0.0, 1.0), 0.6, bald); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-4'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-7'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
-  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-3';
+  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-4';
   const m = { look, depth }; mats.set(mode, m); return m;
 }
 
@@ -177,7 +228,7 @@ function materials(mode: Mode, c: Clocks) {
 type RGB = ArrayLike<number>;
 /** A person as the plain crowd has them (seating.ts Crowd.dress): headwear, colours in linear light, a number of their own. */
 export interface Look { year: number; head: 'hair' | 'long' | 'cap' | 'brim'; cloth: RGB; skin: RGB; hat: RGB; pants: RGB; hair: RGB; h: number }
-export interface Person { sex: Sex; body: string; head: string; hat: string | null; early: boolean; cloth: RGB; skin: RGB; hatC: RGB; pants: RGB; hair: RGB; h: number; kit: boolean; /** holds up a W flag after a win */ hold?: boolean }
+export interface Person { sex: Sex; body: string; head: string; hat: string | null; early: boolean; cloth: RGB; skin: RGB; hatC: RGB; pants: RGB; hair: RGB; h: number; kit: boolean; /** holds up a W flag after a win */ hold?: boolean; /** the vendors' striped smock (vendors.ts); walkers only */ stripes?: boolean }
 const fr = (x: number) => x - Math.floor(x), rnd = (h: number, k: number) => fr(Math.sin(h * 127.1 + k * 311.7) * 43758.5453), lum = (c: RGB) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 /**
  * Dress a person of the plain crowd in the detailed clothes, by year, with nothing changed that the palettes decide:
@@ -234,7 +285,7 @@ export class Humans {
       if (!p) p = this.pool(key, piece, lod, 16); else if (p.n >= p.cap) p = this.pool(key, piece, lod, p.cap * 2, p);
       const j = p.n++, im = p.mesh.instanceMatrix.array as Float32Array; for (let k = 0; k < 16; k++) im[j * 16 + k] = m[o + k];
       for (let k = 0; k < 3; k++) { p.a[j * 3 + k] = A[k]; p.b[j * 3 + k] = B[k]; p.c[j * 3 + k] = C[k]; if (p.gait) p.gait[j * 3 + k] = gait ? gait[k] : 0; }
-      p.pose[j * 4] = pa; p.pose[j * 4 + 1] = pb; p.pose[j * 4 + 2] = flags; p.pose[j * 4 + 3] = sd + (w.hold ? 2 : 0); this.triangles += d.head.pieces[piece][lod].t;
+      p.pose[j * 4] = pa; p.pose[j * 4 + 1] = pb; p.pose[j * 4 + 2] = flags; p.pose[j * 4 + 3] = sd + (w.hold ? 2 : 0) + (w.stripes ? 4 : 0); this.triangles += d.head.pieces[piece][lod].t;
     };
     put('body.' + w.body, w.cloth, w.skin, w.pants); put('head.' + w.head, w.hair, w.skin, w.pants); if (w.hat) put(`hat.${w.sex}.${w.hat}`, w.hatC, w.skin, w.pants);
     this.people++;
@@ -251,9 +302,9 @@ export class Humans {
 export const personSeed = (h: number) => rnd(h, 9);
 /** Whether someone in the seats has a W flag along: about one in forty of those with their hands free, from 2015. The year and the share are assumptions. */
 export const holdsFlag = (h: number, pose: string, year: number) => year >= 2015 && (pose === 'lap' || pose === 'crossed' || pose === 'lean') && rnd(h, 23) < 0.026;
-/** Where the left palm is in a pose, in the figure's own frame, ft. */
-export function palmIn(sex: Sex, pose: string): [number, number, number] {
-  const d = data!, W = d.head.bones.length * 12, px = d.bones.image.data as Float32Array, at = (d.row[sex] + d.pose[pose]) * W + d.head.bones.indexOf('handL') * 12, j = d.head.sexes[sex].joints.pL;
+/** Where the left palm (or the right) is in a pose, in the figure's own frame, ft. */
+export function palmIn(sex: Sex, pose: string, side: 'L' | 'R' = 'L'): [number, number, number] {
+  const d = data!, W = d.head.bones.length * 12, px = d.bones.image.data as Float32Array, at = (d.row[sex] + d.pose[pose]) * W + d.head.bones.indexOf('hand' + side) * 12, j = d.head.sexes[sex].joints['p' + side];
   return [0, 1, 2].map(r => px[at + r * 4] * j[0] + px[at + r * 4 + 1] * j[1] + px[at + r * 4 + 2] * j[2] + px[at + r * 4 + 3]) as [number, number, number];
 }
 /** Where the picture is taken from, in world terms (seating.ts nearCrowd sets it): walkers near it are drawn in detail. */

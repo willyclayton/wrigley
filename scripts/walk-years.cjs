@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 
     // a year picked at the gate keeps the visitor at the gate
     await click('#walk .year-launch'); await click('#yearpick [data-y="1932"]'); await built(1932);
-    assert.ok(await arriving()); assert.equal(await text('#walk .year-launch'), '1932'); assert.equal(await text('#walk-toggle'), 'Walk to my seat');
+    assert.ok(await arriving()); assert.equal(await text('#walk .year-launch'), '1932'); assert.equal(await text('#walk-toggle'), 'Walk into 1932');
     assert.match(await text('#walk-note'), /goes up in 1934/); assert.match(await text('#walk-game'), /1932 ·/); assert.match(page.url(), /#y=1932&walk=0$/);
     // and part of the way in, it keeps the place: the same stage of the route of the other park
     for (const [f, title] of [[0.55, /Under the grandstand/], [0.8, /Up the steps/], [1, /Behind home plate/]]) {

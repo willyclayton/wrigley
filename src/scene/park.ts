@@ -14,6 +14,7 @@ import { glowTexture, nightGlow } from './daylight';
 import { HDR } from './light';
 import { buildEarlyPark } from './parkEarly';
 import { Crowd, Span, buildSeating, strollers } from './seating';
+import { staff } from './staff';
 import { buildScoreboard } from './scoreboard';
 import { Path } from './exterior';
 import { BAYS, bayOf, bayYear, buildFacade, facadeEra } from './facade';
@@ -2172,6 +2173,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('facade', mergeGeometries(wins)!, dark, { cast: false });
     }
   }
+  staff(park, year, crowd, o.crowd);
   return park;
 }
 
@@ -2482,7 +2484,7 @@ export const VIEWS: Record<string, ViewDef> = {
     { to: 1936, pos: [196, 345, 21], look: [40, 30, 0] },
   ] },
   // on the park's own corner, inside the traffic signals and lamp posts that crossed the sign from the far side of Clark
-  marquee: { label: 'Clark & Addison', pos: [-211, -211, 5.8], look: [-162, -162, 22], tall: [-232, -232, 5.8], street: true, eras: [
+  marquee: { label: 'Marquee (Clark & Addison)', pos: [-211, -211, 5.8], look: [-162, -162, 22], tall: [-232, -232, 5.8], street: true, eras: [
     // before 1923 the corner gate stood further east, with the old diamond
     { to: 1922, pos: [-200, -230, 6], look: [-80, -120, 20] },
   ] },

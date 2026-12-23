@@ -31,6 +31,8 @@ const FIELD: Record<string, string> = { 1: 'the mound', 2: 'the catcher', 3: 'fi
  *  he does it: a pitch from the 'wind' or the 'set'; a batter's 'swing', 'take' or 'wait'. */
 export interface ActorState { id: string; team: 0 | 1; pose: string; u: number; v: number; face: number; lefty: boolean; y?: number; pos?: number; rel?: number; how?: string }
 export interface Hud { inning: number; half: 0 | 1; outs: number; balls: number; strikes: number; score: [number, number]; bases: (string | null)[]; batter: string; pitcher: string; text: string; reconstructed: boolean; phase: 'pre' | 'game' | 'post';
+  /** The turn at bat: which of the game's, who, what he plays (1-9, 10 designated hitter, 11 pinch hitter; 0 not known), how long it has gone on, and how long to the next pitch (s). */
+  turn?: { n: number; id: string; role: number; since: number; next: number };
   /** In the highlights: which play of how many (set by the engine). */
   reel?: { i: number; n: number } }
 /** One of the game's biggest plays: game seconds `g0` to `g1`, starting `r0` seconds into the highlights. `swing`: how far it
@@ -225,7 +227,7 @@ interface Play extends Tracks { t1: number; tKnown: number; ball: BallSeg[]; che
 /** One Retrosheet record: what happened on a pitch (or a throw to a base), with the bases, outs and score either side of it.
  *  `trail`: the batter's walk to first, or back to the dugout, after a turn at bat that ends with no play. */
 interface Event { ev: Ev; k: number; before: State; after: State; text: string; play?: Play; trail?: Tracks; tKnown: number; tSettled: number }
-interface PA { inning: number; half: 0 | 1; batter: string; pitches: Pitch[]; events: Event[]; recon: boolean; t0: number; t1: number; before: State; after: State;
+interface PA { inning: number; half: 0 | 1; batter: string; role: number; pitches: Pitch[]; events: Event[]; recon: boolean; t0: number; t1: number; before: State; after: State;
   /** Fielders replaced as this turn begins, in the middle of an inning (a new pitcher, mostly). */
   changes?: { team: 0 | 1; pos: number; old: string }[] }
 
@@ -261,15 +263,16 @@ export class Game {
     const timeOfGame = +(recs.find(r => r[0] === 'i' && r[1] === 'timeofgame')?.[2] ?? 0) || minutes || (year < 1930 ? 105 : year < 1960 ? 140 : year < 2000 ? 165 : 180);
     // group the records into turns at bat
     let state = EMPTY(), lastHalf = -1;
-    let cur: { inning: number; half: 0 | 1; batter: string; recs: Rec[] } | null = null;
-    const pending: Rec[] = [], placed: [string, number][] = [], subsBefore = new Map<number, Rec[]>();
+    let cur: { inning: number; half: 0 | 1; batter: string; role: number; recs: Rec[] } | null = null;
+    const role = new Map<string, number>(), pending: Rec[] = [], placed: [string, number][] = [], subsBefore = new Map<number, Rec[]>();
     const flush = () => {
       if (!cur) return;
       const pa = this.makePA(cur.inning, cur.half, cur.batter, cur.recs, state);
-      if (pa) { state = pa.after; this.pas.push(pa); }
+      if (pa) { pa.role = cur.role; state = pa.after; this.pas.push(pa); }
       cur = null;
     };
     recs.forEach((r, i) => {
+      if (r[0] === 's' || r[0] === 'u') role.set(r[1] as string, +r[5]);
       if (r[0] === 'u') { pending.push(r); return; }
       if (r[0] === 'r') { placed.push([r[1] as string, +r[2]]); return; }
       if (r[0] !== 'p') return;
@@ -279,7 +282,7 @@ export class Game {
       if (placed.length) { flush(); const b = state.bases.slice(); for (const [id, at] of placed.splice(0)) b[at] = id; state = { ...state, bases: b }; }
       if (cur && cur.batter !== batter) flush();
       if (pending.length) { const k = this.pas.length + (cur ? 1 : 0); subsBefore.set(k, [...(subsBefore.get(k) ?? []), ...pending.splice(0)]); }
-      if (!cur) cur = { inning, half, batter, recs: [] };
+      if (!cur) cur = { inning, half, batter, role: role.get(batter) ?? 0, recs: [] };
       cur.recs.push(r);
       if (parseEvent(ev, [false, true, true, true]).pa || i === recs.length - 1) flush();
     });
@@ -323,7 +326,7 @@ export class Game {
       events.push({ ev, k: pitches.length - 1, before, after: state, text: this.describe(ev, batter, before), tKnown: 0, tSettled: 0 });
     }
     if (!events.length) return null;
-    return { inning, half, batter, pitches, events, recon, t0: 0, t1: 0, before: st, after: state };
+    return { inning, half, batter, role: 0, pitches, events, recon, t0: 0, t1: 0, before: st, after: state };
   }
 
   private apply(st: State, ev: Ev, batter: string, half: 0 | 1): State {
@@ -798,6 +801,7 @@ export class Game {
     const st = this.stateAt(pa, t), pitcher = this.fielder(field, 1, t);
     hud.inning = pa.inning; hud.half = half; hud.outs = Math.min(3, st.outs); hud.score = st.score; hud.bases = st.bases;
     hud.batter = this.names.get(pa.batter) ?? ''; hud.pitcher = this.names.get(pitcher) ?? ''; hud.reconstructed = pa.recon;
+    if (!brk) hud.turn = { n: i, id: pa.batter, role: pa.role, since: t - pa.t0, next: (pa.pitches.find(p => p.t > t)?.t ?? Infinity) - t };
     let text = `${this.short(pa.batter)} at bat.`; for (const e of pa.events) if (t >= e.tKnown && e.text) text = e.text; hud.text = text;
     res.line = this.lineAt(t);
     // the crowd: a roar for the home side's hits and runs, a cheer for the visitors' outs

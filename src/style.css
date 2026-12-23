@@ -817,9 +817,21 @@ body.scrubbing #yearpick { opacity:0; pointer-events:none }
   #walk-progress,#sunset-time { appearance:auto; accent-color:Highlight }
 }
 
-/* On arrival the pill says what it is for: there is a park for every season. The button's label says it to a screen reader. */
-#walk .year-launch { position:relative; overflow:visible }
-.at-gate:not(:has(#yearpick:not([hidden]))) #walk .year-launch::before { content:'Pick any season, 1914–2025'; position:absolute; top:calc(100% + 9px); left:50%; transform:translateX(-50%); white-space:nowrap; font:600 13px/1 var(--body); letter-spacing:0; color:#fff1ce; text-shadow:0 1px 3px #000c,0 0 12px #0009 }
+#walk-title span { font-size:.5em; letter-spacing:-.015em; white-space:nowrap; opacity:.92 }
+@media(max-width:480px),(max-height:480px) { #walk-title span { font-size:.68em } }
+/* On arrival: there is a park for every season, and each can be walked into from here. */
+#walk-years { display:none }
+.at-gate #walk-years { display:block; margin:14px 0 4px }
+#walk-years > span { display:block; font:600 13px/1 var(--body); color:#ffe4a6; margin-bottom:9px }
+#walk-years .jumps { gap:6px; pointer-events:auto }
+#walk #walk-years .jumps button { flex:0 1 auto; min-width:0; min-height:44px; padding:0 13px; border-radius:22px; font-variant-numeric:tabular-nums; background:#062720c8 }
+#walk #walk-years .jumps button:hover { background:#196451 }
+#walk #walk-years .jumps [aria-pressed=true] { background:#ffe5b0; color:#092e26; border-color:#ffe5b0 }
+.at-gate #walk-progress { display:none } /* the way in is drawn once it is begun */
+.at-gate #walk .tour-actions { margin-top:12px }
+@media(max-width:480px) { #walk-years .jumps { gap:4px } #walk #walk-years .jumps button { flex:1 1 0; padding:0; font-size:13px } #walk #walk-years #walk-any { flex:1.7 1 0 } }
+@media(max-width:358px) { #walk #walk-years .jumps button { font-size:12px } #walk-years .jumps { gap:3px } }
+@media(max-height:480px) { .at-gate #walk-years { margin:6px 0 0 } #walk-years > span { display:none } #walk #walk-years .jumps button { min-height:36px } .at-gate #walk .tour-actions { margin-top:7px } }
 #tour-year { display:none } /* the pill beside it has the year */
 #toast { color:var(--ink); font-weight:500 }
 
@@ -865,7 +877,6 @@ body.winning .sound { display:none !important }
 }
 @media(max-width:374px) { /* the row holds one more button than it has room for: the park's name gives way (the title below has the place) */
   #walk .tour-head strong, #tour .tour-head strong { display:none }
-  .at-gate:not(:has(#yearpick:not([hidden]))) #walk .year-launch::before { left:0; transform:none }
 }
 @media(max-width:350px) { #demo .tour-head span { display:none } #demo .tour-head .sound { margin-left:auto } }
 @media(forced-colors:active) { .sound u { border:1px solid ButtonText } .sound u::after { background:ButtonText } .sound[aria-checked=true] { background:Highlight !important; color:HighlightText !important; forced-color-adjust:none } }

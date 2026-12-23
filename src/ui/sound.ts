@@ -6,24 +6,27 @@ import * as early from '../scene/parkEarly';
 import { V, fromEarly, type P2, type Station } from '../scene/geom';
 
 // The sound of a day at the park, on a switch, off until it is asked for. What is heard goes by where the visitor stands:
-// in the seats the crowd, the bat, vendors and the organ; under them the same through concrete; outside, cars, the 'L' and the
-// peanut sellers, with the park over the wall. The crowd answers the game being played. scripts/ballpark-sound.py makes the
-// files: field recordings in the public domain (none of Wrigley itself), a synthetic organ, and vendors spoken by a computer voice.
+// in the seats the crowd, the bat, the announcer and the organ; under them the same through concrete; outside, cars and the 'L',
+// with the park over the wall. The crowd and the announcer follow the game being played. scripts/ballpark-sound.py makes the
+// files (field recordings in the public domain, none of Wrigley itself, and a synthetic organ) and scripts/announcer.py the
+// announcer, a computer voice that says who is batting.
 const DIR = 'public/data/sound/';
 type Clip = [number, number];
-interface Cues { murmur: Clip; street: Clip; passes: Record<string, Clip>; calls: Record<string, Clip>; organ: Record<string, Clip>; bat: Record<string, Clip> }
+interface Cues { murmur: Clip; street: Clip; passes: Record<string, Clip>; organ: Record<string, Clip>; bat: Record<string, Clip> }
 
 // ---- by year (research/LEARNINGS.md, "The sound of the park") -----------------------------------------------------------
 const EMPTY = 2020;       // no fans were admitted (features.ts, CROWD)
 const ORGAN = 1967;       // organ music came back for good; the first, in 1941, lasted a few games that April
-const BEER = 1934;        // Prohibition ended in 1933; no source has the first year beer was carried through the seats (assumption)
 const MOTOR = 1930;       // before this the old car and the horses, after it the newer cars (assumption)
 const STREETCAR = 1957;   // the last on Clark Street (features.ts, streetcar)
-/** What is cried in the stands, and by the gates, that year: a vendor, and the ways he has of saying it. */
-export const cries = (y: number, inside: boolean): string[][] => y === EMPTY ? [] : inside
-  ? [['peanuts1', 'peanuts2', 'peanuts3'], ['hotdogs1', 'hotdogs2'], ['hotdogs2', 'hotdogs1'], ...(y >= BEER ? [['beer1', 'beer2'], ['beer2', 'beer1']] : []), ['pop1'], ['score1', 'program1']]
-  : [['peanuts1', 'peanuts3'], ['peanuts3', 'peanuts1'], ['peanuts2', 'peanuts1'], ['program1', 'score1']];
 export const passing = (y: number): string[] => [...(y < MOTOR ? ['oldcar', 'hooves', 'oldcar'] : ['car1', 'car2', 'car3']), ...(y <= STREETCAR ? ['tram'] : [])];
+
+/** The announcer. Pat Pieper called the lineups and each batter at Cubs games from 1916 to 1974, through a 14-pound megaphone from the
+ *  field until loudspeakers came in 1932 (en.wikipedia.org/wiki/Pat_Pieper). No recording of him, or of any later one, is used or
+ *  imitated: two computer voices stand for his years and the ones after. How the loudspeakers of each time sounded is an assumption. */
+const HORNS = 1932, AFTER_PIEPER = 1975;
+interface Speakers { /** what gets through, Hz */ low: number; high: number; /** the boom of a horn, dB at 1100 Hz */ horn: number; /** how hard it is pushed */ drive: number; /** the park's echo */ echo: number; level: number }
+export const speakers = (y: number): Speakers => y < HORNS ? { low: 330, high: 2700, horn: 7, drive: 1, echo: 0.05, level: 0.55 } : y < 1950 ? { low: 320, high: 3500, horn: 6, drive: 2.4, echo: 0.1, level: 0.42 } : y < 1982 ? { low: 230, high: 5000, horn: 4, drive: 1.8, echo: 0.09, level: 0.48 } : y < 2015 ? { low: 150, high: 7500, horn: 2, drive: 1.3, echo: 0.08, level: 0.62 } : { low: 100, high: 11000, horn: 0, drive: 1, echo: 0.06, level: 0.8 };
 
 // ---- by place -----------------------------------------------------------------------------------------------------------
 const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -53,24 +56,23 @@ function under(u: number, v: number, y: number, year: number): boolean {
   for (const s of stands(year)) { const ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], L = ex * ex + ey * ey, k = ((u - s.a[0]) * ex + (v - s.a[1]) * ey) / L, d = Math.hypot(u - s.a[0] - k * ex, v - s.a[1] - k * ey); if (d < best) { best = d; f = k; } }
   return f > 0.3 && f < 1.2 && y < 2 + f * 20;   // the gates too, which are just behind the last row
 }
-export interface Mix { place: 'seats' | 'concourse' | 'street' | 'above'; /** the bowl: how loud, and what gets through (Hz) */ bowl: number; tone: number; /** the street */ street: number; inside: number; outside: number }
+export interface Mix { place: 'seats' | 'concourse' | 'street' | 'above'; /** the bowl: how loud, and what gets through (Hz) */ bowl: number; tone: number; /** the street */ street: number; outside: number }
 /** What reaches a listener at (u, v), `y` feet up. */
 export function mixAt(u: number, v: number, y: number, year: number): Mix {
   const { d } = toWall(u, v, year), inn = (1 - smooth(-6, 24, d)) * (1 - smooth(110, 170, y)), low = inn > 0.5 && under(u, v, y, year);
   const open = smooth(16, 95, y), r = Math.max(0, Math.hypot(u - 120, v - 120, y) - 260), far = (0.24 + 0.66 * open) / (1 + r / 900);
   const near = low ? 0.55 : 1, bowl = inn * near + (1 - inn) * far, tone = Math.exp(inn * Math.log(low ? 1100 : 14000) + (1 - inn) * Math.log(620 + 6400 * open));
   const st = (1 - inn) * (1 - 0.8 * smooth(50, 480, y)) / (1 + Math.max(0, d - 500) / 500) + inn * 0.05;
-  return { place: inn > 0.5 ? (low ? 'concourse' : 'seats') : y > 100 ? 'above' : 'street', bowl, tone, street: st, inside: inn * (low ? 0.8 : 1), outside: (1 - inn) * (1 - smooth(25, 110, y)) * (1 - smooth(120, 420, d)) };
+  return { place: inn > 0.5 ? (low ? 'concourse' : 'seats') : y > 100 ? 'above' : 'street', bowl, tone, street: st, outside: (1 - inn) * (1 - smooth(25, 110, y)) * (1 - smooth(120, 420, d)) };
 }
 
 export interface SoundDeps { engine: Engine; year: () => number; /** how full the park was at the featured game, 0 to 1 */ share: (y: number) => number; toast: (s: string, ms?: number) => void }
-/** Set so that a vendor at 60 ft stands clear of the crowd, or of the street, round him. */
-const LEVEL = { murmur: 0.4, roar: 0.9, organ: 0.33, street: 0.42, call: 1.3, pass: 0.5, train: 0.5, bat: 0.9, glove: 0.4 };
+const LEVEL = { murmur: 0.4, roar: 0.9, organ: 0.33, street: 0.42, said: 1, pass: 0.5, train: 0.5, bat: 0.9, glove: 0.4 };
 const STORE = 'wrigley-sound';
 
 export function setupSound(d: SoundDeps) {
   const { engine } = d, buttons = [...document.querySelectorAll<HTMLElement>('.sound')];
-  let on = false, ctx: AudioContext | null = null, timer = 0, bus: Record<'master' | 'bowl' | 'murmur' | 'roar' | 'organ' | 'street' | 'inside' | 'outside' | 'field', GainNode>, wall: BiquadFilterNode, road: BiquadFilterNode, out: AudioNode | null = null, cues: Cues | null = null, mix: Mix = mixAt(0, 0, 0, 2025);
+  let on = false, ctx: AudioContext | null = null, timer = 0, bus: Record<'master' | 'bowl' | 'murmur' | 'roar' | 'organ' | 'street' | 'outside' | 'field' | 'said', GainNode>, wall: BiquadFilterNode, road: BiquadFilterNode, out: AudioNode | null = null, cues: Cues | null = null, mix: Mix = mixAt(0, 0, 0, 2025);
   const files = new Map<string, Promise<AudioBuffer>>(), ready = new Map<string, AudioBuffer>(), beds = new Map<string, AudioBufferSourceNode>();
   // ---- files: asked for when they are first needed, and kept at half the usual rate, which halves the memory -------------
   const file = (name: string, rate = 24000) => {
@@ -89,7 +91,7 @@ export function setupSound(d: SoundDeps) {
   function build() {
     ctx = new AudioContext(); const c = ctx, gain = (to: AudioNode, v = 0) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; }, limit = out = c.createDynamicsCompressor();
     limit.threshold.value = -12; limit.ratio.value = 6; limit.connect(c.destination); const master = gain(limit); wall = c.createBiquadFilter(); wall.type = 'lowpass'; wall.Q.value = 0.4; wall.connect(master); road = c.createBiquadFilter(); road.type = 'lowpass'; road.Q.value = 0.4;
-    const bowl = gain(wall), street = gain(road); road.connect(master); bus = { master, bowl, murmur: gain(bowl), roar: gain(bowl), organ: gain(bowl), field: gain(bowl, 1), street, inside: gain(master), outside: gain(master) };
+    const bowl = gain(wall), street = gain(road); road.connect(master); bus = { master, bowl, murmur: gain(bowl), roar: gain(bowl), organ: gain(bowl), field: gain(bowl, 1), street, outside: gain(master), said: gain(bowl, 1) };
   }
   const bed = (name: 'murmur' | 'street', to: AudioNode) => {
     if (beds.has(name) || !cues) return; const b = have(name); if (!b || !ctx) return;
@@ -105,22 +107,37 @@ export function setupSound(d: SoundDeps) {
     } else g.connect(to);
     s.start(t, clip[0], clip[1]);
   }
-  // ---- the vendors: each makes his way along, calling two to four times, and then another is heard -------------------------
-  let vendor: { say: string[]; left: number; next: number; at: P2; go: P2; y: number; inside: boolean; rate: number; n: number } | null = null, nextVendor = 0, lastCry = '';
-  function hawk(now: number, u: number, v: number, y: number, year: number) {
-    const inside = mix.inside > 0.4, outside = mix.outside > 0.3;
-    if (vendor && (vendor.inside ? !inside : !outside)) { vendor = null; nextVendor = Math.min(nextVendor, now + 1.5); }
-    if (!vendor) {
-      if (now < nextVendor || (!inside && !outside)) return; const all = cries(year, inside).filter(c => c[0] !== lastCry); if (!all.length) return;
-      const say = all[Math.floor(Math.random() * all.length)]; lastCry = say[0]; const a = Math.random() * 6.283, r = inside ? 28 + 75 * Math.random() : 22 + 40 * Math.random(), w = Math.random() * 6.283; let at: P2 = [u + r * Math.cos(a), v + r * Math.sin(a)];
-      if (!inside) { const q = toWall(at[0], at[1], year); if (q.d < 6) at = [2 * u - at[0], 2 * v - at[1]]; }   // the seller by the gate is not inside the wall
-      vendor = { say, left: 2 + Math.floor(Math.random() * 3), next: now, at, go: inside ? [4 * Math.cos(w), 4 * Math.sin(w)] : [0, 0], y: inside ? y + (Math.random() - 0.5) * 10 : 5.5, inside, rate: 0.95 + 0.1 * Math.random(), n: 0 };
-    }
-    if (now < vendor.next) return; const b = have('calls'); if (!b || !cues) return;
-    const name = vendor.say[vendor.n++ % vendor.say.length], clip = cues.calls[name], far = Math.hypot(vendor.at[0] - u, vendor.at[1] - v);
-    play(b, clip, vendor.inside ? bus.inside : bus.outside, { level: LEVEL.call, at: [vendor.at[0], vendor.at[1], vendor.y], near: 32, rate: vendor.rate, dull: 9000 / (1 + far / 60) }); heard(name);
-    const gap = clip[1] / vendor.rate + 1.2 + 2.6 * Math.random(); vendor.next = now + gap; vendor.at = [vendor.at[0] + vendor.go[0] * gap, vendor.at[1] + vendor.go[1] * gap];
-    if (--vendor.left <= 0) { nextVendor = now + gap + 2 + 7 * Math.random(); vendor = null; }
+  // ---- the announcer: "Now batting, the second baseman, Ryne Sandberg", put together from pieces, before the first pitch to him --
+  type Said = { b: AudioBuffer; at: Record<string, Clip> };
+  const spoken = new Map<string, Said | null>(); let horn: { year: number; to: AudioNode } | null = null, told = '', speaking = 0;
+  /** The words, or a year's batters: asked for when first wanted, and only one year kept. */
+  function said(name: string): Said | undefined {
+    const s = spoken.get(name); if (s) return s; if (s === null) return; spoken.set(name, null);
+    if (+name) for (const k of [...spoken.keys()]) if (+k && k !== name) { spoken.delete(k); files.delete('said/' + k); ready.delete('said/' + k); }
+    Promise.all([file('said/' + name), fetch(`${DIR}said/${name}.json`).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() as Promise<Record<string, Clip>>; })])
+      .then(([b, at]) => { if (spoken.has(name)) spoken.set(name, { b, at }); }).catch(() => setTimeout(() => spoken.delete(name), 30000));
+  }
+  /** The megaphone, or the loudspeakers, of a year. */
+  function pipe(year: number): AudioNode {
+    if (horn?.year === year) return horn.to; const c = ctx!, k = speakers(year), old = horn; if (old) setTimeout(() => old.to.disconnect(), 6000);
+    const hp = c.createBiquadFilter(), hp2 = c.createBiquadFilter(), pk = c.createBiquadFilter(), sh = c.createWaveShaper(), lp = c.createBiquadFilter(), lp2 = c.createBiquadFilter(), g = c.createGain();
+    hp.type = hp2.type = 'highpass'; hp.frequency.value = hp2.frequency.value = k.low; pk.type = 'peaking'; pk.frequency.value = 1100; pk.Q.value = 0.9; pk.gain.value = k.horn; lp.type = lp2.type = 'lowpass'; lp.frequency.value = lp2.frequency.value = k.high; g.gain.value = LEVEL.said * k.level;
+    const n = 513, w = new Float32Array(n), top = Math.tanh(k.drive); for (let i = 0; i < n; i++) w[i] = Math.tanh((i / 256 - 1) * k.drive) / top; sh.curve = w;
+    hp.connect(hp2).connect(pk).connect(sh).connect(lp).connect(lp2).connect(g); g.connect(bus.said);
+    // off the far stands and back: kept low, for with more of it the words are lost (measured with a speech recognizer, LEARNINGS)
+    [[0.13, 1], [0.31, 0.7], [0.52, 0.4]].forEach(([s, v]) => { const d = c.createDelay(1), f = c.createBiquadFilter(), e = c.createGain(); d.delayTime.value = s; f.type = 'lowpass'; f.frequency.value = Math.min(2200, k.high); e.gain.value = k.echo * v; g.connect(d).connect(f).connect(e).connect(bus.said); });
+    horn = { year, to: hp }; return hp;
+  }
+  function announce(now: number, year: number) {
+    const words = said(year < AFTER_PIEPER ? 'a' : 'b'), who = said(String(year)), h = frame?.hud; if (!words || !who || !h || now < speaking || performance.now() - frameAt > 1500) return;
+    const say = (l: [Said, Clip][], gap: number, name: string) => { const to = pipe(year); let t = 0.02; for (const [s, c] of l) { play(s.b, c, to, { level: 1, delay: t }); t += c[1] + gap; } speaking = now + t + 0.3; heard(name); };
+    const line = h.phase === 'pre' && year >= 1916 && words.at.lineup; // his own words before the lineups, once
+    if (line) { if (told !== 'lineup') { told = 'lineup'; say([[words, line]], 0, 'pa:lineup'); } return; }
+    const b = h.turn, name = b && who.at[b.id]; if (!b || !name) return; const key = `${year}|${b.n}|${h.reel?.i ?? ''}`; if (key === told) return;
+    const left = b.next - (performance.now() - frameAt) / 1000; if (left === Infinity) return; const part = (k: string): [Said, Clip][] => words.at[k] ? [[words, words.at[k]]] : [], long = (l: [Said, Clip][], gap: number) => l.reduce((a, [, c]) => a + c[1] + gap, 0.1);
+    const role = b.role === 11 || b.role === 12 ? [] : part('p' + b.role), start = (k: string) => [...part(b.role === 11 ? 'pinch' : k), ...role, [who, name] as [Said, Clip]], full = start(h.half ? (year < 1916 ? 'chicago' : 'cubs') : 'now'), short = start('now');
+    if (left > long(full, 0.16) + 1.2) say(full, 0.16, 'pa:' + b.id); else if (left > long(short, 0.05)) say(short, 0.05, 'pa:' + b.id); else if (left < 1.5) { told = key; return; } else return; // too late for this one
+    told = key;
   }
   // ---- the street: something goes by every ten seconds or so, along the nearest side of the park; the 'L' when a train is due --
   let nextPass = 0, trainsTo = -1;
@@ -161,7 +178,7 @@ export function setupSound(d: SoundDeps) {
     ease(bus.roar.gain, LEVEL.roar * (live > 0.05 ? live : 0), up ? 0.4 : 0.6); if (roar && live < 0.03) { roar.stop(ctx!.currentTime + 2.5); roar.onended = null; roar = null; }
     // a full house is louder than a thin one, and a tight count hushes nobody: the murmur lifts a little with two strikes or men on
     const h = frame?.hud, tense = h && h.phase === 'game' ? 0.1 * +(h.strikes === 2) + 0.12 * +!!(h.bases[2] || h.bases[3]) : 0;
-    ease(bus.murmur.gain, year === EMPTY ? 0 : LEVEL.murmur * (0.55 + 0.45 * d.share(year)) * (1 + tense + 0.35 * live), 1);
+    ease(bus.murmur.gain, year === EMPTY ? 0 : LEVEL.murmur * (0.55 + 0.45 * d.share(year)) * (1 + tense + 0.35 * live) * (now < speaking ? 0.7 : 1), now < speaking ? 0.25 : 1);
   }
   const ease = (p: AudioParam, v: number, s = 0.35) => p.setTargetAtTime(v, ctx!.currentTime, s);
   const heardLog: [string, number][] = [], heard = (n: string) => { heardLog.push([n, ctx!.currentTime]); if (heardLog.length > 60) heardLog.shift(); };
@@ -172,9 +189,9 @@ export function setupSound(d: SoundDeps) {
     mix = mixAt(u, v, p.y, year); const old = year < MOTOR, city = Math.max(mix.street, year === EMPTY ? 0.16 : 0), // with nobody in the seats the city carries in
       L = ctx.listener; c.getWorldDirection(face);
     if (L.positionX) { ease(L.positionX, p.x, 0.12); ease(L.positionY, p.y, 0.12); ease(L.positionZ, p.z, 0.12); ease(L.forwardX, face.x, 0.12); ease(L.forwardY, face.y, 0.12); ease(L.forwardZ, face.z, 0.12); } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(face.x, face.y, face.z, 0, 1, 0); }
-    ease(bus.master.gain, quiet ? 0 : 1, 0.4); ease(bus.bowl.gain, mix.bowl); ease(wall.frequency, mix.tone); ease(road.frequency, old ? 1300 : 9000); ease(bus.street.gain, LEVEL.street * city * (old ? 0.65 : 1)); ease(bus.inside.gain, mix.inside); ease(bus.outside.gain, mix.outside);
+    ease(bus.master.gain, quiet ? 0 : 1, 0.4); ease(bus.bowl.gain, mix.bowl); ease(wall.frequency, mix.tone); ease(road.frequency, old ? 1300 : 9000); ease(bus.street.gain, LEVEL.street * city * (old ? 0.65 : 1)); ease(bus.outside.gain, mix.outside);
     if (!cues || quiet) return; bed('murmur', bus.murmur); if (mix.street > 0.06 || year === EMPTY) bed('street', bus.street);
-    ease(bus.organ.gain, LEVEL.organ * (frame && frame.cheer > 0.3 ? 0.4 : 1) * (year >= ORGAN ? 1 : 0), 0.5); crowd(now, year); hawk(now, u, v, p.y, year); traffic(now, u, v, year); organ(now, year);
+    ease(bus.organ.gain, LEVEL.organ * (now < speaking ? 0.25 : frame && frame.cheer > 0.3 ? 0.4 : 1) * (year >= ORGAN ? 1 : 0), 0.5); crowd(now, year); announce(now, year); traffic(now, u, v, year); organ(now, year);
     if (year !== EMPTY) have('crowd', 32000); have('bat', 44100); // so that they are there when something happens
   }
   // ---- the switch ----------------------------------------------------------------------------------------------------------
@@ -182,21 +199,21 @@ export function setupSound(d: SoundDeps) {
   const keep = () => { try { localStorage.setItem(STORE, on ? '1' : '0'); } catch { /* private window */ } };
   async function begin() {
     try {
-      if (!ctx) build(); await Promise.race([ctx!.resume(), new Promise(r => setTimeout(r, 1500))]); if (!on) return; const t = ctx!.currentTime; nextVendor = t + 2.5; nextPass = t + 1.5; nextOrgan = Math.max(nextOrgan, t + 6); trainsTo = -1;
+      if (!ctx) build(); await Promise.race([ctx!.resume(), new Promise(r => setTimeout(r, 1500))]); if (!on) return; const t = ctx!.currentTime; told = ''; speaking = t + 0.8; nextPass = t + 1.5; nextOrgan = Math.max(nextOrgan, t + 6); trainsTo = -1;
       await list(); clearInterval(timer); if (!on) return; timer = window.setInterval(step, 250); step(); await file(d.year() === EMPTY ? 'street' : 'murmur');
     } catch (e) { if (!on) return; console.info('no sound', e); set(false); d.toast('The sounds did not load. Try the switch again.'); }
   }
   function set(to: boolean, say = false) {
     if (on === to) return; on = to; show(); keep(); waiting = false;
     if (on) { void begin(); if (say) d.toast(d.year() === EMPTY ? 'Sound on. No fans were let in during 2020, so the stands are silent' : 'Sound on. It changes with where you stand', 4000); }
-    else if (ctx) { clearInterval(timer); ease(bus.master.gain, 0, 0.12); vendor = null; setTimeout(() => { if (!on) { stop(); void ctx?.suspend(); } }, 700); }
+    else if (ctx) { clearInterval(timer); ease(bus.master.gain, 0, 0.12); setTimeout(() => { if (!on) { stop(); void ctx?.suspend(); } }, 700); }
   }
   /** Everything that is sounding ends with the switch; the next time starts afresh. */
-  function stop() { void ctx?.close(); ctx = null; beds.clear(); roar = null; cheer = 0; nextOrgan = 0; }
+  function stop() { void ctx?.close(); ctx = null; beds.clear(); horn = null; roar = null; cheer = 0; nextOrgan = 0; }
   // the choice is remembered, but a browser only lets a page make a sound once it has been touched
   let waiting = false; try { waiting = localStorage.getItem(STORE) === '1'; } catch { /* private window */ }
   if (waiting) { on = true; show(); const go = (e: Event) => { if (!waiting || (e.target as Element | null)?.closest?.('.sound')) return; waiting = false; void begin(); }; for (const e of ['pointerup', 'keydown']) document.addEventListener(e, go, true); }
   for (const b of buttons) b.addEventListener('click', () => set(!on, true));
   document.addEventListener('visibilitychange', () => { if (ctx && on) void (document.hidden ? ctx.suspend() : ctx.resume()); });
-  return { game, toggle: () => set(!on, true), get on() { return on; }, /** for the checks */ get state() { return { mix, heard: heardLog, running: ctx?.state ?? 'none', ready: [...ready.keys()], beds: [...beds.keys()], bus: ctx && Object.fromEntries(Object.entries(bus).map(([k, g]) => [k, g.gain.value])), ctx, out, at: mixAt, cries, passing }; } };
+  return { game, toggle: () => set(!on, true), get on() { return on; }, /** for the checks */ get state() { return { mix, heard: heardLog, running: ctx?.state ?? 'none', ready: [...ready.keys()], beds: [...beds.keys()], bus: ctx && Object.fromEntries(Object.entries(bus).map(([k, g]) => [k, g.gain.value])), ctx, out, at: mixAt, speakers, speaking: !!ctx && ctx.currentTime < speaking, passing }; } };
 }

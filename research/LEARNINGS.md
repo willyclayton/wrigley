@@ -407,7 +407,7 @@ Four testers used the site as a phone, a computer, a broken network and a first 
 - **`far.ts` plants a neighborhood over the whole grid and must ask `blocked()` for every tree and building.** One call did not, and up to six black trees stood in the park from 1914 to 1929.
 - **The curve of the net's cable (`topAt`, 1988-2017) is only good between the end posts.** A guy just past the last post shot up to 156 ft. Clamp the station.
 - **Chain-link seen from far off averages into a grey sheet.** The corner mesh of 1937-84 is drawn at 0.3, fainter than the wire, so the field shows through it from the roofs.
-- **The Clark & Addison view stands on the park's own corner**, inside the signals and lamp posts. `tall` in a `ViewDef` is the place for an upright screen.
+- **The Marquee view (Clark & Addison; "Main entrance" before 1934, when there was no marquee) stands on the park's own corner**, inside the signals and lamp posts. `tall` in a `ViewDef` is the place for an upright screen.
 - **Visitor text uses American spelling**; comments and research notes need not.
 - **Not tested:** a real phone, Safari, Firefox, a screen reader, a trackpad, or a real graphics card.
 
@@ -415,6 +415,7 @@ Four testers used the site as a phone, a computer, a broken network and a first 
 
 **Faces** (`scripts/people/build.py`, `playerBodies.ts`, `playerCut.ts`)
 - What made them frightening, in order: eyes painted flat on the skin picture and staring, lips apart with dark between them, pale brows, hair starting in a hard line, and light shining into the eye sockets. Now the eyes are separate balls with their own small picture (`eyecell`), the lids' shadow is painted on the white, the whites are gray (194, 184, 176) and not white, and the irises are dark. **A pale blue iris glows under a cap:** keep it under about 120 on screen.
+- **Bare patches on the back of a head** are the scalp poking through the hair: on most heads 30 to 260 of its corners stand outside the hair around them. `scalp()` in `humans.ts` finds them as a head is loaded, tucks them in and gives what still shows the color of the hair (23 Dec 2026). Look at the backs of heads from the seat after any change to the hair.
 - Look at faces in the park, in shade and sun, at 3 to 4 ft. The bench page flatters them.
 - An undershirt is one smooth piece from under the jersey's opening to its own neckband. The head's neck is left off beneath it (`underTee`). Before that the two surfaces crossed and white slivers showed. `underTee` must stop at the foot of the neck (t < 1.16), or it cuts the chin.
 - The build uses numpy, scipy and Pillow and takes about 25 s on four cores.
@@ -436,15 +437,25 @@ Four testers used the site as a phone, a computer, a broken network and a first 
 - A W is readable in three rows of lamps only as nine columns, `X...X...X / .X.X.X.X. / ..X...X..`.
 - **Not tested:** Spotify's player itself (its host was refused in the environment this was built in), and the sound on a real speaker.
 
-**The sound of the park** (`src/ui/sound.ts`; files from `scripts/ballpark-sound.py` and `vendor-calls.py`)
-- Off until the switch in the top row (or M) is pressed: browsers allow no sound before a press, and nothing is fetched before it (about 3.5 MB in all, in pieces, as they are needed). The choice is remembered, and starts again at the first touch.
+**The sound of the park** (`src/ui/sound.ts`; files from `scripts/ballpark-sound.py` and `announcer.py`)
+- Off until the switch in the top row (or M) is pressed: browsers allow no sound before a press, and nothing is fetched before it (about 3.3 MB, in pieces, as they are needed, and about 0.1 MB a year for the announcer). The choice is remembered, and starts again at the first touch.
 - **What is heard goes by where the camera is** (`mixAt`): seats, concourse, street or overhead, from the outline of the walls (`toWall`; its own outline before 1923), whether the camera is lower than the rows over it, and its height. The walk in passes street, concourse, seats. `scripts/ui-check.cjs 'the sound'` checks that, the named views, and the switch.
-- The crowd's roar follows the game's own `cheer`; the bat and the glove follow the ball; the 'L' follows the timetable the trains run on. Cars, streetcars, hooves and vendors come at random. The highlights leave out the breaks between innings, so there the organ plays between plays: more than at a game.
-- **By year.** No crowd or vendors in 2020. Organ from 1967 (Wikipedia, "Stadium organist"; wbez.org on Gary Pressy, organist 1987-2019; the first organ in a big-league park was here on April 26, 1941, but it was gone within weeks, so 1941 has none on the day shown). Whether it was played to the empty park in 2020 was not found: it is kept (assumption). Beer is cried from 1934: it came back in 1933, and no source gives the first year it was carried through the seats (assumption). Horses and the old car to 1929, newer cars after (assumption). The Clark Street car to 1957.
+- The crowd's roar follows the game's own `cheer`; the bat and the glove follow the ball; the 'L' follows the timetable the trains run on. Cars, streetcars and hooves come at random. The highlights leave out the breaks between innings, so there the organ plays between plays: more than at a game.
+- **By year.** No crowd in 2020. Organ from 1967 (Wikipedia, "Stadium organist"; wbez.org on Gary Pressy, organist 1987-2019; the first organ in a big-league park was here on April 26, 1941, but it was gone within weeks, so 1941 has none on the day shown). Whether it was played to the empty park in 2020 was not found: it is kept (assumption). Horses and the old car to 1929, newer cars after (assumption). The Clark Street car to 1957.
 - **None of the recordings is Wrigley.** They are public-domain field recordings from elsewhere; the README names each. Do not use the "public domain" effects records on archive.org: they are commercial libraries put up by others.
-- **The vendors are a computer voice**, pitched up, drawn out and pushed. What spoils the words is echo, not the stretching: with the stands' echo at 0.2 a speech recognizer lost most of them, at 0.07 it gets them. Check with a recognizer after any change, in the mix as well: a call should stand 5 dB or more over the crowd.
+- **No vendor is heard.** A computer voice crying "peanuts" and "beer" was tried on 23 December 2026 and taken out the same day: the words were clear to a recognizer and still sounded wrong to a listener. A speech model does not shout, and pitching, stretching and pushing its voice does not make it. They are seen instead (`vendors.ts`).
+- **The announcer** says who is batting: "Now batting, the second baseman, Ryne Sandberg." It is put together from pieces (`said/a` or `said/b`, the words; `said/<year>`, that game's batters) before the next pitch to him, in a long form when there is time and a short one in the highlights, whose clips begin 5.5 s before the pitch; too late, and it says nothing. The role is the last one the game's records give him (`Hud.turn`). No uniform numbers: Retrosheet's play files have none.
+  - Pat Pieper did it from 1916 to 1974, with a 14-pound megaphone until loudspeakers came in 1932 (Wikipedia, "Pat Pieper"; Daily Herald). His words before the lineups are documented and are said before the full game in his years. Paul Friedman, 1995-2010; Jeremiah Paprocki since 2021 (NPR, May 29, 2021). Who it was in 1914-15 and from 1975 to 1994 was not found.
+  - The voice is left at its own pitch and close to its own pace; one for Pieper's years, one after. The megaphone and the loudspeakers are put on in the page (`speakers`): the change of 1932 is documented, how each sounded is an assumption.
+  - A name the dictionaries lack stops the script: write how it is said in `scripts/announcer-names.txt`. The readings there are ours, from general knowledge; a player's family may say it another way.
+  - What spoils words is echo: at 0.2 a speech recognizer lost most of them, at 0.07 to 0.1 it gets them.
 - **The organ is made from sine waves, a drawbar each, and plays only tunes out of copyright** ("Take Me Out to the Ball Game" 1908, "Daisy Bell" 1892, "The Entertainer" 1902) and two rallies of our own. The notes were checked against old recordings, one by one. "Yankee Doodle" was dropped because its second half did not match the one recording found. Leave out the "Charge" fanfare (1946).
-- Listen to what the page plays, not to the parts: record its own output (an AudioWorklet on `sound.state.out`) and look at it. A comment put in the middle of a long line once switched the vendors off, and the code still looked right.
+- Listen to what the page plays, not to the parts: record its own output (an AudioWorklet on `sound.state.out`) and look at it. A comment put in the middle of a long line once switched part of it off, and the code still looked right.
+
+**Vendors in the aisles** (`src/scene/vendors.ts`, placed by `staff.ts`; evidence in `research/catalog/vendors.md`)
+- `buildSeating` records every aisle on the `Crowd` as it lays the steps; the vendors climb those, so they stand on the treads in every year. Where each is comes from the city clock alone. They keep 9 ft from the walk in and 13 ft from the views, and one is always put near the front of the seat's own view.
+- Their arms are worked out in the page (`laden` in `humans.ts`): the figures' own standing and walking poses with the arms bent to a tray. `iPose.x != iPose.y` in the walkers' shader means such a pose, and `iGait.x` is then the step itself, tied to the ground covered.
+- `person()` turns three in ten people in caps into women: for a vendor ask for `brim` or `long` and put the cap on after.
 
 ### Navigation and live demo · showcase
 

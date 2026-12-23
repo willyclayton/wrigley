@@ -1,7 +1,7 @@
-"""The sounds of a day at the park (src/ui/sound.ts): public/data/sound/{murmur,street,passes,bat,calls,organ}.mp3 and cues.json.
+"""The sounds of a day at the park (src/ui/sound.ts): public/data/sound/{murmur,street,passes,bat,organ}.mp3 and cues.json.
 
-  python3 -I scripts/ballpark-sound.py murmur|street|passes|calls|organ|cues <folder of recordings> <folder of raw calls> <out>
-  (numpy, scipy, pyworld, ffmpeg)
+  python3 -I scripts/ballpark-sound.py murmur|street|passes|organ|cues <folder of recordings> <out>
+  (numpy, scipy, ffmpeg)
 
 Recordings, all Public Domain Mark, from the Radio Aporee collection at archive.org (details/<name>):
   aporee_64542_74486  a loud crowd in a hall in Lisbon                                  -> the murmur of the stands
@@ -12,16 +12,15 @@ Recordings, all Public Domain Mark, from the Radio Aporee collection at archive.
   aporee_62756_72197  a subway train crossing the Broadway Bridge, New York             -> the 'L'
   aporee_19106_22158  a ball game in New Taipei City                                    -> bat on ball
   aporee_56474_64598  batting practice in Fukuoka                                       -> ball in glove
-None of them is Wrigley's own. The vendors are not recordings: vendor-calls.py speaks them with an open speech model (Kokoro,
-Apache 2.0), and here they are pitched up, drawn out and pushed, as a man calling over a crowd does. The organ is made here from
-sine waves, one per drawbar, and plays only tunes out of copyright."""
+None of them is Wrigley's own. The organ is made here from sine waves, one per drawbar, and plays only tunes out of copyright. The
+announcer is made by announcer.py."""
 import subprocess, sys, tempfile, os, json
 import numpy as np
 from scipy.io import wavfile
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import butter, sosfilt, sosfiltfilt, fftconvolve, resample_poly
 SR = 44100
-what, rec, raw, out = sys.argv[1:5]; tmp = tempfile.mkdtemp(); rng = np.random.default_rng(7)
+what, rec, out = sys.argv[1:4]; tmp = tempfile.mkdtemp(); rng = np.random.default_rng(7)
 def load(p, ch=2, a=0, d=None):
     w = os.path.join(tmp, 'a.wav'); subprocess.run(['ffmpeg', '-v', 'fatal', '-y', '-ss', str(a), *(['-t', str(d)] if d else []), '-i', p, '-ac', str(ch), '-ar', str(SR), w], check=True)
     x = wavfile.read(w)[1].astype(float) / 32768; return x if ch == 2 else x.reshape(-1)
@@ -86,38 +85,6 @@ if what == 'passes':
     wood = sum(a * np.sin(2 * np.pi * f * t + p) * np.exp(-t / d) for f, a, d, p in [(570, .5, .02, 0), (1180, .55, .013, 1), (1790, .35, .009, 2), (2650, .22, .006, .5)]); wood[:12] *= np.linspace(0, 1, 12)
     P['bat'] = .9 * (lambda y: y / np.abs(y).max())(room(bat * .8 + wood * .7, 1.1, 3000, .22)); P['glove'] = .7 * (lambda y: y / np.abs(y).max())(room(low(knock('aporee_56474_64598', 230.41, .2, .03), 2600), .7, 1800, .16))
     knocks = {k: P.pop(k) for k in ('bat', 'glove')}; cue('bat', sprite('bat.mp3', knocks, '80k')); cue('passes', sprite('passes.mp3', P, '80k'))
-if what == 'calls':
-    import pyworld as pw
-    P = {}
-    # who: how high he calls (Hz), how much he draws out the ends of his words, his size (formants), and his tune, in semitones over the voiced parts
-    WHO = {'peanuts1': (262, 1.55, 1.03, (3, -2, 0, 4, 1, -1)), 'peanuts2': (300, 1.5, 1.06, (0, 3, 1, 4, -1)), 'peanuts3': (232, 1.7, .98, (1, 0, 4, -2)), 'hotdogs1': (285, 1.5, 1.05, (0, 4, 1, 3, -1)), 'hotdogs2': (245, 1.6, 1., (0, 3, 1, -2)),
-           'beer1': (270, 1.6, 1.02, (4, 0, 1, 3, -1)), 'beer2': (225, 1.6, .97, (0, 3, 0, 2, -2)), 'pop1': (315, 1.4, 1.08, (1, 0, 4, 2, 0)), 'score1': (250, 1.5, 1.01, (0, 3, 1, 3, -1)), 'program1': (290, 1.5, 1.04, (3, 0, 1, 4, 0))}
-    for name, (hz, draw, size, tune) in WHO.items():
-        fs, x = wavfile.read(os.path.join(raw, name + '.wav')); x = x.astype(float) / 32768; e = np.sqrt(gaussian_filter1d(x ** 2, 200)); k = np.flatnonzero(e > .012); x = np.ascontiguousarray(np.concatenate([np.zeros(1200), x[max(0, k[0] - 1600):k[-1] + 1200]]))
-        f0, t = pw.harvest(x, fs, f0_floor=60, f0_ceil=400); f0 = pw.stonemask(x, f0, t, fs); sp = pw.cheaptrick(x, f0, t, fs); ap = pw.d4c(x, f0, t, fs); n = len(f0); v = f0 > 0; E = sp.sum(1)
-        runs = []; i = 0
-        while i < n:
-            if v[i]:
-                j = i
-                while j < n and v[j]: j += 1
-                if j - i > 8: runs.append((i, j))
-                i = j
-            else: i += 1
-        # the tune: a note to each stretch of voice, sliding between them, with some of the speaker's own movement kept
-        lf = np.where(v, np.log2(np.maximum(f0, 1)), np.nan); base = np.nanmedian(lf); want = np.zeros(n); at = np.array([(a + b) / 2 for a, b in runs]); note = np.array([tune[min(len(tune) - 1, int(q * len(tune) / max(1, len(runs))))] for q in range(len(runs))])
-        want = np.interp(np.arange(n), at, note) / 12; new = np.where(v, hz * 2 ** (want + .55 * np.nan_to_num(lf - base)), 0)
-        # drawn out: time runs slow through the loud middle of each word's vowel, most of all the last
-        slow = np.ones(n)
-        for q, (a, b) in enumerate(runs):
-            m = a + int(np.argmax(gaussian_filter1d(E[a:b], 6))); s = draw * (1.25 if q == len(runs) - 1 else 1); slow += (s - 1) * 1.9 * np.exp(-((np.arange(n) - m - 3) / 13.) ** 2)
-        T = np.concatenate([[0], np.cumsum(slow)]); m = int(T[-1]); src = np.interp(np.arange(m), T, np.arange(n + 1)); q0 = np.clip(src.astype(int), 0, n - 1); q1 = np.clip(q0 + 1, 0, n - 1); w = (src - q0)[:, None]
-        nf = new[np.clip(np.round(src).astype(int), 0, n - 1)]; nf = np.where(nf > 0, nf * (1 + .012 * np.sin(2 * np.pi * 5.3 * np.arange(m) * .005 + 1)), 0); S = np.exp((1 - w) * np.log(sp[q0] + 1e-16) + w * np.log(sp[q1] + 1e-16)); A = (1 - w) * ap[q0] + w * ap[q1]
-        # a raised voice: the throat's resonances move up a little and the upper partials come forward
-        F = np.linspace(0, fs / 2, S.shape[1]); S = np.stack([np.interp(F / size, F, s) for s in S]); dB = -7 * np.exp(-(F / 330) ** 2) + 9 * np.exp(-((np.log2(np.maximum(F, 50) / 2300)) / .85) ** 2); S = S * 10 ** (dB / 10)
-        y = pw.synthesize(np.ascontiguousarray(nf), np.ascontiguousarray(S), np.ascontiguousarray(np.clip(A, 0, 1)), fs, 5.); y = resample_poly(y, SR, fs) if SR % fs else np.repeat(y, SR // fs)
-        y = np.tanh(level(high(y, 170), .2, .12) * .55 * 1.6 + y / np.abs(y).max() * .55); y = room(y, .6, 2600, .07)   # only a trace: more than this and a speech recognizer loses the words
-        y = y[:np.flatnonzero(np.abs(y) > .004)[-1]]; P[name] = fade(y * (.7 / np.abs(y).max()), .004, .12)
-    cue('calls', sprite('calls.mp3', P, '72k'))
 # ---- the organ: tunes in C, a note and its length in beats; chords a bar at a time. Each was checked note by note against old
 #      recordings of it (1908 to 1951), used for that and nothing else ------------------------------------------
 def T(s): return [(a.split(':')[0], float(a.split(':')[1]) if ':' in a else 1.) for a in s.replace('|', ' ').split()]
