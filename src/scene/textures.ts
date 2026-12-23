@@ -1096,7 +1096,7 @@ export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M 
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.955, 1.0, 1.10), grassy);
           // sunlight comes through the blades as well as off them: yellower where they stand up into it
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.10, 1.06, 0.72), grassy * fade * smoothstep(0.45, 0.85, d1.r) * 0.6);
-          reliefH = (mix(d1.g, d1.r, grassy) * mix(0.035, 0.07, grassy) + d2.b * 0.05) * (1.0 - smoothstep(20.0, 90.0, length(vDetailP - cameraPosition)));
+          reliefH = (mix(d1.g, d1.r, grassy) * mix(0.018, 0.07, grassy) + d2.b * mix(0.022, 0.05, grassy)) * (1.0 - smoothstep(20.0, 90.0, length(vDetailP - cameraPosition)));
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`)
       .replace('void main() {', 'float reliefH = 0.0;\nvoid main() {');

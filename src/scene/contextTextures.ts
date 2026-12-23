@@ -535,22 +535,6 @@ function railTex(): THREE.CanvasTexture {
     for (let x = 0; x < w; x += 8) c.fillRect(x, 0, 2, h); c.fillRect(0, 0, 5, h);
   });
 }
-/** A row of spectators, about 16 ft wide, for the rooftop stands. */
-function crowdTex(): THREE.CanvasTexture {
-  return alphaTex('crowd', 512, 64, (c, w, h) => {
-    const r = rng(1988); c.clearRect(0, 0, w, h);
-    const shirts = ['#2a55a8', '#d8d8d8', '#c33a34', '#f0f0ee', '#27407a', '#9aa4b0', '#e0c060', '#3a6a4a', '#d98a50', '#6e87c0', '#f2f2f2', '#1f3f8a'];
-    const skin = ['#e2b594', '#c98f6a', '#8a5a3c', '#f0c8a8', '#a8744e'];
-    for (let x = 30; x < w - 26; x += 50 + r() * 16) {
-      if (r() < 0.12) continue;
-      const hh = 36 + r() * 8, bw = 38 + r() * 10;
-      c.fillStyle = shirts[Math.floor(r() * shirts.length)]; c.beginPath(); c.roundRect(x - bw / 2, h - hh, bw, hh, [12, 12, 2, 2]); c.fill();
-      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x - bw / 2, h - hh * 0.45, bw, hh * 0.45);
-      c.fillStyle = skin[Math.floor(r() * skin.length)]; c.beginPath(); c.ellipse(x, h - hh - 7, 11, 8, 0, 0, 7); c.fill();
-      if (r() < 0.5) { c.fillStyle = r() < 0.6 ? '#1f3f8a' : '#e8e8e8'; c.beginPath(); c.ellipse(x, h - hh - 9, 11.5, 6.5, 0, Math.PI, 0); c.fill(); }
-    }
-  });
-}
 /** Elevated track deck from above and below: ties, rails and guard timbers with daylight between. */
 function tiesTex(): THREE.CanvasTexture {
   return alphaTex('ties', 128, 128, (c, w, h) => {
@@ -682,7 +666,7 @@ function farWallTex(): THREE.CanvasTexture {
 
 // ---------------------------------------------------------------- materials
 
-type MatKey = 'atlasOld' | 'atlasNew' | 'common' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'crowd' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
+type MatKey = 'atlasOld' | 'atlasNew' | 'common' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
 export function mat(key: MatKey): THREE.Material {
   const hit = mats.get(key); if (hit) return hit;
   let m: THREE.Material;
@@ -700,7 +684,6 @@ export function mat(key: MatKey): THREE.Material {
     case 'porch': m = cut(porchTex()); break;
     case 'truss': m = cut(trussTex(), { roughness: 0.6, metalness: 0.5 }); break;
     case 'railing': m = cut(railTex(), { roughness: 0.5, metalness: 0.6 }); break;
-    case 'crowd': m = cut(crowdTex(), { roughness: 1 }); break;
     case 'ties': m = cut(tiesTex(), { roughness: 0.9 }); break;
     case 'track': m = S({ map: trackTex(), bumpMap: bumpOf(trackTex()), bumpScale: 1.5 }); break;
     case 'silo': m = S({ map: siloTex(), bumpMap: bumpOf(siloTex()), bumpScale: 0.8 }); break;

@@ -22,6 +22,7 @@ export class Post {
   camera!: THREE.PerspectiveCamera;
   /** Contact shading on; how strong the glow is; 0 by day, 1 at night; seconds since the last frame (0: adjust at once). */
   ao = true; glow = 0.045; night = 0; dt = 0;
+  /** Keep the brightness the last picture settled on (the second half of a split view, so that the two match). */ hold = false;
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private scene = new THREE.Scene();
   private w = 1; private h = 1; private aoA = half(1, 1); private aoB = half(1, 1); private mips: THREE.WebGLRenderTarget[] = []; private ups: THREE.WebGLRenderTarget[] = [];
   private eye = [half(1, 1), half(1, 1)]; private eyeI = 0; private eyeFresh = true;
@@ -115,7 +116,8 @@ export class Post {
       b.t.value = this.aoB.texture; b.step1.value.set(0, 1 / this.aoA.height); this.draw(r, this.mBlur, this.aoA);
     }
     let src = read; this.mips.forEach((m, i) => { const u = this.mDown.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i ? 0 : 1; this.draw(r, this.mDown, m); src = m; });
-    const e = this.mEye.uniforms, old = this.eye[this.eyeI], nw = this.eye[1 - this.eyeI]; e.t.value = this.mips[3].texture; e.was.value = old.texture; e.k.value = this.eyeFresh || !this.dt ? 1 : 1 - Math.exp(-this.dt * 2.2); this.eyeFresh = false; this.draw(r, this.mEye, nw); this.eyeI = 1 - this.eyeI;
+    const e = this.mEye.uniforms, old = this.eye[this.eyeI], nw = this.hold ? old : this.eye[1 - this.eyeI];
+    if (!this.hold) { e.t.value = this.mips[3].texture; e.was.value = old.texture; e.k.value = this.eyeFresh || !this.dt ? 1 : 1 - Math.exp(-this.dt * 2.2); this.eyeFresh = false; this.draw(r, this.mEye, nw); this.eyeI = 1 - this.eyeI; }
     for (let i = MIPS - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.big.value = this.mips[i].texture; this.draw(r, this.mUp, this.ups[i]); src = this.ups[i]; }
     const u = this.mEnd.uniforms; u.t.value = read.texture; u.aoT.value = useAO ? this.aoA.texture : this.white; u.aoK.value = useAO ? 0.9 : 0; u.glowT.value = src.texture; u.eyeT.value = nw.texture; u.px.value.set(1 / this.w, 1 / this.h);
     u.glow.value = this.glow + 0.05 * this.night; u.night.value = this.night; u.aspect.value = this.w / this.h; this.draw(r, this.mEnd, write);

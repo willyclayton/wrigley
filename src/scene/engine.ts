@@ -622,7 +622,8 @@ export class Engine {
       // one shadow map serves both halves, so each half draws its own
       const own = () => { sm.needsUpdate = sun.needsUpdate = true; if (this.nearSun) this.nearSun.shadow.needsUpdate = this.nearSun.shadow.intensity > 0; };
       show(a, true); this.renderer.setScissor(0, 0, sx, size.y); own(); this.renderer.render(this.scene, this.camera); show(a, false);
-      show(b, true); this.renderer.setScissor(sx, 0, size.x - sx, size.y); own(); this.renderer.render(this.scene, this.camera);
+      if (this.post) this.post.hold = true;
+      show(b, true); this.renderer.setScissor(sx, 0, size.x - sx, size.y); own(); this.renderer.render(this.scene, this.camera); if (this.post) this.post.hold = false;
       this.renderer.setScissorTest(false); this.shadowDirty = true;
     } else if (a) { show(a, true); sun.needsUpdate = this.shadowDirty; sm.needsUpdate = this.shadowDirty || !!this.nearSun?.shadow.needsUpdate; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
     this.cost.calls = info.render.calls; this.cost.tris = info.render.triangles;

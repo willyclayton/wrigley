@@ -26,7 +26,7 @@ export function turf(map: THREE.Texture): THREE.Mesh {
   const eye = { value: new THREE.Vector3() }, m = new THREE.MeshStandardMaterial({ roughness: 0.75, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
     sh.uniforms.eye = eye; sh.uniforms.fieldMap = { value: map };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 at; attribute float tip; uniform vec3 eye; uniform sampler2D fieldMap; varying vec3 vBlade;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 at; attribute float tip; uniform vec3 eye; uniform sampler2D fieldMap; varying vec3 vBlade; flat out vec3 vLean;')
       .replace('#include <begin_vertex>', `
         vec2 home = at.xy + ${S.toFixed(1)} * floor((eye.xz - at.xy) / ${S.toFixed(1)} + 0.5);
         vec2 fuv = (vec2(home.x, -home.y) - ${FIELD_MIN.toFixed(1)}) / ${FIELD_SPAN.toFixed(1)};
@@ -35,12 +35,13 @@ export function turf(map: THREE.Texture): THREE.Mesh {
         float tall = grassy * (1.0 - smoothstep(0.55, 1.0, away)) * (0.75 + 0.5 * at.z), tc = cos(at.z * 40.0), ts = sin(at.z * 40.0);
         vec3 transformed = vec3(home.x, 0.0, home.y) + vec3(tc * position.x - ts * position.z, position.y, ts * position.x + tc * position.z) * vec3(1.0, tall, 1.0) * step(0.02, tall);
         vBlade = paint * vec3(0.955, 1.0, 1.10) * mix(0.62, 1.42, tip) * mix(vec3(1.0), vec3(1.10, 1.03, 0.75), fract(at.z * 7.0) * 0.8);`)
-      .replace('#include <beginnormal_vertex>', 'float nc = cos(at.z * 40.0), ns = sin(at.z * 40.0); vec3 objectNormal = vec3(nc * normal.x - ns * normal.z, normal.y, ns * normal.x + nc * normal.z);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBlade;').replace('#include <color_fragment>', 'diffuseColor.rgb = vBlade;')
-      // both faces of a blade take the light of the turf as a whole
-      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+      .replace('#include <beginnormal_vertex>', 'float nc = cos(at.z * 40.0), ns = sin(at.z * 40.0); vec3 objectNormal = vec3(nc * normal.x - ns * normal.z, normal.y, ns * normal.x + nc * normal.z); vLean = normalMatrix * objectNormal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBlade; flat in vec3 vLean;').replace('#include <color_fragment>', 'diffuseColor.rgb = clamp(vBlade, 0.004, 0.6);')
+      // both faces of a blade take the light of the turf as a whole; and one direction for the whole blade, because on a blade
+      // thinner than a pixel anything blended along it can land far outside its ends
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vLean); vec3 nonPerturbedNormal = normal;');
   };
-  m.customProgramCacheKey = () => 'turf-v1';
+  m.customProgramCacheKey = () => 'turf-v2';
   const o = new THREE.Mesh(geo(), m); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true; o.raycast = () => {}; o.visible = false; o.name = 'turf'; o.userData = { turf: eye, noShade: true };
   return o;
 }
