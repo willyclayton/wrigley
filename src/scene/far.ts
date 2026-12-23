@@ -226,7 +226,8 @@ export function buildFar(year: number): THREE.Group {
   const trunkK = C(0x3d342c);
   const tree = (e: number, n: number, s: number, sd: number) => {
     const p = P(e, n, 0), sc = s * tS * (0.8 + 0.4 * hash(sd * 1.7)), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc;
-    trees.trunk(p.x, p.z, h * 0.55, 0.9 * sc, trunkK); trees.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)], sd);
+    trees.trunk(p.x, p.z, h * 0.8, 0.9 * sc, trunkK); // well into the crown, or it floats
+    trees.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)], sd);
   };
   // the high-rises standing this year (src/data/towers.ts), hashed by 400 ft cells so the flats keep off their lots
   const tall = TOWERS.filter(t => year >= t.from && (t.to === undefined || year <= t.to)), cells = new Map<string, [number, number, number][]>();
@@ -263,7 +264,7 @@ export function buildFar(year: number): THREE.Group {
         let lot = 25, w: number, d: number, h: number, kind = 1, wallK: THREE.Color, roofK: THREE.Color, gable = 0, set: number;
         if (art) { lot = 25 + Math.floor(hash(sd * 2.2) * 3) * 25; w = lot - 0.5; d = 60 + hash(sd * 3.1) * 30; h = 22 + Math.floor(hash(sd * 4.3) * 3) * 11; kind = 2; set = 0; wallK = BRICK[Math.floor(hash(sd * 5.1) * BRICK.length)]; roofK = ROOF[sd % ROOF.length]; }
         else if (r < courts) { lot = 75 + Math.floor(hash(sd * 2.2) * 3) * 25; w = lot - 6; d = Math.min(depth - 30, 95); h = 34 + hash(sd * 4.3) * 10; set = 12; wallK = BRICK[Math.floor(hash(sd * 5.1) * 7)]; roofK = ROOF[sd % ROOF.length]; }
-        else if (r < courts + vacant) { n += 25; if (hash(sd * 8.1) < 0.6) { const q = front + dir * (40 + hash(sd) * 40); tree(q, n - 12, 0.8, sd); } continue; }
+        else if (r < courts + vacant) { n += 25; if (hash(sd * 8.1) < 0.6) { const q = front + dir * (40 + hash(sd) * 40); if (!blocked(q, n - 12, 6)) tree(q, n - 12, 0.8, sd); } continue; }
         else if (r < courts + vacant + (year < 1940 ? 0.3 : 0.2)) { w = 20; d = 36 + hash(sd * 3.1) * 14; h = 15 + hash(sd * 4.3) * 5; gable = 8 + hash(sd) * 3; set = 18; wallK = FRAME[Math.floor(hash(sd * 5.1) * FRAME.length)]; roofK = SHINGLE[sd % SHINGLE.length]; }
         else { w = 21 + hash(sd * 6.6) * 2; d = 55 + hash(sd * 3.1) * 25; h = hash(sd * 4.3) < 0.55 ? 25 + hash(sd) * 4 : 34 + hash(sd) * 4; set = 14 + hash(sd * 7.7) * 8; wallK = BRICK[Math.floor(hash(sd * 5.1) * BRICK.length)]; roofK = ROOF[sd % ROOF.length]; }
         const cn = n + lot / 2, ce = front + dir * (set + d / 2), rad = Math.max(w, d) / 2;

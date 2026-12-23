@@ -35,7 +35,7 @@
   </div>
 </section>
 <section id="tour" hidden aria-label="Ballpark tour">
-  <div class="tour-head"><span><i></i> <strong id="tour-park"></strong> <b id="tour-year"></b></span><button class="year-launch">Years</button><button id="tour-exit">Exit tour</button></div>
+  <div class="tour-head"><span><i></i> <strong id="tour-park"></strong> <b id="tour-year"></b></span><button class="year-launch" aria-label="Choose a year"></button><button id="tour-exit">Exit tour</button></div>
   <div class="tour-caption">
     <div aria-live="polite" aria-atomic="true"><small id="tour-count"></small><h1 id="tour-title"></h1><p id="tour-note"></p></div>
     <div class="tour-actions"><button id="tour-back" aria-label="Previous stop">Back</button><button id="tour-next"></button><button id="tour-reset" aria-label="Return to this viewpoint" title="Return to this viewpoint">Reset</button></div>
@@ -77,18 +77,20 @@
   <button id="more" aria-label="More options" aria-expanded="false" title="More">&#8943;</button>
   <div id="menu" hidden>
     <button id="q-time" aria-expanded="false" title="Time of day and sky (T)"><span id="q-time-icon"></span>Light &amp; sky <span id="q-time-label"></span></button>
-    <button id="t-score" aria-pressed="false">Show score</button>
     <button id="t-tour">Ballpark tour</button>
-    <button id="t-accuracy">How we know</button>
+    <button id="t-pins" title="Camera pins where the photographs in the Photos tab were taken">Photo locations</button>
+    <button id="t-film" title="Tint the view like a photograph of its year">Old-photo look</button>
     <button id="t-eras" hidden>Era collages</button>
-    <button id="t-pins">Photo pins</button>
-    <button id="t-film">Period photo</button>
-    <button id="t-game" class="on">Game in motion</button>
+    <hr />
+    <button id="t-score" aria-pressed="false">Show score</button>
+    <button id="t-game" class="on">Moving players</button>
     <button id="t-reel" class="on" title="Only the game's biggest plays, looping. Off: the whole game, on the clock">Highlights only</button>
     <hr />
-    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy view link</button>
-    <button id="demo-link" class="act">Copy demo link</button>
+    <button id="t-accuracy" title="Color the model by how each part is known">How sure are we?</button>
     <button id="t-help" class="act">Controls and shortcuts</button>
+    <hr />
+    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy link to this view</button>
+    <button id="demo-link" class="act">Copy link to the demo</button>
   </div>
 </nav>
 

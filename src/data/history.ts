@@ -91,7 +91,7 @@ export const EVENTS: HistEvent[] = [
   { year: 2004, kind: 'club', title: 'Chicago Landmark', text: 'The city gives landmark protection to the marquee, the scoreboard, the ivy-covered wall and the shape of the grandstand and bleachers.' },
   { year: 2006, kind: 'build', title: 'Bleachers expanded', text: 'About 1,800 seats are added by widening the bleachers out over the sidewalks.' },
   { year: 2009, kind: 'club', title: 'Ricketts family buys the Cubs', text: 'The sale sets up the renovation that follows.' },
-  { year: 2015, kind: 'build', title: 'The 1060 Project: video boards', text: 'The bleachers are rebuilt further out over Waveland and Sheffield, and video boards rise in left and right field, the first in the park’s history.' },
+  { year: 2015, kind: 'build', title: 'The 1060 Project: video boards', text: 'The renovation of 2014–19, called the 1060 Project, rebuilds the bleachers further out over Waveland and Sheffield. Video boards rise in left and right field, the first in the park’s history.' },
   { year: 2016, kind: 'game', title: 'Champions', text: 'A new clubhouse opens under the plaza site, the World Series returns to Wrigley for Games 3 to 5, and the Cubs win their first title since 1908.' },
   { year: 2017, kind: 'build', title: 'Gallagher Way', text: 'The plaza west of the park opens with an office building beside it. The bullpens move from the foul lines to under the bleachers.' },
   { year: 2018, kind: 'build', title: 'Hotel Zachary', text: 'A hotel opens across Clark Street, and both dugouts are rebuilt further down the lines.' },

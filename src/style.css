@@ -815,3 +815,9 @@ body.scrubbing #yearpick { opacity:0; pointer-events:none }
   .on,[aria-pressed=true],[aria-selected=true],#q-compare.on,#demo-stops [aria-current=true] { forced-color-adjust:none; background:Highlight !important; color:HighlightText !important }
   #walk-progress,#sunset-time { appearance:auto; accent-color:Highlight }
 }
+
+/* On arrival the pill says what it is for: there is a park for every season. The button's label says it to a screen reader. */
+#walk .year-launch { position:relative; overflow:visible }
+.at-gate:not(:has(#yearpick:not([hidden]))) #walk .year-launch::before { content:'Pick any season, 1914–2025'; position:absolute; top:calc(100% + 9px); left:50%; transform:translateX(-50%); white-space:nowrap; font:600 13px/1 var(--body); letter-spacing:0; color:#fff1ce; text-shadow:0 1px 3px #000c,0 0 12px #0009 }
+#tour-year { display:none } /* the pill beside it has the year */
+#toast { color:var(--ink); font-weight:500 }

@@ -6,16 +6,30 @@
 <meta name="theme-color" content="#0c1116" />
 <title>Wrigley Field Through Time · 1914–2025</title>
 <meta name="description" content="Walk from Clark and Addison to a seat behind home plate. Explore Wrigley Field in 3D, compare seasons and discover more than a century of ballpark history." />
+<script>
+/* Anything that stops the page from starting (no WebGL, a file that does not arrive) says so, with a way to try again. */
+(function () {
+  function fail(e) {
+    var l = document.getElementById('loading'), t = e.target;
+    if (!l || l.classList.contains('done') || !(t === window || (t && t.tagName === 'SCRIPT'))) return;
+    var gl = false; try { gl = !!document.createElement('canvas').getContext('webgl2'); } catch (x) { /* none */ }
+    l.className = 'failed'; l.setAttribute('role', 'alert');
+    document.getElementById('load-msg').textContent = gl ? 'The park could not be loaded. Check your connection.' : 'This browser cannot draw the park: it needs WebGL 2.';
+    document.getElementById('load-retry').hidden = false;
+  }
+  addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
+})();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23082722'/%3E%3Cpath d='M16 4 28 16 16 28 4 16Z' fill='%23e54639' stroke='%23fff1ce' stroke-width='2'/%3E%3C/svg%3E" />
 <meta name="claude:search" content="An interactive 3D model of Wrigley Field in Chicago with a year slider from 1914 to 2025. Drag the timeline to see the ballpark in 1938 or today, walk around it, compare two years side by side, and read the history, home schedule and results for each season. Dark interface over a 3D ballpark scene; a historical stadium explorer or time machine." />
-  <script type="module" crossorigin src="./assets/app.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/app.css">
+  <script type="module" crossorigin src="./assets/app.js?v=e71bfc7b66"></script>
+  <link rel="stylesheet" crossorigin href="./assets/app.css?v=4d1cbb0d78">
 </head>
 <body>
 <div id="stage"><canvas id="gl" aria-label="3D model of Wrigley Field"></canvas><div id="divider" role="slider" aria-label="Comparison split" aria-valuemin="5" aria-valuemax="95" tabindex="0" hidden><span></span></div></div>
 <canvas id="fade" hidden aria-hidden="true"></canvas>
 <section id="walk" hidden aria-label="Walk to your seat">
-  <div class="tour-head"><span><i></i> Wrigley Field</span><button class="year-launch" aria-label="Choose a year, currently 2025">2025</button><button id="walk-exit">Explore</button></div>
+  <div class="tour-head"><span><i></i> <strong id="walk-park">Wrigley Field</strong></span><button class="year-launch" aria-label="Choose a year, currently 2025">2025</button><button id="walk-exit">Explore</button></div>
   <div class="walk-footer">
     <div aria-live="polite"><small id="walk-game"></small><h1 id="walk-title"></h1><p id="walk-note"></p></div>
     <input id="walk-progress" type="range" min="0" step="any" aria-label="Position along walk to home plate" />
@@ -23,7 +37,7 @@
   </div>
 </section>
 <section id="tour" hidden aria-label="Ballpark tour">
-  <div class="tour-head"><span><i></i> <strong id="tour-park"></strong> <b id="tour-year"></b></span><button class="year-launch">Years</button><button id="tour-exit">Exit tour</button></div>
+  <div class="tour-head"><span><i></i> <strong id="tour-park"></strong> <b id="tour-year"></b></span><button class="year-launch" aria-label="Choose a year"></button><button id="tour-exit">Exit tour</button></div>
   <div class="tour-caption">
     <div aria-live="polite" aria-atomic="true"><small id="tour-count"></small><h1 id="tour-title"></h1><p id="tour-note"></p></div>
     <div class="tour-actions"><button id="tour-back" aria-label="Previous stop">Back</button><button id="tour-next"></button><button id="tour-reset" aria-label="Return to this viewpoint" title="Return to this viewpoint">Reset</button></div>
@@ -41,7 +55,7 @@
     <div id="demo-stops" aria-label="Demo chapters"></div>
     <div aria-live="polite"><small id="demo-count"></small><h1 id="demo-title"></h1><p id="demo-note"></p></div>
     <label id="sunset" hidden>
-      <span>Chicago <output for="sunset-time"></output></span>
+      <span>Chicago <output for="sunset-time" aria-live="off"></output></span>
       <input id="sunset-time" type="range" aria-label="Chicago time at Wrigley Field" step="1" />
     </label>
     <div id="demo-archive" hidden>
@@ -57,26 +71,28 @@
 
 <header id="head">
   <div class="yearrow"><button id="year" aria-label="Choose a year" aria-haspopup="dialog" aria-expanded="false" title="Choose a year">2025</button></div>
-  <div id="parkname"></div>
+  <h1 id="parkname"></h1>
 </header>
 
 <nav id="top">
   <button id="q-info" aria-label="History, season, photos and sources" aria-expanded="false" title="History, season, photos and sources (H)">History</button>
   <button id="more" aria-label="More options" aria-expanded="false" title="More">&#8943;</button>
   <div id="menu" hidden>
-    <button id="q-time" aria-label="Time of day" aria-expanded="false" title="Time of day and sky (T)"><span id="q-time-icon"></span>Light &amp; sky <span id="q-time-label"></span></button>
-    <button id="t-score" aria-pressed="false">Show score</button>
+    <button id="q-time" aria-expanded="false" title="Time of day and sky (T)"><span id="q-time-icon"></span>Light &amp; sky <span id="q-time-label"></span></button>
     <button id="t-tour">Ballpark tour</button>
-    <button id="t-accuracy">How we know</button>
+    <button id="t-pins" title="Camera pins where the photographs in the Photos tab were taken">Photo locations</button>
+    <button id="t-film" title="Tint the view like a photograph of its year">Old-photo look</button>
     <button id="t-eras" hidden>Era collages</button>
-    <button id="t-pins">Photo pins</button>
-    <button id="t-film">Period photo</button>
-    <button id="t-game" class="on">Game in motion</button>
+    <hr />
+    <button id="t-score" aria-pressed="false">Show score</button>
+    <button id="t-game" class="on">Moving players</button>
     <button id="t-reel" class="on" title="Only the game's biggest plays, looping. Off: the whole game, on the clock">Highlights only</button>
     <hr />
-    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy view link</button>
-    <button id="demo-link" class="act">Copy demo link</button>
+    <button id="t-accuracy" title="Color the model by how each part is known">How sure are we?</button>
     <button id="t-help" class="act">Controls and shortcuts</button>
+    <hr />
+    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy link to this view</button>
+    <button id="demo-link" class="act">Copy link to the demo</button>
   </div>
 </nav>
 
@@ -107,14 +123,14 @@
 
 <aside id="panel" hidden>
   <button id="panel-toggle" aria-label="Hide the panel"></button>
-  <div class="tabs" role="tablist">
-    <button data-tab="history" class="on">History</button>
-    <button data-tab="season">Season</button>
-    <button data-tab="photos">Photos</button>
-    <button data-tab="about">Sources</button>
+  <div class="tabs"><div role="tablist" aria-label="About this year">
+    <button role="tab" aria-controls="panel-body" data-tab="history" class="on">History</button>
+    <button role="tab" aria-controls="panel-body" data-tab="season">Season</button>
+    <button role="tab" aria-controls="panel-body" data-tab="photos">Photos</button>
+    <button role="tab" aria-controls="panel-body" data-tab="about">Sources</button></div>
     <button id="panel-x" aria-label="Close">&times;</button>
   </div>
-  <div id="panel-body"></div>
+  <div id="panel-body" role="tabpanel" tabindex="0"></div>
 </aside>
 
 <footer id="timeline" role="slider" tabindex="0" aria-label="Year" aria-valuemin="1914" aria-valuemax="2025">
@@ -122,11 +138,11 @@
   <div id="tl-labels"></div>
 </footer>
 
-<div id="lightbox" hidden></div>
-<div id="erapic" hidden><div id="ep-scroll"><div id="ep-wrap"><img id="ep-img" alt="" /><div id="ep-hot"></div></div></div>
+<div id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photograph"></div>
+<div id="erapic" hidden role="dialog" aria-modal="true" aria-label="Era collage"><div id="ep-scroll"><div id="ep-wrap"><img id="ep-img" alt="" /><div id="ep-hot"></div></div></div>
   <div id="ep-head"><button id="ep-prev" aria-label="Earlier era">‹</button><div><b id="ep-years"></b><span id="ep-label"></span></div><button id="ep-next" aria-label="Later era">›</button><button id="ep-x" aria-label="Close">×</button></div>
   <div id="ep-cap" hidden></div></div>
 <div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-h"><div class="help-card" tabindex="-1"><button class="x" aria-label="Close">&times;</button><h3 id="help-h">Getting around</h3><div id="help-body"></div></div></div>
-<div id="loading"><div><b>Wrigley Field</b><span>1914 &rarr; today</span><i class="bar"><i></i></i><em id="load-msg">Loading maps and schedules</em></div></div>
+<div id="loading"><div><b>Wrigley Field</b><span>1914 &rarr; today</span><i class="bar"><i></i></i><em id="load-msg">Loading maps and schedules</em><button id="load-retry" hidden onclick="location.reload()">Try again</button></div></div>
 </body>
 </html>

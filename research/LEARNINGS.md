@@ -371,6 +371,12 @@ Four testers used the site as a phone, a computer, a broken network and a first 
 - **A phone held sideways is wider than 820 px**, so it gets the computer's rules. The block for `max-height:480px` at the end of `style.css` puts the dock and the views on one line. `--side`, `--inset`, `--crown` and `--edge` keep controls clear of a notch.
 - **The object card leads with the first sentence or two of a feature's `note`.** Open a note in `features.ts` with what a visitor wants to know, and put dates and doubts after it.
 - **`npm run deploy` stamps `assets/app.js` and `app.css`** with their content's hash (`scripts/stamp.mjs`), so a cached script never meets a newer page.
+- **Name a change only where it can be seen.** `milestones` (the "See 1937" button) and `EVENT_VIEW` (the History list) must send the visitor to a view with the change in the picture. The concourse, and a spot of the visitor's own, offer none.
+- **`far.ts` plants a neighborhood over the whole grid and must ask `blocked()` for every tree and building.** One call did not, and up to six black trees stood in the park from 1914 to 1929.
+- **The curve of the net's cable (`topAt`, 1988-2017) is only good between the end posts.** A guy just past the last post shot up to 156 ft. Clamp the station.
+- **Chain-link seen from far off averages into a grey sheet.** The corner mesh of 1937-84 is drawn at 0.3, fainter than the wire, so the field shows through it from the roofs.
+- **The Clark & Addison view stands on the park's own corner**, inside the signals and lamp posts. `tall` in a `ViewDef` is the place for an upright screen.
+- **Visitor text uses American spelling**; comments and research notes need not.
 - **Not tested:** a real phone, Safari, Firefox, a screen reader, a trackpad, or a real graphics card.
 
 ### Navigation and live demo · showcase

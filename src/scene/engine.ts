@@ -287,7 +287,7 @@ export class Engine {
     const v = viewAt(id, year); if (!v) return false;
     // field-relative views follow the diamond, which sat about 60 ft east and square to the streets before 1923
     const tf = (p: [number, number, number]) => { const q = V(...p); return v.early ? fromEarly(q) : q; };
-    const P = tf(v.pos), Lk = tf(v.look);
+    const P = tf(v.tall && this.camera.aspect < 1 ? v.tall : v.pos), Lk = tf(v.look);
     if (v.orbit && this.camera.aspect < 1) P.sub(Lk).multiplyScalar(1.3).add(Lk); // step back on a tall screen
     this.flyTo(P, Lk, instant, !v.orbit);
     return true;

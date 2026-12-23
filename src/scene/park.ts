@@ -311,7 +311,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           const top = left ? 15.92 : 15.5; add('wall', ribbon(piece, () => [[0.1, WALL + 0.25], [0.1, top], [0.6, top], [0.6, WALL + 0.25]], [8, 8]), plankMat('#2d5a41'));
           if (left && year < 1985) {
             add('wall', ribbon(piece, () => [[0.5, top], [0.5, top + 4.4]], [8, 8]), plankMat('#a9aca3'));
-            add('wall', ribbon(piece, () => [[0.6, top + 4.4], [0.6, top + 19.4]], [1.6, 1.6]), alphaMat('cornerChain', T.chainLinkTexture('#7d827e', 0.9), { roughness: 0.5, metalness: 0.4 }), { cast: false });
+            add('wall', ribbon(piece, () => [[0.6, top + 4.4], [0.6, top + 19.4]], [1.6, 1.6]), alphaMat('cornerChain', T.chainLinkTexture('#7d827e', 0.3) /* fainter than the wire: from the roofs the mesh averages out, and at 0.9 it lay over the field as a grey sheet */, { roughness: 0.5, metalness: 0.4 }), { cast: false });
           }
           continue;
         }
@@ -2012,7 +2012,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const net = alphaMat('net' + (old ? 'o' : 'n'), T.meshTexture('net' + old, old ? '#5c6a60' : '#6b6f6b', 8, 1.1, old ? 0.16 : 0.1), { roughness: 0.8 });
     const deck = up.length > 2 && hasDeck(behind[0]);
     const posts = [0.43, 0.4767, 0.5233, 0.57], H = thin ? 36 : 43;
-    const topAt = (t: number) => { if (thin) return H; const k = Math.min(posts.length - 2, Math.max(0, posts.findIndex((p, q) => q < posts.length - 1 && t <= posts[q + 1]))), f = (t - posts[k]) / (posts[k + 1] - posts[k]); return H - 4.5 * (1 - (2 * f - 1) ** 2); };
+    const topAt = (at: number) => { if (thin) return H; const t = Math.min(0.57, Math.max(0.43, at)); // the end guys' stations lie just past the end posts
+      const k = Math.min(posts.length - 2, Math.max(0, posts.findIndex((p, q) => q < posts.length - 1 && t <= posts[q + 1]))), f = (t - posts[k]) / (posts[k + 1] - posts[k]); return H - 4.5 * (1 - (2 * f - 1) ** 2); };
     const run = thin ? st.filter(s => (s.t >= 0.43 && s.t <= 0.57) || (s.t < 0.43 && s.a[1] <= dg1 + 4) || (s.t > 0.57 && s.a[0] <= dg1 + 4)) : behind;
     if (old) add('lowerDeck', ribbon(behind, (D, s) => deck ? [[-0.4, 3.6], [-0.4, 30], [upF(D, s) - 1.6, upY0 - 6]] : [[-0.4, 3.6], [-0.4, 34], [-0.3, 34]], [2, 2]), net, { cast: false });
     else add('lowerDeck', ribbon(run, (D, s) => [[-0.4, 3.6], [-0.4, topAt(s.t)]], [2, 2]), net, { cast: false });
@@ -2441,8 +2442,9 @@ type V3 = [number, number, number];
 /** A camera station, in field coordinates [u, v, height]. Field views before 1923 are given in the early park's own frame
  *  (old plate at the origin) and moved by EARLY_FRAME in engine.setView; street views are always in today's frame.
  *  `from`/`to` bound the years the view exists. `eras` override the station: the first entry whose `to` is at least the year wins. */
-export interface ViewDef { label: string; pos: V3; look: V3; orbit?: boolean; street?: boolean; from?: number; to?: number; eras?: { to: number; pos?: V3; look?: V3 }[] }
-/** Named viewpoints. All but the overview are places to stand: the camera stays put and looks around. */
+export interface ViewDef { label: string; pos: V3; look: V3; tall?: V3; orbit?: boolean; street?: boolean; from?: number; to?: number; eras?: { to: number; pos?: V3; look?: V3 }[] }
+/** Named viewpoints. All but the overview are places to stand: the camera stays put and looks around. `tall` is the place for
+ *  a screen higher than it is wide. */
 export const VIEWS: Record<string, ViewDef> = {
   aerial: { label: 'Overview', pos: [-470, -470, 560], look: [120, 120, 0], orbit: true },
   plate: { label: 'Home plate', pos: [-17, -17, 5.6], look: [200, 200, 22] },
@@ -2456,6 +2458,8 @@ export const VIEWS: Record<string, ViewDef> = {
   // in the concourse under the third-base stand (1923 on), halfway between the stands at the front and the street wall,
   // looking along it toward home plate (the line stays inside the concourse all the way: see standStations)
   concourse: { label: 'Concourse', pos: [-120,-91,5.8], look: [-104,-72.1,6.2], from: 1923, eras: [
+    // 1923-26: the seats run further back, so the walk lies nearer the street wall
+    { to: 1926, pos: [-147, 86.8, 5.8], look: [-126, -79, 6.5] },
     { to: 2024, pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5] },
   ] },
   // the top row of whichever outfield stand stood that year, eyes about 4 ft over the bench
@@ -2469,7 +2473,8 @@ export const VIEWS: Record<string, ViewDef> = {
     // (early.md; lfBleacherRange, u 157 to 235; benches 3.5 to 17 ft)
     { to: 1936, pos: [196, 345, 21], look: [40, 30, 0] },
   ] },
-  marquee: { label: 'Clark & Addison', pos: [-262, -262, 6], look: [-161, -161, 27], street: true, eras: [
+  // on the park's own corner, inside the traffic signals and lamp posts that crossed the sign from the far side of Clark
+  marquee: { label: 'Clark & Addison', pos: [-211, -211, 5.8], look: [-162, -162, 22], tall: [-232, -232, 5.8], street: true, eras: [
     // before 1923 the corner gate stood further east, with the old diamond
     { to: 1922, pos: [-200, -230, 6], look: [-80, -120, 20] },
   ] },
@@ -2478,6 +2483,8 @@ export const VIEWS: Record<string, ViewDef> = {
   // on 1032 W Waveland, the roof with the WRIGLEYROOFTOPS.COM stand (W3, context.ts), standing at the back of its top row:
   // clear of the left-field video board and the Kenmore turret, both of which blocked the old station at u 150
   waveland: { label: 'Rooftop', pos: [50, 478.5, 58.7], look: [110, 120, 0], street: true, eras: [
+    // 1914: Eliza Hall stands between Waveland's roofs and the field until March 1915, so on a Sheffield roof
+    { to: 1914, pos: [470, 111, 43.2], look: [90, 70, 0] },
     // before its stand (1996, STAND_FROM, an assumed year): on the bare flat roof near the front, as the roof-front crowds stand
     { to: 1995, pos: [50, 447, 43.4] },
     // its five rows of aluminium to 2009 (June 2006 photographs; ROWS in context.ts)
@@ -2493,8 +2500,8 @@ export function viewAt(id: string, year: number): (ViewDef & { early: boolean; k
   const v = VIEWS[id]; if (!v || (v.from && year < v.from) || (v.to && year > v.to)) return null;
   const i = v.eras ? v.eras.findIndex(e => year <= e.to) : -1, e = i >= 0 ? v.eras![i] : undefined;
   const early = year < 1923 && !v.street && !v.orbit;
-  return { ...v, pos: e?.pos ?? v.pos, look: e?.look ?? v.look, early, key: i + (early ? 'e' : '') };
+  return { ...v, pos: e?.pos ?? v.pos, look: e?.look ?? v.look, tall: e?.pos ? undefined : v.tall, early, key: i + (early ? 'e' : '') };
 }
 /** Where the cameras stand in a year, so no fan is seated in one. `early` picks the field views in the early park's frame. */
-export const viewSpots = (year: number, early = false) => Object.keys(VIEWS).map(id => viewAt(id, year)).filter(v => v && !v.orbit && v.early === early).map(v => V(...v!.pos));
+export const viewSpots = (year: number, early = false) => Object.keys(VIEWS).map(id => viewAt(id, year)).filter(v => v && !v.orbit && v.early === early).flatMap(v => [v!.pos, ...(v!.tall ? [v!.tall] : [])]).map(p => V(...p));
 export { dist, lerp };

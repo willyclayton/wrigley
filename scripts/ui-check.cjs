@@ -100,6 +100,12 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
   await check('leaving the demo goes back to where it began', async o => {
     const p = await o('#y=1937&v=bleachers'); await p.press('#demo-launch'); await p.waitForSelector('#demo:not([aria-busy])'); await p.waitForTimeout(500); await p.press('#demo-exit'); await p.built(1937); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'bleachers'); assert.match(p.url(), /y=1937&v=bleachers/);
   });
+  await check('history jumps and the before-and-after button show what they name', async o => {
+    const p = await o('#y=1945'), lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view), chip = async v => { if (v) await p.press(`#views [data-view=${v}]`); return p.evaluate(() => { const c = document.querySelector('#rewind'); return c.getClientRects().length ? c.querySelector('span').firstChild.textContent : ''; }); };
+    await p.press('#q-info'); for (const [y, v] of [[1934, 'marquee'], [1960, 'marquee'], [1988, 'bleachers'], [1989, 'infield']]) { await p.press(`.ev[data-year="${y}"]`); await p.built(y); assert.equal(await lit(), v, String(y)); }
+    await p.press('#panel-x'); await p.waitForTimeout(500); assert.equal(await chip('infield'), 'See 1988'); assert.equal(await chip('bleachers'), 'See 1988'); assert.equal(await chip('concourse'), ''); assert.equal(await chip('plate'), 'See 1937'); await p.still();
+    await p.keyboard.down('w'); await p.waitForTimeout(400); await p.keyboard.up('w'); assert.equal(await chip(), '');
+  });
   await check('nothing hangs out of the window or lies on something else', async o => {
     const p = await o('#y=1945'); // one page, turned and resized: that finds what a turned phone leaves behind as well
     for (const size of [[390, 844], [360, 640], [844, 390], [667, 375], [820, 1180], [900, 600], [1280, 800]]) {

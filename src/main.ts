@@ -209,7 +209,7 @@ function renderHead() {
   document.querySelectorAll<HTMLElement>('.jumps button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.y! === y)));
   $('#parkname').innerHTML = `${parkName(y)}<small>${esc(era.name)} era, ${era.from}–${era.to === LAST_YEAR ? 'today' : era.to}</small>`;
   $('#year').setAttribute('aria-label', `Choose a year, currently ${y}`);
-  $('#walk .year-launch').textContent = String(y);
+  document.querySelectorAll('#walk .year-launch, #tour .year-launch').forEach(b => { b.textContent = String(y); });
   $('#walk .year-launch').setAttribute('aria-label', `Choose a year, currently ${y}`);
   $('#walk-in').title = `Walk in from Clark and Addison to a seat behind home plate in ${y} (G)`;
   $('#walk-park').textContent = parkName(y);
@@ -276,7 +276,7 @@ const pct = (y: number) => ((y - FIRST_YEAR) / span) * 100;
 const ERA_COLORS = ['#6d5a47', '#7d6a4c', '#8a7a52', '#4f8a63', '#4d7fa8', '#6b6fb3', '#b3565f'];
 function buildTimeline() {
   $('#tl-eras').innerHTML = ERAS.map((e, i) => `<div class="${e.built ? '' : 'unbuilt'}" style="flex:${e.to - e.from + 1};background-color:${ERA_COLORS[i]}" title="${esc(e.name)}, ${e.from}–${e.to === LAST_YEAR ? 'today' : e.to}: ${esc(e.blurb)}"><span>${esc(e.name)}</span></div>`).join('');
-  $('#tl-events').innerHTML = EVENTS.map(e => `<i style="left:${pct(e.year)}%" title="${e.year}: ${esc(e.title)}"></i>`).join('') + KEYFRAMES.map(k => `<i class="key" style="left:${pct(k)}%" title="${k}: checked model"></i>`).join('');
+  $('#tl-events').innerHTML = EVENTS.map(e => `<i style="left:${pct(e.year)}%" title="${e.year}: ${esc(e.title)}"></i>`).join('') + KEYFRAMES.map(k => `<i class="key" style="left:${pct(k)}%" title="${k}: checked against a photograph of the whole park"></i>`).join('');
   $('#tl-labels').innerHTML = [1920, 1940, 1960, 1980, 2000, 2020].map(y => `<span style="left:${pct(y)}%">${y}</span>`).join('');
   const track = $('#tl-track');
   const yearAt = (e: PointerEvent) => { const r = track.getBoundingClientRect(); return clampYear(FIRST_YEAR + ((e.clientX - r.left) / r.width) * span); };
@@ -356,14 +356,14 @@ function renderPanel() {
   } else if (state.tab === 'photos') {
     const near = photosNear(y), rest = photos.filter(p => !near.includes(p)).sort((a, b) => a.year - b.year);
     const tile = (p: Photo) => `<button class="ph" data-photo="${p.id}"><img loading="lazy" src="${p.thumb}" alt="${esc(p.title)}"><span>${p.yearApprox ? 'c. ' : ''}${p.year} · ${esc(p.title)}</span></button>`;
-    body.innerHTML = `<h2>Photographs</h2><p class="lede">${photos.length ? 'Public-domain and Creative Commons photographs. Gold camera pins in the model mark roughly where each was taken.' : 'No photographs have been added yet.'}</p>` +
+    body.innerHTML = `<h2>Photographs</h2><p class="lede">${photos.length ? 'Public-domain and Creative Commons photographs. Turn on <b>Photo locations</b> in the ⋯ menu to see roughly where each was taken.' : 'No photographs have been added yet.'}</p>` +
       (near.length ? `<h3>Around ${y}</h3><div class="grid">${near.sort((a, b) => a.year - b.year).map(tile).join('')}</div>` : photos.length ? `<h3>Around ${y}</h3><p>None within a dozen years of ${y} yet.</p>` : '') +
       (rest.length ? `<h3>Other years</h3><div class="grid">${rest.map(tile).join('')}</div>` : '');
   } else {
     body.innerHTML = `<h2>How it’s built</h2><ul class="howto">
-      <li>Built in code, not scanned: the plan comes from map outlines and published dimensions, and every part of the park is a function of the year.</li>
+      <li>Built in code, not scanned: the plan comes from map outlines and published dimensions, and every part of the park changes with the year.</li>
       <li>Each change is dated from a photograph or document of the time. Where none settles a year, the last state seen is kept.</li>
-      <li>Turn on <b>How we know</b> in the ⋯ menu to colour the model by how sure it is, then tap anything for its source.</li>
+      <li>Turn on <b>How sure are we?</b> in the ⋯ menu to color the model by how sure it is, then tap anything for its source.</li>
       <li>Seasons, schedules and line-ups come from Retrosheet and Wikipedia; photos are public domain or Creative Commons.</li></ul>
       <p class="credits">Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. An independent project, not affiliated with the Chicago Cubs or Major League Baseball.</p>`;
   }
@@ -555,7 +555,7 @@ function writeHash() {
 }
 
 /** Where to look when a construction event is chosen in the history list. */
-const EVENT_VIEW: Record<number, string> = { 1938: 'plate', 1941: 'plate', 1944: 'plate', 1952: 'plate', 1965: 'marquee', 1970: 'plate', 1988: 'upper', 1989: 'upper', 2006: 'upper', 2015: 'upper', 2017: 'aerial', 2018: 'aerial' };
+const EVENT_VIEW: Record<number, string> = { 1914: 'aerial', 1923: 'aerial', 1927: 'aerial', 1934: 'marquee', 1937: 'plate', 1938: 'plate', 1941: 'plate', 1944: 'plate', 1952: 'plate', 1960: 'marquee', 1968: 'upper', 1970: 'plate', 1988: 'bleachers', 1989: 'infield', 2006: 'wavelandSt', 2015: 'upper', 2017: 'aerial', 2018: 'aerial' };
 
 // ---- views and options ---------------------------------------------------------------------
 const SHORT: Record<string, string> = { seat: 'My seat', wavelandSt: 'Waveland', sheffieldSt: 'Sheffield' };
@@ -604,7 +604,7 @@ $('#views').addEventListener('wheel', e => { const row = $('#views'); if (e.delt
 engine.onGo = () => setView('');
 function setWalk(on: boolean) { if (!on && standing()) goView('aerial'); }
 const standing = () => engine.walking || state.view !== 'aerial'; // at a view, or on the way to one
-function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${Object.values(TIERS).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
+function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${(Object.keys(TIERS) as (keyof typeof TIERS)[]).filter(k => Object.keys(FEATURES).some(f => tierOf(f, state.year) === k)).map(k => TIERS[k]).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
 $('#q-compare').addEventListener('click', () => { closeMenu(); toggleCompare(); });
 $('#t-score').onclick = () => {
   const active = document.body.classList.toggle('score-open');
@@ -639,7 +639,7 @@ void json<EraPic[]>(BASE + 'data/eras.json', []).then(a => { eraPics = a; $('#t-
   });
 }
 const closeMenu = () => { $('#menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); };
-$('#more').addEventListener('click', () => { const m = $('#menu'); closeTime(); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', String(!m.hidden)); });
+$('#more').addEventListener('click', () => { const m = $('#menu'); closeTime(); hideToast(); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', String(!m.hidden)); });
 $('#gl').addEventListener('pointerdown', () => { closeMenu(); closeTime(); if (PHONE()) setPanel(false); });
 // Closing the menu or the picker brings the dock and the row of views back, perhaps right under the finger: the click that
 // ends the press must not land on them.
@@ -896,13 +896,7 @@ function visitStop(index: number, initial = false) {
   stopIndex = index;
   const [id, title, note] = route[index];
   const year = modelYear(state.year);
-  const move = () => {
-    // Frame the marquee beyond the traffic signals. Leave extra width on portrait screens.
-    if (id === 'marquee' && year >= 1934) {
-      const corner = window.innerWidth < window.innerHeight ? -232 : -211;
-      engine.flyTo(V(corner, corner, 5.8), V(-162, -162, 22), true, true);
-    } else engine.setView(id, true, year);
-  };
+  const move = () => { engine.setView(id, true, year); };
   if (initial || engine.viewYear !== year || REDUCED()) move();
   else void swapModel(year, move);
   station = viewAt(id, year)!.key;
@@ -961,8 +955,8 @@ function walkText(stage: number, y: number): [string, string] {
       : y < 1920 ? 'The Cubs moved here from the West Side Grounds in April 1916.'
       : early ? 'William Wrigley Jr. now controls the club, and Weeghman Park has become Cubs Park.'
       : y < 1934 ? 'No marquee yet. The first sign over this entrance goes up in 1934.'
-      : y < 1939 ? 'The marquee went up in 1934, in green and gold.'
-      : y < 1960 ? 'The marquee started out green in 1934. By 1939 it was dark blue.'
+      : y < 1938 ? 'The marquee went up in 1934, in green and gold.'
+      : y < 1960 ? 'The marquee started out green in 1934. By about 1938 it was dark blue.'
       : y < 2025 ? 'The marquee dates from 1934. It has been red since 1960, by most accounts.'
       : 'The first marquee went up here in 1934, in green and gold.'];
     case 1: return early
@@ -1002,7 +996,7 @@ function syncWalk(fresh = false) {
   $('#walk-skip').hidden = !playing && distance === 0;
   $('#walk-skip').textContent = chapter === 4 ? 'Start over' : 'Skip to seat';
   $('#walk-demo').hidden = playing || distance !== 0;
-  document.body.classList.toggle('in-motion', playing);
+  document.body.classList.toggle('in-motion', playing); document.body.classList.toggle('at-gate', !playing && distance === 0);
 }
 /** Feet per second at a distance from the seat: a brisk walk in, slower on the stairs, along the aisle and sitting down. */
 function paceAt(left: number) {
@@ -1054,6 +1048,11 @@ function startWalk(go = false) {
   writeHash();
 }
 /** Leave the walk. With `keep` the camera stays where the walk stopped; without, the caller is about to move it. */
+/** Said once in a browser, the first time the visitor is free to move. */
+function firstLook() {
+  try { if (localStorage.getItem('wrigley-looked')) return; localStorage.setItem('wrigley-looked', '1'); } catch { return; }
+  toast(`Drag to look around · ${TOUCH ? 'tap' : 'click'} a spot to stand there`, 7000);
+}
 function finishWalk(keep = true) {
   setPlaying(false);
   engine.guideWalk(null);
@@ -1061,7 +1060,7 @@ function finishWalk(keep = true) {
   $('#walk').hidden = true;
   engine.setPins(state.pins);
   if (state.overlay) engine.setOverlay(true);
-  fit(); placeGameBar();
+  fit(); placeGameBar(); firstLook();
   if (!keep) return;
   const view = chapter === 4 ? 'seat' : distance === 0 ? 'marquee' : '';
   station = viewAt(view, engine.viewYear)?.key ?? '';
@@ -1087,23 +1086,24 @@ $('#t-tour').onclick = () => startTour();
 
 // Each location pairs a dated change with the preceding season. Preserve the
 // visitor's camera across both years, substituting the era station if needed.
+// The change has to be in the picture from there: a spot of the visitor's own, and the concourse, have none to offer.
 const milestones: Record<string, number> = {
-  upper: 1937, marquee: 1934, plate: 1937, infield: 2015, concourse: 1989,
-  bleachers: 2015, wavelandSt: 2006, sheffieldSt: 2006, waveland: 2015,
+  upper: 1937, marquee: 1934, plate: 1937, seat: 1937, infield: 1989, bleachers: 1988, wavelandSt: 2006, sheffieldSt: 2006, waveland: 2015,
   wrigleyville: 2018, aerial: 1923,
 };
 let memory: { year: number; origin: number } | null = null;
 function landmark() {
-  const year = milestones[state.view] ?? 1937;
-  return EVENTS.find(e => e.year === year && e.kind === 'build')!;
+  const year = milestones[state.view];
+  return EVENTS.find(e => e.year === year && e.kind === 'build');
 }
 function updateDock() {
-  const year = landmark().year;
-  $('#rewind span').innerHTML = `See ${state.year === year ? year - 1 : year}<em> · ${esc(landmark().title)}</em>`; $('#rewind').title = landmark().title; rowEnds();
+  const mark = landmark(), chip = $('#rewind'); chip.hidden = !mark; rowEnds(); if (!mark) return;
+  const { year, title } = mark, here = state.year === year;
+  chip.querySelector('span')!.innerHTML = here ? `See ${year - 1}<em> · the year before</em>` : `See ${year}<em> · ${esc(title)}</em>`; chip.title = here ? `The year before: ${title}` : title; rowEnds();
   if (!memory) return;
   const before = state.year < year;
-  $('#memory h2').textContent = landmark().title;
-  $('#memory p').textContent = landmark().text;
+  $('#memory h2').textContent = title;
+  $('#memory p').textContent = mark.text;
   $('#alternate').textContent = before ? `After · ${year}` : `Before · ${year - 1}`;
   $('#return-year').textContent = memory.origin === year || memory.origin === year - 1 ? 'Done' : 'Back to ' + memory.origin;
 }
@@ -1119,7 +1119,7 @@ function leaveMemory() {
   $('#walk-in').focus({preventScroll: true});
 }
 $('#rewind').onclick = () => {
-  const year = landmark().year;
+  const year = landmark()?.year; if (!year) return;
  
   memory = { year, origin: state.year };
   $('#memory').hidden = false;

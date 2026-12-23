@@ -67,7 +67,7 @@ export function walkFor(year: number): Walk {
   const n = 1200, line = Array.from({ length: n + 1 }, (_, i) => local(i / n)), high = Math.max(...line.map(q => q.y)), wall = V(...at);
   const foot = length * (1 - line.findIndex(q => q.y > pts[0][2] + 0.05) / n), top = length * (1 - line.findIndex(q => q.y > high - 0.1) / n);
   const gate = length * line.reduce((b, q, i) => (q.distanceTo(wall) < line[b].distanceTo(wall) ? i : b), 0) / n;
-  const target = early ? fromEarly(V(...gaze)) : V(...gaze), ahead = new Vector3(), forward = new Vector3();
+  const target = early ? fromEarly(V(...gaze)) : V(...gaze), ahead = new Vector3(), forward = new Vector3(), side = new Vector3(), sign = V(-162, -162, 22);
   const walk: Walk = {
     length, foot, top, gate, point,
     pose(t, position, direction) {
@@ -77,6 +77,8 @@ export function walkFor(year: number): Walk {
       // before moving sideways along the row and sitting down.
       point(t + 9 / length, ahead).sub(position);
       ahead.y = 0; ahead.normalize();
+      // this route sets off to the left of the sign over the gate: begin facing it, then turn into the path
+      if (key === 'booths') { side.copy(sign).sub(position).setY(0).normalize(); ahead.lerp(side, 1 - MathUtils.smoothstep(length - left, 3, 34)).normalize(); }
       forward.copy(target).sub(position).normalize();
       direction.copy(ahead).lerp(forward, 1 - MathUtils.smoothstep(left, top - 2, top + 11));
       direction.y += 0.235 * (1 - MathUtils.smoothstep(length - left, 0, 57))
