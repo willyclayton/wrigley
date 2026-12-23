@@ -1,8 +1,9 @@
 // Every featured game stepped through Game.frame at 10 fps, in node: anything a viewer would see as a glitch.
 //   node --experimental-strip-types scripts/motion.mts [year ...]      (V=1 prints examples)
 // Counts, per game: a figure moving over 3.2 ft in a tenth of a second (a jump), one drawn twice at once, one appearing
-// or vanishing away from the dugouts, a NaN; and slides: over 5 ft/s for 0.4 s or more in one pose that has no stride (a
-// shuffle's half step, 1.7 ft at most, takes up to 0.34 s at that speed).
+// or vanishing away from the dugouts, a NaN; and slides: over 5 ft/s for 0.4 s or more in one pose that has no stride. A man
+// taking his lead, or set for the pitch, moves by quick side steps, which playerRig.ts takes for him (his feet stay where
+// they are on the ground until they step): for those two poses it is over 9 ft/s, more than such steps can cover.
 // Without the page's dugouts (players.ts sets them from the benches) times run a few seconds off the page's.
 import fs from 'node:fs';
 const root = new URL('..', import.meta.url).pathname;
@@ -10,7 +11,7 @@ const { Game } = await import(root + 'src/scene/plays.ts');
 const dir = root + 'public/data/plays/';
 let years = process.argv.slice(2).map(Number);
 if (!years.length) years = fs.readdirSync(dir).filter(f => /^\d{4}\.json$/.test(f)).map(f => +f.slice(0, 4)).sort();
-const total: Record<string, number> = {}, gait = /^(run|walk)/;
+const total: Record<string, number> = {}, gait = /^(run|walk|slide)/, steps = /^(lead|readySet)$/;
 let all = 0;
 for (const year of years) {
   const G = new Game(JSON.parse(fs.readFileSync(dir + year + '.json', 'utf8')), year, null);
@@ -34,7 +35,7 @@ for (const year of years) {
         const d = Math.hypot(a.u - q.u, a.v - q.v);
         if (d > 3.2) add('jump', `${t.toFixed(1)} ${k} ${q.pose}>${a.pose} ${d.toFixed(1)} ft (${q.u.toFixed(0)},${q.v.toFixed(0)})>(${a.u.toFixed(0)},${a.v.toFixed(0)}) ${cap}`);
         const s = slide.get(k);
-        if (d > 0.5 && !gait.test(a.pose)) { if (s) { s.n++; s.poses.add(a.pose); } else slide.set(k, { n: 1, poses: new Set([a.pose]), at: `${at} ${a.pose}` }); }
+        if (d > (steps.test(a.pose) ? 0.9 : 0.5) && !gait.test(a.pose)) { if (s) { s.n++; s.poses.add(a.pose); } else slide.set(k, { n: 1, poses: new Set([a.pose]), at: `${at} ${a.pose}` }); }
         else if (s) { if (s.n >= 4 && s.poses.size === 1) add('slide', `${s.at} ${(s.n / 10).toFixed(1)} s`); slide.delete(k); }
       }
       for (const [k, q] of prev) if (!cur.has(k) && !near(q)) add('vanish', `${t.toFixed(1)} ${k} (${q.u.toFixed(0)},${q.v.toFixed(0)}) ${q.pose} ${cap}`);

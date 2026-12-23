@@ -27,7 +27,9 @@ export const SPOTS: Record<number, P2> = { 1: [42.3, 42.3], 2: [-3.3, -3.3], 3: 
 const POS = ['', 'pitcher', 'catcher', 'first baseman', 'second baseman', 'third baseman', 'shortstop', 'left fielder', 'center fielder', 'right fielder'];
 const FIELD: Record<string, string> = { 1: 'the mound', 2: 'the catcher', 3: 'first', 4: 'second', 5: 'third', 6: 'short', 7: 'left', 78: 'left-center', 8: 'center', 89: 'right-center', 9: 'right' };
 
-export interface ActorState { id: string; team: 0 | 1; pose: string; u: number; v: number; face: number; lefty: boolean; y?: number; pos?: number }
+/** `rel`: seconds from the moment his part turns on (the ball leaving his hand, reaching his glove or the bat). `how`: which way
+ *  he does it: a pitch from the 'wind' or the 'set'; a batter's 'swing', 'take' or 'wait'. */
+export interface ActorState { id: string; team: 0 | 1; pose: string; u: number; v: number; face: number; lefty: boolean; y?: number; pos?: number; rel?: number; how?: string }
 export interface Hud { inning: number; half: 0 | 1; outs: number; balls: number; strikes: number; score: [number, number]; bases: (string | null)[]; batter: string; pitcher: string; text: string; reconstructed: boolean; phase: 'pre' | 'game' | 'post';
   /** In the highlights: which play of how many (set by the engine). */
   reel?: { i: number; n: number } }
@@ -35,7 +37,9 @@ export interface Hud { inning: number; half: 0 | 1; outs: number; balls: number;
  *  moved the home side's chance of winning (0-1). */
 export interface Clip { g0: number; g1: number; r0: number; text: string; swing: number }
 /** `rel`: seconds since the current pitch left the hand (NaN between pitches), for the plate umpire and the crowd. */
-export interface Frame { actors: ActorState[]; ball: [number, number, number] | null; hud: Hud; cheer: number; line: [number[], number[]]; rel: number }
+/** `by`: whose hand the ball in the air came from, where the script has it leave (u, v, height), and how long ago; players.ts
+ *  starts it from the hand itself. `strike`: the plate umpire calls one. */
+export interface Frame { actors: ActorState[]; ball: [number, number, number] | null; hud: Hud; cheer: number; line: [number[], number[]]; rel: number; /** where the ball in the air is going (u, v, height), and in how many seconds */ to?: { at: [number, number, number]; left: number }; /** in the hand, or in the glove, of */ held?: { id: string; glove: boolean }; by?: { id: string; at: [number, number, number]; t: number; of: number }; strike?: boolean }
 
 const sub = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]];
 const len = (a: P2) => Math.hypot(a[0], a[1]);
@@ -48,9 +52,9 @@ export const faceDir = (d: P2) => Math.atan2(d[0], -d[1]);
 const faceTo = (from: P2, to: P2) => faceDir(sub(to, from));
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-/** How far out a runner's secondary lead is at `rel` seconds from the pitch, 0 to 1: out over the 0.8 s before the pitcher
- *  comes set, back over the second after the ball reaches the plate; none on a throw over. */
-const secondary = (rel: number, pickoff = false) => (pickoff ? 0 : ease((rel + 2.4) / 0.8) * (1 - ease((rel - 1.4) / 1)));
+/** How far out a runner's secondary lead is at `rel` seconds from the pitch, 0 to 1: out over the 1.1 s before the pitcher
+ *  comes set, by quick side steps, back over the second after the ball reaches the plate; none on a throw over. */
+const secondary = (rel: number, pickoff = false) => (pickoff ? 0 : ease((rel + 2.7) / 1.1) * (1 - ease((rel - 1.4) / 1.2)));
 /** A runner's lead off `bag`, in feet: 6 (4 off third), and 12 (9) at the full secondary lead. */
 const leadOff = (bag: number, rel: number, pickoff = false) => { const s = secondary(rel, pickoff); return bag === 3 ? 4 + 5 * s : 6 + 6 * s; };
 /** Where a runner `lead` feet off `bag` stands: toward the next base, or off third in foul ground. */
@@ -60,16 +64,19 @@ const leadSpot = (bag: number, lead: number): P2 => (bag === 3 ? [BASES[3][0] - 
 const holding = (b: (string | null)[]) => !!b[1] && !b[2];
 const HOLD: [P2, P2] = [[87.5, 3.2], [85, 13]];
 const holdAt = (rel: number): P2 => {
-  const k = rel < 0.1 ? 0 : rel < 1.3 ? (rel - 0.1) / 1.2 : rel < 3.5 ? 1 : rel < 5.5 ? 1 - (rel - 3.5) / 2 : 0;
+  const k = rel < 0.1 ? 0 : rel < 2 ? (rel - 0.1) / 1.9 : rel < 3.5 ? 1 : rel < 5.5 ? 1 - (rel - 3.5) / 2 : 0;
   return lerp(HOLD[0], HOLD[1], ease(k));
 };
-/** The shuffle along a ramp `span` feet long (players.ts 'leadStep', 'setStep'): the wide stance and the step in turn every
- *  foot and a half or so of `along` (a hop of about 3 ft, two to a secondary lead), an even number of them, so a man at
- *  either end stands wide. Each lasts at least 0.14 s at the ramps' fastest (11 ft/s), longer than the pose easing. */
-const shuffle = (along: number, span: number, wide: string, step: string) => {
-  const n = Math.max(2, 2 * Math.round(span / 3)), i = Math.floor(along / (span / n) + 1e-6);
-  return i > 0 && i < n && i % 2 ? step : wide;
+/** How far along a run is at k of its time: into it and out of it over a moment, not at full speed from the first step; a
+ *  run of `far` feet that has to be quick gets there sooner, so that nobody tops 30 ft/s. */
+const ramp = (k: number, secs: number, into = true, out = true, far = 0) => {
+  const f = Math.min(0.2, 0.45 / Math.max(0.01, secs), Math.max(0.01, 1 - far / (30 * Math.max(0.01, secs)))), a = into ? f : 0, b = out ? f : 0, v = 1 / (1 - a / 2 - b / 2);
+  return k <= 0 ? 0 : k >= 1 ? 1 : k < a ? v * k * k / (2 * a) : k > 1 - b ? 1 - v * (1 - k) * (1 - k) / (2 * b) : v * (k - a / 2);
 };
+/** How far each way from the middle of the plate a batter's place is. */
+export const BOX = 2.75;
+/** Where a man covering a bag, or the plate, stands: beside it, clear of the runner coming in. */
+const COVER: Record<number, P2> = { 1: [88.4, 1.9], 2: [92.1, 91.2], 3: [1.1, 87.9], 4: [1.9, -0.4] };
 /** The pitcher off the rubber between pitches, a step toward home. */
 const OFF_RUBBER: P2 = [SPOTS[1][0] - 1.6, SPOTS[1][1] - 1.6];
 
@@ -191,13 +198,23 @@ function winHome(inning: number, half: 0 | 1, s: State): number {
   return 0.5 * (phi((mu + 0.5) / sd) + phi((mu - 0.5) / sd));
 }
 
+/** Where a man on a track is in its stretch `i` at time t, and how fast he goes (ft/s): up to speed and down from it at its
+ *  ends, and round the corner, not square, where one run goes on into the next. */
+function onTrack(l: Seg[], i: number, t: number): [P2, P2] {
+  const moving = (s?: Seg) => !!s && s.mode !== 'stand', joined = (a?: Seg, b?: Seg) => moving(a) && moving(b) && b!.t0 - a!.t1 < 0.05;
+  const at = (t: number): P2 => { let j = i; while (j > 0 && t < l[j].t0) j--; while (j < l.length - 1 && t > l[j].t1 && t >= l[j + 1].t0) j++; const s = l[j]; return moving(s) ? lerp(s.a, s.b, ramp((t - s.t0) / Math.max(0.01, s.t1 - s.t0), s.t1 - s.t0, !joined(l[j - 1], s), !joined(s, l[j + 1]), dist(s.a, s.b))) : t < s.t0 ? s.a : s.b; };
+  const s = l[i], W = 0.22, w = Math.min(W, Math.max(joined(l[i - 1], s) ? W - (t - s.t0) : 0, joined(s, l[i + 1]) ? W - (s.t1 - t) : 0));
+  const round = (t: number): P2 => { if (w <= 0) return at(t); const q: P2 = [0, 0]; [1, 2, 3, 2, 1].forEach((k, n) => { const p = at(t + (n - 2) * W / 2); q[0] += p[0] * k / 9; q[1] += p[1] * k / 9; }); return q; };
+  const a = round(t - 0.04), b = round(t + 0.04); return [round(t), [(b[0] - a[0]) / 0.08, (b[1] - a[1]) / 0.08]];
+}
+
 // ---- the game ----------------------------------------------------------------------------------
 
 interface Pitch { c: string; t: number; pickoff?: number }
 interface State { bases: (string | null)[]; outs: number; score: [number, number] }
 /** A scripted stretch of one figure's movement, in game seconds. */
-interface Seg { t0: number; t1: number; a: P2; b: P2; mode: 'run' | 'jog' | 'stand' | 'walk'; pose?: string; face?: number }
-interface BallSeg { t0: number; t1: number; a: [number, number, number]; b: [number, number, number]; apex: number; ground?: boolean; hide?: boolean; bounce?: number }
+interface Seg { t0: number; t1: number; a: P2; b: P2; mode: 'run' | 'jog' | 'stand' | 'walk'; pose?: string; face?: number; /** the moment it turns on: a catch, a throw let go */ tk?: number; /** he goes into the base feet first */ slide?: boolean; how?: string }
+interface BallSeg { /** the thrower's track */ by?: string; t0: number; t1: number; a: [number, number, number]; b: [number, number, number]; apex: number; ground?: boolean; hide?: boolean; bounce?: number }
 /** Figures' tracks, keyed F<team><position> for fielders and R<player> for the batter and runners. A track runs on past the
  *  play and the turn at bat (a fielder jogging back, a runner trotting off, a batter down to first on a walk) until its last
  *  stretch ends; `exits` leave the field at the end of theirs. `t0`, `tEnd`: the first and last moments of any of them. */
@@ -213,9 +230,7 @@ interface PA { inning: number; half: 0 | 1; batter: string; pitches: Pitch[]; ev
   changes?: { team: 0 | 1; pos: number; old: string }[] }
 
 const BASE_NAME = ['home', 'first', 'second', 'third', 'home'];
-const RUN = ['runA', 'runB', 'runC', 'runD'];
 /** The walking figure for a point `d` feet along the way: a step every 2.6 ft. */
-const stroll = (d: P2) => (Math.floor(len(d) / 2.6) % 2 ? 'walkB' : 'walkA');
 /** The stretch of a track that ends last. */
 const endOf = (l: Seg[] | undefined) => (l?.length ? l.reduce((a, b) => (b.t1 >= a.t1 ? b : a)) : undefined);
 const EMPTY = (): State => ({ bases: [null, null, null, null], outs: 0, score: [0, 0] });
@@ -472,7 +487,7 @@ export class Game {
   }
 
   /** Where the batter stands in the box: a right-handed hitter on the third-base side. */
-  private boxFor(batter: string, field: 0 | 1, t: number): P2 { const s = this.batsLeft(batter, this.fielder(field, 1, t)) ? -1 : 1; return [0.7 - 2.75 * s, 0.7 + 2.75 * s]; }
+  private boxFor(batter: string, field: 0 | 1, t: number): P2 { const s = this.batsLeft(batter, this.fielder(field, 1, t)) ? -1 : 1; return [0.7 - BOX * s, 0.7 + BOX * s]; }
   /** The batter after a turn at bat that ends with no play: down to first and off it to a lead on a walk, a hit batsman or
    *  interference; back to his dugout on a strikeout. (Drawn until the next turn at bat began, he used to vanish halfway.) */
   private trail(pa: PA, e: Event, tRel: number): Tracks {
@@ -529,7 +544,7 @@ export class Game {
       const batterOutInAir = outs.some(m => m.from === 0 && m.to === 0);
       if (ev.kind === 'HR') {
         const land = polar(ang, W + 25 + h(5) * 50), tf = tc + 4.2 + h(6);
-        ballSeg({ t0: tc, t1: tf, a: [0.5, 0.5, 3], b: H(land, 18), apex: 75 + h(7) * 40 });
+        ballSeg({ t0: tc, t1: tf, a: CONTACT, b: H(land, 18), apex: 75 + h(7) * 40 });
         ballSeg({ t0: tf, t1: tf + 0.4, a: H(land, 18), b: H(land, 18), apex: 0, hide: true });
         const of = f0 >= 7 ? f0 : ofFor(ang), to = polar(ang, W - 6), ta = tc + 0.3 + runTime(spot(of), to, 22);
         seg(F(of), { t0: tc + 0.3, t1: ta, a: spot(of), b: to, mode: 'run' });
@@ -546,9 +561,9 @@ export class Game {
         // it was caught, so it came down where he could get to: no further than he runs before it does (else he skated there)
         if (dist(base, at) > reach) at = lerp(base, at, reach / dist(base, at));
         const arrive = Math.min(tf - 0.25, tc + 0.2 + runTime(base, at, f >= 7 ? 24 : 18));
-        ballSeg({ t0: tc, t1: tf, a: [0.5, 0.5, 3], b: H(at, 5.5), apex: traj === 'L' ? 4 : traj === 'P' ? 70 + h(11) * 40 : 55 + dist([0, 0], at) / 6 });
+        ballSeg({ t0: tc, t1: tf, a: CONTACT, b: H(at, 5.5), apex: traj === 'L' ? 4 : traj === 'P' ? 70 + h(11) * 40 : 55 + dist([0, 0], at) / 6 });
         seg(F(f), { t0: tc + 0.2, t1: Math.max(tc + 0.3, arrive), a: base, b: at, mode: 'run' });
-        seg(F(f), { t0: Math.max(tc + 0.3, arrive), t1: tf + 0.6, a: at, b: at, mode: 'stand', pose: 'catchUp', face: faceTo(at, [0, 0]) });
+        seg(F(f), { t0: Math.max(tc + 0.3, arrive), t1: tf + 0.6, a: at, b: at, mode: 'stand', pose: 'catchUp', tk: tf, face: faceTo(at, [0, 0]) });
         hold = at; tHold = tf + 0.3; holder = f; air = true; play.tKnown = tf;
         play.cheer.push([tf, offense === 0 ? 0.55 : 0.08]);
       } else {
@@ -557,15 +572,15 @@ export class Game {
           // a hit through to the outfield: it lands or rolls through, and an outfielder runs it down
           const isS = ev.kind === 'S', landD = isS ? 150 + h(12) * 70 : Math.min(W - 15, (ev.kind === 'T' ? 300 : 270) + h(12) * 70);
           const land = polar(ang, landD), tl = tc + (traj === 'G' ? landD / 95 : traj === 'L' ? landD / 115 : 2.8 + landD / 220);
-          if (traj === 'G') ballSeg({ t0: tc, t1: tl, a: [0.5, 0.5, 2], b: H(land, 0.3), apex: 2, ground: true, bounce: 3 });
-          else ballSeg({ t0: tc, t1: tl, a: [0.5, 0.5, 3], b: H(land, 0.3), apex: traj === 'L' ? 10 + landD / 30 : 50 + landD / 8 });
+          if (traj === 'G') ballSeg({ t0: tc, t1: tl, a: CONTACT, b: H(land, 0.3), apex: 2, ground: true, bounce: 3 });
+          else ballSeg({ t0: tc, t1: tl, a: CONTACT, b: H(land, 0.3), apex: traj === 'L' ? 10 + landD / 30 : 50 + landD / 8 });
           const of = f0 >= 7 ? f0 : ofFor(ang), ofb = spot(of);
           const stop = isS ? lerp(land, ofb, 0.55) : polar(ang + (h(13) - 0.5) * 6, W - 4);
           const tr = tl + dist(land, stop) / (isS ? 45 : 40);
           ballSeg({ t0: tl, t1: tr, a: H(land, 0.3), b: H(stop, 0.25), apex: 0.6, ground: true, bounce: isS ? 2 : 3 });
           const reach = tc + 0.25 + runTime(ofb, stop, 24), tg = Math.max(tr + 0.15, reach + 0.2);
           seg(F(of), { t0: tc + 0.25, t1: tg - 0.2, a: ofb, b: stop, mode: 'run' });
-          seg(F(of), { t0: tg - 0.2, t1: tg + 0.35, a: stop, b: stop, mode: 'stand', pose: 'scoop', face: faceTo(stop, [0, 0]) });
+          seg(F(of), { t0: tg - 0.2, t1: tg + 0.35, a: stop, b: stop, mode: 'stand', pose: 'scoop', tk: tg, face: faceTo(stop, [0, 0]) });
           hold = stop; tHold = tg + 0.35; holder = of; play.tKnown = tl;
           play.cheer.push([tl, offense === 1 ? (isS ? 0.7 : 0.9) : 0.1]);
         } else {
@@ -577,10 +592,10 @@ export class Game {
           const tf = tc + (ev.bunt ? len(at) / 35 + 0.3 : traj === 'G' ? len(at) / 88 + 0.1 : traj === 'L' ? len(at) / 110 : 3.5);
           const reach = 21 * Math.max(0.1, tf - tc - 0.2); if (dist(base, at) > reach) at = lerp(base, at, reach / dist(base, at));   // met where he can reach it
           const arrive = Math.min(tf - 0.05, tc + 0.15 + runTime(base, at, 16));
-          ballSeg(traj === 'G' || ev.bunt ? { t0: tc, t1: tf, a: [0.5, 0.5, 2], b: H(at, 0.6), apex: ev.bunt ? 0.8 : 3, ground: true, bounce: ev.bunt ? 1 : 3 } : { t0: tc, t1: tf, a: [0.5, 0.5, 3], b: H(at, 4), apex: traj === 'L' ? 3 : 60 });
+          ballSeg(traj === 'G' || ev.bunt ? { t0: tc, t1: tf, a: CONTACT, b: H(at, 0.6), apex: ev.bunt ? 0.8 : 3, ground: true, bounce: ev.bunt ? 1 : 3 } : { t0: tc, t1: tf, a: CONTACT, b: H(at, 4), apex: traj === 'L' ? 3 : 60 });
           seg(F(f), { t0: tc + 0.12, t1: Math.max(tc + 0.2, arrive), a: base, b: at, mode: 'run' });
           const bobble = ev.kind === 'E' ? 0.9 : 0;
-          seg(F(f), { t0: Math.max(tc + 0.2, arrive), t1: tf + 0.35 + bobble, a: at, b: at, mode: 'stand', pose: traj === 'G' || ev.bunt ? 'scoop' : 'catchUp', face: faceTo(at, [0, 0]) });
+          seg(F(f), { t0: Math.max(tc + 0.2, arrive), t1: tf + 0.35 + bobble, a: at, b: at, mode: 'stand', pose: traj === 'G' || ev.bunt ? 'scoop' : 'catchUp', tk: tf, face: faceTo(at, [0, 0]) });
           hold = at; tHold = tf + 0.3 + bobble; holder = f; play.tKnown = tf + 1.6;
           if (infieldHit || ev.kind === 'E') play.cheer.push([tf + 1.6, offense === 1 ? 0.55 : 0.08]);
         }
@@ -591,7 +606,7 @@ export class Game {
       ballSeg({ t0: tc, t1: tc + 1.6, a: [-2, -2, 1.5], b: H(to, 0.3), apex: 1.2, ground: true, bounce: 2 });
       const ta = Math.max(tc + 1.9, tc + 0.3 + runTime(spot(2), to, 22));   // at a run: it took him 1.6 s whatever the distance
       seg(F(2), { t0: tc + 0.3, t1: ta, a: spot(2), b: to, mode: 'run' });
-      seg(F(2), { t0: ta, t1: ta + 0.5, a: to, b: to, mode: 'stand', pose: 'scoop', face: faceTo(to, [0, 0]) });
+      seg(F(2), { t0: ta, t1: ta + 0.5, a: to, b: to, mode: 'stand', pose: 'scoop', tk: ta + 0.2, face: faceTo(to, [0, 0]) });
       hold = to; tHold = ta + 0.5; play.tKnown = tc + 0.8;
     } else if (ev.kind === 'PO' || ev.kind === 'POCS') { hold = [40.5, 40.5]; tHold = tRel + 0.35; holder = 1; play.tKnown = tRel + 1.2; }
     else play.tKnown = tc + 2.5;
@@ -601,7 +616,7 @@ export class Game {
     const coverFor = (base: number, avoid: number) => base === 1 ? (avoid === 3 ? 1 : 3) : base === 2 ? (avoid === 6 || avoid === 5 ? 4 : 6) : base === 3 ? 5 : 2;
     let cur = holder, ballAt = hold, tBall = tHold, firstOut = Infinity;
     for (const m of order) {
-      const at = Math.min(4, m.to), bp = BASES[at === 0 ? 1 : at];
+      const at = Math.min(4, m.to), bp = COVER[at === 0 ? 1 : at];
       const chain = m.by.length ? m.by : [coverFor(at, cur)];
       chain.forEach((f, ci) => {
         // with no ball in play the first man in the first chain has it already (the pitcher, when a runner breaks for home
@@ -618,9 +633,9 @@ export class Game {
         if (tt - 0.4 < early) { tBall += early - (tt - 0.4); tt = tBall + throwT(ballAt, bp); }   // held until the cover man can be there
         const tr = Math.max(free + 0.2, Math.min(tt - 0.4, free + 0.1 + runTime(from0, bp, 20))), t0 = Math.max(free, tr - runTime(from0, bp, 20));
         seg(F(f), { t0, t1: tr, a: was ? was.b : spot(f, t0), b: bp, mode: 'run' });
-        seg(F(f), { t0: tr, t1: tt + 0.5, a: bp, b: bp, mode: 'stand', pose: 'catchUp', face: faceTo(bp, ballAt) });
-        seg(F(cur), { t0: tBall - 0.05, t1: tBall + 0.45, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', face: faceDir(throwFace(sub(bp, ballAt), thrower(cur))) });
-        ballSeg({ t0: tBall + 0.3, t1: tt, a: H(ballAt, 5.5), b: H(bp, 4.5), apex: dist(ballAt, bp) / 25 });
+        seg(F(f), { t0: tr, t1: tt + 0.5, a: bp, b: bp, mode: 'stand', pose: 'await', tk: tt, face: faceTo(bp, ballAt) });
+        seg(F(cur), { t0: tBall - 0.05, t1: tBall + 0.45, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', tk: tBall + 0.3, face: faceDir(throwFace(sub(bp, ballAt), thrower(cur))) });
+        ballSeg({ by: F(cur), t0: tBall + 0.3, t1: tt, a: H(ballAt, 5.5), b: H(bp, 4.5), apex: dist(ballAt, bp) / 25 });
         cur = f; ballAt = bp; tBall = tt;
       });
       arriveBall.set(m.from, tBall + 0.25); firstOut = Math.min(firstOut, tBall);
@@ -656,7 +671,7 @@ export class Game {
       let tEnd = start + total / speed;
       if (m.out) { const tb = arriveBall.get(m.from); if (tb !== undefined) tEnd = Math.max(tEnd, tb + 0.15); }
       let t = start;
-      for (let k = 1; k < path.length; k++) { const dt = (tEnd - start) * (dist(path[k - 1], path[k]) / total); seg(key, { t0: t, t1: t + dt, a: path[k - 1], b: path[k], mode: hr || walkLike ? 'jog' : 'run' }); t += dt; }
+      for (let k = 1; k < path.length; k++) { const dt = (tEnd - start) * (dist(path[k - 1], path[k]) / total); seg(key, { t0: t, t1: t + dt, a: path[k - 1], b: path[k], mode: hr || walkLike ? 'jog' : 'run', slide: k === path.length - 1 && end >= 2 && !hr && !walkLike && !air && (m.out || arriveBall.has(m.from) || /SB|CS/.test(ev.kind)) }); t += dt; }
       const last = path[path.length - 1];
       if (m.out || m.to >= 4) {
         const wait = m.to >= 4 && !m.out ? 1.4 : 0.8;
@@ -686,15 +701,15 @@ export class Game {
     if (dist(ballAt, pitcherAt) > 160) {
       const cut = lerp(ballAt, [62, 62], 0.55), relay = angOf(ballAt) > 45 ? 6 : 4, t1 = tBall + throwT(ballAt, cut);
       seg(F(relay), { t0: Math.max(tc + 0.3, Math.min(tBall - 1.5, t1 - 0.3 - runTime(spot(relay), cut, 22))), t1: t1 - 0.3, a: spot(relay), b: cut, mode: 'run' });
-      seg(F(relay), { t0: t1 - 0.3, t1: t1 + 0.5, a: cut, b: cut, mode: 'stand', pose: 'catchUp', face: faceTo(cut, ballAt) });
-      seg(F(cur), { t0: tBall - 0.05, t1: tBall + 0.45, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', face: faceDir(throwFace(sub(cut, ballAt), thrower(cur))) });
-      ballSeg({ t0: tBall + 0.3, t1, a: H(ballAt, 5.5), b: H(cut, 5), apex: dist(ballAt, cut) / 18 });
+      seg(F(relay), { t0: t1 - 0.3, t1: t1 + 0.5, a: cut, b: cut, mode: 'stand', pose: 'await', tk: t1, face: faceTo(cut, ballAt) });
+      seg(F(cur), { t0: tBall - 0.05, t1: tBall + 0.45, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', tk: tBall + 0.3, how: 'long', face: faceDir(throwFace(sub(cut, ballAt), thrower(cur))) });
+      ballSeg({ by: F(cur), t0: tBall + 0.3, t1, a: H(ballAt, 5.5), b: H(cut, 5), apex: dist(ballAt, cut) / 18 });
       cur = relay; ballAt = cut; tBall = t1; tBack = Math.max(tBack, t1 + 0.6);
     }
     if (dist(ballAt, pitcherAt) > 4 && cur !== 1) {
-      seg(F(cur), { t0: tBack - 0.1, t1: tBack + 0.4, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', face: faceDir(throwFace(sub(pitcherAt, ballAt), thrower(cur))) });
+      seg(F(cur), { t0: tBack - 0.1, t1: tBack + 0.4, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', tk: tBack + 0.25, face: faceDir(throwFace(sub(pitcherAt, ballAt), thrower(cur))) });
       const tt = tBack + 0.25 + dist(ballAt, pitcherAt) / 60;
-      ballSeg({ t0: tBack + 0.25, t1: tt, a: H(ballAt, 5), b: H(pitcherAt, 5), apex: 3 + dist(ballAt, pitcherAt) / 30 });
+      ballSeg({ by: F(cur), t0: tBack + 0.25, t1: tt, a: H(ballAt, 5), b: H(pitcherAt, 5), apex: 3 + dist(ballAt, pitcherAt) / 30 });
       play.t1 = Math.max(play.t1, tt);
     }
     // every fielder who moved jogs back to his place. The next pitch waits at most four seconds for him; his track runs on
@@ -724,11 +739,17 @@ export class Game {
     const hud: Hud = { inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, score: [0, 0], bases: [null, null, null, null], batter: '', pitcher: '', text: '', reconstructed: this.reconstructed, phase: 'game' };
     const res: Frame = { actors, ball: null, hud, cheer: 0, line: [[], []], rel: NaN };
     if (!first) return res;
-    const cycle = (d: P2, step: number) => RUN[Math.floor(len(d) / step) % 4];
-    const push = (a: ActorState) => { if (a.pose !== 'gone') actors.push(a); };
-    const fieldAt = (team: 0 | 1, pos: number, pose: string, p: P2 = SPOTS[pos], face?: number) => {
+        const push = (a: ActorState) => { if (a.pose !== 'gone') actors.push(a); };
+    const fieldAt = (team: 0 | 1, pos: number, pose: string, p: P2 = SPOTS[pos], face?: number, more?: Partial<ActorState>) => {
       const id = this.fielder(team, pos, Math.max(0, t));
-      push({ id, team, pos, pose, u: p[0], v: p[1], face: face ?? faceTo(p, pos === 2 ? [60, 60] : [0.6, 0.6]), lefty: this.throwsLeft(id), y: mound(p) });
+      push({ id, team, pos, pose, u: p[0], v: p[1], face: face ?? faceTo(p, pos === 2 ? [60, 60] : [0.6, 0.6]), lefty: this.throwsLeft(id), y: mound(p), ...more });
+    };
+    // the battery at work: the pitcher by the seconds to his release, the catcher up after the ball is in to throw it back
+    const battery = (team: 0 | 1, pos: 1 | 2, rel: number, how: string, back: boolean) => {
+      const id = this.fielder(team, pos, Math.max(0, t)), left = this.throwsLeft(id);
+      if (pos === 1) return fieldAt(team, 1, 'pitch', SPOTS[1], faceDir(throwFace([-1, -1], left)), { rel, how });
+      if (back && rel > 1.2 && rel < 3.3) return rel < 1.75 ? fieldAt(team, 2, 'stand') : fieldAt(team, 2, 'throw', SPOTS[2], faceDir(throwFace([1, 1], left)), { rel: rel - THROWN });
+      fieldAt(team, 2, rel > -3 && rel < 4.5 ? 'catcher' : 'stand');
     };
     // ---- before the game: the home side takes the field two and a half minutes ahead and the pitcher throws his warm-ups
     if (t < first.t0) {
@@ -736,15 +757,15 @@ export class Game {
       if (t >= first.t0 - 150) {
         const k = clamp((t - (first.t0 - 150)) / 25, 0, 1), rel = ((t - first.t0 + 150) % 13) - 7; res.rel = k >= 1 ? rel : NaN;
         for (let pos = 1; pos <= 9; pos++) {
-          const s0 = SPOTS[pos], from = this.dugout(1), p = lerp(from, s0, k);
-          if (k < 1) { fieldAt(1, pos, cycle(sub(p, from), 3.25), p, faceTo(from, s0)); continue; }
-          fieldAt(1, pos, pos === 1 ? pitchPose(rel) : pos === 2 ? (rel > -2 && rel < 3.5 ? 'catcher' : 'stand') : pos >= 7 ? 'outfield' : 'stand', s0, pos === 1 ? faceDir(throwFace([-1, -1], this.throwsLeft(this.fielder(1, 1, 0)))) : undefined);
+          const s0 = SPOTS[pos], from = this.dugout(1), p = lerp(from, s0, ramp(k, 25));
+          if (k < 1) { fieldAt(1, pos, 'run', p, faceTo(from, s0)); continue; }
+          if (pos < 3) battery(1, pos as 1 | 2, rel, 'wind', true); else fieldAt(1, pos, pos >= 7 ? 'outfield' : 'stand');
         }
-        if (k >= 1) res.ball = pitchBall('C', rel, NaN);
+        if (k >= 1) this.pitched(res, 1, 'C', rel, Math.floor((t - first.t0 + 150) / 13), t);
       }
       if (t >= first.t0 - 40) {   // the first batter out of the dugout to the on-deck circle
-        const od: P2 = first.half === 0 ? [37, -22] : [-22, 37], from = this.dugout(first.half), k = (t - first.t0 + 40) / (dist(from, od) / 5), q = lerp(from, od, Math.min(1, k));
-        push({ id: first.batter, team: first.half, pose: k < 1 ? stroll(sub(q, from)) : 'ondeck', u: q[0], v: q[1], face: k < 1 ? faceTo(from, od) : faceTo(od, [0, 0]), lefty: this.batsLeft(first.batter, this.fielder(1, 1, 0)) });
+        const od: P2 = first.half === 0 ? [37, -22] : [-22, 37], from = this.dugout(first.half), k = (t - first.t0 + 40) / (dist(from, od) / 5), q = lerp(from, od, ramp(k, 10));
+        push({ id: first.batter, team: first.half, pose: k < 1 ? 'walk' : 'ondeck', u: q[0], v: q[1], face: k < 1 ? faceTo(from, od) : faceTo(od, [0, 0]), lefty: this.batsLeft(first.batter, this.fielder(1, 1, 0)) });
       }
       res.line = [[], []]; hud.score = [0, 0]; return res;
     }
@@ -757,7 +778,7 @@ export class Game {
         if (skip?.has(a.id)) continue;
         const from: P2 = [a.u, a.v], toOd = od?.id === a.id, to = toOd ? od!.at : this.dugout(a.team), fielder = a.pos !== undefined;
         const k = (t - t0) / Math.max(0.1, dist(from, to) / (fielder ? 12 : 8)); came ||= toOd;
-        if (k < 1) { const p = lerp(from, to, k); push({ ...a, pose: cycle(sub(p, from), fielder ? 3.25 : 2.4), u: p[0], v: p[1], face: faceTo(from, to), y: mound(p) }); }
+        if (k < 1) { const p = lerp(from, to, ramp(k, dist(from, to) / 10)); push({ ...a, rel: undefined, how: undefined, pose: 'run', u: p[0], v: p[1], face: faceTo(from, to), y: mound(p) }); }
         else if (toOd) push({ id: a.id, team: a.team, pose: 'ondeck', u: to[0], v: to[1], face: faceTo(to, [0, 0]), lefty: od!.lefty });
       }
       return came;
@@ -807,7 +828,7 @@ export class Game {
       });
       if (!leave(brk.t0, next && { id: next.batter, at: od, lefty }, straight) && next) {
         const from = this.dugout(next.half), k = (t - brk.t0 - 5) / (dist(from, od) / 5);
-        if (k >= 0) { const p = lerp(from, od, Math.min(1, k)); push({ id: next.batter, team: next.half, pose: k < 1 ? stroll(sub(p, from)) : 'ondeck', u: p[0], v: p[1], face: k < 1 ? faceTo(from, od) : faceTo(od, [0, 0]), lefty }); }
+        if (k >= 0) { const p = lerp(from, od, ramp(k, 10)); push({ id: next.batter, team: next.half, pose: k < 1 ? 'walk' : 'ondeck', u: p[0], v: p[1], face: k < 1 ? faceTo(from, od) : faceTo(od, [0, 0]), lefty }); }
       }
       // a runner the next half starts with (Retrosheet has one on second at the start of each extra inning from 2020, as
       // in the 2022 game) jogs out of the dugout to his lead before the first pitch, once he is in from the field (he
@@ -817,18 +838,18 @@ export class Game {
         const to = leadSpot(b, leadOff(b, -99)), from = this.dugout(next!.half), c = carried.find(a => a.id === id), jog = dist(from, to) / 8;
         const ts = Math.max(c ? brk.t0 + dist([c.u, c.v], from) / (c.pos !== undefined ? 12 : 8) + 1 : brk.t0, brk.t1 - jog - 8);
         if (t < ts) continue;
-        const k = Math.min(1, (t - ts) / jog), p = lerp(from, to, k);
-        push({ id, team: next!.half, pose: k < 1 ? cycle(sub(p, from), 2.4) : 'stand', u: p[0], v: p[1], face: k < 1 ? faceTo(from, to) : faceTo(to, [0, 0]), lefty: false });
+        const k = Math.min(1, (t - ts) / jog), p = lerp(from, to, ramp(k, jog));
+        push({ id, team: next!.half, pose: k < 1 ? 'run' : 'stand', u: p[0], v: p[1], face: k < 1 ? faceTo(from, to) : faceTo(to, [0, 0]), lefty: false });
       }
       const tw = Math.max(brk.t0 + 0.65 * dur, ...[1, 2].map(pos => outs[pos].go + outs[pos].run));
       const rel = t > tw + 4 && brk.t1 - t > 6 ? ((t - tw) % 12) - 7 : NaN; res.rel = rel;
       for (let pos = 1; pos <= 9; pos++) {
         const s0 = SPOTS[pos], { from, run, go } = outs[pos]; if (t < go) continue;
         const kk = (t - go) / run;
-        if (kk < 1) { const p = lerp(from, s0, kk); fieldAt(brk.field, pos, cycle(sub(p, from), 3.25), p, faceTo(from, s0)); }
-        else fieldAt(brk.field, pos, pos === 1 ? pitchPose(rel) : pos === 2 ? (rel > -2 && rel < 3.5 ? 'catcher' : 'stand') : pos >= 7 ? 'outfield' : 'stand', s0, pos === 1 ? faceDir(throwFace([-1, -1], this.throwsLeft(newP))) : undefined);
+        if (kk < 1) { const p = lerp(from, s0, ramp(kk, run)); fieldAt(brk.field, pos, 'run', p, faceTo(from, s0)); }
+        else if (pos < 3) battery(brk.field, pos as 1 | 2, rel, 'wind', true); else fieldAt(brk.field, pos, pos >= 7 ? 'outfield' : 'stand');
       }
-      if (!isNaN(rel)) res.ball = pitchBall('C', rel, NaN);
+      if (!isNaN(rel)) this.pitched(res, brk.field, 'C', rel, Math.floor((t - tw) / 12), t);
       return res;
     }
     // ---- the turn at bat
@@ -858,18 +879,18 @@ export class Game {
       for (const { tr, on, mine } of recent) {
         if (mineOnly && !mine) continue;
         const l = tr.actors.get(key); if (!l || t < l[0].t0) continue;
-        let s: Seg | undefined; for (const x of l) if (t >= x.t0 && t <= x.t1) s = x;
-        if (!s) {
+        let i = -1; l.forEach((x, j) => { if (t >= x.t0 && t <= x.t1) i = j; });
+        if (i < 0) {
           const lastSeg = l[l.length - 1];
           if (t > lastSeg.t1 && !on) continue;   // run out, its play over: drawn as usual from here
-          s = l.filter(x => x.t1 <= t).pop()!;   // between two stretches, or the play still on: where the last one left him
+          const s = l.filter(x => x.t1 <= t).pop()!;   // between two stretches, or the play still on: where the last one left him
           if (tr.exits.has(key) && s === lastSeg) return { id: '', team: 0, pose: 'gone', u: 0, v: 0, face: 0, lefty: false };
-          return { id: '', team: 0, pose: s.mode === 'stand' ? s.pose ?? 'stand' : 'stand', u: s.b[0], v: s.b[1], face: s.face ?? faceTo(s.a, s.b), lefty: false };
+          return { id: '', team: 0, pose: s.mode === 'stand' ? s.pose ?? 'stand' : s.slide && t < s.t1 + 0.6 ? 'slide' : 'stand', u: s.b[0], v: s.b[1], face: s.face ?? faceTo(s.a, s.b), lefty: false, rel: s.tk !== undefined ? t - s.tk : s.slide ? t - s.t1 : undefined, how: s.how };
         }
-        const k = s.t1 > s.t0 ? clamp((t - s.t0) / (s.t1 - s.t0), 0, 1) : 1, p = lerp(s.a, s.b, k);
-        if (s.mode === 'stand') return { id: '', team: 0, pose: s.pose ?? 'stand', u: p[0], v: p[1], face: s.face ?? 0, lefty: false };
-        const step = s.mode === 'run' ? 3.25 : s.mode === 'jog' ? 2.4 : 0;
-        return { id: '', team: 0, pose: step ? cycle(sub(p, s.a), step) : stroll(sub(p, s.a)), u: p[0], v: p[1], face: dist(s.a, s.b) > 0.1 ? faceTo(s.a, s.b) : s.face ?? 0, lefty: false };
+        const s = l[i], [p, d] = onTrack(l, i, t), was = l[i - 1], rel = s.tk !== undefined ? t - s.tk : undefined;
+        if (s.mode === 'stand') return was?.slide && t < was.t1 + 0.6 ? { id: '', team: 0, pose: 'slide', u: p[0], v: p[1], face: faceTo(was.a, was.b), lefty: false, rel: t - was.t1 } : { id: '', team: 0, pose: s.pose ?? 'stand', u: p[0], v: p[1], face: s.face ?? 0, lefty: false, rel, how: s.how };
+        const sliding = s.slide && t > s.t1 - 0.42;
+        return { id: '', team: 0, pose: sliding ? 'slide' : s.mode === 'walk' ? 'walk' : 'run', u: p[0], v: p[1], face: len(d) > 1.5 ? faceDir(d) : dist(s.a, s.b) > 0.1 ? faceTo(s.a, s.b) : s.face ?? 0, lefty: false, rel: sliding ? t - s.t1 : undefined };
       }
       return null;
     };
@@ -879,25 +900,27 @@ export class Game {
       if (tr) { if (tr.pose !== 'gone') actors.push({ ...tr, id, team: field, pos, lefty: this.throwsLeft(id), y: mound([tr.u, tr.v]) }); continue; }
       const s0 = SPOTS[pos]; let pose: string, p = s0, face: number | undefined;
       if (pos === 1) {
-        face = faceDir(throwFace([-1, -1], this.throwsLeft(id)));
-        pose = pitchPose(rel);
-        if (pitch?.pickoff && rel > -0.6 && rel < 0.9) { const b = BASES[pitch.pickoff]; pose = rel < 0.35 ? 'throw' : 'pitcher'; face = faceDir(throwFace(sub(b, s0), this.throwsLeft(id))); }
-        else if (off > 0) { p = lerp(s0, OFF_RUBBER, off); if (off > 0.5) { pose = 'stand'; face = faceTo(p, [0, 0]); } }   // off the rubber between pitches
-      } else if (pos === 2) pose = idle || (play && rel > 1.1) ? 'stand' : 'catcher';   // up out of his crouch once the ball is in play
+        const how = st.bases.some(Boolean) ? 'set' : 'wind';
+        if (pitch?.pickoff && rel > -0.9 && rel < 0.9) { fieldAt(field, 1, 'throw', s0, faceDir(throwFace(sub(BASES[pitch.pickoff], s0), this.throwsLeft(id))), { rel: rel - 0.1 }); continue; }
+        if (off > 0.02) { p = lerp(s0, OFF_RUBBER, off); pose = 'stand'; face = faceTo(p, [0, 0]); }   // off the rubber between pitches
+        else { battery(field, 1, pitch?.pickoff ? NaN : rel, how, false); continue; }
+      } else if (pos === 2) {
+        if (!(idle || (play && rel > 1.1))) { battery(field, 2, rel, '', !!pitch && !pitch.pickoff && !/[FX]/.test(pitch.c) && !play); continue; }
+        pose = 'stand';   // up out of his crouch once the ball is in play
+      }
       else if (rel > -1.4 && rel < 1.4 || play) pose = 'readySet';
       else pose = pos >= 7 ? 'outfield' : idle ? 'stand' : 'ready';
       // with a runner on first and second base open, the first baseman holds him on at the bag until the pitch is away (during
       // a play too: switched off then, he jumped 16 ft to his usual place and back)
       if (pos === 3 && holding(st.bases)) {
         p = holdAt(rel); face = faceTo(p, [42, 42]); pose = play || rel > -1.4 && rel < 5.5 ? 'readySet' : 'stand';
-        if (pose === 'readySet') pose = shuffle(dist(p, HOLD[0]), dist(HOLD[0], HOLD[1]), 'readySet', 'setStep');
       }
       // a new man in the middle of an inning: out of the dugout (or over from where he played) to his place, there before
       // the first pitch. The dugout stands in for the bullpen: an assumption, the bullpens move from era to era.
       if (pa.changes?.some(c => c.pos === pos)) {
         const was = this.carry(pa.t0).find(a => a.id === id), from: P2 = was ? [was.u, was.v] : this.dugout(field), d = dist(from, p);
         const k = (t - pa.t0) / (d / Math.max(12, d / Math.max(2, (pa.pitches[0]?.t ?? pa.t1) - 4 - pa.t0)));
-        if (k < 1) { const q = lerp(from, p, k); fieldAt(field, pos, cycle(sub(q, from), 3.25), q, faceTo(from, p)); continue; }
+        if (k < 1) { const q = lerp(from, p, ramp(k, d / 12)); fieldAt(field, pos, 'run', q, faceTo(from, p)); continue; }
       }
       fieldAt(field, pos, pose, p, face);
     }
@@ -906,11 +929,11 @@ export class Game {
       if ([1, 2, 3, 4, 5, 6, 7, 8, 9].some(q => this.fielder(c.team, q, t) === c.old)) continue;
       const was = this.carry(pa.t0).find(a => a.id === c.old); if (!was) continue;
       const from: P2 = [was.u, was.v], to = this.dugout(c.team), k = (t - pa.t0) / (dist(from, to) / 7);
-      if (k < 1) { const q = lerp(from, to, k); push({ id: c.old, team: c.team, pos: c.pos, pose: stroll(sub(q, from)), u: q[0], v: q[1], face: faceTo(from, to), lefty: this.throwsLeft(c.old), y: mound(q) }); }
+      if (k < 1) { const q = lerp(from, to, ramp(k, dist(from, to) / 7)); push({ id: c.old, team: c.team, pos: c.pos, pose: 'walk', u: q[0], v: q[1], face: faceTo(from, to), lefty: this.throwsLeft(c.old), y: mound(q) }); }
     }
     // the batter: walks up from the on-deck circle, bats, then runs, walks or trots off (his track: a play's, or the trail
     // of a walk or a strikeout)
-    const bat = pa.batter, bl = this.batsLeft(bat, pitcher), side = bl ? -1 : 1, box: P2 = [0.7 - 2.75 * side, 0.7 + 2.75 * side];
+    const bat = pa.batter, bl = this.batsLeft(bat, pitcher), side = bl ? -1 : 1, box: P2 = [0.7 - BOX * side, 0.7 + BOX * side];
     const od: P2 = half === 0 ? [37, -22] : [-22, 37], fin = pa.events[pa.events.length - 1], finDone = fin.ev.pa && t >= fin.tSettled;
     // (the batter is marked shown only when drawn here: one who has reached base is drawn with the runners once his track
     // ends; marked from the start, he vanished from the bag until the next man came up)
@@ -920,13 +943,10 @@ export class Game {
     else if (!finDone || (!fin.play && t < fin.tSettled + 0.1)) {
       shown.add(bat);
       const stand = lerp(box, [box[0] - 1.6 * side, box[1] + 1.6 * side], off), k = clamp((t - pa.t0) / 6, 0, 1);   // out of the box between pitches
-      if (k < 1) { const p = lerp(od, stand, k); push({ id: bat, team: half, pose: stroll(sub(p, od)), u: p[0], v: p[1], face: faceTo(od, stand), lefty: false }); }
+      if (k < 1) { const p = lerp(od, stand, ramp(k, 6)); push({ id: bat, team: half, pose: 'walk', u: p[0], v: p[1], face: faceTo(od, stand), lefty: false }); }
       else {
-        const swing = pitch && /[SFTXLM]/.test(pitch.c) && !pitch.pickoff;
-        let pose = rel > -0.25 && rel < 2.0 && !pitch?.pickoff ? 'batterStride' : 'batter';
-        if (swing && rel > 0.36 && rel < 0.6) pose = 'swing'; else if (swing && rel >= 0.6 && rel < 1.7) pose = 'swingFollow';
-        if (off > 0.5) pose = 'ondeck';
-        push({ id: bat, team: half, pose, u: stand[0], v: stand[1], face: pose === 'ondeck' ? faceTo(stand, [42, 42]) : faceTo(box, [0.7, 0.7]), lefty: bl });
+        const how = !pitch || pitch.pickoff ? 'wait' : /[SFTXLM]/.test(pitch.c) ? 'swing' : 'take', away = off > 0.5;
+        push({ id: bat, team: half, pose: away ? 'ondeck' : 'bat', u: stand[0], v: stand[1], face: faceTo(box, [0.7, 0.7]), lefty: bl, rel, how });
       }
     }
     // runners: on their bases leading off, or on the move in a play
@@ -935,8 +955,8 @@ export class Game {
       const tr = tracked(`R${id}`); if (tr) { push({ ...tr, id, team: half, lefty: false }); continue; }
       const onBag = st.bases.indexOf(id); if (onBag < 1) continue;
       // the lead eased out and back as the pitcher delivers (it stepped 6 ft at once)
-      const pk = !!pitch?.pickoff, lead = leadOff(onBag, rel, pk), p = leadSpot(onBag, lead), l0 = leadOff(onBag, -99), span = leadOff(onBag, 0) - l0;
-      const pose = secondary(rel, pk) > 0.05 || onBag !== 3 && !idle ? shuffle(lead - l0, span, 'lead', 'leadStep') : 'stand';
+      const pk = !!pitch?.pickoff, p = leadSpot(onBag, leadOff(onBag, rel, pk));
+      const pose = secondary(rel, pk) > 0.05 || onBag !== 3 && !idle ? 'lead' : 'stand';
       push({ id, team: half, pose, u: p[0], v: p[1], face: faceTo(p, [0, 0]), lefty: false });
     }
     // anyone else on a track: runners who scored or are out, trotting off
@@ -944,14 +964,25 @@ export class Game {
     // on deck: the next man up for this side
     const next = this.pas.slice(i + 1).find(p => p.half === half)?.batter;
     if (next && next !== bat && !shown.has(next)) {   // out of the dugout as the turn begins (he used to appear in the circle)
-      const from = this.dugout(half), k = (t - pa.t0) / (dist(from, od) / 5), q = lerp(from, od, clamp(k, 0, 1));
-      push({ id: next, team: half, pose: k < 1 ? stroll(sub(q, from)) : 'ondeck', u: q[0], v: q[1], face: k < 1 ? faceTo(from, od) : faceTo(od, [0, 0]), lefty: this.batsLeft(next, pitcher) });
+      const from = this.dugout(half), k = (t - pa.t0) / (dist(from, od) / 5), q = lerp(from, od, ramp(k, dist(from, od) / 5));
+      push({ id: next, team: half, pose: k < 1 ? 'walk' : 'ondeck', u: q[0], v: q[1], face: k < 1 ? faceTo(from, od) : faceTo(od, [0, 0]), lefty: this.batsLeft(next, pitcher) });
     }
     // the ball
-    if (play) for (const b of play.ball) if (t >= b.t0 && t <= b.t1) res.ball = b.hide ? null : ballAt(b, t);
-    if (!res.ball && pitch && !(play?.ball.length && rel > 0.45)) res.ball = pitch.pickoff ? pickBall(pitch.pickoff, rel) : pitchBall(pitch.c, rel, pitch.t);
+    if (play) for (const b of play.ball) if (t >= b.t0 && t <= b.t1) { res.ball = b.hide ? null : ballAt(b, t); res.by = b.by && !b.hide ? { id: this.fielder(field, +b.by.slice(2), t), at: b.a, t: t - b.t0, of: b.t1 - b.t0 } : undefined; res.to = b.hide ? undefined : { at: b.b, left: b.t1 - t }; }
+    if (!res.ball && pitch && !(play?.ball.length && rel > 0.45)) {
+      if (pitch.pickoff) { res.ball = pickBall(pitch.pickoff, rel); if (rel > 0.1 && rel < 0.7) { res.by = { id: pitcher, at: [40, 40, 6], t: rel - 0.1, of: 0.6 }; res.to = { at: [BASES[pitch.pickoff][0], BASES[pitch.pickoff][1], 4], left: 0.7 - rel }; } }
+      else this.pitched(res, field, pitch.c, rel, pitch.t, t);
+    }
+    // in the hand of the man about to throw, or in the glove of the one who has it
+    if (!res.ball) for (const a of actors) {
+      if (a.pos === undefined || a.rel === undefined) continue;
+      if (a.pose === 'throw' && a.rel < 0 && a.rel > -0.6) res.held = { id: a.id, glove: false };
+      else if (play && ['scoop', 'catchUp', 'await'].includes(a.pose) && a.rel >= 0 && !res.held) res.held = { id: a.id, glove: true };
+    }
+    res.strike = !!pitch && !play && /[CSTMKQ]/.test(pitch.c) && rel > 0.62 && rel < 1.7;
     return res;
   }
+  private pitched(res: Frame, field: 0 | 1, c: string, rel: number, seed: number, t: number) { pitchTo(res, this.fielder(field, 1, Math.max(0, t)), this.fielder(field, 2, Math.max(0, t)), c, rel, seed); }
 
   /** Runs by inning so far, for the line score: an inning shows once it has begun. */
   private lineAt(t: number): [number[], number[]] {
@@ -966,18 +997,34 @@ export class Game {
 }
 
 /** Height of the mound (feet) at a point: ten inches at the rubber, falling to the grass 9 ft out (an even slope, simplified). */
-const mound = (p: P2) => 0.75 * clamp((10 - dist(p, [42.3, 42.3])) / 8.5, 0, 1);
-/** The pitcher's pose at time `rel` from the release: set, kick, release, follow through. */
-function pitchPose(rel: number): string { return !(rel > -0.6 && rel < 1.6) ? 'pitcher' : rel < -0.15 ? 'pitchKick' : rel < 0.02 ? 'pitchRelease' : 'pitchFollow'; }
+export const mound = (p: P2) => 0.75 * clamp((10 - dist(p, [42.3, 42.3])) / 8.5, 0, 1);
 /** The pitched ball: to the plate in 0.45 s (about 90 mph over 55 ft), held, and thrown back; a foul flies off into the stands. */
+/** Where the ball leaves the pitcher's hand, about, and when the catcher's leaves his. */
+export const THROWN = 2.6;
+const FROM: [number, number, number] = [40.4, 40.4, 6.9], BACK: [number, number, number] = [41.7, 41.7, 5.3];
+/** Where bat meets ball: out in front of the plate, belt high. */
+const CONTACT: [number, number, number] = [1.9, 1.9, 3.3];
+/** Where it comes to the catcher: about the strike zone, or off it when it was called a ball. The place is made up. */
+function pitchSpot(c: string, seed: number): [number, number, number] {
+  if (c === 'F' || c === 'X') return CONTACT;
+  const h = (k: number) => hash(seed * 0.37 + k * 5.1), ball = /[BIPVH]/.test(c), side = ball ? (h(1) < 0.5 ? -1 : 1) * (h(2) < 0.6 ? 1.15 + 0.5 * h(3) : 0.3 * h(3)) : (h(1) - 0.5) * 1.3, z = ball && h(2) >= 0.6 ? (h(4) < 0.6 ? 0.9 : 4.3) : 1.6 + h(4) * 1.5;
+  return [-1.9 - side * 0.71, -1.9 + side * 0.71, z];
+}
 function pitchBall(c: string, rel: number, seed: number): [number, number, number] | null {
-  if (rel >= 0 && rel < 0.45) return ballAt({ t0: 0, t1: 0.45, a: [40.4, 40.4, 6.9], b: [-2.6, -2.6, 2.3], apex: -0.6 }, rel);
+  if (rel >= 0 && rel < 0.45) return ballAt({ t0: 0, t1: 0.45, a: FROM, b: pitchSpot(c, seed), apex: 0.55 }, rel);
   if (c === 'F' && rel >= 0.45 && rel < 2.6) { const s = isNaN(seed) ? 0.5 : seed, fa = hash(s) < 0.5 ? -15 - hash(s * 3) * 30 : 105 + hash(s * 3) * 30;
-    return ballAt({ t0: 0.45, t1: 2.6, a: [0.5, 0.5, 3], b: [...polar(fa, 110 + hash(s * 5) * 90), 28] as [number, number, number], apex: 35 + hash(s * 7) * 40 }, rel); }
+    return ballAt({ t0: 0.45, t1: 2.6, a: CONTACT, b: [...polar(fa, 110 + hash(s * 5) * 90), 28] as [number, number, number], apex: 35 + hash(s * 7) * 40 }, rel); }
   if (c === 'F' || c === 'X') return null;
-  if (rel >= 0.45 && rel < 2.6) return [-2.6, -2.6, 2.3];
-  if (rel >= 2.6 && rel < 3.65) return ballAt({ t0: 2.6, t1: 3.65, a: [-3, -3, 5], b: [41.7, 41.7, 5.55], apex: 7 }, rel);
+  if (rel >= THROWN && rel < 3.65) return ballAt({ t0: THROWN, t1: 3.65, a: [-3, -3, 5], b: BACK, apex: 7 }, rel);
   return null;
+}
+/** The pitch in the air from `p`, held by `k`, and on its way back. */
+export function pitchTo(res: Frame, p: string, k: string, c: string, rel: number, seed: number) {
+  res.ball = pitchBall(c, rel, seed);
+  if (rel > -0.7 && rel < 0) res.held = { id: p, glove: false };
+  else if (rel >= 0 && rel < 0.45) { res.by = { id: p, at: FROM, t: rel, of: 0.45 }; res.to = { at: pitchSpot(c, seed), left: 0.45 - rel }; }
+  else if (rel >= 0.45 && rel < THROWN && c !== 'F' && c !== 'X') res.held = { id: k, glove: rel < 1.95 };
+  else if (rel >= THROWN && res.ball) { res.by = { id: k, at: [-3, -3, 5], t: rel - THROWN, of: 3.65 - THROWN }; res.to = { at: BACK, left: 3.65 - rel }; }
 }
 function pickBall(base: number, rel: number): [number, number, number] | null {
   const b = BASES[base];

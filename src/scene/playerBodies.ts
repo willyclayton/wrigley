@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import { registerCache } from './cache';
 import { humansReady, rawPiece } from './humans';
+import { HEADK, TOP } from './playerCut';
 import type { Face } from './playerTextures';
 
-// Real heads and hands for the figures on the field (players.ts), cut from the same MakeHuman people as the crowd
-// (humans.ts, scripts/people/build.py) and brought into the frames that players.ts already poses: the head about the middle
-// of the skull with the face to +z, a hand from the wrist down -y with the palm to +z. Nothing else about a player changes:
-// uniform, cap, helmet, gear and pose stay as the season has them. Until the files are in, the modelled head stands in.
+// Real heads for the figures on the field (players.ts), cut from the same MakeHuman people as the crowd (humans.ts,
+// scripts/people/build.py). The caps, helmets and masks were cut for a head about its own middle with the face to +z; a head
+// is fitted to that, the hair and beard are drawn on it there, and it goes back on the neck of the players' body
+// (playerCut.ts), whose bones it shares.
 
-const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const lod = LITE ? 1 : 0;
 export const bodiesReady = humansReady;
 
 /** MakeHuman's head to the one the caps were cut for: scales, the middle of the skull (measured at the hat band: 0.18 ft ahead
@@ -17,31 +16,11 @@ export const bodiesReady = humansReady;
 const FT = { x: 1.10, y: 1.04, z: 0.965, mid: 0.18, top: 0.405 };
 /** The smallest cap's inside at each height, half-widths across and fore and aft: no skull may show through a crown. */
 const CROWN: [number, number, number][] = [[0.02, 0.36, 0.38], [0.11, 0.288, 0.326], [0.28, 0.284, 0.322], [0.39, 0.232, 0.268], [0.445, 0.104, 0.124]];
-/** The same for the neck in its collar, about a line a little behind the head's middle. */
-const COLLAR: [number, number, number][] = [[-0.70, 0.17, 0.17], [-0.53, 0.18, 0.18], [-0.46, 0.185, 0.20], [-0.38, 0.215, 0.25], [-0.28, 0.32, 0.38]];
 const at = (t: [number, number, number][], y: number): [number, number] => {
   for (let i = 0; i < t.length - 1; i++) if (y <= t[i + 1][0]) { const k = Math.max(0, (y - t[i][0]) / (t[i + 1][0] - t[i][0])); return [t[i][1] + (t[i + 1][1] - t[i][1]) * k, t[i][2] + (t[i + 1][2] - t[i][2]) * k]; }
   return [t[t.length - 1][1], t[t.length - 1][2]];
 };
 const geos = registerCache(new Map<string, THREE.BufferGeometry>());
-const keep = (k: string, f: () => THREE.BufferGeometry) => { let g = geos.get(k); if (!g) geos.set(k, g = f()); return g; };
-/** Part of a piece as an ordinary geometry: the triangles of one region, each vertex moved by `move`. */
-function part(piece: string, level: number, region: number, move: (v: THREE.Vector3) => void, uvOf?: (u: number, v: number) => [number, number], flip = false): THREE.BufferGeometry {
-  const { s } = rawPiece(piece, level)!, P = s.position, N = s.normal, U = s.uv, R = s.aBone, I = s.index, map = new Map<number, number>();
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], v = new THREE.Vector3();
-  for (let t = 0; t < I.count; t += 3) {
-    if (R.getW(I.getX(t)) !== region) continue;
-    for (const k of flip ? [0, 2, 1] : [0, 1, 2]) {
-      const i = I.getX(t + k); let j = map.get(i);
-      if (j === undefined) {
-        map.set(i, j = pos.length / 3); v.fromBufferAttribute(P, i); move(v); pos.push(v.x, v.y, v.z); nor.push(flip ? -N.getX(i) : N.getX(i), N.getY(i), N.getZ(i));
-        const a = U.getX(i), b = U.getY(i); uv.push(...(uvOf ? uvOf(a, b) : [a, b] as [number, number]));
-      }
-      idx.push(j);
-    }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
-}
 const SKIN = 1, EYES = 5;
 /** A face's picture: the skin, W by H, and under it the eyes in a square of side EH, so that a head is one draw. */
 const W = 232, H = 452, EH = 60;
@@ -52,20 +31,37 @@ function cell(head: string, region = SKIN): [number, number, number, number] {
   return r;
 }
 const place = (head: string) => { const { face } = rawPiece('head.' + head, 0)!; return (v: THREE.Vector3) => v.set(v.x * FT.x, (v.y - face!.top) * FT.y + FT.top, (v.z - FT.mid) * FT.z); };
-/** The head and neck of one of the figures (m0 to m6), and its eyes; both wear the picture faceTexture makes. */
-export function headGeo(head: string, long: boolean): { skin: THREE.BufferGeometry; eyes: THREE.BufferGeometry } {
-  const put = place(head), c = cell(head), e = cell(head, EYES);
-  const skin = keep(`head${head}${long}`, () => part('head.' + head, lod, SKIN, v => {
-    put(v);
-    if (long) { const k = hairAt(v.x, v.y, v.z, true, 0); const r = Math.hypot(v.x, v.z) || 1; v.x += v.x / r * 0.035 * k; v.z += v.z / r * 0.045 * k; }   // the full hair of the 1970s and 1980s stands off the skull
-    const inside = (rx: number, rz: number, cz: number) => { const q = Math.hypot(v.x / rx, (v.z - cz) / rz); if (q > 1) { v.x /= q; v.z = cz + (v.z - cz) / q; } };
-    if (v.y > 0.02 && Math.abs(v.x) < 0.29) { const [rx, rz] = at(CROWN, v.y); inside(rx, rz, 0); }
-    if (v.y < -0.28 && v.z < 0.12) { const [rx, rz] = at(COLLAR, v.y); inside(rx, rz, -0.06); v.y -= 0.12 * smooth(-0.46, -0.54, v.y); }
-  }, (u, w) => [(u - c[0]) / (c[2] - c[0]), (w - c[1]) / (c[3] - c[1]) * H / (H + EH)]));
-  return { skin, eyes: keep(`eyes${head}`, () => part('head.' + head, lod, EYES, put, (u, w) => [(u - e[0]) / (e[2] - e[0]) * EH / W, (H + 1 + (w - e[1]) / (e[3] - e[1]) * (EH - 1)) / (H + EH)])) };
+/** The head and neck of one of the figures (m0 to m6) with its eyes, wearing the picture faceTexture makes, on the body's bones. */
+export function headGeo(head: string, long: boolean, lod: number): THREE.BufferGeometry {
+  const key = `head${head}${long}${lod}`, hit = geos.get(key); if (hit) return hit;
+  const put = place(head), c = cell(head), e = cell(head, EYES), { s } = rawPiece('head.' + head, lod)!, P = s.position, Q = s.normal, U = s.uv, B = s.aBone, G = s.aWgt, I = s.index, v = new THREE.Vector3(), map = new Map<number, number>();
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], bone: number[] = [], wgt: number[] = [], idx: number[] = [];
+  for (let t = 0; t < I.count; t += 3) {
+    const reg = B.getW(I.getX(t)); if (reg !== SKIN && reg !== EYES) continue;
+    for (let k = 0; k < 3; k++) {
+      const i = I.getX(t + k); let j = map.get(i);
+      if (j === undefined) {
+        map.set(i, j = pos.length / 3); const x = P.getX(i), y = P.getY(i), z = P.getZ(i); put(v.set(x, y, z));
+        if (reg === SKIN) {
+          if (long) { const q = hairAt(v.x, v.y, v.z, true, 0), r = Math.hypot(v.x, v.z) || 1; v.x += v.x / r * 0.035 * q; v.z += v.z / r * 0.045 * q; }   // the full hair of the 1970s and 1980s stands off the skull
+          if (v.y > 0.02 && Math.abs(v.x) < 0.29) { const [rx, rz] = at(CROWN, v.y), q = Math.hypot(v.x / rx, v.z / rz); if (q > 1) { v.x /= q; v.z /= q; } }
+        }
+        // back onto the body: the neck is left as it was modelled, so that it meets the shoulders
+        const w = smooth(-0.62, -0.34, v.y); pos.push(x + (v.x * HEADK - x) * w, y + ((v.y - FT.top) * HEADK + TOP - y) * w, z + (v.z * HEADK + FT.mid - z) * w);
+        nor.push(Q.getX(i), Q.getY(i), Q.getZ(i)); bone.push(B.getX(i), B.getY(i), B.getZ(i), 0); wgt.push(G.getX(i), G.getY(i), G.getZ(i), 0);
+        const a = U.getX(i), b = U.getY(i); uv.push(...(reg === SKIN ? [(a - c[0]) / (c[2] - c[0]), (b - c[1]) / (c[3] - c[1]) * H / (H + EH)] : [(a - e[0]) / (e[2] - e[0]) * EH / W, (H + 1 + (b - e[1]) / (e[3] - e[1]) * (EH - 1)) / (H + EH)]));
+      }
+      idx.push(j);
+    }
+  }
+  // the neck runs on a little inside the collar's own skin, so that no crack shows where the two meet
+  { const n = new Map<string, [number, number, number]>(), id = new Map<string, number>(), weld = (i: number) => { const k = pos[i * 3].toFixed(4) + pos[i * 3 + 1].toFixed(4) + pos[i * 3 + 2].toFixed(4); let j = id.get(k); if (j === undefined) id.set(k, j = i); return j; }, low = new Map<number, number>();
+    for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) { const a = weld(idx[t + k]), b = weld(idx[t + (k + 1) % 3]), key = Math.min(a, b) + '|' + Math.max(a, b), h = n.get(key); if (h) h[2]++; else n.set(key, [a, b, 1]); }
+    const down = (i: number) => { let j = low.get(i); if (j === undefined) { low.set(i, j = pos.length / 3); pos.push(pos[i * 3] - nor[i * 3] * 0.02, pos[i * 3 + 1] - 0.07, pos[i * 3 + 2] - nor[i * 3 + 2] * 0.02); nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); uv.push(uv[i * 2], uv[i * 2 + 1]); for (let c = 0; c < 4; c++) { bone.push(bone[i * 4 + c]); wgt.push(wgt[i * 4 + c]); } } return j; };
+    for (const [a, b, c] of [...n.values()]) if (c === 1 && pos[a * 3 + 1] < 2.42 && pos[b * 3 + 1] < 2.42) idx.push(b, a, down(a), b, down(a), down(b)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(bone, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wgt, 4)); g.setIndex(idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4); geos.set(key, g); return g;
 }
-/** A hand; `side` 1 is the figure's left. Open and shut have the same vertices, so one eases into the other. */
-export const handGeo = (fist: boolean, side: 1 | -1) => keep(`hand${fist}${side}`, () => part('hand.m.' + (fist ? 'fist' : 'rest'), lod, SKIN, v => v.set(v.x * 1.08 * (side > 0 ? -1 : 1), v.y * 1.08 + 0.02, v.z * 1.08), undefined, side > 0));
 
 // ---- faces ------------------------------------------------------------------------------------
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

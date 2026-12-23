@@ -26,6 +26,8 @@ export interface World { year: number; root: THREE.Group;
   /** How much of the sky each point sees (skyvis.ts), and the light of its lamps (lampvol.ts). */ vis?: SkyVis; lamps?: LampVol; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
   /** People walking along the concourse (seating.ts strollers), placed for a time on the city clock. */
   stroll?: Strollers;
+  /** Near players in full, far ones plainly (players.ts); true when it changed or added any. */
+  see?: (cam: THREE.PerspectiveCamera) => boolean;
   /** The featured game, once its plays have arrived: drawn by `tickGame` at a time on its own clock, which stands at
    *  `anchor` seconds when the time of day is `anchorMin`. */
   game?: Game; tickGame?: (gs: number) => Frame | null; anchor?: number; anchorMin?: number;
@@ -219,7 +221,7 @@ export class Engine {
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
       const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
-      const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'], stroll: park.userData.stroll as World['stroll'] };
+      const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'], stroll: park.userData.stroll as World['stroll'], see: players.userData.see as World['see'] };
       park.traverse(o => { if (o.userData.lineBoard) nw.board = o as THREE.Mesh; });
       { const f = park.children.find(o => o.userData.feature === 'field' && ((o as THREE.Mesh).material as THREE.MeshStandardMaterial)?.map) as THREE.Mesh | undefined; if (f) park.add(turf((f.material as THREE.MeshStandardMaterial).map!)); }
       w = nw; this.worlds.set(year, w); this.scene.add(root);
@@ -252,7 +254,7 @@ export class Engine {
     const keep = resourcesOf(this.scene), dead = new Set<object>();
     for (const r of resourcesOf(w.root)) if (!keep.has(r)) dead.add(r);
     for (const r of dead) (r as { dispose?: () => void }).dispose?.();
-    w.root.traverse(o => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); }); // the per-instance buffers
+    w.root.traverse(o => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose(); }); // the per-instance buffers, and the players' bones
     forget(dead);
   }
 
@@ -616,7 +618,7 @@ export class Engine {
     for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
-    for (const w of [a, b]) if (w) { if (nearCrowd(w.root, this.camera.position) && !this.animOn) (w.ctx?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, 0); /* walkers held still are drawn for where the camera is now */ turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); }
+    for (const w of [a, b]) if (w) { if (nearCrowd(w.root, this.camera.position) && !this.animOn) (w.ctx?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, 0); /* walkers held still are drawn for where the camera is now */ turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); if (w.see?.(this.camera) && this.overlay) this.applyOverlay(w); }
     const sm = this.renderer.shadowMap, sun = this.sunLight.shadow; sun.autoUpdate = false; this.aimNear();
     const show = (w: World, on: boolean) => { w.root.visible = on; if (w.vis) w.vis.visible = w.lamps!.visible = on; if (on) this.aimRig(w); };
     if (a && b) {
@@ -678,6 +680,7 @@ function resourcesOf(root: THREE.Object3D, out = new Set<object>()): Set<object>
   root.traverse(o => {
     const m = o as THREE.Mesh; if (m.geometry) out.add(m.geometry);
     const fig = o.userData.figure as Figure | undefined; if (fig) { out.add(fig.full); if (fig.lite) out.add(fig.lite); } // the crowd's two figures (seating.ts)
+    for (const x of (o.userData.spare as THREE.BufferGeometry[] | undefined) ?? []) out.add(x); // a player's other shape, near or far (playerFigure.ts)
     for (const mat of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) {
       out.add(mat);
       for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) out.add(v as THREE.Texture);

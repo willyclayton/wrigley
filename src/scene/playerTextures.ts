@@ -3,10 +3,11 @@ import { hash } from './geom';
 import type { Style } from './uniforms';
 import type { Mark } from '../data/uniforms';
 import { registerCache } from './cache';
+import { CELL, LITE, SWATCH, YOKE } from './playerCut';
 
-// Canvas textures for the figures on the field. All body parts are lofted tubes whose u runs around the
-// limb with the front at u = 0.25 and the back at u = 0.75 (the seam sits under one arm), and whose v runs
-// from the bottom (0) to the top (1), so the top of each canvas is the top of the garment.
+// Canvas textures for the figures on the field. Round the body or a limb u has the front at 0.25 and the back at 0.75 (the
+// seam sits under one arm), and v runs from the bottom (0) to the top (1), so the top of each canvas is the top of the garment.
+// A uniform is one picture (uniformTexture): the shirt across the top, and under it the trousers, sleeves, stockings and cap.
 
 const cache = registerCache(new Map<string, THREE.CanvasTexture>());
 type Ctx = CanvasRenderingContext2D;
@@ -19,7 +20,7 @@ function tex(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: num
   if (logo) {
     // a club logo over the player's left chest (a public-domain file in public/logos), added when it loads
     const img = new Image();
-    img.onload = () => { const s = 70, k = Math.min(s / img.width, s / img.height), iw = img.width * k, ih = img.height * k; c.drawImage(img, w * 0.352 - iw / 2, 94 - ih / 2, iw, ih); t.needsUpdate = true; };
+    img.onload = () => { const q = w / 512, s = 70 * q, k = Math.min(s / img.width, s / img.height), iw = img.width * k, ih = img.height * k; c.drawImage(img, w * 0.352 - iw / 2, h * (YOKE + 94 / 256 * (512 - YOKE)) / 1024 - ih / 2, iw, ih); t.needsUpdate = true; };
     img.src = 'public/' + logo;
   }
   cache.set(key, t); return t;
@@ -43,8 +44,7 @@ function label(c: Ctx, text: string, x: number, y: number, px: number, serif: bo
 export const JERSEY_STRIPES = 30;
 
 /** The shirt body: cloth, pinstripes, placket or zipper or pullover neck, neck trim and a plain initial over the heart. */
-export function jerseyTexture(s: Style): THREE.CanvasTexture {
-  return tex('jersey' + s.key, 512, 256, (c, w, h) => {
+function jersey(s: Style, c: Ctx, w: number, h: number) {
     c.fillStyle = s.base; c.fillRect(0, 0, w, h);
     // soft shading under the arms and where the shirt tucks in
     for (const x of [0, w / 2, w]) { const g = c.createLinearGradient(x - 46, 0, x + 46, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.13)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 46, 0, 92, h); }
@@ -61,20 +61,8 @@ export function jerseyTexture(s: Style): THREE.CanvasTexture {
       c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(cx - 5, 14, 10, h);
       c.fillStyle = 'rgba(60,62,70,0.75)'; c.fillRect(cx - 1, 14, 2, h); c.fillStyle = 'rgba(190,190,196,0.9)'; c.fillRect(cx - 2.5, 16, 5, 7);
     }
-    // neck: pullovers get a knit V collar, flannels a line of piping
-    if (s.front === 'pullover') {
-      c.fillStyle = s.trim; c.fillRect(0, 0, w, 12); c.fillStyle = '#f2f1ec'; c.fillRect(0, 4, w, 3.5);
-      c.beginPath(); c.moveTo(cx - 30, 0); c.lineTo(cx, 40); c.lineTo(cx + 30, 0); c.closePath(); c.fillStyle = s.under; c.fill();
-      c.lineWidth = 9; c.strokeStyle = s.trim; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#f2f1ec'; c.stroke();
-    } else {
-      c.fillStyle = s.year < 1920 ? s.base : s.trim; c.fillRect(0, 0, w, s.year < 1920 ? 0 : 5);
-      c.beginPath(); c.moveTo(cx - 20, 0); c.lineTo(cx, 20); c.lineTo(cx + 20, 0); c.closePath(); c.fillStyle = s.vest ? s.under : 'rgba(40,40,48,0.5)'; c.fill();
-      if (s.year >= 1920) { c.lineWidth = 3; c.strokeStyle = s.trim; c.stroke(); }
-    }
-    if (s.vest) for (const x of [0, w / 2, w]) { c.fillStyle = s.trim; c.fillRect(x - 40, 0, 80, 3); }
     if (s.chest) chestMark(c, s.chest, w);
     else if (s.letter) label(c, s.letter, w * 0.352, 92, s.serif ? 62 : 56, s.serif, s.letterColor, s.letterEdge, 7);
-  }, s.chest?.kind === 'logo' ? s.chest.logo : undefined);
 }
 
 const MARK_FONT: Record<NonNullable<Mark['font']>, (px: number) => string> = {
@@ -120,51 +108,57 @@ function chestMark(c: Ctx, m: Mark, w: number) {
   c.restore();
 }
 
-/** Repeating cloth for sleeves and trousers; four pinstripes to the tile. */
-export function fabricTexture(s: Style): THREE.CanvasTexture {
-  return tex('fabric' + s.key, 64, 64, (c, w, h) => {
-    c.fillStyle = s.base; c.fillRect(0, 0, w, h);
-    if (s.pin) { c.fillStyle = s.pin; for (let i = 0; i < 4; i++) c.fillRect(i * 16 + 7.2, 0, 1.7, h); }
-    grain(c, w, h, 420, weave(s.fabric), 11, 1.6);
-  });
+/** Cloth round a limb, `n` pinstripes to the turn, `turns` of them across the canvas. */
+function cloth(s: Style, color: string, pin: string | null, n: number, c: Ctx, w: number, h: number, seed: number) {
+  c.fillStyle = color; c.fillRect(0, 0, w, h);
+  if (pin) { c.fillStyle = pin; const d = w / (1.3 * n); for (let x = d / 2; x < w; x += d) c.fillRect(x - 0.9, 0, 1.8, h); }
+  grain(c, w, h, Math.round(w * h / 26), weave(s.fabric), seed, s.fabric === 'flannel' ? 1.8 : 1.2);
 }
-
-/** Trousers that differ from the shirt: their own colour, pinstripes, and a stripe down the outer seam (u = 0.5). */
-export function pantsTexture(s: Style): THREE.CanvasTexture {
-  const p = s.pants!;
-  return tex('pants' + s.key, 128, 64, (c, w, h) => {
-    c.fillStyle = p.color; c.fillRect(0, 0, w, h);
-    if (p.pin) { c.fillStyle = p.pin; for (let i = 0; i < 8; i++) c.fillRect(i * 16 + 7.2, 0, 1.7, h); }
-    p.stripe.forEach((col, i) => { c.fillStyle = col; c.fillRect(w * 0.5 - 3 - i * 7, 0, 5, h); c.fillRect(w * 0.5 + 3 + i * 7 - 5, 0, 5, h); });
-    grain(c, w, h, 700, weave(s.fabric), 13, 1.6);
-  });
-}
-
 /** Stockings from the knee (top) to the ankle: solid with bands, or a coloured stirrup over a white sanitary sock. */
-export function sockTexture(s: Style, solid = false): THREE.CanvasTexture {
-  const stirrup = s.sock === 'stirrup' && !solid;
-  return tex(`sock${s.key}${stirrup}`, 64, 128, (c, w, h) => {
-    c.fillStyle = s.trim; c.fillRect(0, 0, w, h);
-    const n = s.stripes.length;
-    for (let i = 0; i < n; i++) { c.fillStyle = s.stripes[i]; c.fillRect(0, h * 0.4 + i * 9, w, 5); }
-    if (stirrup) {
-      const top = h * (1 - Math.max(0.06, s.cut)), rx = w * (0.13 + 0.08 * Math.min(1, s.cut * 1.6));
-      c.fillStyle = '#eeece4';
-      for (const x of [w * 0.25, w * 0.75]) { c.beginPath(); c.ellipse(x, h, rx, h - top, 0, Math.PI, 2 * Math.PI); c.fill(); }
-    }
-    grain(c, w, h, 300, 0.06, 21);
-  });
+function sock(s: Style, solid: boolean, c: Ctx, w: number, h: number) {
+  const stirrup = s.sock === 'stirrup' && !solid, y = (q: number) => (q - (CELL.sock.from - 1)) / (CELL.sock.to - CELL.sock.from) * h, tall = y(1) - y(0);   // q: 0 at the knee, 1 at the ankle
+  c.fillStyle = s.trim; c.fillRect(0, 0, w, h);
+  s.stripes.forEach((k, i) => { c.fillStyle = k; c.fillRect(0, y(0.4 + i * 0.07), w, tall * 0.04); });
+  if (stirrup) {
+    const up = tall * Math.max(0.06, s.cut), rx = w / 1.3 * (0.13 + 0.08 * Math.min(1, s.cut * 1.6)); c.fillStyle = '#eeece4';
+    for (const u of [0.25, 0.75, 1.25]) { c.beginPath(); c.ellipse(u / 1.3 * w, y(1), rx, up, 0, Math.PI, 2 * Math.PI); c.fill(); } c.fillRect(0, y(1.02), w, h);
+  }
+  // ribbed, and in the shade where it goes into the shoe
+  c.fillStyle = 'rgba(0,0,0,0.10)'; for (let x = 0; x < w; x += 5) c.fillRect(x, 0, 1.6, h);
+  grain(c, w, h, 900, 0.06, 21);
+}
+export interface UniformArt { s: Style; /** high stockings with long trousers, worn plain */ plainSock: boolean; /** an umpire's coat or shirt in place of the jersey */ ump?: { kind: 'suit' | 'blazer' | 'blue' | 'polo' | 'black'; tie: boolean }; cap: { color: string; letter: string; letterColor: string; serif: boolean; panels: number; edge: string | null } }
+/** The whole uniform in one picture; playerCut.ts's CELL says where each part lies. */
+export function uniformTexture(key: string, a: UniformArt): THREE.CanvasTexture {
+  const s = a.s, K = LITE ? 0.5 : 1;
+  return tex('uni' + key + a.plainSock, 1024 * K, 1024 * K, c => {
+    const part = (x: number, y: number, w: number, h: number, sc: number, f: (w: number, h: number) => void) => { c.save(); c.scale(K, K); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.scale(sc, sc); f(w / sc, h / sc); c.restore(); };
+    const cell = (k: typeof CELL.leg, sc: number, f: (w: number, h: number) => void) => part(k.x, k.y, k.w, k.h, sc, f);
+    // the shoulders, above the shirt's own picture: plain cloth and its stripes, running on up to the neck
+    part(0, 0, 1024, YOKE, 1, (w, h) => { c.fillStyle = s.base; c.fillRect(0, 0, w, h); if (s.pin && !a.ump) { c.fillStyle = s.pin; for (let i = 0; i < JERSEY_STRIPES; i++) c.fillRect((i + 0.5) * w / JERSEY_STRIPES - 1.8, 0, 3.6, h); } grain(c, w, h, 2600, weave(s.fabric), 4, 1.6); });
+    c.save(); c.scale(K, K); c.beginPath(); c.rect(0, YOKE, 1024, 512 - YOKE); c.clip(); c.translate(0, YOKE); c.scale(2, (512 - YOKE) / 256); if (a.ump) umpireTop(a.ump.kind, s.base, a.ump.tie, c, 512, 256); else jersey(s, c, 512, 256); c.restore();
+    part(SWATCH.x, SWATCH.y, SWATCH.w, SWATCH.h, 1, (w, h) => { c.fillStyle = a.ump ? (a.ump.kind === 'polo' ? '#c8202f' : s.base) : s.trim; c.fillRect(0, 0, w, h); });
+    const p = s.pants ?? { color: s.base, pin: s.pin, stripe: [] as string[] };
+    cell(CELL.leg, 1, (w, h) => {
+      cloth(s, p.color, p.pin, 17, c, w, h, 13); const x = 0.5 / 1.3 * w;
+      p.stripe.forEach((k, i) => { c.fillStyle = k; c.fillRect(x - 5 - i * 11, 0, 9, h); c.fillRect(x + 5 + i * 11 - 9, 0, 9, h); });
+      c.fillStyle = 'rgba(0,0,0,0.13)'; c.fillRect(x - 0.8, 0, 1.6, h);   // the outer seam
+      // the knees and the seat take the dirt
+      if (!a.ump) for (const [u, v, r, k] of [[0.25, 0.56, 34, 0.10], [0.62, 0.30, 40, 0.06]]) { const X = u / 1.3 * w, Y = v * h, g = c.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(120,86,52,${k})`); g.addColorStop(1, 'rgba(120,86,52,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, 2 * r, 2 * r); }
+    });
+    cell(CELL.arm, 1, (w, h) => cloth(s, s.base, s.pin, 12, c, w, h, 11));
+    cell(CELL.sock, 1, (w, h) => sock(s, a.plainSock, c, w, h));
+    cell(CELL.cap, 1, (w, h) => cap(a.cap, c, w, h));
+  }, s.chest?.kind === 'logo' ? s.chest.logo : undefined);
 }
 
 /** Cap crown: panel seams and a plain initial on the front. */
-export function capTexture(crown: string, letter: string, color: string, serif: boolean, panels: number, edge: string | null = null): THREE.CanvasTexture {
-  return tex(`cap${crown}${letter}${color}${serif}${panels}${edge}`, 256, 64, (c, w, h) => {
+function cap({ color: crown, letter, letterColor: color, serif, panels, edge }: UniformArt['cap'], c: Ctx, w: number, h: number) {
     c.fillStyle = crown; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(0,0,0,0.22)'; for (let i = 0; i < panels; i++) c.fillRect((w * 0.25 + (i + 0.5) * w / panels) % w, 0, 1.2, h);
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.12)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     grain(c, w, h, 500, 0.05, 31);
     if (letter) label(c, letter, w * 0.25, h * 0.6, serif ? 30 : 27, serif, color, edge, 4);
-  });
 }
 
 /** Back number on a transparent patch. */
@@ -173,43 +167,6 @@ export function numberTexture(n: number, color: string, edge: string | null, ser
 }
 
 export interface Face { tone: string; hair: string; long: boolean; facial: 0 | 1 | 2 | 3; v: number }
-/** Head wrap: face at u = 0.25, hair round the sides and back below the cap. */
-export function headTexture(f: Face): THREE.CanvasTexture {
-  return tex(`head${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, 256, 256, (c, w, h) => {
-    const cx = w * 0.25, V = (v: number) => h * (1 - v);
-    c.fillStyle = f.tone; c.fillRect(0, 0, w, h);
-    const shade = (x: number, y: number, rx: number, ry: number, col: string) => { const g = c.createRadialGradient(x, y, 0, x, y, 1); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(x, y); c.scale(rx, ry); c.translate(-x, -y); c.fillStyle = g; c.fillRect(x - 1, y - 1, 2, 2); c.restore(); };
-    // modelling: cheek hollows, eye sockets under the cap's shadow, warmth on the cheeks and nose
-    shade(cx - 30, V(0.36), 16, 34, 'rgba(60,25,10,0.2)'); shade(cx + 30, V(0.36), 16, 34, 'rgba(60,25,10,0.2)');
-    shade(cx - 15, V(0.56), 13, 9, 'rgba(40,20,10,0.32)'); shade(cx + 15, V(0.56), 13, 9, 'rgba(40,20,10,0.32)');
-    shade(cx - 20, V(0.43), 12, 10, 'rgba(190,70,50,0.14)'); shade(cx + 20, V(0.43), 12, 10, 'rgba(190,70,50,0.14)');
-    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(0, 0, w, V(0.64));
-    shade(cx, V(0.16), 20, 14, 'rgba(40,20,10,0.25)');
-    // hair: sides and back, with sideburns
-    const low = f.long ? 0.2 : 0.33, burn = f.long ? 0.36 : 0.47;
-    c.fillStyle = f.hair;
-    c.beginPath(); c.moveTo(w * 0.455, 0); c.lineTo(w * 0.455, V(burn)); c.quadraticCurveTo(w * 0.5, V(burn - 0.02), w * 0.54, V(low + 0.06)); c.quadraticCurveTo(w * 0.75, V(low - 0.05), w * 0.96, V(low + 0.06));
-    c.quadraticCurveTo(w, V(burn - 0.02), w * 1.045, V(burn)); c.lineTo(w * 1.045, 0); c.closePath(); c.fill();
-    c.fillRect(0, 0, w * 0.045, V(burn));
-    c.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 0; i < 160; i++) { const x = w * (0.46 + hash(i * 2.3 + f.v) * 0.58) % w, y = hash(i * 5.9) * V(low); c.fillRect(x, y, 1, 3 + hash(i) * 4); }
-    // facial hair: 1 moustache, 2 stubble, 3 beard
-    if (f.facial >= 2) { c.fillStyle = f.hair; c.globalAlpha = f.facial === 3 ? 0.85 : 0.28; c.beginPath(); c.moveTo(cx - 40, V(0.5)); c.quadraticCurveTo(cx - 44, V(0.12), cx, V(0.0)); c.quadraticCurveTo(cx + 44, V(0.12), cx + 40, V(0.5)); c.quadraticCurveTo(cx + 26, V(0.34), cx + 13, V(0.345)); c.lineTo(cx - 13, V(0.345)); c.quadraticCurveTo(cx - 26, V(0.34), cx - 40, V(0.5)); c.fill(); c.globalAlpha = 1; }
-    // brows, eyes, nose, mouth
-    c.strokeStyle = f.hair; c.lineCap = 'round'; c.lineWidth = 3.2;
-    for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(cx + sx * 8, V(0.605)); c.quadraticCurveTo(cx + sx * 15, V(0.625), cx + sx * 23, V(0.6)); c.stroke(); }
-    for (const sx of [-1, 1]) {
-      c.fillStyle = 'rgba(245,240,232,0.9)'; c.beginPath(); c.ellipse(cx + sx * 15, V(0.555), 5.6, 2.6, 0, 0, 7); c.fill();
-      c.fillStyle = '#1f1612'; c.beginPath(); c.arc(cx + sx * 15, V(0.555), 2.7, 0, 7); c.fill();
-      c.strokeStyle = 'rgba(30,16,10,0.75)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(cx + sx * 9, V(0.558)); c.quadraticCurveTo(cx + sx * 15, V(0.578), cx + sx * 21, V(0.558)); c.stroke();
-    }
-    c.strokeStyle = 'rgba(70,30,15,0.38)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 6, V(0.42)); c.quadraticCurveTo(cx, V(0.395), cx + 6, V(0.42)); c.stroke();
-    c.strokeStyle = 'rgba(95,35,30,0.8)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(cx - 10, V(0.3)); c.quadraticCurveTo(cx, V(0.288 + (f.v % 2) * 0.012), cx + 10, V(0.3)); c.stroke();
-    shade(cx, V(0.255), 9, 4, 'rgba(60,25,15,0.25)');
-    if (f.facial === 1 || f.facial === 3) { c.strokeStyle = f.hair; c.lineWidth = 5; c.beginPath(); c.moveTo(cx - 12, V(0.33)); c.quadraticCurveTo(cx, V(0.36), cx + 12, V(0.33)); c.stroke(); }
-    grain(c, w, h, 500, 0.03, 41);
-  });
-}
-
 /** Wire mask: bars on a transparent ground. */
 export function maskTexture(): THREE.CanvasTexture {
   return tex('mask', 64, 64, (c, w, h) => {
@@ -230,10 +187,8 @@ export function ribTexture(color: string): THREE.CanvasTexture {
   });
 }
 
-/** Umpire's top: a dark suit coat with shirt front and tie, or a short-sleeved uniform shirt. */
 /** An umpire's coat or shirt. `tie`: a tie under the blazer (ties went in 1979; the suit always has one). */
-export function umpireTexture(kind: 'suit' | 'blazer' | 'blue' | 'polo' | 'black', color: string, tie = true): THREE.CanvasTexture {
-  return tex('ump' + kind + color + tie, 512, 256, (c, w, h) => {
+function umpireTop(kind: 'suit' | 'blazer' | 'blue' | 'polo' | 'black', color: string, tie: boolean, c: Ctx, w: number, h: number) {
     c.fillStyle = color; c.fillRect(0, 0, w, h);
     for (const x of [0, w / 2, w]) { const g = c.createLinearGradient(x - 46, 0, x + 46, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 46, 0, 92, h); }
     grain(c, w, h, 4000, 0.06, 61);
@@ -249,11 +204,6 @@ export function umpireTexture(kind: 'suit' | 'blazer' | 'blue' | 'polo' | 'black
       for (let y = kind === 'suit' ? 110 : 130; y < h - 30; y += 46) { c.fillStyle = 'rgba(8,9,12,0.9)'; c.beginPath(); c.arc(cx + 7, y, 3.4, 0, 7); c.fill(); }
     } else {
       c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(cx - 7, 20, 1.4, 96); c.fillRect(cx + 6, 20, 1.4, 96);
-      c.beginPath(); c.moveTo(cx - 22, 0); c.lineTo(cx, 26); c.lineTo(cx + 22, 0); c.closePath(); c.fillStyle = kind === 'blue' ? '#e8e8e4' : '#101114'; c.fill();
-      c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2.5; c.stroke();
-      // the 1996 polo: red and white trim round the collar and the sleeve ends (the sleeves are plain cloth here)
-      if (kind === 'polo') { c.lineWidth = 3; c.strokeStyle = '#c8202f'; c.stroke(); c.fillStyle = '#c8202f'; c.fillRect(0, 0, w, 3); c.fillStyle = '#eeece6'; c.fillRect(0, 3, w, 2); }
       c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(w * 0.335, 70, 34, 2); c.fillRect(w * 0.335, 70, 2, 30); c.fillRect(w * 0.335 + 32, 70, 2, 30);
     }
-  });
 }

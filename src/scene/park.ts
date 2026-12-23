@@ -865,7 +865,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (cur.length) out.push(cur); return out; };
   const HOLE = 10;
   // concrete deck under the rows, with the cross-aisle between the boxes and the grandstand seats
-  for (const run of runs(i => !tunnels.has(i))) add('lowerDeck', ribbon(run, (D, s) => { const c = crossA(D, s), L = lowL(D, s); return [[0.7, 3.5], [c, yLow(c) - 0.12], [c + AISLE, yLow(c) - 0.12], [c + AISLE, yLow(c + AISLE) - 0.12], [L, lowTop(D, s) - 0.12]]; }, [10, 10]), concreteMat(treadCol));
+  // (over the dugouts it starts behind their roof, or behind the camera well: the men stand where it would run)
+  const dug = (i: number) => inDugout(st[i]) && inDugout(st[i + 1]), well = (i: number) => dug(i) && (inWell(st[i]) || inWell(st[i + 1])), DUG_D = year >= 1978 ? 9.5 : 7.5;
+  for (const [keep, d0] of [[(i: number) => !dug(i), 0.7], [(i: number) => dug(i) && !well(i), DUG_D + 0.5], [well, WELL_D + 0.6]] as [(i: number) => boolean, number][])
+    for (const run of runs(i => !tunnels.has(i) && keep(i))) add('lowerDeck', ribbon(run, (D, s) => { const c = crossA(D, s), L = lowL(D, s); return [[d0, d0 < 1 ? 3.5 : yLow(d0) - 0.12], [c, yLow(c) - 0.12], [c + AISLE, yLow(c) - 0.12], [c + AISLE, yLow(c + AISLE) - 0.12], [L, lowTop(D, s) - 0.12]]; }, [10, 10]), concreteMat(treadCol));
   for (const i of tunnels) {
     const pair = [st[i], st[i + 1]];
     add('lowerDeck', ribbon(pair, (D, s) => { const c = crossA(D, s); return [[0.7, 3.5], [c, yLow(c) - 0.12], [c + AISLE, yLow(c) - 0.12]]; }, [10, 10]), concreteMat(treadCol));
@@ -2050,7 +2053,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // field at its front edge, so a player standing on the step has his head under the roof, and the open front is about
     // five feet tall from the lip to the roof edge, as in the photographs of players leaning on the rail. The roof top runs
     // back nearly level to the first row of seats.
-    const DEEP = year >= 1978 ? 9.5 : 7.5, FL = 2.2, STEP = 1.3, front = -1.6, U0 = 5.2, U1 = 5.6, R0 = 5.8;
+    const DEEP = DUG_D, FL = 2.2, STEP = 1.3, front = -1.6, U0 = 5.2, U1 = 5.6, R0 = 5.8;
     const yR = (d: number) => d <= front ? R0 : R0 + (d - front) * (Math.max(R0 + 0.2, yLow(DEEP + 0.5) + 0.2) - R0) / (DEEP + 0.5 - front);
     const spots: number[][] = [];
     for (const side of [0, 1]) {
@@ -2104,8 +2107,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         add('dugouts', g, sharedMat('dugEnd', () => new THREE.MeshStandardMaterial({ color: 0x2a3a30, side: THREE.DoubleSide, roughness: 0.9 })));
       }
       // where the players stand along the rail (players.ts puts them there)
-      for (let k = 0; k < 7; k++) { const s = run[Math.min(run.length - 1, Math.round((0.12 + 0.76 * k / 6) * (run.length - 1)))], { dir } = sdir(s), d = 1.6 + (k % 3) * 1.3 + hash(k + side * 9) * 0.8;
-        spots.push([s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, 1 - side, k, d < 2.4 ? -STEP : -FL]); }
+      // (clear of the end walls, which stand at the first and last sections)
+      for (let k = 0; k < 7; k++) { const n = run.length - 1, x = Math.min(1, n / 2) + Math.max(0, n - 2) * k / 6, i = Math.min(n - 1, Math.floor(x)), s = run[i], { dir } = sdir(s), at = lerp2(s.a, run[i + 1].a, x - i), d = 1.6 + (k % 3) * 1.3 + hash(k + side * 9) * 0.8;
+        spots.push([at[0] + dir[0] * d, at[1] + dir[1] * d, 1 - side, k, d < 2.4 ? -STEP : -FL]); }
     }
     park.userData.bench = spots;
   }
