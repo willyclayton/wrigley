@@ -34,6 +34,11 @@ Photo measurements are ±15 % unless stated.
   era-1914-1922.md]. [P] `1914_kwf-pano_crop-3b-end-near.jpg`
 - Section signs: white square boards about 1.5 ft, black capital letter ("A", "B"), fixed to columns at the
   cross-aisle. [P] `1914_kwf-pano_crop-3b-end-near.jpg`, `1914_leftfield-april_wplfa.jpg`
+- Stairs up through the seats: dark openings about 9 ft wide, 3 to 5 rows deep, at the front of the grandstand
+  seats on the cross-aisle, at every second column line (lines 2, 4, 6 and 8 counted from the 3B end), on the
+  plate side of the column. Read at original-pixel x of about 525, 803, 1030 and 1328. [P]
+  `1914_grandstand_wp1914png.png` (April 1914, under construction). Steps, walls and rails cannot be seen; whether
+  the curve and the 1B side matched is **UNKNOWN** (the model assumes so).
 - Box-seat front: pipe rail (two rails) on a low dark wall about 3.5–4 ft; wire mesh panels on the rail near the
   dugout. Dugouts: flat light roof, open front, about 40 ft long, sunk about 2 ft. [P] `1914_leftfield-april_wplfa.jpg`
 - End of 3B stand toward left field: closed below the seating by a fence of vertical boards (or corrugated

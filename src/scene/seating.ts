@@ -1,4 +1,4 @@
-import { seat as arrivalSeat, walkPoint } from './arrival';
+import { seat as arrivalSeat, walkFor } from './arrival';
 import { fanKit, dressFans } from './fanKit';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -296,7 +296,7 @@ export function walkerMaterial(): THREE.MeshStandardMaterial {
 }
 // Avoid spending the close-up geometry budget on hundreds of spectators
 // hidden behind the stairs. Cover the reveal, the cross aisle and the seat.
-const aisle = walkPoint(0.88);
+const aisle = walkFor(2025).point(0.88);
 /** 'far': the plain figure. 'close': the detailed figure, the head turning on its own. 'fans': the same in 2025's fan jerseys. */
 type CrowdKind = 'far' | 'close' | 'fans';
 const fanMaterials = registerCache(new Map<CrowdKind, THREE.MeshStandardMaterial>());

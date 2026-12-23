@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { P2, Station, V, dist, flatPoly, ribbon } from './geom';
+import { EARLY_FRAME, P2, Station, V, dist, flatPoly, lerp2, ribbon } from './geom';
 import * as T from './textures';
 import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat, viewSpots } from './park';
 import { Crowd, buildSeating } from './seating';
+import { walkFor } from './arrival';
 import * as TE from './texturesEarly';
 import { brickBond, brickBondNormal, leafDoorTex, signTex } from './texturesExt';
 
@@ -21,8 +22,6 @@ import { brickBond, brickBondNormal, leafDoorTex, signTex } from './texturesExt'
 // estimates and are tagged that way in the feature registry.
 // ---------------------------------------------------------------------------------------------
 
-/** Old home plate in today's field coordinates, and the rotation of the old diamond (street grid) about it. */
-export const EARLY_FRAME = { o: [66, -4] as P2, rot: -Math.asin(0.0842) };
 /** Today's field coordinates -> three.js transform for anything built in old-park coordinates. */
 export function placeEarly(g: THREE.Object3D) { g.position.set(EARLY_FRAME.o[0], 0, -EARLY_FRAME.o[1]); g.rotation.y = EARLY_FRAME.rot; }
 
@@ -63,7 +62,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   const steel2 = sharedMat('steelEarly2', () => mat({ color: 0x3b4a44, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
   const brick = brickMat('old');
   const boards = plankMat('#2b3028');
-  const crowd = new Crowd(year); crowd.avoid = viewSpots(year, true); // the crowd stands in the early frame, as the field views do
+  const crowd = new Crowd(year); crowd.avoid = [...viewSpots(year, true), ...walkFor(year).clear]; // the crowd stands in the early frame, as the field views do
   const white = mat({ color: 0xf2efe4 });
   const trim = sharedMat('trimEarly', () => mat({ color: 0xd6d3c6, roughness: 0.95, side: THREE.DoubleSide })); // light-painted fascia and pediments
   const st = standStations(), f = fence(year);
@@ -82,21 +81,67 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   // Section (April 1914 construction photograph, opening-day postcard): a low uncovered tier of boxes in front, a wide
   // cross-aisle, then the roofed grandstand rows; the roof starts over the aisle, not over the front wall.
   const BOX = 32, AISLE = 38, BOXY = 4 + BOX * 0.18;
+  const at2 = (s: Station, d: number): P2 => lerp2(s.a, s.b, d / dist(s.a, s.b));
   const deckY = (d: number) => (d <= BOX ? 4 + d * 0.18 : d <= AISLE ? BOXY : BOXY + (d - AISLE) * (top - BOXY) / (DEPTH - 2 - AISLE));
   // front: dark boards with wire mesh and a pipe rail above (1914 photograph)
   add('lowerDeck', ribbon(st, () => [[0, 0], [0, 4], [0.6, 4]], [8, 8]), plankMat('#2b3028'));
+  add('lowerDeck', ribbon(st, () => [[0.3, 3.9], [0.3, 0]], [8, 8]), plankMat('#2b3028'), { cast: false }); // their back, seen from under the stand
   add('lowerDeck', ribbon(st, () => [[0.1, 4], [0.1, 6.6]], [6, 2.6]), alphaMat('rail-early', T.railTexture('#3b4a44')), { cast: false });
-  add('lowerDeck', ribbon(st, () => [[0.6, 3.9], [BOX, BOXY - 0.12], [AISLE, BOXY - 0.12], [DEPTH - 2, top - 0.12]], [10, 10]), concreteMat('#a9a497'));
+  // Stairs from under the stand to the cross-aisle: dark openings about 9 ft wide in the front rows of the grandstand seats, one
+  // at every second column line, on the side of the column toward the plate. Four show along the third-base wing in the April
+  // 1914 construction photograph (research/img/p2/early/1914_grandstand_wp1914png.png; research/catalog/early.md 1.1). Their
+  // depth, four rows, is scaled from the same picture (3 to 5). The same spacing round the curve and down the first-base wing,
+  // the steps, side walls and rails are assumptions.
+  const HOLE = AISLE + 4 * 2.75, STEPS = 16, RUN = 1.1, FLOOR = BOXY - 0.12, FOOT = AISLE + STEPS * RUN;
+  const wide = (i: number, j: number) => 9 / dist(at2(st[i], 42), at2(st[j], 42)); // 9 ft, as a share of the bay, at the front of the seats
+  const sta: Station[] = [], opens = new Set<number>(), radial = new Set<number>(); // the stations again, with one more at the far side of each opening
+  st.forEach((s, i) => {
+    const mid = (j: number): Station => { const f = wide(i, j), q = st[j]; return { a: lerp2(s.a, q.a, f), b: lerp2(s.b, q.b, f), t: s.t + (q.t - s.t) * f }; };
+    const open = i % 2 === 0 && i > 0 && i < st.length - 1;
+    if (open && i > 12) { opens.add(sta.length); sta.push(mid(i - 1)); }
+    if (i % 3 === 0) radial.add(sta.length);
+    sta.push(s);
+    if (open && i <= 12) { opens.add(sta.length - 1); sta.push(mid(i + 1)); }
+  });
+  const spans = (keep: boolean) => { const out: Station[][] = []; for (let i = 0; i < sta.length - 1; i++) { if (opens.has(i) !== keep) continue; const last = out[out.length - 1]; if (last && last[last.length - 1] === sta[i]) last.push(sta[i + 1]); else out.push([sta[i], sta[i + 1]]); } return out; };
+  const deckM = concreteMat('#a9a497'), under = (d: number) => deckY(d) - 0.7;
+  const soffitM = sharedMat('soffitEarly', () => mat({ color: 0x77736a, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 1, emissive: 0x1c1b18, side: THREE.DoubleSide }));
+  for (const run of spans(false)) {
+    add('lowerDeck', ribbon(run, () => [[0.6, 3.9], [BOX, FLOOR], [AISLE, FLOOR], [DEPTH - 2, top - 0.12]], [10, 10]), deckM);
+    add('facade', ribbon(run, () => [[DEPTH - 2, under(DEPTH - 2)], [AISLE, under(AISLE)], [BOX, under(BOX)], [1, 3.3]], [12, 12]), soffitM);
+  }
+  {
+    const wallE = sharedMat('stairWallEarly', () => mat({ color: 0x8f8b80, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, emissive: 0x1c1b18, side: THREE.DoubleSide }));
+    const railE = alphaMat('rail-early', T.railTexture('#3b4a44')), rise = FLOOR / STEPS;
+    for (const pair of spans(true)) {
+      add('lowerDeck', ribbon(pair, () => [[0.6, 3.9], [BOX, FLOOR], [AISLE, FLOOR]], [10, 10]), deckM);
+      add('lowerDeck', ribbon(pair, () => [[HOLE, deckY(HOLE) - 0.12], [DEPTH - 2, top - 0.12]], [10, 10]), deckM);
+      add('facade', ribbon(pair, () => [[DEPTH - 2, under(DEPTH - 2)], [HOLE, under(HOLE)], [HOLE, deckY(HOLE) - 0.12]], [12, 12]), soffitM);
+      add('facade', ribbon(pair, () => [[AISLE, FLOOR], [AISLE, under(AISLE)], [BOX, under(BOX)], [1, 3.3]], [12, 12]), soffitM);
+      add('lowerDeck', ribbon(pair, () => { const p: P2[] = [[AISLE, FLOOR]]; for (let k = 1; k <= STEPS; k++) p.push([AISLE + k * RUN, FLOOR - (k - 1) * rise], [AISLE + k * RUN, FLOOR - k * rise]); return p; }, [4, 4]), wallE, { cast: false });
+      add('lowerDeck', ribbon(pair, () => [[AISLE, FLOOR], [AISLE, 0]], [8, 8]), wallE, { cast: false }); // the back of the flight, closed to the floor
+      for (const s of pair) {
+        const P = (d: number, y: number) => { const q = at2(s, d); return V(q[0], q[1], y); };
+        // side wall: up to the seats beside the opening, then a 3-ft parapet down to the foot of the steps
+        const pts = [P(AISLE, 0), P(FOOT, 0), P(FOOT, 3), P(HOLE, FLOOR - (HOLE - AISLE) / RUN * rise + 3), P(HOLE, deckY(HOLE) - 0.12), P(AISLE, FLOOR)], tri: THREE.Vector3[] = [];
+        for (let k = 1; k < pts.length - 1; k++) tri.push(pts[0], pts[k], pts[k + 1]);
+        const g = new THREE.BufferGeometry().setFromPoints(tri); g.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(v => [Math.hypot(v.x, v.z) / 8, v.y / 8]), 2));
+        g.computeVertexNormals(); add('lowerDeck', g, wallE, { cast: false });
+        const r = new THREE.BufferGeometry().setFromPoints([P(AISLE, FLOOR), P(HOLE, deckY(HOLE) - 0.12), P(HOLE, deckY(HOLE) + 2.9), P(AISLE, FLOOR), P(HOLE, deckY(HOLE) + 2.9), P(AISLE, FLOOR + 3)]);
+        r.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 3.7, 0, 3.7, 1, 0, 0, 3.7, 1, 0, 1], 2)); r.computeVertexNormals(); add('lowerDeck', r, railE, { cast: false });
+      }
+      add('lowerDeck', ribbon(pair, () => [[HOLE, deckY(HOLE) - 0.12], [HOLE, deckY(HOLE) + 2.9]], [3, 3]), railE, { cast: false });
+    }
+  }
   // box seats in front, a cross-aisle, grandstand seats behind (seat colour is not recorded: dark painted wood assumed)
-  const seat = { kind: 'chair' as const, color: '#3f4a3c', tread: '#a9a497', year, feature: 'lowerDeck', stations: st };
+  const seat = { kind: 'chair' as const, color: '#3f4a3c', tread: '#a9a497', year, feature: 'lowerDeck', stations: sta, aisle: (i: number) => radial.has(i) };
   buildSeating(add, { ...seat, span: () => ({ d0: 0.8, y0: 4 + 0.8 * 0.18, d1: BOX, y1: BOXY }), fill: 0.9, seed: 41 }, crowd);
-  buildSeating(add, { ...seat, span: () => ({ d0: AISLE, y0: BOXY, d1: DEPTH - 2.5, y1: top }), fill: 0.86, seed: 43 }, crowd);
+  buildSeating(add, { ...seat, span: () => ({ d0: AISLE, y0: BOXY, d1: DEPTH - 2.5, y1: top }), hole: i => (opens.has(i) ? HOLE - 0.1 : 0), fill: 0.86, seed: 43 }, crowd);
   crowd.flush(park, 'lowerDeck');
   // Street side: no masonry facade. The January 1923 photograph from Clark and Addison shows the back of the 1914 stand as
   // an open steel frame - columns to the ground, two lines of girts, the underside of the seating bank - with the sky
   // visible between the last row and the roof (all three 1914 photographs), and a white office block at the Addison end of
   // the curve.
-  add('facade', ribbon(st, () => [[DEPTH - 2, top - 0.6], [1, 3.3]], [12, 12]), sharedMat('soffitEarly', () => mat({ color: 0x5f5c53, roughness: 1, side: THREE.DoubleSide })));
   add('facade', ribbon(st, () => [[DEPTH - 1.4, 11.6], [DEPTH - 1.4, 12.8]], [8, 2]), steel2, { cast: false });
   add('facade', ribbon(st, () => [[DEPTH - 1.4, top - 1.5], [DEPTH - 1.4, top]], [8, 2]), steel2, { cast: false });
   add('facade', ribbon(st, () => [[DEPTH - 1.4, top], [DEPTH - 1.4, top + 3.6]], [6, 3.6]), alphaMat('rail-early', T.railTexture('#3b4a44')), { cast: false });
@@ -105,7 +150,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     // windows, two to a bay; the ground storey under it is open frame (January 1923 photograph, Clark and Addison, taken
     // during the move: research/catalog/facade-old.md 3). The 1914-22 office is assumed to be the same block in the same place.
     // Its roof follows the underside of the seating bank back 24 ft.
-    const off = st.filter(s => s.t >= 0.62 && s.t <= 0.8), O0 = 12.8, O1 = 27, soffit = (d: number) => 3.3 + (d - 1) * (top - 0.6 - 3.3) / (DEPTH - 3);
+    const off = st.filter(s => s.t >= 0.62 && s.t <= 0.8), O0 = 12.8, O1 = 27, soffit = under;
     add('facade', ribbon(off, () => [[DEPTH + 0.4, O0], [DEPTH + 0.4, O1]], [124 / 8, O1 - O0]), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
     add('facade', ribbon(off, () => [[DEPTH + 0.4, O1], [DEPTH - 24, soffit(DEPTH - 24) - 0.5], [DEPTH - 24, O0], [DEPTH + 0.4, O0]], [9, 13]), sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
     // white one-storey building under the back of the stand at its Sheffield end, and the exit stair down the end (Rigot panorama)
@@ -146,8 +191,9 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
     const at = (d: number, y0: number, y1: number, r: number, into: THREE.BufferGeometry[]) => { const c = new THREE.CylinderGeometry(r, r, y1 - y0, 6); c.translate(s.a[0] + dir[0] * d, (y0 + y1) / 2, -(s.a[1] + dir[1] * d)); into.push(c); };
     if (i >= roofed.length) { at(DEPTH - 2, 0, top, 0.45, cols); return; } // beyond the roof only the back row, up to the last seats
-    // three column lines: behind the cross-aisle, mid-bank, and the back row carried down to the ground (1914 and 1923 photographs)
-    at(42, deckY(42) - 0.5, underY(42), 0.42, cols); at(70, deckY(70) - 0.5, underY(70), 0.42, cols); at(DEPTH - 2, 0, underY(DEPTH - 2), 0.45, cols);
+    // three column lines: behind the cross-aisle, mid-bank, and the back row (1914 photographs). In the January 1923 photograph a
+    // second row of posts stands on the ground under the seats, inside the back one; the front row is taken to go down as well.
+    at(42, 0, underY(42), 0.42, cols); at(70, 0, underY(70), 0.42, cols); at(DEPTH - 2, 0, underY(DEPTH - 2), 0.45, cols);
     { // roof trusses on every column line (1914 photograph shows the open web under the roof)
       const Pq = (d: number, y: number) => [s.a[0] + dir[0] * d, y, -(s.a[1] + dir[1] * d)];
       truss.quad(Pq(R0 + 1, RY - 5.2), Pq(RIDGE, RY + RH - 6.4), Pq(RIDGE, RY + RH - 1.4), Pq(R0 + 1, RY - 2.1), 0, 6, 0, 1);

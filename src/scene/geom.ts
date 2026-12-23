@@ -129,3 +129,9 @@ export function pointInPoly(p: P2, poly: P2[]): boolean {
 }
 
 export function hash(n: number): number { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+/** Old home plate (1914-22) in today's field coordinates, and the rotation of the old diamond (street grid) about it. */
+export const EARLY_FRAME = { o: [66, -4] as P2, rot: -Math.asin(0.0842) };
+/** A point or a direction of the early park's own frame, in today's. Both are changed in place. */
+export const fromEarly = (p: THREE.Vector3) => { p.applyAxisAngle(UP, EARLY_FRAME.rot); p.x += EARLY_FRAME.o[0]; p.z -= EARLY_FRAME.o[1]; return p; };
+const UP = new THREE.Vector3(0, 1, 0);

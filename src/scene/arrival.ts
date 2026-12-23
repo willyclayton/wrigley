@@ -1,37 +1,89 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
-import { V } from './geom';
+import { V, fromEarly } from './geom';
 
-// Positions in field feet. This is a route through the model, not a surveyed
-// path. See standStations, crossA and the stair profile in park.ts. Sample by
-// arc length so the dense points on the steps don't alter the pace.
-export const seat: [number, number, number] = [-66.35, -62.0, 14.9];
-export const gaze: [number, number, number] = [112, 112, 3];
-const route = new CatmullRomCurve3([
-  V(-211,-211,5.8), V(-199,-199,5.8), V(-177,-174,5.8),
-  V(-158.77,-155.32,5.8), // Gate 3, middle of bay 28
-  V(-142,-137,5.8), V(-128,-118,5.8),
-  V(-124,-106,5.8), V(-120,-91,5.8), V(-112,-78,5.8),
-  V(-104,-72.1,5.8), // foot of the stairs between stations 44 and 45
-  V(-102.3,-71.05,6.15), V(-92,-64.45,11.6), V(-82,-58.15,16.85),
-  V(-80.1,-57,17.05), V(-78,-57.6,17.05),
-  V(-73,-63,16.9), V(-68.1,-67.9,16.8), // cross-aisle to the radial aisle
-  V(-65,-65,16.68), V(-64.55,-64.45,16.6),
-  V(-65.85,-62.55,16.25), V(...seat),
-]);
-export const walkLength = route.getLength();
-export const walkPoint = (fraction: number) => route.getPointAt(MathUtils.clamp(fraction, 0, 1));
-const forward = new Vector3(), ahead = new Vector3();
-export function walkPose(t: number, position: Vector3, direction: Vector3) {
-  const s = t * walkLength;
-  position.copy(walkPoint(t));
-  // Look into turns, keep the horizon level at stairs, face the diamond
-  // before moving sideways along the row and sitting down.
-  ahead.copy(walkPoint(t + 9 / walkLength)).sub(position);
-  ahead.y = 0; ahead.normalize();
-  forward.copy(V(...gaze)).sub(position).normalize();
-  direction.copy(ahead).lerp(forward, MathUtils.smoothstep(s, walkLength - 38, walkLength - 25));
-  direction.y += 0.235 * (1 - MathUtils.smoothstep(s, 0, 57))
-    + 0.17 * MathUtils.smoothstep(s, walkLength - 65, walkLength - 49)
-      * (1 - MathUtils.smoothstep(s, walkLength - 42, walkLength - 27));
-  direction.normalize();
+// The walk in from Clark and Addison to a seat behind home plate, in every year of the model. Each route is a line through
+// the model, not a surveyed path: see standStations, crossA and the stair profile in park.ts, and the stand's section in
+// parkEarly.ts. Sample by arc length so the dense points on the steps don't alter the pace. scripts/route-check.cjs walks
+// each year's route through the built park and names anything standing in it.
+type P3 = [number, number, number];
+export interface Walk {
+  /** Feet from the street corner to the seat. */
+  length: number;
+  /** Feet from the end: at the foot of the stairs, and at the top of them. */
+  foot: number; top: number;
+  /** Feet from the start at which the walk passes under the stand. */
+  gate: number;
+  point(fraction: number, into?: Vector3): Vector3;
+  pose(fraction: number, position: Vector3, direction: Vector3): void;
+  /** The part of the route inside the park, in the frame the park is built in, for keeping seats and people off it. */
+  clear: Vector3[];
+}
+
+/** The seat and what it looks at. From 1923, in today's field feet. */
+export const seat: P3 = [-66.35, -62.0, 14.9];
+export const gaze: P3 = [112, 112, 3];
+/** 1914-22, in the early park's own frame: the ninth row of the boxes, just off the aisle behind the old plate. */
+export const seatEarly: P3 = [-58.1, -51.1, 12.7];
+
+// From the foot of the stairs between stations 44 and 45 up to the seat: the same in every year from 1927.
+const up: P3[] = [
+  [-112, -78, 5.8], [-104, -72.1, 5.8], // foot of the stairs
+  [-102.3, -71.05, 6.15], [-92, -64.45, 11.6], [-82, -58.15, 16.85], [-80.1, -57, 17.05], [-78, -57.6, 17.05],
+  [-73, -63, 16.9], [-68.1, -67.9, 16.8], // cross-aisle to the radial aisle
+  [-65, -65, 16.68], [-64.55, -64.45, 16.6], [-65.85, -62.55, 16.25], seat,
+];
+const corner: P3[] = [[-211, -211, 5.8], [-199, -199, 5.8], [-177, -174, 5.8], [-158.77, -155.32, 5.8]]; // to the middle of bay 28 (Gate 3 today)
+const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now', { gate: P3; pts: P3[] }> = {
+  // 1914-22: through the open steel frame at the back of the stand, straight on to the stairs behind the old plate
+  early: { gate: [-101.9, -111.5, 5.4], pts: [
+    [-152.1, -165.8, 5.4], [-137.2, -149.7, 5.4], [-120.2, -131.3, 5.4], [-101.9, -111.5, 5.4], [-89.7, -98.2, 5.4], [-80.2, -87.9, 5.4],
+    [-74.1, -81.3, 5.4], // foot of the stairs
+    [-72.4, -79.5, 6.1], [-67.3, -74, 10.3], [-62.6, -68.8, 14.3], [-60.6, -66.6, 15.44], [-59.5, -64.8, 15.45], // cross-aisle
+    [-59.6, -60.6, 15.3], [-57.3, -57.3, 14.9], [-55.4, -55.2, 14.45], [-56.7, -52.9, 14.2], seatEarly] },
+  // 1927-59: the bay under the middle of the marquee is a wall with ticket booths, so in by the open bay west of it
+  booths: { gate: [-172.8, -142, 5.8], pts: [
+    [-211, -211, 5.8], [-204, -193, 5.8], [-189, -165, 5.8], [-172.8, -142, 5.8], [-164, -136, 5.8], [-141.9, -120.1, 5.8], [-119.5, -101.7, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up.slice(1)] },
+  // 1923-26: the seats run further back than under the 1927 deck, so the cross-aisle and its stairs stand 7 ft further out
+  cut: { gate: corner[3], pts: [...corner,
+    [-142, -137, 5.8], [-131, -120, 5.8], [-127, -104, 5.8], [-125, -91, 5.8], [-119.3, -81.9, 5.8], [-113.4, -78.1, 5.8], // foot of the stairs
+    [-111.7, -77.1, 6.15], [-99.5, -69.3, 12.6], [-88.9, -62.6, 18.05], [-86.4, -61, 18.7], [-84, -61.4, 18.7],
+    [-79, -66.8, 18.6], [-74.2, -72.2, 18.5], [-70.8, -70.8, 18.3], [-65, -65, 16.7], [-64.55, -64.45, 16.6], [-65.85, -62.55, 16.25], seat] },
+  // 1960-2015: in by the same bay, and through the back wall of the walk where it opens behind the gates
+  main: { gate: corner[3], pts: [...corner, [-150, -143, 5.8], [-134, -120, 5.8], [-119, -103, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up.slice(1)] },
+  now: { gate: corner[3], pts: [...corner, [-142, -137, 5.8], [-128, -118, 5.8], [-124, -106, 5.8], [-120, -91, 5.8], ...up] },
+};
+const routeOf = (year: number) => (year < 1923 ? 'early' : year < 1927 ? 'cut' : year < 1960 ? 'booths' : year < 2016 ? 'main' : 'now');
+/** The bay of the street wall (facade.ts) that stands open for the walk. */
+export const walkBay = (year: number) => (year < 1923 ? -1 : routeOf(year) === 'booths' ? 27 : 28);
+
+const made = new Map<string, Walk>();
+/** The walk as it goes in a year. */
+export function walkFor(year: number): Walk {
+  const key = routeOf(year), hit = made.get(key); if (hit) return hit;
+  const early = key === 'early', { gate: at, pts } = ROUTES[key], curve = new CatmullRomCurve3(pts.map(p => V(...p))), length = curve.getLength();
+  const local = (f: number, into?: Vector3) => curve.getPointAt(MathUtils.clamp(f, 0, 1), into);
+  const point = (f: number, into?: Vector3) => early ? fromEarly(local(f, into)) : local(f, into);
+  // where the floor starts to rise, where it is highest, and where the street wall is passed
+  const n = 1200, line = Array.from({ length: n + 1 }, (_, i) => local(i / n)), high = Math.max(...line.map(q => q.y)), wall = V(...at);
+  const foot = length * (1 - line.findIndex(q => q.y > pts[0][2] + 0.05) / n), top = length * (1 - line.findIndex(q => q.y > high - 0.1) / n);
+  const gate = length * line.reduce((b, q, i) => (q.distanceTo(wall) < line[b].distanceTo(wall) ? i : b), 0) / n;
+  const target = early ? fromEarly(V(...gaze)) : V(...gaze), ahead = new Vector3(), forward = new Vector3();
+  const walk: Walk = {
+    length, foot, top, gate, point,
+    pose(t, position, direction) {
+      const left = length * (1 - t);
+      point(t, position);
+      // Look into turns, keep the horizon level at stairs, face the diamond
+      // before moving sideways along the row and sitting down.
+      point(t + 9 / length, ahead).sub(position);
+      ahead.y = 0; ahead.normalize();
+      forward.copy(target).sub(position).normalize();
+      direction.copy(ahead).lerp(forward, 1 - MathUtils.smoothstep(left, top - 2, top + 11));
+      direction.y += 0.235 * (1 - MathUtils.smoothstep(length - left, 0, 57))
+        + 0.17 * (1 - MathUtils.smoothstep(left, foot - 6, foot + 10)) * MathUtils.smoothstep(left, top, top + 15);
+      direction.normalize();
+    },
+    clear: Array.from({ length: 41 }, (_, i) => local((gate + (length - gate) * i / 40) / length)),
+  };
+  made.set(key, walk); return walk;
 }

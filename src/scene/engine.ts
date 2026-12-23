@@ -1,8 +1,8 @@
-import { walkPose } from './arrival';
+import { walkFor } from './arrival';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, ParkOpts, viewAt } from './park';
-import { EARLY_FRAME, placeEarly } from './parkEarly';
+import { placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
@@ -10,7 +10,7 @@ import { buildPlayers, Lineup, PenSpot } from './players';
 import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
 import { videoBoardTexture } from './textures';
-import { V } from './geom';
+import { V, fromEarly } from './geom';
 import { forget } from './cache';
 import { Governor, LEVELS } from './quality';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
@@ -282,13 +282,15 @@ export class Engine {
   setView(id: string, instant = false, year = this.viewYear): boolean {
     const v = viewAt(id, year); if (!v) return false;
     // field-relative views follow the diamond, which sat about 60 ft east and square to the streets before 1923
-    const tf = (p: [number, number, number]) => { const q = V(...p); if (v.early) { q.applyAxisAngle(new THREE.Vector3(0, 1, 0), EARLY_FRAME.rot); q.x += EARLY_FRAME.o[0]; q.z -= EARLY_FRAME.o[1]; } return q; };
+    const tf = (p: [number, number, number]) => { const q = V(...p); return v.early ? fromEarly(q) : q; };
     const P = tf(v.pos), Lk = tf(v.look);
     if (v.orbit && this.camera.aspect < 1) P.sub(Lk).multiplyScalar(1.3).add(Lk); // step back on a tall screen
     this.flyTo(P, Lk, instant, !v.orbit);
     return true;
   }
   get viewYear() { return this.yearA; }
+  /** The walk in from the street as it goes in a year (scripts/route-check.cjs). */
+  walkFor = walkFor;
   /** Move the camera. With `stand` it ends as a fixed viewpoint that looks around; otherwise it orbits `look`.
    *  The camera turns from where it looks now to where it will look, the short way round, with no roll. A long move between
    *  two low points (one street to another, the plate to the bleachers) rises over whatever stands between them, tipping
@@ -302,7 +304,7 @@ export class Engine {
     // the path's middle should clear about a third of the ground covered (at most 260 ft, over the roofs)
     const lift = Math.max(0, Math.min(260, horiz * 0.32) - (p0.y + pos.y) / 2);
     const dip = lift > 0 ? Math.min(0.45, 0.5 * Math.atan2(lift, Math.max(1, horiz) * 0.5)) : 0;
-    const dur = THREE.MathUtils.clamp(0.7 + dist / 650 + (Math.abs(yaw1 - yaw0) + Math.abs(pitch1 - pitch0)) * 0.2, 0.8, 2.6);
+    const dur = THREE.MathUtils.clamp(0.45 + dist / 1000 + (Math.abs(yaw1 - yaw0) + Math.abs(pitch1 - pitch0)) * 0.13, 0.5, 1.6);
     this.controls.enabled = false; this.walking = false; this.zoomK = this.zoomTo = 1;
     this.onMode(stand);
     this.tween = { t: instant ? 1 : 0, dur, p0, p1: pos.clone(), q1: look.clone(), yaw0, pitch0, yaw1, pitch1, lift, dip, fov0: cam.fov, stand };
@@ -385,7 +387,7 @@ export class Engine {
     // invalidate independently, so never force a refresh just for polling.
     if (t === this.guidePosition && !this.dirty) return;
     this.guidePosition = t;
-    walkPose(t, this.camera.position, this.guideDir);
+    walkFor(this.viewYear).pose(t, this.camera.position, this.guideDir);
     this.yaw = Math.atan2(-this.guideDir.x, -this.guideDir.z) + this.headYaw;
     this.pitch = THREE.MathUtils.clamp(Math.asin(this.guideDir.y) + this.headPitch, -1.3, 1.3);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');

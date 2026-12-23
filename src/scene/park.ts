@@ -2,7 +2,7 @@ import { lightConcourse } from './concourseLight';
 import { OldConcourse, paverTexture, whiteBlockTexture, whiteSoffitTexture } from './concourseOld';
 import { Concourse2016 } from './concourse2016';
 import { A as A24, Concourse2024, STANDS as STANDS24, columnNumber, commonBrickTexture, paverBandTexture, paverTexture24, shopGlassTexture } from './concourse2024';
-import { seat, gaze, walkPoint } from './arrival';
+import { seat, seatEarly, gaze, walkBay, walkFor } from './arrival';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, Station, V, densify, dist, flatPoly, hash, lerp, lerp2, ribbon, smooth } from './geom';
@@ -202,9 +202,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   const chalk = sharedMat('white', () => mat({ color: 0xf4f2ea }));
   const crowd = new Crowd(year); crowd.avoid = viewSpots(year); if (o.crowd !== undefined) crowd.setShare(o.crowd);
   // Reserve clearance in the narrow passage and around the last row.
-  const walkPts: THREE.Vector3[] = []; if (year === 2025) for (let i = 46; i < 100; i += 2) walkPts.push(walkPoint(i / 100));
+  const walkPts = walkFor(year).clear;
   crowd.avoid.push(...walkPts);
-  /** Whether (x, z) is within r ft of the 2025 guided walk's line, so that nothing is stood in its way. */
+  /** Whether (x, z) is within r ft of the guided walk's line, so that nothing is stood in its way. */
   const nearWalk = (x: number, z: number, r: number) => walkPts.some((a, i) => { const b = walkPts[Math.min(i + 1, walkPts.length - 1)], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); return (a.x + dx * t - x) ** 2 + (a.z + dz * t - z) ** 2 < r * r; });
   // seats: dark green wooden slats, then green plastic (upper deck 1968-72, lower boxes after); benches mustard-green from 1944.
   // From 2012 a grey-green: #3c5450 close to in 2012 (research/img/p2/interior/2012_seats_seats.jpg), #46555e in 2024
@@ -875,7 +875,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   add('lowerDeck', ribbon(st, (D, s) => [[lowL(D, s), lowTop(D, s)], [lowL(D, s), lowTop(D, s) + 0.4], [D, lowTop(D, s) + 0.4]], [10, 10]), concreteMat('#9d988c'), { cast: false });
   /** Segments of the stand that open on a street gate (the facade's bays run along the back of the stand). */
   const gateSeg = (() => { const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + dist(st[i - 1].b, st[i].b)); const bw = cum[cum.length - 1] / BAYS;
-    return (i: number) => { const k = Math.min(BAYS - 1, Math.floor((cum[i] + cum[i + 1]) / 2 / bw)), g = bayOf(bayYear(year, k), k).ground; return year >= 1923 && (g === 'gate' || g === 'open'); }; })();
+    return (i: number) => { const k = Math.min(BAYS - 1, Math.floor((cum[i] + cum[i + 1]) / 2 / bw)), g = bayOf(bayYear(year, k), k).ground; return year >= 1923 && (g === 'gate' || g === 'open' || k === walkBay(year)); }; })();
   // street wall
   // The stand ends a few feet short of both streets. The street walls run on from the foul poles to the back corners of
   // the stand, so the corners are sealed; since 2015 a low building with a roof deck fills each wedge.
@@ -1097,12 +1097,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const wallC = nowC ? sharedMat('concWall24', () => mat({ map: T.concreteDetail('#b9b7a8', 'concW24'), roughness: 0.85, emissive: 0x23221f, side: THREE.DoubleSide }))
       : oldC ? sharedMat('concWhiteBlock', () => mat({ map: whiteBlockTexture(), roughness: 0.82, emissive: 0x2a2926, side: THREE.DoubleSide }))
       : newC ? sharedMat('concGreyBlock', () => mat({ map: whiteBlockTexture(), color: 0xc6c4ba, roughness: 0.85, emissive: 0x242320, side: THREE.DoubleSide }))
-      : sharedMat('concWallfalse', () => mat({ color: 0x56685a, roughness: 0.85, emissive: 0x141a16, side: THREE.DoubleSide }));
+      : sharedMat('concWallfalse', () => mat({ color: 0x5e7163, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.85, emissive: 0x141a16, side: THREE.DoubleSide }));
     const cSteel = oldC ? steelMat(0xd6d3c8) : newC ? steelMat(0xc2beaf) : nowC ? steelMat(0xb9b8a6) : steel; // the columns and beams of the walk
     // the stairs up to the seats stay concrete where the walk is paved (2006_tunnel-to-seats-bw)
     const stepM = oldC || nowC ? sharedMat('concFloor', () => mat({ map: T.concreteDetail('#aaa69c', 'concF'), roughness: 0.92, emissive: 0x2a2824 })) : floorM;
     // the faces of the stands and rooms along the walk, and the back wall: painted block, white in 1990-2015, light grey from 2016
-    const blockM = cEra >= 1 ? wallC : sharedMat('concBlock', () => mat({ color: 0xb3ad9d, roughness: 0.9, emissive: 0x23211c, side: THREE.DoubleSide }));
+    const blockM = cEra >= 1 ? wallC : sharedMat('concBlock', () => mat({ color: 0xc6bfae, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.9, emissive: 0x23211c, side: THREE.DoubleSide }));
     const glowM = sharedMat('concLight', () => mat({ color: 0xffffff, emissive: 0xfff6e6, emissiveIntensity: 1.6, side: THREE.DoubleSide }));
     // the street-side wall in 2024-25: cream common brick (28 September 2024 IMG020, IMG025; 4 January 2025 IMG 5001)
     const brickM = sharedMat('concBrick24', () => mat({ map: commonBrickTexture(), roughness: 0.9, emissive: 0x23201b, side: THREE.DoubleSide }));
@@ -2484,7 +2484,7 @@ export const VIEWS: Record<string, ViewDef> = {
     { to: 2009, pos: [50, 470.2, 54.4] },
   ] },
   // on Clark by the park, a little north of Addison, looking south-south-east down the street through Wrigleyville
-  seat: { label: 'Behind home plate', pos: seat, look: gaze, from: 1923 },
+  seat: { label: 'Behind home plate', pos: seat, look: gaze, eras: [{ to: 1922, pos: seatEarly }] },
   wrigleyville: { label: 'Wrigleyville', pos: [-326, 22, 6.2], look: [-128, -420, 14], street: true },
 };
 /** A view as it stands in a year, or null when it has no station that year. `key` changes when the station does

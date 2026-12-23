@@ -289,7 +289,7 @@ npm run deploy                                # builds, copies to index.html + a
 ### Live walkthrough · c11ff10
 
 - GitHub Pages served the previous build briefly after push. Verified the deployed HTML, JS and CSS by SHA-256 against the commit with a fresh query parameter.
-- In 2025, start outside Gate 3 and walk the 235-foot route in about 43 seconds. A point on the old route could pass through a closed gate. The new gate is open and the camera follows the stair pitch at stations 44–45. The path, concessions and seat are interpretations of the model, not a survey.
+- In 2025, start outside Gate 3 and walk the 235-foot route in about 43 seconds (about 31 from 23 Dec 2026). A point on the old route could pass through a closed gate. The new gate is open and the camera follows the stair pitch at stations 44–45. The path, concessions and seat are interpretations of the model, not a survey.
 - Sampled the route every two feet at three heights against 879 opaque, non-instanced meshes. No intersections in that sample. Crowd clearance is separate. Look around at the turns and after sitting when testing changes.
 - Touch and desktop control checks covered pause, skip, explore and the 1937 → 1936 → 2025 comparison. Physical phone frame rate remains unknown.
 
@@ -346,6 +346,16 @@ npm run deploy                                # builds, copies to index.html + a
 - **From the walk you see the street.** Behind each closed gate there is a dark sheet, 7 ft in, so that the gates look dark from outside. It was two-sided and stood as a black wall inside; now it is one-sided (`fDarkOut` in `facade.ts`). The street wall of the walk casts a shadow, or the low sun shows through it on the floor.
 - **Still open.** The walk is wider by Third Base Classics than drawn. The marquee gates are about twice as far from the walk as in IMG 8627. In "CUBS AUTHENTICS" only "CUBS AUT" and "CS" can be read. The brick between the marquee gates is assumed.
 - **The guided walk.** The 2025 walk crosses from the marquee gates to the stair between columns 29 and 30, with Marquee Classics on its right. A column, bin, post, screen or condiment station that would stand within 5 to 7 ft of the walk's line is left out (`nearWalk` in `park.ts`); at present no column is. Look at the pictures `scripts/walk-check.cjs` saves after any change here.
+
+### The walk in, in every year · 23 Dec 2026
+
+- **One route per building, not per year** (`src/scene/arrival.ts`, `routeOf`): `early` 1914-22 (laid out in the old park's own frame and moved by `fromEarly`), `cut` 1923-26 (the cross-aisle stands about 7 ft further back, because `lowL` is D - 30), `booths` 1927-59 (bay 27: two ticket booths fill bay 28), `main` 1960-2015, `now` 2016 on. `walkFor(year)` gives the route, the camera's pose and the points the crowd keeps clear of. Nothing else should hold walk coordinates.
+- **`walkBay(year)` is the bay that stands open.** `facade.ts` opens it and `gateSeg` in `park.ts` opens the walls behind it. Closed coiling grilles (1990-2015) used to leave a wall across the route.
+- **`scripts/route-check.cjs` sweeps the visitor through the built park** and names what is in the way, with feet along the route and height. Run it over 1914-2025 after any change to the stand, the concourse, the ground storey or a route: `1914-1950`, `1951-1988` and `1989-2025` side by side take a few minutes. It ignores the people and cars that move. All 112 years passed on 23 Dec 2026.
+- **`scripts/walk-years.cjs` checks the controls** without drawing (about a minute): a year picked part-way keeps the place on the route, one tap on a view leaves the walk, the walk sets off from the dock, and it takes 24 to 40 s.
+- **The underside of the 1914-22 seats poked up through the seats.** It is now tied to the deck (`under(d) = deckY(d) - 0.7`).
+- **What is assumed.** Which entrance the public used and the line of the walk in every year; the stairs of 1914-22 beyond the four openings in the April 1914 photograph; plain concrete walls in the concourse before 1990.
+- **Captions** (`walkText` in `main.ts`) say only what `history.ts` and `features.ts` already hold for that year.
 
 ### Navigation and live demo · showcase
 

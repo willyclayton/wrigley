@@ -422,7 +422,14 @@ body.touring > :not(#yearpick,#tour, #stage, #loading, #building, #fade) { displ
   --base:calc(env(safe-area-inset-bottom,0px) + clamp(14px,3.5vh,38px));
   --crown:calc(env(safe-area-inset-top,0px) + var(--inset));
 }
-body.arriving > :not(#yearpick,#walk,#stage,#loading,#building,#fade) { display:none !important }
+body.arriving > :not(#yearpick,#walk,#views,#stage,#loading,#building,#fade) { display:none !important }
+/* During the walk the views stay in reach at the foot of the screen, and step aside while the visitor is moving. */
+body.arriving #views { bottom:var(--base); left:var(--inset); transform:none; max-width:calc(100vw - 2*var(--inset)); transition:opacity .25s }
+body.arriving #views #rewind { display:none }
+body.in-motion #views { opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s .25s }
+#walk .walk-footer { bottom:calc(var(--base) + 58px) }
+#walk-game { display:block; font:600 13px/1.3 var(--body); color:#ffe4a6; margin-bottom:5px }
+#walk-game:empty, .in-motion #walk-game { display:none }
 #walk { position:fixed; inset:0; z-index:4; pointer-events:none; --gutter:var(--inset);
   background:linear-gradient(#031712b8,transparent 20%, transparent 54%,#011611e8 100%);
   text-shadow:0 1px 6px #021516ad; color:#fffaf1 }
@@ -466,7 +473,7 @@ body.arriving > :not(#yearpick,#walk,#stage,#loading,#building,#fade) { display:
 #menu button.on { color:var(--gold) }
 #timebox,#comparebar { top:calc(var(--crown) + 54px) }
 #scrim { background:linear-gradient(#0015118a,transparent 18%,transparent 80%,#00151170) }
-body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden]),#timebox:not([hidden]),#yearpick:not([hidden]),#memory:not([hidden]),#views:not([hidden])) #gamebar { display:none }
+body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden]),#timebox:not([hidden]),#yearpick:not([hidden]),#memory:not([hidden])) #gamebar { display:none }
 #dock,#memory,#views {
   position:fixed; z-index:5; left:50%; transform:translateX(-50%); bottom:var(--base);
   border-radius:20px; box-shadow:0 6px 25px #03171042; background:var(--glass); color:#fff9eb;
@@ -476,14 +483,19 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
 #dock button,#memory button { font-size:14px; font-weight:600; min-height:44px; padding:0 17px; border-radius:25px }
 #dock button:not([hidden]) { display:flex; align-items:center; gap:8px; white-space:nowrap }
 #dock svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.7; flex:none }
-#places::after { content:''; width:6px; height:6px; transform:translateY(2px) rotate(45deg); border:solid; border-width:1.5px 0 0 1.5px; margin-left:5px }
-#places[aria-expanded=true], #dock #places:hover, #views button:hover { background:#ffffff22 }
 #rewind,#alternate { color:#0c3028; background:#ffedc7 }
 #rewind:hover,#alternate:hover { background:#ffda92 }
-#views { bottom:calc(var(--base) + 66px); width:min(390px,calc(100vw - 24px)); padding:10px; overflow:auto; max-height:calc(100dvh - 150px - var(--base)); overscroll-behavior:contain }
-#views .vgroup { display:grid; grid-template-columns:1fr 1fr; gap:3px }
-#views .vgroup[aria-label]::before { content:attr(aria-label); grid-column:1/-1; font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:#c3d7cc; padding:8px 12px 4px }
-#views button { min-height:44px; border-radius:12px; text-align:left; padding:6px 12px; font-size:14px; font-weight:500 }
+/* The viewpoints: one row over the dock, every view a tap away. It scrolls sideways where the window is narrower than the row. */
+#views { bottom:calc(var(--base) + 64px); display:flex; align-items:center; gap:3px; padding:4px; border-radius:26px; max-width:calc(100vw - 18px); overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none }
+#views::-webkit-scrollbar { display:none }
+#views.more-r { mask-image:linear-gradient(to left,transparent 4px,#000 56px) }
+#views.more-l { mask-image:linear-gradient(to right,transparent 4px,#000 56px) }
+#views.more-l.more-r { mask-image:linear-gradient(to right,transparent 4px,#000 56px,#000 calc(100% - 56px),transparent calc(100% - 4px)) }
+#views .vgroup { display:flex; gap:2px; flex:none }
+#views .sep { flex:none; width:1px; height:20px; margin:0 4px; background:#fff3 }
+#views button { flex:none; min-height:38px; border-radius:20px; padding:0 13px; font-size:13.5px; font-weight:550; white-space:nowrap }
+#views button:hover { background:#ffffff22 }
+#views button:focus-visible { outline:3px solid #ffcf70; outline-offset:-3px }
 #views button.on { background:#ffe7b8; color:#102d23 }
 #memory { width:min(470px,calc(100vw - 24px)); padding:18px; max-height:calc(100dvh - var(--base) - 86px); overflow:auto }
 #memory h2 { font:600 21px/1.15 var(--display); margin:0 }
@@ -491,7 +503,7 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
 #return-year { margin-left:4px }
 #yearpick { max-height:calc(100dvh - var(--crown) - 180px); top:calc(var(--crown) + 50px) }
 #yearpick[hidden] ~ #timeline, body:has(#memory:not([hidden]), #yearpick:not([hidden]), #card:not([hidden]), #menu:not([hidden])) #dock,
-.panel-open #dock, .cmp #dock #rewind { display:none }
+.panel-open :is(#dock,#views), body:has(#memory:not([hidden]), #yearpick:not([hidden]), #card:not([hidden]), #menu:not([hidden])) #views { display:none }
 #timeline { bottom:var(--base) }
 #panel[hidden] { display:none }
 @media(min-width:821px) {
@@ -502,7 +514,7 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
   #head { gap:9px }
   #head #year { font-size:18px; padding:0 12px }
   #top > button { font-size:13px; padding:0 13px }
-  #gamebar { bottom:calc(var(--base) + 70px) }
+  #gamebar { bottom:calc(var(--base) + 122px) }
   #walk { background:linear-gradient(#011611bf,transparent 18%,transparent 46%,#011611ed 100%) }
   #dock button,#memory button { font-size:13px; padding:0 12px }
   #dock button:not([hidden]) { gap:6px }
@@ -519,7 +531,6 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
 }
 @media(max-height:500px) {
   #yearpick { max-height:calc(100dvh - 158px) }
-  #views { max-height:calc(100dvh - 108px); z-index:15 }
 }
 
 /* Season shortcuts stay in reach without covering the field. */
@@ -528,15 +539,15 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
 #walk [hidden],#demo[hidden],#views [hidden] { display:none!important }
 #walk .play-demo,#dock .play-demo { display:flex; align-items:center; gap:9px }
 .play-demo::before { content:''; border:solid transparent; border-width:6px 0 6px 9px; border-left-color:currentColor }
-#dock .play-demo, #demo #demo-take,.yp-top button { background:#ffe6b4; color:#092d24; font-weight:650 }
+#dock #walk-in, #demo #demo-take,.yp-top button { background:#ffe6b4; color:#092d24; font-weight:650 }
 #dock button:focus-visible,.jumps button:focus-visible,#demo button:focus-visible,#divider:focus-visible span { outline:3px solid #ffcf70; outline-offset:2px }
 .jumps { display:flex; gap:4px }
 #dock .jumps { border-right:1px solid #fff3; padding-right:10px }
 #dock .jumps button,#yearpick .jumps button { border-radius:24px; font-size:14px; padding:0 12px; font-weight:550; min-height:44px; font-variant-numeric:tabular-nums }
 .jumps [aria-pressed=true] { color:#ffe1a5; background:#ffffff1c }
 #dock button:hover,.jumps button:hover { background:#ffffff1c }
-#dock .play-demo:hover,#demo #demo-take:hover { background:#ffcf70 }
-#views #rewind { margin-top:6px; width:100%; text-align:center; font-weight:600 }
+#dock #walk-in:hover,#demo #demo-take:hover { background:#ffcf70 }
+#views #rewind { margin-left:6px; font-weight:600 }
 .cmp #views #rewind { display:none }
 #yearpick { background:#0a2624f7; border-color:#ffffff30; border-radius:22px; padding:5px; max-height:calc(100dvh - var(--crown) - 162px) }
 .yp-heading { display:flex; justify-content:space-between; align-items:center; padding-left:12px }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Station, hash } from './geom';
+import { walkBay } from './arrival';
 import * as T from './textures';
 import { blockText, brickBond, brickBondNormal, ironTex, rollDoorTex, signTex, sunburstTex } from './texturesExt';
 import { Kit, Path } from './exterior';
@@ -365,11 +366,17 @@ export function buildFacade(x: Ctx): Path {
         kit.box(path, s0, pierW, L.ground, 1.7, 0, stuccoM, -1.3); if (k === k1 || bayOf(year, k + 1).ground !== b.ground) kit.box(path, s1, pierW, L.ground, 1.7, 0, stuccoM, -1.3);
         kit.wall(path, g0, g1, gh, L.ground, L.band ? steelMat(L.band) : era === 'p' ? steel : stuccoM, 0.1);                                  // lintel
         kit.slab(path, g0, g1, gh, -7, 0.1, slabM, false);
-        // Gate 3 (November 2025 corner photo, catalog/facade-new.md).
-        // Open bay 28 for the walk. Gate position and depth inside are inferred.
-        if (year === 2025 && k === 28) {
+        // One bay stands open for the walk in, as the gates are on a game day (arrival.ts walkBay). Gate 3 since 2016 (November
+        // 2025 corner photo, catalog/facade-new.md); the same bay's gate or coiling grille from 1960; before that one of the
+        // open bays between the ticket booths. That this bay was the one in use, and the depth inside, are inferred.
+        if (k === walkBay(year)) {
           kit.slab(path, g0, g1, 0.22, -10, 0.25, slabM);
-          for (const side of [-1, 1]) {
+          // 1923-59: the bay's two posts stand, and the turnstiles between them leave the middle of the three openings clear
+          if (b.ground === 'open') for (const [q, a0, a1] of [[0.33, 0, 0.33], [0.67, 0.67, 1]]) {
+            kit.box(path, g0 + (g1 - g0) * q, 0.35, gh, 0.35, 0, steel, -1.2);
+            kit.wall(path, g0 + (g1 - g0) * a0, g0 + (g1 - g0) * a1, 0, 3.6, alphaMat('fTurn', ironTex(hex, 'turnstile'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), -2.2, [0, 0, 1, 1]);
+          }
+          if (b.ground === 'gate') for (const side of [-1, 1]) {
             const jamb = side < 0 ? g0 : g1;
             kit.box(path, jamb, 0.55, gh, 8, 0, stuccoM, -8, 6);
             // Iron gate leaves folded back into the reveals.
