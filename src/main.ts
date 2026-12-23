@@ -371,6 +371,17 @@ function renderPanel() {
 
 // ---- object card ----------------------------------------------------------------------------
 let lastPick: Pick | null = null;
+/** Where the first sentence or two of a feature's note ends: the card opens with that, and keeps the rest of the record for
+ *  those who ask. A stop after an initial or a short form, or inside brackets, does not end a sentence. */
+function leadEnd(note: string) {
+  let cut = 0;
+  for (const m of note.matchAll(/\.(?=\s+[A-Z“])/g)) {
+    const so = note.slice(0, m.index);
+    if (/\b(St|Mr|Mrs|Dr|c|No|vs|Jr|Wm|[A-Z])$/.test(so) || so.split('(').length > so.split(')').length) continue;
+    cut = m.index + 1; if (cut >= 90) break;
+  }
+  return !cut || note.length - cut < 60 ? note.length : cut;
+}
 function showCard(p: Pick | null) {
   const card = $('#card'); lastPick = p;
   if (!p) { card.hidden = true; return; }
@@ -383,13 +394,11 @@ function showCard(p: Pick | null) {
     title = p.player.who || p.player.role;
     extra = `<p><b style="color:var(--ink)">${esc(p.player.role)}</b>${p.player.who ? `, ${esc(teamName(p.player.team))}` : ''}${g && p.player.who ? `, starting line-up of ${fmtDate(g.date)}, ${p.year}` : ''}</p>`;
   }
-  // the first sentence or two, then the whole record for those who ask
-  let cut = 0; for (const m of f.note.matchAll(/[.;](?=\s+[A-Z“])/g)) { if (cut < 90 && !/\b(St|Mr|c|No|vs|Jr)$/.test(f.note.slice(0, m.index))) cut = m.index + 1; if (cut >= 90) break; }
-  if (!cut || f.note.length - cut < 60) cut = f.note.length;
+  const cut = leadEnd(f.note);
   card.hidden = false; card.scrollTop = 0;
   card.innerHTML = `<button class="x" aria-label="Close">×</button><h4>${esc(title)}</h4>
     <span class="badge"><i style="background:${tier.color}"></i>${tier.label}</span> <span class="badge">${f.from}–${f.to ?? 'today'}</span>${extra}
-    <p>${esc(f.note.slice(0, cut).replace(/;$/, '.'))}</p><details><summary>${cut < f.note.length ? 'More, and the sources' : 'Sources'}</summary>${cut < f.note.length ? `<p>${esc(f.note.slice(cut).trim())}</p>` : ''}<p><b style="color:var(--ink)">Source:</b> ${esc(f.source)}</p></details>`;
+    <p>${esc(f.note.slice(0, cut))}</p><details><summary>${cut < f.note.length ? 'More, and the sources' : 'Sources'}</summary>${cut < f.note.length ? `<p>${esc(f.note.slice(cut).trim())}</p>` : ''}<p><b style="color:var(--ink)">Source:</b> ${esc(f.source)}</p></details>`;
 }
 $('#card').addEventListener('click', e => {
   const t = e.target as HTMLElement;

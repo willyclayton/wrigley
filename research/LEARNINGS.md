@@ -263,8 +263,9 @@ node scripts/errors.cjs 1950                                   # page errors for
 node --experimental-strip-types scripts/quality.mts            # the drawing-quality rule on made-up devices
 node scripts/ui.cjs outdir desk 1440x900 2025 shot:a click:#q-info wait:1500 shot:b   # the whole page, interface included
 python3 -I scripts/buildings.py public/data/context.json --box 440 560 -100 330   # OSM buildings by grid box
+BASE=http://127.0.0.1:5181/app.html node scripts/ui-check.cjs 'year|compare'   # the controls in awkward moments, by name pattern
 npx tsc --noEmit
-npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages)
+npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages), stamps the bundle's address
 ```
 
 - To rebuild a snapshot that is being served, build to a new folder, empty the served folder (`find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +`) and `cp -a` the new build in; there is no `rsync` here.
@@ -356,6 +357,21 @@ npm run deploy                                # builds, copies to index.html + a
 - **The underside of the 1914-22 seats poked up through the seats.** It is now tied to the deck (`under(d) = deckY(d) - 0.7`).
 - **What is assumed.** Which entrance the public used and the line of the walk in every year; the stairs of 1914-22 beyond the four openings in the April 1914 photograph; plain concrete walls in the concourse before 1990.
 - **Captions** (`walkText` in `main.ts`) say only what `history.ts` and `features.ts` already hold for that year.
+
+### The interface test · 23 Dec 2026
+
+Four testers used the site as a phone, a computer, a broken network and a first visit. `scripts/ui-check.cjs` holds a check for each fault worth keeping fixed. It does not draw, so look at real frames too. Run it in three parts side by side (its header says how).
+
+- **One press does one thing.** A press that closes the menu, picker, time box or phone panel sets `engine.tapToMove` false, and its click is swallowed if something else has appeared under the finger (`pressedOn` in `main.ts`). Without both, the camera flew off or a view was chosen.
+- **The header's year and the model's year can part.** Every build shares the `swapping` token. Going back to the year already on screen has to cancel the waiting build, and Compare has to ask again for a left year it overtook (`loadModel`, `setCompare`).
+- **In Compare, stand where the earlier year stands** (`standYear`): seats of 1914-22 are in another place. Compare pairs with 1937, not 1938: the left year sets the light, and 1938 opens at sunset.
+- **A decade file that fails is not remembered as empty.** `season()` asks again, and the Season tab says so with a button. A page that cannot start is handled by the script in the head of `app.html`, because `main.ts` may never have run.
+- **Setting the light leaked a texture each time.** `PMREMGenerator.fromScene` returns a render target: dispose the target, not only its texture.
+- **Focus.** A dialog takes focus and makes the rest `inert`; what opened it gets focus back. Escape closes one thing at a time: the panel, then the view, then Compare, then the accuracy colours. A slider keeps its own keys and gives up the rest.
+- **A phone held sideways is wider than 820 px**, so it gets the computer's rules. The block for `max-height:480px` at the end of `style.css` puts the dock and the views on one line. `--side`, `--inset`, `--crown` and `--edge` keep controls clear of a notch.
+- **The object card leads with the first sentence or two of a feature's `note`.** Open a note in `features.ts` with what a visitor wants to know, and put dates and doubts after it.
+- **`npm run deploy` stamps `assets/app.js` and `app.css`** with their content's hash (`scripts/stamp.mjs`), so a cached script never meets a newer page.
+- **Not tested:** a real phone, Safari, Firefox, a screen reader, a trackpad, or a real graphics card.
 
 ### Navigation and live demo · showcase
 
