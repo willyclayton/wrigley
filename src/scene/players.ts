@@ -4,6 +4,8 @@ import { Style, GearEra, styleFor, gearFor } from './uniforms';
 import * as PT from './playerTextures';
 import { ActorState, Frame, Game, PlaysFile } from './plays';
 import { registerCache } from './cache';
+import { bodiesReady, eyeMap, faceTexture, handGeo, headGeo } from './playerBodies';
+import { onHumans } from './humans';
 
 // ---------------------------------------------------------------------------------------------
 // People on the field. Each figure is a six-foot body posed by a small inverse-kinematics rig
@@ -15,6 +17,7 @@ import { registerCache } from './cache';
 /** Per-figure dressing that does not fit the original kit fields. */
 export interface KitExtra {
   fabric: THREE.Material; under: THREE.Material | null; belt: THREE.Material; bill: THREE.Material; helmet: THREE.Material;
+  /** his face, for the real head (playerBodies.ts) */ face: PT.Face; dark: boolean;
   head: THREE.Material; hair: THREE.Material; shoe: THREE.Material; glove: THREE.Material; bat: THREE.Material; hands: THREE.Material | null;
   number: THREE.Material | null; highSock: boolean; build: [number, number];
 }
@@ -402,7 +405,12 @@ const M = (k: string, f: () => THREE.Material) => { let m = mats.get(k); if (!m)
 const flat = (color: string, roughness = 0.9, metalness = 0) => M(`flat${color}|${roughness}|${metalness}`, () => new THREE.MeshStandardMaterial({ color, roughness, metalness }));
 const mapped = (key: string, map: () => THREE.Texture, roughness = 1, extra: THREE.MeshStandardMaterialParameters = {}) => M(key, () => new THREE.MeshStandardMaterial({ map: map(), roughness, ...extra }));
 
-const TONES = ['#e2b698', '#d7a787', '#c79471', '#a67450', '#835637', '#613f2b'];
+/** The tones were picked as screen colours; under real light a skin reflects less than its picture, the lighter the more so
+ *  (the crowd's figures do the same, humans.ts). */
+const TONES = ['#e2b698', '#d7a787', '#c79471', '#a67450', '#835637', '#613f2b'].map(h => {
+  const c = new THREE.Color(h), k = THREE.MathUtils.smoothstep(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 0.10, 0.50);
+  c.r *= 1 - 0.26 * k; c.g *= 1 - 0.31 * k; c.b *= 1 - 0.35 * k; return '#' + c.getHexString();
+});
 const HAIR = ['#2a1d14', '#1a1512', '#4a3220', '#6b4a2a', '#8c6a3c', '#8d8a86'];
 
 function person(year: number, seed: number, light: boolean, darkShare: number, grey: number) {
@@ -412,7 +420,7 @@ function person(year: number, seed: number, light: boolean, darkShare: number, g
   const f = rnd(seed, 26);
   const facial = (year < 1968 ? (f < 0.12 ? 2 : 0) : year < 1992 ? (f < 0.3 ? 1 : f < 0.4 ? 2 : 0) : year < 2010 ? (f < 0.15 ? 1 : f < 0.35 ? 3 : f < 0.5 ? 2 : 0) : (f < 0.45 ? 3 : f < 0.65 ? 2 : 0)) as 0 | 1 | 2 | 3;
   const face: PT.Face = { tone: TONES[ti], hair: HAIR[hi], long: year >= 1970 && year < 1990 && rnd(seed, 27) < 0.6, facial, v: Math.floor(rnd(seed, 28) * 3) };
-  return { tone: TONES[ti], face };
+  return { tone: TONES[ti], face, dark: ti >= 3 };
 }
 /** Share of players with darker skin tones, by season: the majors were segregated until 1947 and the Cubs until late 1953. */
 function darkShare(year: number, homeSide: boolean): number {
@@ -437,7 +445,7 @@ function dress(year: number, s: Style, seed: number, who: ReturnType<typeof pers
     x: {
       fabric, under: longUnder ? flat(s.under, 0.95) : null, belt: s.belt === 'elastic' ? flat(s.trim, 0.9) : flat(year < 1960 ? '#2a1f18' : '#16171a', 0.6),
       bill: flat(s.capBill, 0.9), helmet: flat(s.capCrown, 0.28, 0.05),
-      head: mapped(`head${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, () => PT.headTexture(f), 0.75), hair: flat(f.hair, 0.9),
+      face: f, dark: who.dark, head: mapped(`head${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, () => PT.headTexture(f), 0.75), hair: flat(f.hair, 0.9),
       shoe: flat(shoeC, 0.5), glove: flat(leather, 0.7), bat: flat(batC, 0.45),
       hands: gear.battingGloves && rnd(seed, 38) < 0.8 ? flat(rnd(seed, 39) < 0.5 ? '#ecebe6' : s.trim, 0.8) : null,
       number: s.numbers ? M(`num${num}${s.key}`, () => new THREE.MeshStandardMaterial({ map: PT.numberTexture(num, s.numColor, s.numEdge, s.serif), roughness: 1, transparent: true, alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })) : null,
@@ -562,7 +570,12 @@ export function figure(kit: Kit, poseName: string, seed = 1, o: FigOpt = {}): TH
   add(geo.neck(), kit.skin, neckM);
 
   // head, cap or helmet
-  add(geo.head(), x.head, headM); add(geo.nose(), kit.skin, headM); add(geo.ear(1), kit.skin, headM); add(geo.ear(-1), kit.skin, headM);
+  const real = bodiesReady();
+  if (real) { // one of the crowd's heads, older for umpires and coaches, in the player's own tone, hair and beard
+    const r = rnd(seed, 29), who = x.dark ? (isUmp || coach || r < 0.45 ? 'm4' : 'm3') : isUmp || coach ? (r < 0.4 ? 'm1' : r < 0.75 ? 'm2' : 'm6') : r < 0.55 ? 'm0' : r < 0.93 || year < 1995 ? 'm1' : 'm5';
+    const f = x.face, h = headGeo(who, f.long);
+    add(h.skin, mapped(`real${who}${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, () => faceTexture(who, f), 0.6), headM); add(h.eyes, mapped('realEyes', eyeMap, 0.35), headM);
+  } else { add(geo.head(), x.head, headM); add(geo.nose(), kit.skin, headM); add(geo.ear(1), kit.skin, headM); add(geo.ear(-1), kit.skin, headM); }
   const billLen = [0.2, 0.26, 0.3][s.capShape];
   const maskMat = M('mask', () => new THREE.MeshStandardMaterial({ map: PT.maskTexture(), roughness: 0.6, metalness: 0.3, alphaTest: 0.4, side: THREE.DoubleSide }));
   const masked = isCatcher || poseName === 'umpire';
@@ -617,7 +630,7 @@ export function figure(kit: Kit, poseName: string, seed = 1, o: FigOpt = {}): TH
     if (gloved) {
       const [L, w, t] = p.glove === 'mitt' ? gear.mitt : gear.glove, gd = p.gloveDir ? v3(p.gloveDir).normalize() : dir;
       add(geo.glove(L, w, t), x.glove, segM(wr, wr.clone().add(gd), p.gloveFace ? v3(p.gloveFace) : fwdZ));
-    } else add(geo.hand(!!p.fist), handMat, segM(wr, wr.clone().add(dir), palm ? v3(palm) : new THREE.Vector3(-side, 0, 0.2)));
+    } else add(real ? handGeo(!!p.fist, side) : geo.hand(!!p.fist), handMat, segM(wr, wr.clone().add(dir), palm ? v3(palm) : new THREE.Vector3(-side, 0, 0.2)));
   };
   arm(1, p.hL, p.eL, p.palmL); arm(-1, p.hR, p.eR, p.palmR);
 
@@ -634,7 +647,15 @@ export function figure(kit: Kit, poseName: string, seed = 1, o: FigOpt = {}): TH
   const root = new THREE.Group();
   for (const [m, list] of bins) { const mesh = new THREE.Mesh(mergeParts(list), m); mesh.castShadow = true; root.add(mesh); }
   root.scale.set(x.build[0] * x.build[1], x.build[1], x.build[0] * x.build[1]);
+  if (!real) root.userData.again = () => figure(kit, poseName, seed, o);   // for when the real heads arrive (upgrade)
   return root;
+}
+/** Give a figure built before the real heads were in its parts again, now with them. Same figure, place and pose. */
+function upgrade(f: THREE.Group) {
+  const again = f.userData.again as (() => THREE.Group) | undefined; if (!again || !bodiesReady()) return;
+  delete f.userData.again; const n = again();
+  for (const c of [...f.children]) { f.remove(c); (c as THREE.Mesh).geometry.dispose(); }
+  for (const c of [...n.children]) { c.userData.feature = 'players'; f.add(c); }
 }
 
 // ---- the scene -------------------------------------------------------------------------------
@@ -767,6 +788,14 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   // Once its plays arrive the ten-second loop gives way: both sides take their turns, each player in his own figure (built
   // the first time a pose is needed, then kept), batting and throwing with the hands Retrosheet's rosters give.
   // (the loop's catcher among them: left crouching, he doubled the game's catcher whenever that one stood up, or the Cubs batted)
+  // The real heads and hands come after the first picture: those in sight change at once, the hidden poses a few at a time.
+  if (!bodiesReady()) onHumans(() => {
+    const here = () => { let o: THREE.Object3D | null = g; while (o && !(o as THREE.Scene).isScene) o = o.parent; return !!o; };
+    if (!here()) return; const all = g.children.filter(c => c.userData.again) as THREE.Group[], rest = all.filter(f => !f.visible);
+    for (const f of all) if (f.visible) upgrade(f);
+    for (const b of blendOf.values()) { g.remove(b); b.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); } blendOf.clear();
+    const some = () => { const t = performance.now(); while (rest.length && performance.now() - t < 8) upgrade(rest.pop()!); if (rest.length && here()) setTimeout(some, 30); }; some();
+  });
   const loopFigures = [...pitcher, ...(catcher ? [catcher] : []), ...batter, ondeck, ...coaches, ...fielders.flatMap(f => f.f)];
   let game: Game | null = null;
   const teams: [string, string] = [visTeam, homeTeam];

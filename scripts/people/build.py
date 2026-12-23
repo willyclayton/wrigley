@@ -126,11 +126,15 @@ def occlusion(meshes, extra=(), dirs=48, px=22.):
 
 JOBS, PIECES = [], {}
 _hf = np.nonzero(np.isin(REG[FV], (0, 1)).all(1))[0]; _s = FV[(REG[FV] != 255).all(1)]; WHOLE = np.concatenate([_s[:, [0, 1, 2]], _s[:, [0, 2, 3]]])
-def flatten(M, ao, vis):
+def widen(M, vis, rings):
+    """The faces that can be seen, and the next few round them: a fold closed in one pose opens in another."""
+    for _ in range(rings): v = np.zeros(len(M.V), bool); v[M.T[vis]] = True; vis = v[M.T].any(1)
+    return vis
+def flatten(M, ao, vis, lock=None):
     """To one vertex per (position, uv, region, cell), as the GPU wants it."""
     T, UV, R, C = M.T[vis], M.UV[vis], M.region[vis], M.cel[vis]; N = normals(M.V, WHOLE if len(M.V) == 19158 else M.T); q = np.round(UV * 8192).astype(np.int64)
     key = np.stack([T.ravel(), q[..., 0].ravel(), q[..., 1].ravel(), np.repeat(R, 3), np.repeat(C, 3)], 1); K, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); v = K[:, 0]
-    return dict(L=NECKLINE[v] if len(M.V) == 19158 else np.zeros(len(v), bool), V=M.V[v], N=N[v], UV=UV.reshape(-1, 2)[first], R=K[:, 3], C=K[:, 4], W=M.W[v], AO=ao[v], T=inv.reshape(-1, 3))
+    return dict(L=(NECKLINE | (False if lock is None else lock))[v] if len(M.V) == 19158 else np.zeros(len(v), bool), V=M.V[v], N=N[v], UV=UV.reshape(-1, 2)[first], R=K[:, 3], C=K[:, 4], W=M.W[v], AO=ao[v], T=inv.reshape(-1, 3))
 RING = {}
 def thin(parts, budgets):
     """Each part to its own number of triangles, so hands and faces keep theirs; one merged piece."""
@@ -267,7 +271,7 @@ def cup(J):
 
 def cap(sup, hy, hz):
     """A baseball cap: six gores rising to a button, the front pair stood up, a curved bill. `sup(theta, y)`: the radius the head needs."""
-    n = 30; V, T = [], []; rows = [(0, 0), (.16, 0), (.34, 0), (.52, 0), (.70, 0), (.85, 0), (.95, 0)]; top = 1.07; tilt = lambda z: .22 * z      # dm above the band; the band sits lower at the back
+    n = 30; V, T = [], []; rows = [(0, 0), (.16, 0), (.34, 0), (.52, 0), (.70, 0), (.85, 0), (.95, 0)]; top = 1.02; tilt = lambda z: .22 * z      # dm above the band; the band sits lower at the back
     def pt(k, i):
         a = 2 * np.pi * i / n; s, c = np.sin(a), np.cos(a); f = rows[k][0]; y = f * top; r0 = sup(a, 0) + .05; front = max(0, c)
         r = r0 * (1 - max(0, f - .06) ** 2.6 * (1.0 - .03 * front)) ** .5 * (1 + .0 * f); r = r if f < .3 else max(r, (sup(a, y) + .05) if f < .7 else 0); r += .05 * front * f * (1 - f) * 2
@@ -291,7 +295,7 @@ def cap(sup, hy, hz):
     for r, y in ((.075, 0), (.06, .045)): V += [np.array([r * np.cos(a), top + y - .012, .05 + r * np.sin(a)]) for a in np.arange(8) / 8 * 2 * np.pi]
     V.append(np.array([0, top + .05, .05]))
     for i in range(8): j = (i + 1) % 8; T += [[o + j, o + i, o + 8 + i], [o + j, o + 8 + i, o + 8 + j], [o + 8 + j, o + 8 + i, o + 16]]
-    return np.array(V) + np.array([0, hy, hz]), np.array(T)
+    return np.array(V) + np.array([0, hy + .09, hz]), np.array(T)      # the band clears the brows
 def boater(sup, hy, hz):
     """A stiff straw hat: a flat crown, a ribbon, a flat brim."""
     n = 30; prof = [(0., .02), (.34, .02), (.92, .02), (.95, .0), (.92, -.0)]; V, T, B = [], [], []
@@ -312,7 +316,7 @@ def build():
     # heads
     shapes = {}
     for i, (k, (sex, race, age, wt, skin, brow, hair, eye, extra)) in enumerate(HEADS.items()):
-        P = shapes[k] = headshape(sex, race, age, wt, extra, (.25, .5, .75)[i % 3]); c = skincell(race, {'m': 'male', 'f': 'female'}[sex], skin, HEADRECT, 232, 452, browed(P, brow, .85))
+        P = shapes[k] = headshape(sex, race, age, wt, extra, (.25, .5, .75)[i % 3]); c = skincell(race, {'m': 'male', 'f': 'female'}[sex], skin, HEADRECT, 232, 452, browed(P, brow, .5))
         H = skinmesh(P, HEADF, c); eyes, _ = garment('eyes_low-poly', sex, P, lambda I: ABS, EYES[eye]); parts = [H, eyes]
         if hair: parts.append(garment('hair_' + hair, sex, P, lambda I: HAIR, haircell(hair))[0])
         vis = occlusion([H, eyes], [stand_in[sex]]); ao = occlusion(parts, [stand_in[sex]]); ao[1] = (np.maximum(ao[1][0], .8), ao[1][1])      # the sockets would leave the eyes black
@@ -341,11 +345,24 @@ def build():
         if cut is not None: G = clip(G, G.region == PANTS, np.array([0, 1., 0]), cut); gone[(P0[:, 1] < cut + .25) & (P0[:, 1] > -7.2)] = False
         faces = (REG[FV] != 255).all(1) & ~HEADF & ~gone[FV].all(1); K = skinmesh(tuck(P, faces, (G, S)), faces, limbcell(sex)); C = cup(J[sex])
         res = occlusion([G, S, K], [skinmesh(P, HEADF, LIMB[sex])]); hand = (P0[K.T][:, :, 0].__abs__() > 4.05).all(1); fl = []
-        for M, (ao, vis) in ((G, res[0]), (S, res[1])): fl.append(flatten(M, ao, vis))
-        for sel in (hand, ~hand): fl.append(flatten(Mesh(K.V, K.T[sel], K.UV[sel], K.region[sel], K.cel[sel], K.W), res[2][0], res[2][1][sel]))
+        for M, (ao, vis), n in ((G, res[0], 3), (S, res[1], 1)): fl.append(flatten(M, ao, widen(M, vis, n)))
+        seen = widen(K, res[2][1], 1); wrist = np.zeros(len(K.V), bool); wrist[np.intersect1d(K.T[hand], K.T[~hand])] = True
+        for sel in (hand, ~hand): fl.append(flatten(Mesh(K.V, K.T[sel], K.UV[sel], K.region[sel], K.cel[sel], K.W), res[2][0], seen[sel], wrist))      # the ring they share is kept by both
         fl.append(flatten(C, np.ones(len(C.V)), np.ones(len(C.T), bool)))
         bare = len(fl[3]['T']) > 1500; pieces['body.' + k] = [thin(fl, [1700, 260, 760, 420 if bare else 200, 200]), thin(fl, [560, 80, 170, 130 if bare else 60, 60])]
-    # hands on their own for the players: the right one, at rest and closed round a bat
+    # hands on their own for the players: the right one, at rest and closed round a bat, in the frame players.ts uses: from the
+    # wrist, fingers down -y, palm to +z, in dm
+    f = (REG[FV] != 255).all(1) & ~HEADF; two = []
+    for shut in (.5, 1.12):
+        P = curl(mh.shape('male', 'caucasian', .12, .55, .52, .5), shut); j = pose.joints(P); Y = -pose.u(j['fR'] - j['handR']); a = j['iR'] - j['pR']; up = pose.u(a - Y * np.dot(a, Y)); Z = np.cross(up, -Y); B_ = np.stack([np.cross(Y, Z), Y, Z], 1)
+        if np.linalg.det(B_) < 0: raise SystemExit('hand frame is mirrored')
+        V = (P - j['handR'] / FT) @ B_; two.append((V, normals(V, WHOLE)))
+    K = skinmesh(two[0][0], f, limbcell('m')); sel = (P0[K.T][:, :, 0] < -4.05).all(1); M = Mesh(K.V, K.T[sel], K.UV[sel], K.region[sel], K.cel[sel], np.concatenate(two[1], 1))      # the fist rides along, so both keep the same vertices
+    fl = [flatten(M, np.ones(len(M.V)), np.ones(len(M.T), bool))]; pieces['hand.m.rest'], pieces['hand.m.fist'] = [], []; w = np.eye(19)[[0]]
+    for n in (420, 150):
+        t = thin(fl, [n]); fv, fn = t['W'][:, :3], t['W'][:, 3:]; t['W'] = np.repeat(w, len(fv), 0); pieces['hand.m.rest'].append(t); pieces['hand.m.fist'].append({**t, 'V': fv, 'N': fn})
+    mj = lambda P, k: [round(float(x) * FT, 4) for x in P[np.array(mh.BASE_M['joints'][k])].mean(0)]
+    J['faces'] = {k: dict(eye=mj(P, 'eye.L____tail'), lip=mj(P, 'oris04.L____head'), chin=mj(P, 'jaw____tail'), corner=mj(P, 'levator05.L____tail'), top=round(float(P[REG == 0][:, 1].max()) * FT, 4)) for k, P in shapes.items()}      # for the beards the players wear
     return pieces, J, poses
 
 def pack_cells():
@@ -361,6 +378,7 @@ def write(pieces, J, poses):
     head = dict(bones=pose.BONES, sexes={}, pieces={}); blob = []; off = 0
     def put(a):
         nonlocal off; b = a.tobytes(); b += b'\0' * (-len(b) % 4); o = off; blob.append(b); off += len(b); return o
+    head['faces'] = J['faces']
     for s in 'mf': n = list(poses[s]); head['sexes'][s] = dict(poses=n, at=put(np.stack([poses[s][k] for k in n]).astype('<f4').round(4)), joints={k: [round(float(x), 4) for x in np.atleast_1d(v)] for k, v in J[s].items()})
     total = [0, 0]
     for k, lods in pieces.items():

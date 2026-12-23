@@ -13,7 +13,8 @@ import { fanKit } from './fanKit';
 
 type Sex = 'm' | 'f';
 interface Lod { v: number; t: number; pos: number; nrm: number; uv: number; bone: number; wgt: number; reg: number; ao: number; idx: number }
-interface Head { bones: string[]; sexes: Record<Sex, { poses: string[]; at: number; joints: Record<string, number[]> }>; pieces: Record<string, Lod[]> }
+interface Marks { eye: number[]; lip: number[]; chin: number[]; corner: number[]; top: number }
+interface Head { bones: string[]; faces: Record<string, Marks>; sexes: Record<Sex, { poses: string[]; at: number; joints: Record<string, number[]> }>; pieces: Record<string, Lod[]> }
 interface Data { head: Head; buf: ArrayBuffer; base: number; bones: THREE.DataTexture; row: Record<Sex, number>; pose: Record<string, number>; color: THREE.Texture; normal: THREE.Texture }
 let data: Data | null = null, asked: Promise<boolean> | null = null;
 const waiting: (() => void)[] = [];
@@ -62,7 +63,7 @@ function shape(piece: string, lod: number) {
   shapes.set(key, s as never); return s as never as Record<string, THREE.BufferAttribute> & { index: THREE.BufferAttribute };
 }
 /** For the players (players.ts): one piece's arrays, without the regions named. */
-export function rawPiece(piece: string, lod: number) { return data && data.head.pieces[piece] ? { s: shape(piece, lod), joints: data.head.sexes[piece.split('.')[1][0] as Sex].joints, color: data.color } : null; }
+export function rawPiece(piece: string, lod: number) { return data && data.head.pieces[piece] ? { s: shape(piece, lod), joints: data.head.sexes[piece.split('.')[1][0] as Sex].joints, face: data.head.faces[piece.split('.')[1]] as Marks | undefined, color: data.color } : null; }
 
 // ---- drawing ----------------------------------------------------------------------------------
 /** The clocks the crowd and the walkers go by (seating.ts). */
@@ -135,12 +136,15 @@ function materials(mode: Mode, c: Clocks) {
       .replace('#include <common>', '#include <common>\nattribute vec3 iA, iB, iC;\nvarying vec4 vTint; varying vec4 vHu;\n' + (kit ? 'varying vec4 vKit;' : '') + vh)
       .replace('#include <beginnormal_vertex>', `
         vec3 hp = position, objectNormal = normal; float reg = aBone.w, fl0 = mod(iPose.z, 8.0), sd0 = iPose.w;
-        ${kit ? 'vKit = vec4(position.x / 1.42 + 0.5, (2.16 - position.y) / 1.86, normal.z, reg < 0.5 && mod(floor(fl0 / 2.0), 2.0) > 0.5 && sd0 < 0.36 ? (abs(position.x) > 0.78 ? 2.0 : 1.0) + floor(fract(sd0 * 97.0) * 4.0) * 4.0 : 0.0);' : ''}
+        ${kit ? `vKit = vec4(position.x / 1.42 + 0.5, (2.16 - position.y) / 1.86, normal.z, 0.0); { float ks = fract(dot(instanceMatrix[3].xz, vec2(0.75487766, 0.56984029))), kw = fract(ks * 13.7); // who wears which: as fanKit.ts dressFans
+          if (reg < 0.5 && mod(floor(fl0 / 2.0), 2.0) > 0.5 && kw < 0.36) vKit.w = (abs(position.x) > 0.78 ? 2.0 : 1.0) + 4.0 * (floor(ks * 4.0) + (kw < 0.21 ? 0.0 : 4.0)); }` : ''}
         human(hp, objectNormal);
+        // the palette's light skins are screen colours, brighter than any skin is: down to what skin reflects, a little warmer
+        float sl = dot(iB, vec3(0.2126, 0.7152, 0.0722)); vec3 skin = iB * mix(vec3(1.0), vec3(0.74, 0.69, 0.65), smoothstep(0.10, 0.50, sl));
         // the tint: pictures are stored at half strength, so a tint is doubled; what is shown as painted has a tint of one
         float early = floor(fl0 / 4.0), sh1 = fract(sd0 * 31.7);
         vec3 shoe = early > 0.5 ? mix(vec3(0.030, 0.018, 0.012), vec3(0.11, 0.045, 0.02), sh1) : sh1 < 0.42 ? vec3(0.55, 0.55, 0.53) : sh1 < 0.66 ? vec3(0.035) : sh1 < 0.86 ? vec3(0.16, 0.17, 0.19) : vec3(0.09, 0.05, 0.03);
-        vTint = reg < 0.5 ? vec4(iA * 2.0, 0.93) : reg < 1.5 ? vec4(iB * 2.0, 0.56) : reg < 2.5 ? vec4(iA * 2.0, 0.9) : reg < 3.5 ? vec4(iC * 2.0, 0.92) : reg < 4.5 ? vec4(iA * 2.0, 0.5) : reg < 5.5 ? vec4(vec3(1.0), 0.6) : reg < 6.5 ? vec4(vec3(1.62, 1.6, 1.54), 0.55) : reg < 7.5 ? vec4(shoe * 2.0, 0.5) : vec4(vec3(0.05, 0.05, 0.07), 0.6);
+        vTint = reg < 0.5 ? vec4(iA * 2.0, 0.93) : reg < 1.5 ? vec4(skin * 2.0, 0.56) : reg < 2.5 ? vec4(iA * 2.0, 0.9) : reg < 3.5 ? vec4(iC * 2.0, 0.92) : reg < 4.5 ? vec4(iA * 2.0, 0.5) : reg < 5.5 ? vec4(vec3(1.0), 0.6) : reg < 6.5 ? vec4(vec3(1.62, 1.6, 1.54), 0.55) : reg < 7.5 ? vec4(shoe * 2.0, 0.5) : vec4(vec3(0.05, 0.05, 0.07), 0.6);
         vHu = vec4(aWgt.w, reg, 0.0, 0.0);`)
       .replace('#include <begin_vertex>', 'vec3 transformed = hp;');
     sh.fragmentShader = sh.fragmentShader
@@ -148,8 +152,8 @@ function materials(mode: Mode, c: Clocks) {
       .replace('#include <map_fragment>', `
         vec4 tx = texture2D(map, vMapUv); diffuseColor = vec4(tx.rgb * vTint.rgb, vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5} ? tx.a : 1.0);
         ${kit ? `if (vKit.w > 0.5) { // the fan jerseys (fanKit.ts), printed on the shirt
-          float who = floor(vKit.w / 4.0), part = vKit.w - who * 4.0, rw = who < 2.0 ? 0.0 : 2.0; bool front = vKit.z > 0.0; vec2 panel = clamp(vKit.xy, 0.02, 0.98); if (!front) panel.x = 1.0 - panel.x; if (part > 1.5) panel = vec2(0.05, 0.75);
-          vec2 page = (vec2(mod(who * 1.0 + floor(vTint.w), 4.0), rw + (front ? 1.0 : 0.0)) + panel) * 0.25; diffuseColor.rgb = texture2D(uKit, vec2(page.x, 1.0 - page.y)).rgb * (0.55 + 0.9 * tx.g);
+          float kq = floor(vKit.w + 0.5), who = floor(kq / 4.0), part = kq - who * 4.0, rw = who < 3.5 ? 0.0 : 2.0; bool front = vKit.z > 0.0; vec2 panel = clamp(vKit.xy, 0.02, 0.98); if (!front) panel.x = 1.0 - panel.x; if (part > 1.5) panel = vec2(0.05, 0.75);
+          vec2 page = (vec2(mod(who, 4.0), rw + (front ? 1.0 : 0.0)) + panel) * 0.25; vec2 gx = dFdx(vKit.xy) * 0.25, gy = dFdy(vKit.xy) * 0.25; diffuseColor.rgb = textureGrad(uKit, vec2(page.x, 1.0 - page.y), gx, gy).rgb * (0.55 + 0.9 * tx.g);
         }` : ''}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vTint.w;')
       // hair is shaded as one rounded mass from either side; skin and hair have no cloth folds
@@ -157,7 +161,7 @@ function materials(mode: Mode, c: Clocks) {
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = clamp(vHu.x * 1.12, 0.0, 1.0); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-1'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-2'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
   depth.customProgramCacheKey = () => 'human-depth-' + mode + '-1';
@@ -214,7 +218,8 @@ export class Humans {
     if (old) { (mesh.instanceMatrix.array as Float32Array).set(old.mesh.instanceMatrix.array); p.a.set(old.a); p.b.set(old.b); p.c.set(old.c); p.pose.set(old.pose); if (old.gait) p.gait!.set(old.gait); this.free(old); }
     this.parent.add(mesh); this.pools.set(key, p); return p;
   }
-  private free(p: Pool) { this.parent.remove(p.mesh); p.mesh.dispose(); for (const k of ['iA', 'iB', 'iC', 'iPose', 'iGait']) if (p.mesh.geometry.getAttribute(k)) p.mesh.geometry.deleteAttribute(k); }
+  /** Lets go of a pool's own buffers; the shape's stay, for the pools that share them. */
+  private free(p: Pool) { const g = p.mesh.geometry; this.parent.remove(p.mesh); p.mesh.dispose(); for (const k of ['position', 'normal', 'uv', 'aBone', 'aWgt']) g.deleteAttribute(k); g.setIndex(null); g.dispose(); }
   begin() { for (const p of this.pools.values()) p.n = 0; this.triangles = this.people = 0; }
   /** m: a 4 x 4 matrix, sixteen numbers from `o`; pose: two poses by name, shifted between; gait: phase, rate and swing for walkers. */
   add(w: Person, m: ArrayLike<number>, o: number, lod: number, poseA: string, poseB = poseA, gait?: ArrayLike<number>) {
