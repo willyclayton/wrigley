@@ -87,7 +87,7 @@ void row(float r, float k, float up, float fore) {
 /** Sets the three rows of this vertex's matrix; turns the head in the resting figure first. */
 void human(inout vec3 p, inout vec3 n) {
   hA = hB = hC = vec4(0.0);
-  float fl = mod(iPose.z, 8.0), base = floor(iPose.z / 8.0), sd = iPose.w, s2 = fract(sd * 7.31 + 0.27), s3 = fract(sd * 13.7 + 0.61), reg = aBone.w;
+  float fl = mod(iPose.z, 8.0), base = floor(iPose.z / 8.0), sd = fract(iPose.w), s2 = fract(sd * 7.31 + 0.27), s3 = fract(sd * 13.7 + 0.61), reg = aBone.w;
   vec3 J = base < 0.5 ? vec3(${f(jm.head[1])}, ${f(jm.head[2])}, ${f(jm.hat[0])}) : vec3(${f(jf.head[1])}, ${f(jf.head[2])}, ${f(jf.hat[0])});
   // hair goes up under a hat
   if (reg > ${HAIR - 0.5} && reg < ${HAIR + 0.5} && mod(fl, 2.0) > 0.5) { float over = max(smoothstep(-0.03, 0.10, p.y - J.z + 0.12 * (0.1 - p.z)), smoothstep(0.12, 0.2, p.z) * smoothstep(-0.32, -0.2, p.y - J.z)); vec3 c = vec3(0.0, J.z - 0.05, ${f(jm.hat[1])}); p = mix(p, c + (p - c) * vec3(0.80, 0.72, 0.80), over); }
@@ -109,15 +109,15 @@ void human(inout vec3 p, inout vec3 n) {
   bool cup = iPose.x == ${id('drink')}.0 || iPose.x == ${id('sip')}.0 || iPose.x == ${id('standDrink')}.0, seated = iPose.x < ${id('stand')}.0 - 0.5;
   float kAB = iPose.y == iPose.x ? 0.0 : smoothstep(0.35, 0.8, sin(cW * uT + sd * 6.2831853));
   float up = seated ? smoothstep(0.0, 0.10, sd - (1.0 - 0.85 * uCheer)) * smoothstep(0.0, 0.3, uCheer) : 0.0;
-  // singing after a win: nearly all on their feet, some with their arms up, some clapping, all swaying to the beat
-  float song = step(sd, 0.96) * smoothstep(sd * 0.7, sd * 0.7 + 0.3, uSong.x), bt = 3.14159265 * uSong.y + 0.9 * (s2 - 0.5); if (seated) up = max(up, song);
+  // singing after a win: nearly all on their feet, some with their arms up, all swaying to the beat; a few hold a W flag up by its corners (win.ts)
+  bool hold = iPose.w > 1.5; float song = (hold ? 1.0 : step(sd, 0.96)) * smoothstep(sd * 0.7, sd * 0.7 + 0.3, uSong.x), bt = 3.14159265 * uSong.y + 0.9 * (s2 - 0.5); if (seated) up = max(up, song);
   float clap = (cup ? 0.0 : step(0.62, s2) * smoothstep(5.0, 5.5, uP) * (1.0 - smoothstep(6.9, 7.7, uP))); clap = max(clap, cup ? 0.0 : step(0.4, s2) * smoothstep(0.1, 0.35, uCheer)) * (1.0 - up);
   float beat = 0.5 + 0.5 * sin(uT * cW * (24.0 + floor(sd * 5.0) * 2.0) + sd * 40.0), rest = (1.0 - clap) * (1.0 - up);
   row(o + iPose.x, rest * (1.0 - kAB), 0.0, 0.0); row(o + iPose.y, rest * kAB, 0.0, 0.0);
   float c0 = seated ? ${id('clap')}.0 : ${id('applaud')}.0, c1 = seated ? ${id('clap2')}.0 : ${id('applaud')}.0;
   row(o + c0, clap * beat, 0.0, 0.0); row(o + c1, clap * (1.0 - beat), 0.0, 0.0);
   float s0 = cup ? ${id('standDrink')}.0 : s3 < 0.62 ? ${id('cheer')}.0 : s3 < 0.82 ? ${id('cheer1')}.0 : ${id('applaud')}.0, s1 = cup ? ${id('stand')}.0 : s3 < 0.62 ? ${id('cheer1')}.0 : s3 < 0.82 ? ${id('cheer')}.0 : ${id('stand')}.0, pump = 0.32 * (0.5 + 0.5 * sin(uT * cW * 14.0 + sd * 40.0));
-  if (song > 0.0 && !cup) { bool arms = s3 < 0.4; s0 = arms ? ${id('cheer')}.0 : ${id('applaud')}.0; s1 = arms ? ${id('cheer1')}.0 : ${id('stand')}.0; pump = arms ? 0.5 + 0.5 * sin(bt) : s3 < 0.78 ? 0.34 * (0.5 + 0.5 * cos(2.0 * bt)) : 0.86; }
+  if (song > 0.0 && !cup) { bool arms = s3 < 0.4; s0 = arms ? ${id('cheer')}.0 : ${id('applaud')}.0; s1 = arms ? ${id('cheer1')}.0 : ${id('stand')}.0; pump = arms ? 0.5 + 0.5 * sin(bt) : 0.86; if (hold) { s0 = ${id('hold')}.0; s1 = ${id('hold1')}.0; pump = 0.5 + 0.5 * sin(bt); } }
   row(o + s0, up * (1.0 - pump), 1.645, 0.62); row(o + s1, up * pump, 1.645, 0.62);`}
   if (reg > ${CUP - 0.5} && reg < ${CUP + 0.5} && !cup) { hA = hB = hC = vec4(0.0); }
   n = vec3(dot(hA.xyz, n), dot(hB.xyz, n), dot(hC.xyz, n)); vec4 v = vec4(p, 1.0); p = vec3(dot(hA, v), dot(hB, v), dot(hC, v));
@@ -139,7 +139,7 @@ function materials(mode: Mode, c: Clocks) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 iA, iB, iC;\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit ? 'varying vec4 vKit;' : '') + vh)
       .replace('#include <beginnormal_vertex>', `
-        vec3 hp = position, objectNormal = normal; float reg = aBone.w, fl0 = mod(iPose.z, 8.0), sd0 = iPose.w;
+        vec3 hp = position, objectNormal = normal; float reg = aBone.w, fl0 = mod(iPose.z, 8.0), sd0 = fract(iPose.w);
         ${kit ? `vKit = vec4(position.x / 1.42 + 0.5, (2.16 - position.y) / 1.86, normal.z, 0.0); { float ks = fract(dot(instanceMatrix[3].xz, vec2(0.75487766, 0.56984029))), kw = fract(ks * 13.7); // who wears which: as fanKit.ts dressFans
           if (reg < 0.5 && mod(floor(fl0 / 2.0), 2.0) > 0.5 && kw < 0.36) vKit.w = (abs(position.x) > 0.78 ? 2.0 : 1.0) + 4.0 * (floor(ks * 4.0) + (kw < 0.21 ? 0.0 : 4.0)); }` : ''}
         human(hp, objectNormal);
@@ -169,7 +169,7 @@ function materials(mode: Mode, c: Clocks) {
   look.customProgramCacheKey = () => 'human-' + mode + '-4'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
-  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-2';
+  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-3';
   const m = { look, depth }; mats.set(mode, m); return m;
 }
 
@@ -177,7 +177,7 @@ function materials(mode: Mode, c: Clocks) {
 type RGB = ArrayLike<number>;
 /** A person as the plain crowd has them (seating.ts Crowd.dress): headwear, colours in linear light, a number of their own. */
 export interface Look { year: number; head: 'hair' | 'long' | 'cap' | 'brim'; cloth: RGB; skin: RGB; hat: RGB; pants: RGB; hair: RGB; h: number }
-export interface Person { sex: Sex; body: string; head: string; hat: string | null; early: boolean; cloth: RGB; skin: RGB; hatC: RGB; pants: RGB; hair: RGB; h: number; kit: boolean }
+export interface Person { sex: Sex; body: string; head: string; hat: string | null; early: boolean; cloth: RGB; skin: RGB; hatC: RGB; pants: RGB; hair: RGB; h: number; kit: boolean; /** holds up a W flag after a win */ hold?: boolean }
 const fr = (x: number) => x - Math.floor(x), rnd = (h: number, k: number) => fr(Math.sin(h * 127.1 + k * 311.7) * 43758.5453), lum = (c: RGB) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 /**
  * Dress a person of the plain crowd in the detailed clothes, by year, with nothing changed that the palettes decide:
@@ -234,7 +234,7 @@ export class Humans {
       if (!p) p = this.pool(key, piece, lod, 16); else if (p.n >= p.cap) p = this.pool(key, piece, lod, p.cap * 2, p);
       const j = p.n++, im = p.mesh.instanceMatrix.array as Float32Array; for (let k = 0; k < 16; k++) im[j * 16 + k] = m[o + k];
       for (let k = 0; k < 3; k++) { p.a[j * 3 + k] = A[k]; p.b[j * 3 + k] = B[k]; p.c[j * 3 + k] = C[k]; if (p.gait) p.gait[j * 3 + k] = gait ? gait[k] : 0; }
-      p.pose[j * 4] = pa; p.pose[j * 4 + 1] = pb; p.pose[j * 4 + 2] = flags; p.pose[j * 4 + 3] = sd; this.triangles += d.head.pieces[piece][lod].t;
+      p.pose[j * 4] = pa; p.pose[j * 4 + 1] = pb; p.pose[j * 4 + 2] = flags; p.pose[j * 4 + 3] = sd + (w.hold ? 2 : 0); this.triangles += d.head.pieces[piece][lod].t;
     };
     put('body.' + w.body, w.cloth, w.skin, w.pants); put('head.' + w.head, w.hair, w.skin, w.pants); if (w.hat) put(`hat.${w.sex}.${w.hat}`, w.hatC, w.skin, w.pants);
     this.people++;
@@ -246,6 +246,15 @@ export class Humans {
       up(p.mesh.instanceMatrix, 16); for (const k of ['iA', 'iB', 'iC']) up(g.getAttribute(k) as THREE.BufferAttribute, 3); up(g.getAttribute('iPose') as THREE.BufferAttribute, 4); if (p.gait) up(g.getAttribute('iGait') as THREE.BufferAttribute, 3);
     }
   }
+}
+/** A person's own number between 0 and 1, which their sway and timing go by (the shader's sd). */
+export const personSeed = (h: number) => rnd(h, 9);
+/** Whether someone in the seats has a W flag along: about one in forty of those with their hands free, from 2015. The year and the share are assumptions. */
+export const holdsFlag = (h: number, pose: string, year: number) => year >= 2015 && (pose === 'lap' || pose === 'crossed' || pose === 'lean') && rnd(h, 23) < 0.026;
+/** Where the left palm is in a pose, in the figure's own frame, ft. */
+export function palmIn(sex: Sex, pose: string): [number, number, number] {
+  const d = data!, W = d.head.bones.length * 12, px = d.bones.image.data as Float32Array, at = (d.row[sex] + d.pose[pose]) * W + d.head.bones.indexOf('handL') * 12, j = d.head.sexes[sex].joints.pL;
+  return [0, 1, 2].map(r => px[at + r * 4] * j[0] + px[at + r * 4 + 1] * j[1] + px[at + r * 4 + 2] * j[2] + px[at + r * 4 + 3]) as [number, number, number];
 }
 /** Where the picture is taken from, in world terms (seating.ts nearCrowd sets it): walkers near it are drawn in detail. */
 export const viewer = new THREE.Vector3(0, 1e9, 0);

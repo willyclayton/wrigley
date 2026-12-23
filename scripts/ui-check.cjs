@@ -133,12 +133,24 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
     assert.deepEqual(await p.evaluate(() => { const w = engine.worlds.get(2025).root; return [w.getObjectByName('standings').visible, w.getObjectByName('standings').position.y, w.getObjectByName('handFlags').visible, engine.winLevels.length]; }), [true, 0, false, 0]);
     await p.press('#q-win'); await p.press('#walk-in'); assert.equal(await on(), false);
   });
+  await check('the W circles the park, hands over to a drag, and goes back to the seat', async o => {
+    const p = await o('#y=2025&v=seat'), at = () => p.evaluate(() => engine.camera.position.toArray()), ring = () => p.evaluate(() => engine.circling), lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view ?? ''), away = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+    await p.waitForFunction(() => engine.walking); const seat = await at(); assert.equal(await lit(), 'seat');
+    await p.press('#q-win'); assert.equal(await ring(), true); assert.equal(await lit(), '');
+    // all the way round: never lower than the light towers, always outside the walls, always looking at the field
+    const round = await p.evaluate(() => { const out = []; for (let i = 0; i < 48 * 30; i++) { engine.ringFrame(1 / 30); const c = engine.camera, q = c.position, d = q.clone(); c.getWorldDirection(d); const k = -q.y / d.y; if (engine.ring.t > 4) out.push([q.y, Math.hypot(q.x - 140, -q.z - 140), Math.hypot(q.x + d.x * k - 140, -(q.z + d.z * k) - 140), engine.ring.a]); } return out; });
+    assert.ok(round.every(r => r[0] > 200 && r[1] > 500 && r[2] < 5), 'the circle leaves its line'); assert.ok(round.at(-1)[3] - round[0][3] > 6, 'less than a turn in 48 s');
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => engine.walking && !engine.circling); assert.ok(away(await at(), seat) < 0.5); assert.equal(await lit(), 'seat');
+    await p.press('#q-win'); await p.waitForFunction(() => engine.ring && engine.ring.t > 3.7); await p.mouse.move(640, 420); await p.mouse.down(); await p.mouse.move(700, 430, { steps: 4 }); await p.mouse.up();
+    assert.equal(await ring(), false); assert.equal(await p.evaluate(() => engine.celebrating), true); await p.keyboard.press('Escape'); assert.ok(away(await at(), seat) > 300, 'taken away from where the visitor had gone');
+    await p.press('#q-win'); await p.press('#views [data-view="plate"]'); assert.equal(await ring(), false); assert.equal(await p.evaluate(() => engine.celebrating), true); assert.equal(await lit(), 'plate'); await p.keyboard.press('Escape'); assert.equal(await lit(), 'plate');
+  });
   // No part of the picture may flash more than three times in a second (WCAG 2.3.1); with less motion asked for it may not flash.
   await check('the light show keeps under three flashes a second', async o => {
-    for (const calm of [false, true]) {
+    for (const [calm, round] of [[false, false], [false, true], [true, false]]) {
       const p = await o('#y=2025&v=seat', [1280, 800], calm ? p => p.emulateMedia({ reducedMotion: 'reduce' }) : undefined); await p.press('#q-win');
-      const worst = await p.evaluate(() => { const S = []; for (let t = 5; t < 80; t += 1 / 60) { engine.winFreeze = t; engine.winTick(); const l = engine.winLevels; S.push([...l, l.reduce((a, b) => a + b) / 6]); }
-        let most = 0; for (let k = 0; k < 7; k++) { const ups = []; let lo = S[0][k], hi = lo, up = true; S.forEach((r, i) => { const x = r[k]; if (up) { hi = Math.max(hi, x); if (x < hi - 0.1) { up = false; lo = x; } } else { lo = Math.min(lo, x); if (x > lo + 0.1) { up = true; hi = x; ups.push(i); } } }); ups.forEach((a, i) => { most = Math.max(most, ups.slice(i).filter(b => b - a < 60).length); }); } return most; });
+      const worst = await p.evaluate(round => { const S = []; for (let t = 5; t < 80; t += 1 / 60) { if (round) { engine.cityT += 1 / 60; engine.ringFrame(1 / 60); } else engine.winFreeze = t; engine.winTick(); const l = engine.winLevels; S.push([...l, l.reduce((a, b) => a + b) / 6]); }
+        let most = 0; for (let k = 0; k < 7; k++) { const ups = []; let lo = S[0][k], hi = lo, up = true; S.forEach((r, i) => { const x = r[k]; if (up) { hi = Math.max(hi, x); if (x < hi - 0.1) { up = false; lo = x; } } else { lo = Math.min(lo, x); if (x > lo + 0.1) { up = true; hi = x; ups.push(i); } } }); ups.forEach((a, i) => { most = Math.max(most, ups.slice(i).filter(b => b - a < 60).length); }); } return most; }, round);
       assert.ok(calm ? worst <= 1 : worst >= 1 && worst <= 3, `${worst} flashes in a second${calm ? ' with reduced motion' : ''}`);
     }
   });

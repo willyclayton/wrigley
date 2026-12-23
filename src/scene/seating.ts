@@ -7,7 +7,7 @@ import { P2, Station, dist, hash, lerp } from './geom';
 import * as T from './textures';
 import { Head, POSES, Pose, personGeometry } from './people';
 import { registerCache } from './cache';
-import { Humans, Person, humansReady, person, posesFor, viewer } from './humans';
+import { Humans, Person, holdsFlag, humansReady, person, personSeed, posesFor, viewer } from './humans';
 
 // ---------------------------------------------------------------------------------------------
 // Stepped seating and the people in it.
@@ -435,18 +435,22 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
   return { group, tick, see };
 }
 /** What a crowd mesh holds (userData.crowd), so the people nearest the camera can be drawn again in detail (nearCrowd). */
-interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: number; /** drawn in detail as it is: the plain detailed figure beside the 2025 walk */ close?: boolean }
+export interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: number; /** drawn in detail as it is: the plain detailed figure beside the 2025 walk */ close?: boolean }
 /** The detail reaches this far from the camera, ft, and covers at most this many people; it is worked out again when the
  *  camera has moved NEAR_STEP ft. A phone gets less. */
 const NEAR_R = LITE ? 30 : 46, NEAR_N = LITE ? 70 : 200, NEAR_STEP = 4;
 /** The same for the real figures (humans.ts), and how near the finer cut of them is used: [reach, most, fine]. */
 const nearHuman = () => LITE ? [30, 48, 0] : liteStep ? [40, 110, 0] : [62, 300, 15];
-interface Near {
+/** A number of a spectator's own, from where they sit (their matrix, from `o`). */
+export const personNumber = (a: ArrayLike<number>, o: number) => hash(a[o + 12] * 0.713 + a[o + 14] * 1.171 + a[o + 13] * 0.37) * 97;
+export interface Near {
   at: THREE.Vector3 | null; far: THREE.InstancedMesh[];
   /** Who is drawn in detail now: far mesh number * 65536 + instance, with the 3 x 3 part of the matrix taken from the far mesh. */
   taken: Map<number, Float32Array>; pools: Map<string, THREE.InstancedMesh>;
   /** The real figures by parent, and whether they are the ones in use. */
   real: Map<string, Humans>; human: boolean; lite: boolean;
+  /** Those of them who hold a W flag up after a win, and a count that goes up whenever who is near changes (win.ts). */
+  hold: Map<number, { sex: 'm' | 'f'; seed: number }>; rev: number;
 }
 const nearTmp = new THREE.Vector3(), humanM = new Float32Array(16), I_COLS = ['iCloth', 'iSkin', 'iHat', 'iPants', 'iHair'];
 /**
@@ -463,7 +467,7 @@ const nearTmp = new THREE.Vector3(), humanM = new Float32Array(16), I_COLS = ['i
 export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
   let st = root.userData.near as Near | undefined;
   if (!st) {
-    st = { at: null, far: [], taken: new Map(), pools: new Map(), real: new Map(), human: false, lite: liteStep };
+    st = { at: null, far: [], taken: new Map(), pools: new Map(), real: new Map(), human: false, lite: liteStep, hold: new Map(), rev: 0 };
     root.traverse(o => { if (o.userData.crowd) st!.far.push(o as THREE.InstancedMesh); });
     root.userData.near = st;
   }
@@ -495,7 +499,7 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
     touch(f, i); st.taken.delete(id);
   }
   for (const pool of st.pools.values()) pool.count = 0;
-  for (const h of st.real.values()) h.begin();
+  for (const h of st.real.values()) h.begin(); st.hold.clear(); st.rev++;
   for (const [d2, id] of found) {
     const f = st.far[id >> 16], i = id & 65535, a = f.instanceMatrix.array, o = i * 16, info = f.userData.crowd as CrowdInfo;
     let m3 = st.taken.get(id);
@@ -507,8 +511,10 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
     if (human) {
       let set = st.real.get(f.parent!.uuid); if (!set) st.real.set(f.parent!.uuid, set = new Humans(f.parent!, f.userData.feature, 'crowd', 'seat', CLOCKS, true));
       for (let k = 0; k < 16; k++) humanM[k] = a[o + k]; for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) humanM[k * 4 + r] = m3[k * 3 + r];
-      const col = (k: string) => { const c = f.geometry.getAttribute(k).array; return [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]; }, h = hash(a[o + 12] * 0.713 + a[o + 14] * 1.171 + a[o + 13] * 0.37) * 97;
-      set.add(person({ year: info.year, head: info.head, cloth: col('iCloth'), skin: col('iSkin'), hat: col('iHat'), pants: col('iPants'), hair: col('iHair'), h }), humanM, 0, d2 < fine * fine ? 0 : 1, ...posesFor(info.pose, h));
+      const col = (k: string) => { const c = f.geometry.getAttribute(k).array; return [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]; }, h = personNumber(a, o);
+      const who = person({ year: info.year, head: info.head, cloth: col('iCloth'), skin: col('iSkin'), hat: col('iHat'), pants: col('iPants'), hair: col('iHair'), h });
+      if (holdsFlag(h, info.pose, info.year)) { who.hold = true; st.hold.set(id, { sex: who.sex, seed: personSeed(h) }); }
+      set.add(who, humanM, 0, d2 < fine * fine ? 0 : 1, ...posesFor(info.pose, h));
       continue;
     }
     const key = f.parent!.uuid + '|' + info.pose + '|' + info.head;

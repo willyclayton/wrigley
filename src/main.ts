@@ -864,8 +864,15 @@ function renderTime() {
 }
 function setSkyBy(w: Sky) { ownSky = true; engine.setSky(w); renderTime(); }
 // the W: the park after a win (ui/win.ts); it leaves the hour as it found it
+let before: { id: string; year: number; pos: THREE.Vector3; look: THREE.Vector3; stand: boolean } | null = null, circled = new THREE.Vector3();
 const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y), reduced: REDUCED, clock: renderTime,
-  rest: was => (ownClock ? was : gameClock(engine.yearA)), clear: () => { closeMenu(); closeTime(); showCard(null); if (state.compare !== null) closeCompare(); } });
+  rest: was => (ownClock ? was : gameClock(engine.yearA)), clear: () => { closeMenu(); closeTime(); showCard(null); if (state.compare !== null) closeCompare(); },
+  tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.camera.position.clone(); },
+  // back to where they were, unless they have since gone somewhere else of their own accord
+  back: () => {
+    const b = before; before = null; if (!b || state.view || !(engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1))) return;
+    if (b.id && b.year !== standYear()) goView(b.id); else { engine.flyTo(b.pos, b.look, REDUCED(), b.stand); if (b.id) setView(b.id); }
+  } });
 function setTime(m: number) { ownClock = true; engine.setTime(m); renderTime(); }
 const closeTime = () => { $('#timebox').hidden = true; $('#q-time').classList.remove('on'); $('#q-time').setAttribute('aria-expanded', 'false'); };
 $('#q-time').addEventListener('click', () => { const b = $('#timebox'); closeMenu(); b.hidden = !b.hidden; $('#q-time').classList.toggle('on', !b.hidden); $('#q-time').setAttribute('aria-expanded', String(!b.hidden)); });

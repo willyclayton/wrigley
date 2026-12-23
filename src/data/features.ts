@@ -19,7 +19,7 @@ export interface Feature {
 
 const OSM = 'OpenStreetMap footprint (2026 extract)';
 /** Appended to every seating note: how full the stands are drawn. */
-const CROWD = ' The crowd is that of the year’s featured game: its paid attendance (Retrosheet) over the capacity, everyone who paid seated. The sections that sell best (bleachers, the lower boxes between the bases) fill first and empty last, an assumption. With the W button the crowd stands, cheers and, from 2007, sings: since that season it has stayed for “Go Cubs Go” after every home win (MLB.com). W flags in the crowd are drawn from 2015; the year and how many are assumptions. In 2020 the stands are empty: no fans were admitted.';
+const CROWD = ' The crowd is that of the year’s featured game: its paid attendance (Retrosheet) over the capacity, everyone who paid seated. The sections that sell best (bleachers, the lower boxes between the bases) fill first and empty last, an assumption. With the W button the crowd stands, cheers and, from 2007, sings: since that season it has stayed for “Go Cubs Go” after every home win (MLB.com). W flags are drawn in the crowd from 2015, held up by two corners; the year, how many and the way they are held are assumptions. In 2020 the stands are empty: no fans were admitted.';
 
 /** Every pickable thing in the model. The geometry code tags meshes with these ids. */
 export const FEATURES: Record<string, Feature> = {

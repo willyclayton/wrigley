@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { crowdSong, walkClock } from './seating';
+import { holdsFlag, humansReady, palmIn } from './humans';
+import { crowdSong, personNumber, walkClock, type CrowdInfo, type Near } from './seating';
 import * as T from './textures';
 
 // A win at Wrigley, as it went in the year on show (the W button). What each year has, and how we know:
@@ -37,14 +38,15 @@ const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max
 const PUNCH = (k: number) => k * 1.35; // a flash is set a little over the steady light, or the eye reads only the dark between
 /** The light show: how bright each of the six banks burns (0-2 down the third-base side from home, 3-5 the first-base side), and
  *  the W. `calm`, for people who ask for less motion: a slow swell and no flashing. */
+export const SHOW = 75, W_AT = 59; // beats in one round of the show, and the one in the middle of the W
 export function lightShow(t: number, beat: number, calm: boolean): { bank: number[]; w: number } {
   const all = (k: number) => Array(6).fill(k) as number[]; if (t < 5) return { bank: all(1), w: 0 };
   if (calm) { const w = ss(9, 12, t) * (1 - ss(20, 23, t)); return { bank: all((0.86 + 0.14 * Math.sin(t * 0.8)) * (1 - 0.85 * w)), w }; }
-  const b = ((beat - 9) % 56 + 56) % 56, n = Math.floor(b), f = b - n, round = (i: number) => (i < 3 ? 2 - i : i), edge = ss(0, 0.12, f);
-  if (b < 14) { const k = (i: number, m: number) => ((i < 3 ? 0 : 1) === m % 2 ? 1 : 0.04); return { bank: [0, 1, 2, 3, 4, 5].map(i => k(i, n - 1) + (k(i, n) - k(i, n - 1)) * edge).map(PUNCH), w: 0 }; }       // one side, then the other
-  if (b < 28) return { bank: [0, 1, 2, 3, 4, 5].map(i => { const a = ((b - 14) * 1.5 - round(i)) % 6, d = a < 0 ? a + 6 : a; return 0.03 + 0.97 * (d < 1 ? ss(0, 0.2, d) : Math.exp(-(d - 1) * 1.1)); }).map(PUNCH), w: 0 };        // round the roof
-  if (b < 38) return { bank: all(0.06 + 0.94 * (f < 0.1 ? f / 0.1 : Math.exp(-(f - 0.1) * 3.2))).map(PUNCH), w: 0 };                                                                                                    // all, on the beat
-  if (b < 50) { const w = ss(38, 38.6, b) * (1 - ss(49.4, 50, b)); return { bank: all(1 - 0.95 * w), w }; }                                                                                                   // the W
+  const b = (beat % SHOW + SHOW) % SHOW, n = Math.floor(b), f = b - n, round = (i: number) => (i < 3 ? 2 - i : i), edge = ss(0, 0.12, f);
+  if (b < 18) { const k = (i: number, m: number) => ((i < 3 ? 0 : 1) === m % 2 ? 1 : 0.04); return { bank: [0, 1, 2, 3, 4, 5].map(i => k(i, n - 1) + (k(i, n) - k(i, n - 1)) * edge).map(PUNCH), w: 0 }; }       // one side, then the other
+  if (b < 38) return { bank: [0, 1, 2, 3, 4, 5].map(i => { const a = ((b - 18) * 1.5 - round(i)) % 6, d = a < 0 ? a + 6 : a; return 0.03 + 0.97 * (d < 1 ? ss(0, 0.2, d) : Math.exp(-(d - 1) * 1.1)); }).map(PUNCH), w: 0 };        // round the roof
+  if (b < 50) return { bank: all(0.06 + 0.94 * (f < 0.1 ? f / 0.1 : Math.exp(-(f - 0.1) * 3.2))).map(PUNCH), w: 0 };                                                                                                    // all, on the beat
+  if (b < 68) { const w = ss(50, 50.6, b) * (1 - ss(67.4, 68, b)); return { bank: all(1 - 0.95 * w), w }; }                                                                                                   // the W
   return { bank: all(1), w: 0 };
 }
 
@@ -73,32 +75,56 @@ export function winBoardTexture(): THREE.CanvasTexture {
   }, false);
 }
 
-/** Small W flags held up among the crowd: one mesh, each waved from side to side on the beat by the person under it. */
-export function handFlags(root: THREE.Object3D, share: number, most: number): THREE.InstancedMesh | null {
-  const at: THREE.Matrix4[] = [], M = new THREE.Matrix4(), near = root.userData.near as { far: THREE.InstancedMesh[]; taken: Map<number, Float32Array> } | undefined, far: THREE.InstancedMesh[] = near?.far ?? [];
-  if (!far.length) root.traverse(o => { if (o.userData.crowd) far.push(o as THREE.InstancedMesh); });
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  far.forEach((m, k) => { m.updateWorldMatrix(true, false); for (let i = 0; i < m.count; i++) {
-    const h = Math.abs(Math.sin(i * 78.233 + k * 37.719) * 43758.5453) % 1; if (h > share) continue; m.getMatrixAt(i, M);
-    const t = near?.taken.get(k * 65536 + i); if (t) { const e = M.elements; [0, 1, 2, 4, 5, 6, 8, 9, 10].forEach((q, j) => { e[q] = t[j]; }); } // drawn in detail just now: its own matrix is kept there
-    if (Math.abs(M.determinant()) > 1e-4) at.push(M.clone().premultiply(m.matrixWorld).premultiply(inv)); } });
-  if (!at.length) return null; const step = Math.max(1, at.length / most), n = Math.min(most, at.length);
-  const g = new THREE.PlaneGeometry(3, 2, 7, 2); g.translate(1.55, 3.0, 0); const stick = new THREE.BoxGeometry(0.07, 4, 0.07); stick.translate(0, 2, 0);
-  // the stick is the same mesh, taking its colour from the flag's plain edge
-  const pos: number[] = [], nor: number[] = [], uv: number[] = []; for (const [q, isFlag] of [[g.toNonIndexed(), true], [stick.toNonIndexed(), false]] as [THREE.BufferGeometry, boolean][]) { pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); for (let i = 0; i < q.attributes.uv.count; i++) uv.push(isFlag ? q.attributes.uv.getX(i) : 0.004, isFlag ? q.attributes.uv.getY(i) : 0.5); }
-  const all = new THREE.BufferGeometry(); all.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); all.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); all.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+/** W flags held up in the crowd (from 2015, holdsFlag): each hangs by its top corners from two raised hands and sways with whoever
+ *  holds it; nobody waves one on a stick. For the people drawn in detail the hands are their own (humans.ts, pose `hold`); for the rest
+ *  the flag brings a pair of arms. `most`: how many are drawn. The mesh's userData.follow keeps up with who is near. */
+export function handFlags(root: THREE.Object3D, most: number): THREE.InstancedMesh | null {
+  const near = root.userData.near as Near | undefined, far: THREE.InstancedMesh[] = near?.far ?? []; if (!far.length) root.traverse(o => { if (o.userData.crowd) far.push(o as THREE.InstancedMesh); });
+  const M = new THREE.Matrix4(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), who: { id: number; m: THREE.Matrix4; skin: [number, number, number] }[] = [];
+  far.forEach((f, k) => { const info = f.userData.crowd as CrowdInfo, a = f.instanceMatrix.array, skin = f.geometry.getAttribute('iSkin')?.array; if (info.close) return; f.updateWorldMatrix(true, false);
+    for (let i = 0; i < f.count; i++) {
+      if (!holdsFlag(personNumber(a, i * 16), info.pose, info.year)) continue; f.getMatrixAt(i, M); const id = k * 65536 + i;
+      const t = near?.taken.get(id); if (t) [0, 1, 2, 4, 5, 6, 8, 9, 10].forEach((q, j) => { M.elements[q] = t[j]; }); // drawn in detail just now: its own matrix is kept there
+      if (Math.abs(M.determinant()) > 1e-4) who.push({ id, m: M.clone().premultiply(f.matrixWorld).premultiply(inv), skin: skin ? [skin[i * 3], skin[i * 3 + 1], skin[i * 3 + 2]] : [0.45, 0.27, 0.18] });
+    } });
+  if (!who.length) return null; const step = Math.max(1, who.length / most), pick = Array.from({ length: Math.min(most, who.length) }, (_, i) => who[Math.floor(i * step)]), n = pick.length;
+  // the cloth: across from -1 to 1, down from 0 to 1; then the arms: along from the shoulder, which side (aArm.x), and that they are arms (aArm.y)
+  const g = new THREE.PlaneGeometry(2, 1, 14, 5); g.translate(0, -0.5, 0); const pos = [...g.attributes.position.array], uv = [...g.attributes.uv.array], idx = [...g.index!.array], arm: number[] = Array(pos.length / 3 * 2).fill(0);
+  for (const s of [-1, 1]) for (let q = 0; q < 4; q++) { const b = pos.length / 3; for (const [e, l] of [[q, 0], [q + 1, 0], [q + 1, 1], [q, 1]]) { const t = e * Math.PI / 2 + 0.785; pos.push(Math.cos(t), l, Math.sin(t)); uv.push(0, 0); arm.push(s, 1); } idx.push(b, b + 2, b + 1, b, b + 3, b + 2); }
+  const all = new THREE.BufferGeometry(); all.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); all.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3)); all.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); all.setAttribute('aArm', new THREE.Float32BufferAttribute(arm, 2)); all.setIndex(idx);
+  const H0 = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), H1 = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), K = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); all.setAttribute('iH0', H0); all.setAttribute('iH1', H1); all.setAttribute('iSkin', K); pick.forEach((p, i) => K.setXYZ(i, ...p.skin));
   const mt = new THREE.MeshStandardMaterial({ map: T.winFlagTexture(true), side: THREE.DoubleSide, roughness: 0.85 });
   mt.onBeforeCompile = sh => {
     sh.uniforms.uSong = crowdSong; sh.uniforms.uWind = walkClock;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uSong; uniform float uWind;')
-      .replace('#include <beginnormal_vertex>', `float fh = fract(sin(float(gl_InstanceID) * 12.9898 + 4.1) * 43758.5453), fa = 0.62 * sin(3.14159265 * uSong.y + 0.7 * (fh - 0.5)) - 0.1, fc = cos(fa), fs = sin(fa);
-        float fw = position.x * 2.3 - uWind * 9.0 - 1.2 * cos(3.14159265 * uSong.y) + fh * 6.28, slope = 0.55 * cos(fw) * smoothstep(0.0, 1.0, position.x);
-        vec3 objectNormal = normalize(vec3(-slope, 0.0, 1.0)) * (normal.z < 0.0 ? -1.0 : 1.0); objectNormal.xy = vec2(fc * objectNormal.x - fs * objectNormal.y, fs * objectNormal.x + fc * objectNormal.y);`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position; transformed.z += 0.24 * sin(fw) * smoothstep(0.0, 1.2, position.x); transformed.y -= 0.10 * position.x * position.x * 0.3;
-        transformed.xy = vec2(fc * transformed.x - fs * transformed.y, fs * transformed.x + fc * transformed.y); transformed = transformed * smoothstep(0.35 * fh + 0.4, 0.35 * fh + 0.65, uSong.x) + vec3(0.75, 2.75, 0.5);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'vec2 wUv = vMapUv; if (!gl_FrontFacing) wUv.x = 1.0 - wUv.x; diffuseColor *= texture2D(map, wUv);');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform vec2 uSong; uniform float uWind; attribute vec2 aArm; attribute vec4 iH0, iH1; attribute vec3 iSkin; varying vec4 vArm;
+/** The cloth, u across and d down, hung from hands h: it sags a little between them, and its folds deepen toward the free edge. */
+vec3 heldCloth(float u, float d, vec3 h, float ph) {
+  float f = 0.55 * sin(u * 6.1 + ph) + 0.32 * sin(u * 11.7 - ph * 1.7 + 0.5 * sin(uWind * 1.1 + ph)), sw = sin(uWind * 1.6 + ph + u * 1.1);
+  return vec3(u * (h.x + 0.16) * (1.0 - 0.05 * d) + 0.05 * d * sin(uWind * 1.2 + ph), h.y + 0.12 - 0.15 * (1.0 - u * u) * (1.0 - 0.4 * d) - 1.95 * d * (h.x / 1.5), h.z + 0.10 + (0.03 + 0.12 * d) * f + d * (0.10 * sw + 0.06));
+}`)
+      .replace('#include <beginnormal_vertex>', `float isNear = step(1.5, iH0.w), hs2 = fract(iH0.w), hk = smoothstep(iH1.w, iH1.w + 0.3, uSong.x), hbt = 3.14159265 * uSong.y + 0.9 * (hs2 - 0.5), ph = hs2 * 6.2831853;
+        vec3 hh = mix(iH0.xyz, iH1.xyz, 0.5 + 0.5 * sin(hbt)); hh = mix(vec3(0.5, 0.9, 0.9), hh, hk);
+        vec3 hp = heldCloth(position.x, -position.y, hh, ph), hu = heldCloth(position.x + 0.05, -position.y, hh, ph) - hp, hd = heldCloth(position.x, 0.04 - position.y, hh, ph) - hp;
+        vec3 objectNormal = normalize(cross(hd, hu));
+        if (aArm.y > 0.5) { vec3 s0 = vec3(aArm.x * 0.60, 2.85, 0.05), s1 = vec3(aArm.x * hh.x, hh.y, hh.z); hp = mix(s0, s1, position.y) + vec3(position.x, 0.0, position.z) * mix(0.17, 0.10, position.y); objectNormal = normalize(vec3(position.x, 0.2, position.z)); hp *= 1.0 - isNear; }
+        vArm = vec4(iSkin, aArm.y);`)
+      .replace('#include <begin_vertex>', `vec3 transformed = hp; transformed.x += hk * mix(0.50, 0.34 * smoothstep(-1.4, 4.4, hh.y), isNear) * sin(hbt); transformed.y += hk * mix(0.13, 0.09, isNear) * abs(sin(hbt)); transformed *= step(0.02, hk);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vArm;')
+      .replace('#include <map_fragment>', 'vec2 wUv = vMapUv; if (!gl_FrontFacing) wUv.x = 1.0 - wUv.x; diffuseColor *= vArm.a > 0.5 ? vec4(vArm.rgb, 1.0) : texture2D(map, wUv);');
   };
-  mt.customProgramCacheKey = () => 'handFlags';
-  const mesh = new THREE.InstancedMesh(all, mt, n); for (let i = 0; i < n; i++) mesh.setMatrixAt(i, at[Math.floor(i * step)]);
+  mt.customProgramCacheKey = () => 'handFlags2';
+  const mesh = new THREE.InstancedMesh(all, mt, n); pick.forEach((p, i) => mesh.setMatrixAt(i, p.m));
+  let rev = -1, hands: [number, number, number][][] | null = null; // the detailed figures may arrive after the flags do
+  mesh.userData.follow = () => {
+    const st = root.userData.near as Near | undefined; if ((st?.rev ?? 0) === rev) return; rev = st?.rev ?? 0; if (humansReady()) hands ??= (['m', 'f'] as const).map(s => [palmIn(s, 'hold'), palmIn(s, 'hold1')]);
+    pick.forEach((p, i) => {
+      const o = st?.hold.get(p.id), r = Math.abs(Math.sin(p.id * 12.9898 + 4.1) * 43758.5453) % 1;
+      if (o && hands) { const [a, b] = hands[o.sex === 'm' ? 0 : 1], s2 = (o.seed * 7.31 + 0.27) % 1; H0.setXYZW(i, a[0], a[1] + 1.645, a[2] + 0.62, 2 + s2); H1.setXYZW(i, b[0], b[1] + 1.645, b[2] + 0.62, o.seed * 0.7); }
+      else { H0.setXYZW(i, 1.42, 4.30, 0.55, r); H1.setXYZW(i, 1.50, 4.02, 0.68, r * 0.7); }
+    });
+    H0.needsUpdate = H1.needsUpdate = true;
+  };
+  mesh.userData.follow();
   mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.name = 'handFlags'; mesh.userData.feature = 'seats'; return mesh;
 }
