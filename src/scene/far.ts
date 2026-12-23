@@ -416,8 +416,9 @@ function land(year: number): THREE.Mesh {
         float shore = 5300.0 + 220.0 * sin(n / 2100.0 + 1.0);
         if (e > ${PARK_E.toFixed(1)}) c = mix(vec3(0.36, 0.47, 0.30), vec3(0.30, 0.40, 0.26), n2(f / 55.0));
         c = mix(c, asphalt, band(e - ${(PARK_E + 70).toFixed(1)}, 50.0, fwE));
-        if (e > shore - 60.0) c = mix(c, vec3(0.78, 0.74, 0.62), 1.0 - smoothstep(shore - 20.0, shore, e));
-        if (e > shore) c = vec3(0.34, 0.50, 0.62) + 0.05 * n2(f / 90.0);
+        // sand and water by how much of the pixel each covers: from the air the beach is thinner than one, and a hard edge broke into dashes
+        float ew = max(fwidth(e), 4.0), inSand = clamp((e - shore + 60.0) / ew + 0.5, 0.0, 1.0), inLake = clamp((e - shore) / ew + 0.5, 0.0, 1.0);
+        c = mix(mix(c, vec3(0.78, 0.74, 0.62), inSand), vec3(0.34, 0.50, 0.62) + 0.05 * n2(f / 90.0), inLake);
         c *= dayAmb * (0.6 + 0.4 * sunK);
         // street lights after dark: sodium orange on the grid and the arterials (incandescent before the 1950s), a glow
         // over the far carpet of the city

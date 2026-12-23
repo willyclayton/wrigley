@@ -421,7 +421,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           }
         }
       }
-      else if (year <= 1981) for (const run of eye) add('battersEye', ribbon(run, (D, s) => prof(D, s).slice(0, 2).map(q => [q[0], q[1] + 0.3] as P2), [6, 6]), sharedMat('astro', () => mat({ color: 0x2f8a45, map: T.concreteDetail('#e8f2e6', 'turf'), roughness: 1 })));
+      else if (year <= 1981) for (const run of eye) add('battersEye', ribbon(run, (D, s) => prof(D, s).slice(0, 2).map(q => [q[0], q[1] + 0.3] as P2), [6, 6]), sharedMat('astro', () => mat({ color: 0x28703a /* known from text only (interior.md); the shade is an assumption */, map: T.concreteDetail('#e8f2e6', 'turf'), roughness: 1 })));
       else if (year >= 2015) {
         // 2015-25 (2016, 2024, 2025 photographs): a two-level box behind the ivy, about 80 ft wide and up to about 28 ft:
         // dark tinted windows, a green canopy, an upper window strip; an LED ribbon across its top; then eight to ten rows of
