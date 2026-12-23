@@ -7,6 +7,7 @@ import { P2, Station, dist, hash, lerp } from './geom';
 import * as T from './textures';
 import { Head, POSES, Pose, personGeometry } from './people';
 import { registerCache } from './cache';
+import { Humans, Person, humansReady, person, posesFor, viewer } from './humans';
 
 // ---------------------------------------------------------------------------------------------
 // Stepped seating and the people in it.
@@ -278,6 +279,12 @@ const WALK_MOTION = `
   }
   transformed.y += iGait.z * 0.11 * abs(cos(wA));
 `;
+/** What the detailed figures (humans.ts) move by. */
+export const CLOCKS = { t: crowdClock, pitch: crowdPitch, cheer: crowdCheer, walk: walkClock };
+/** Set while frames come late (crowdDetail): fewer of the detailed figures, and the lighter cut of them. */
+let liteStep = false;
+/** How near a walker must be to be drawn with the detailed figure, and with its finer cut, ft. */
+export const walkerDetail = () => LITE ? [0, 45] : liteStep ? [0, 70] : [20, 150];
 let walkMat: THREE.MeshStandardMaterial | null = null;
 export function walkerMaterial(): THREE.MeshStandardMaterial {
   if (walkMat) return walkMat;
@@ -335,7 +342,7 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
   const total = cum[cum.length - 1], crowd = new Crowd(year), heads: Head[] = ['hair', 'long', 'cap', 'brim'];
   if (count < 1 || total < 40) return { group, tick: () => {}, see: () => {} };
   const who = Array.from({ length: count }, (_, i) => { const h = year * 0.137 + i * 1.618, d = crowd.dress(h); // spaced out round the circuit, at nearly one pace, neighbours on different lines: so two seldom walk through each other
-    return { d, i, head: heads.indexOf(d.head), slot: 0, s0: (i + 0.15 + 0.7 * hash(h * 3.3)) / count * 2 * total, v: 3.55 + hash(h * 5.1) * 0.5, lat: (i % 2 ? 0.6 : 0) + hash(h * 7.7) * 0.4, phase: hash(h * 9.9) * 6.28 }; });
+    return { d, h, i, who: null as Person | null, gait: [hash(h * 9.9) * 6.28, 2 * Math.PI * 0.95 * (3.55 + hash(h * 5.1) * 0.5) / 3.9, 0.42], head: heads.indexOf(d.head), slot: 0, s0: (i + 0.15 + 0.7 * hash(h * 3.3)) / count * 2 * total, v: 3.55 + hash(h * 5.1) * 0.5, lat: (i % 2 ? 0.6 : 0) + hash(h * 7.7) * 0.4, phase: hash(h * 9.9) * 6.28 }; });
   const meshes = heads.map((hd, hi) => {
     const mine = who.filter(w => w.head === hi), n = mine.length; if (!n) return null;
     mine.forEach((w, k) => { w.slot = k; });
@@ -357,7 +364,7 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     ground = new THREE.InstancedMesh(g, shade, count); ground.frustumCulled = false; ground.castShadow = false; ground.receiveShadow = false; ground.renderOrder = 2; ground.userData.feature = feature; ground.name = 'strollers'; ground.raycast = () => {};
     group.add(ground);
   }
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3();
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), eye = new THREE.Vector3(0, 1e9, 0);
   const at = (s: number, off: number, out: THREE.Vector3) => {
     let k = 1; while (k < cum.length - 1 && cum[k] < s) k++;
     const f = (s - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]);
@@ -376,9 +383,12 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     const street = eyeOff + 13 <= reach, k = 1 - ds / 20; let to = eyeOff + (street ? 9 + more : -9 - more); if (Math.abs(to) < 2.5) to = street ? 2.5 + more : -2.5 - more;
     return off + (to - off) * k * k * (3 - 2 * k);
   };
-  let last = 0;
+  let last = 0, real: Humans | null = null; // the detailed figures (humans.ts), once they are in
+  const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
   const tick = (t: number) => {
     last = t; if (!group.visible) return;
+    if (!real && humansReady()) real = new Humans(group, feature, 'strollers', 'walk', CLOCKS);
+    const [fine, far] = walkerDetail(); real?.begin();
     for (const w of who) {
       const m = meshes[w.head]; if (!m) continue;
       const u = ((w.s0 + w.v * t) % (2 * total) + 2 * total) % (2 * total), out = u < total, s = Math.min(total - 0.5, Math.max(0.5, out ? u : 2 * total - u));
@@ -386,15 +396,19 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
       const more = (out ? 0 : 2.4) + w.lat * 1.6;
       at(s, aside(s, off, more), P); at(s2, aside(s2, off, more), ahead);
       Q.setFromAxisAngle(UP, Math.atan2(ahead.x - P.x, ahead.z - P.z));
-      P.y = floor + 2.93 * w.d.sy; M.compose(P, Q, S.set(w.d.s, w.d.sy, w.d.s)); m.setMatrixAt(w.slot, M);
+      P.y = floor + 2.93 * w.d.sy; M.compose(P, Q, S.set(w.d.s, w.d.sy, w.d.s));
+      const away = real ? P.distanceTo(eye) : 1e9;
+      if (real && away < far) { real.add(w.who ??= person({ year, ...w.d, h: w.h }), M.elements, 0, away < fine ? 0 : 1, 'stand', 'stand', w.gait); m.setMatrixAt(w.slot, NONE); }
+      else m.setMatrixAt(w.slot, M);
       if (ground) { P.y = floor + 0.02; M.compose(P, Q, S.set(1, 1, 1)); ground.setMatrixAt(w.i, M); }
     }
+    real?.end();
     for (const m of meshes) if (m) m.instanceMatrix.needsUpdate = true;
     if (ground) ground.instanceMatrix.needsUpdate = true;
   };
   // They are under the seats: seen only from the level of the walk and near it (from the walk itself, a tunnel's stair, a gate
   // on the street). From anywhere else they are not drawn, which matters: there are a hundred or more detailed figures.
-  const eye = new THREE.Vector3(), placed = new THREE.Vector3(1e9, 0, 0);
+  const placed = new THREE.Vector3(1e9, 0, 0);
   const see = (cam: THREE.Vector3) => {
     group.worldToLocal(eye.copy(cam));
     let near = false;
@@ -417,16 +431,20 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
   return { group, tick, see };
 }
 /** What a crowd mesh holds (userData.crowd), so the people nearest the camera can be drawn again in detail (nearCrowd). */
-interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: number }
+interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: number; /** drawn in detail as it is: the plain detailed figure beside the 2025 walk */ close?: boolean }
 /** The detail reaches this far from the camera, ft, and covers at most this many people; it is worked out again when the
  *  camera has moved NEAR_STEP ft. A phone gets less. */
 const NEAR_R = LITE ? 30 : 46, NEAR_N = LITE ? 70 : 200, NEAR_STEP = 4;
+/** The same for the real figures (humans.ts), and how near the finer cut of them is used: [reach, most, fine]. */
+const nearHuman = () => LITE ? [30, 60, 0] : liteStep ? [40, 110, 0] : [62, 300, 15];
 interface Near {
   at: THREE.Vector3 | null; far: THREE.InstancedMesh[];
   /** Who is drawn in detail now: far mesh number * 65536 + instance, with the 3 x 3 part of the matrix taken from the far mesh. */
   taken: Map<number, Float32Array>; pools: Map<string, THREE.InstancedMesh>;
+  /** The real figures by parent, and whether they are the ones in use. */
+  real: Map<string, Humans>; human: boolean; lite: boolean;
 }
-const nearTmp = new THREE.Vector3(), I_COLS = ['iCloth', 'iSkin', 'iHat', 'iPants', 'iHair'];
+const nearTmp = new THREE.Vector3(), humanM = new Float32Array(16), I_COLS = ['iCloth', 'iSkin', 'iHat', 'iPants', 'iHair'];
 /**
  * Draws the spectators nearest the camera with the detailed figure (a face, ears, hands, a modelled cap; the head turns on its
  * own), wherever the camera stands and in every year. The figure is the one made for the seats beside the 2025 walk
@@ -435,28 +453,34 @@ const nearTmp = new THREE.Vector3(), I_COLS = ['iCloth', 'iSkin', 'iHat', 'iPant
  *
  * Each person nearer than NEAR_R, up to NEAR_N of them, is hidden in its far mesh (the matrix's 3 x 3 part set to zero, its
  * place kept) and drawn from a small pool of detailed meshes, one per pose and headwear. Returns true if anything changed.
+ *
+ * Once the real figures have been fetched (humans.ts) they take over from the modelled one, further out and for more people.
  */
 export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
   let st = root.userData.near as Near | undefined;
   if (!st) {
-    st = { at: null, far: [], taken: new Map(), pools: new Map() };
+    st = { at: null, far: [], taken: new Map(), pools: new Map(), real: new Map(), human: false, lite: liteStep };
     root.traverse(o => { if (o.userData.crowd) st!.far.push(o as THREE.InstancedMesh); });
     root.userData.near = st;
   }
-  if (!st.far.length || (st.at && st.at.distanceToSquared(cam) < NEAR_STEP * NEAR_STEP)) return false;
+  viewer.copy(cam);
+  const human = humansReady(), fresh = human !== st.human || (human && st.lite !== liteStep);
+  if (!st.far.length || (!fresh && st.at && st.at.distanceToSquared(cam) < NEAR_STEP * NEAR_STEP)) return false;
+  if (human && !st.human) { for (const p of st.pools.values()) { p.parent?.remove(p); p.geometry.dispose(); p.dispose(); } st.pools.clear(); }
+  st.human = human; st.lite = liteStep; const [reach, most, fine] = human ? nearHuman() : [NEAR_R, NEAR_N, 0];
   (st.at ??= new THREE.Vector3()).copy(cam);
   // the nearest people: a far mesh's instances are in its own frame, which before 1923 is not the scene's
   const found: [number, number][] = [];
   st.far.forEach((f, fi) => {
-    if (!f.parent!.visible) return; // a street crowd that is not out at this hour
+    if (!f.parent!.visible || (!human && (f.userData.crowd as CrowdInfo).close)) return; // a street crowd that is not out at this hour; people already drawn close
     f.updateWorldMatrix(true, false); const c = f.worldToLocal(nearTmp.copy(cam)), a = f.instanceMatrix.array, n = f.count;
     for (let i = 0; i < n; i++) {
       const o = i * 16, dx = a[o + 12] - c.x, dy = a[o + 13] - c.y, dz = a[o + 14] - c.z, d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < NEAR_R * NEAR_R) found.push([d2, fi * 65536 + i]);
+      if (d2 < reach * reach) found.push([d2, fi * 65536 + i]);
     }
   });
   if (!found.length && !st.taken.size) return false;
-  found.sort((p, q) => p[0] - q[0]); if (found.length > NEAR_N) found.length = NEAR_N;
+  found.sort((p, q) => p[0] - q[0]); if (found.length > most) found.length = most;
   const want = new Set(found.map(p => p[1]));
   const touch = (f: THREE.InstancedMesh, i: number) => { f.instanceMatrix.addUpdateRange(i * 16, 16); f.instanceMatrix.needsUpdate = true; };
   // back into the far mesh: whoever is no longer near
@@ -467,13 +491,21 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
     touch(f, i); st.taken.delete(id);
   }
   for (const pool of st.pools.values()) pool.count = 0;
-  for (const [, id] of found) {
+  for (const h of st.real.values()) h.begin();
+  for (const [d2, id] of found) {
     const f = st.far[id >> 16], i = id & 65535, a = f.instanceMatrix.array, o = i * 16, info = f.userData.crowd as CrowdInfo;
     let m3 = st.taken.get(id);
     if (!m3) { // out of the far mesh
       m3 = new Float32Array(9);
       for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) { m3[k * 3 + r] = a[o + k * 4 + r]; a[o + k * 4 + r] = 0; }
       touch(f, i); st.taken.set(id, m3);
+    }
+    if (human) {
+      let set = st.real.get(f.parent!.uuid); if (!set) st.real.set(f.parent!.uuid, set = new Humans(f.parent!, f.userData.feature, 'crowd', 'seat', CLOCKS, true));
+      for (let k = 0; k < 16; k++) humanM[k] = a[o + k]; for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) humanM[k * 4 + r] = m3[k * 3 + r];
+      const col = (k: string) => { const c = f.geometry.getAttribute(k).array; return [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]; }, h = hash(a[o + 12] * 0.713 + a[o + 14] * 1.171 + a[o + 13] * 0.37) * 97;
+      set.add(person({ year: info.year, head: info.head, cloth: col('iCloth'), skin: col('iSkin'), hat: col('iHat'), pants: col('iPants'), hair: col('iHair'), h }), humanM, 0, d2 < fine * fine ? 0 : 1, ...posesFor(info.pose, h));
+      continue;
     }
     const key = f.parent!.uuid + '|' + info.pose + '|' + info.head;
     let pool = st.pools.get(key);
@@ -490,6 +522,7 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
     for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) pa[po + k * 4 + r] = m3[k * 3 + r];
     for (const k of I_COLS) { const src = f.geometry.getAttribute(k).array, dst = pool.geometry.getAttribute(k).array; dst[j * 3] = src[i * 3]; dst[j * 3 + 1] = src[i * 3 + 1]; dst[j * 3 + 2] = src[i * 3 + 2]; }
   }
+  for (const h of st.real.values()) h.end();
   for (const pool of st.pools.values()) {
     pool.visible = pool.count > 0; if (!pool.count) continue;
     pool.instanceMatrix.needsUpdate = true; for (const k of I_COLS) pool.geometry.getAttribute(k).needsUpdate = true;
@@ -501,6 +534,7 @@ export interface Figure { full: THREE.BufferGeometry; lite?: THREE.BufferGeometr
 /** Draw a year's crowd with the lighter figure (100 to 116 triangles a person) or the full one (180 to 216): a step of drawing
  *  quality (quality.ts). The engine frees both geometries with the year (engine.ts resourcesOf). */
 export function crowdDetail(root: THREE.Object3D, lite: boolean) {
+  liteStep = lite;
   root.traverse(o => {
     const f = o.userData.figure as Figure | undefined; if (!f) return;
     (o as THREE.InstancedMesh).geometry = lite ? (f.lite ??= f.make()) : f.full;
@@ -572,7 +606,7 @@ export class Crowd {
       const mesh = new THREE.InstancedMesh(g, crowdMaterial(close ? 'fans' : 'far'), n);
       mesh.instanceMatrix.array.set(gr.m); mesh.instanceMatrix.needsUpdate = true;
       mesh.userData.feature = feature; mesh.name = 'crowd';
-      if (!close) mesh.userData.crowd = { pose, head, sleeves: this.year < 1950, year: this.year } as CrowdInfo; // for nearCrowd
+      mesh.userData.crowd = { pose, head, sleeves: this.year < 1950, year: this.year, close } as CrowdInfo; // for nearCrowd
       // The lighter figure, for when frames come late (crowdDetail). Phones have it already, and the few people beside the
       // 2025 walk keep their detail. It is made when first wanted and shares this geometry's per-person buffers.
       if (!LITE && !close) {

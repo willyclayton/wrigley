@@ -7,6 +7,7 @@ import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, untone, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
+import { loadHumans } from './humans';
 import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
 import { videoBoardTexture } from './textures';
@@ -600,7 +601,10 @@ export class Engine {
       this.renderer.setScissorTest(false); this.shadowDirty = true;
     } else if (a) { a.root.visible = true; this.aimRig(a); this.renderer.shadowMap.needsUpdate = this.shadowDirty; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
     this.cost.calls = info.render.calls; this.cost.tris = info.render.triangles;
+    // the detailed people are fetched once the first picture is up (humans.ts); until then the plain figures stand in
+    if (a && !this.peopled) { this.peopled = true; setTimeout(() => loadHumans(this.coarse).then(ok => { if (ok) this.dirty = this.shadowDirty = true; }), 60); }
   }
+  private peopled = false;
   requestRender() { this.dirty = true; }
   /** Draw the current frame now and copy it into `to` at the canvas's size in CSS pixels: the picture a change of year fades
    *  out from. It has to be copied in the same task as the draw, before the browser clears the drawing buffer. */
