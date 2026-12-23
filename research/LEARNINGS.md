@@ -285,6 +285,8 @@ npm run deploy                                # builds, copies to index.html + a
 - No exterior street photo for 1924-38, and only one for 1960-96 (Clark and Addison, 1987, Flickr 30124670243); no photo of the back of the scoreboard before 2003.
 - Bars with dates but no viewed photo (bars.json): Bernie's, Casey Moran's, Merkle's, Wrigleyville Dogs, Old Crow, Deuces. 45 Commons candidates are listed there with metadata only (upload.wikimedia.org refused this client).
 
+**Sites opened on 23 Dec 2026** (added to the environment's allowed hosts; none has been read for the model yet). They answer: www.chicago.gov (but 403 for the landmark report's PDF, `Wrigley_Field.pdf`, to a plain client), sabr.org, www.mlb.com, www.seamheads.com (redirects to its blog), www.chicago-l.org, chibarproject.com, blockclubchicago.org, www.dnainfo.com, signsofthetimes.com, www.flickr.com (only its robots.txt was asked for). They do not: digital.library.illinois.edu (the 1923 Sanborn volume) answers 403 to a plain client; exhibits.baseballhall.org gives 502; www.andrewclem.com and www.rooftopsofwrigley.com fail certificate checks, which must not be turned off. web.archive.org cannot be added.
+
 ## 7. Marquee walk and rendering progress
 
 ### Live walkthrough · c11ff10
