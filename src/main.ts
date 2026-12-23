@@ -884,7 +884,7 @@ engine.onPick = p => { if (!demoActive()) showCard(p); };
 
 // A tour uses the same dated camera stations and walking controls as free exploration.
 const tourStops = [
-  ['marquee', 'Clark & Addison', 'The marquee arrived in 1934. Its original colors were green and gold.'],
+  ['marquee', 'Clark & Addison', 'The marquee arrived in 1934. Its original color was light green.'],
   ['concourse', 'Under the stands', 'In 1923, crews rolled sections of the steel grandstand apart and filled the gaps with new seats.'],
   ['upper', 'The upper deck', 'The upper deck started on the third-base side in 1927 and reached first base the following year.'],
   ['bleachers', 'The bleachers', 'In 1937 the Cubs rebuilt the bleachers in brick. That September, ivy went in along the wall.'],
@@ -955,10 +955,10 @@ function walkText(stage: number, y: number): [string, string] {
       : y < 1920 ? 'The Cubs moved here from the West Side Grounds in April 1916.'
       : early ? 'William Wrigley Jr. now controls the club, and Weeghman Park has become Cubs Park.'
       : y < 1934 ? 'No marquee yet. The first sign over this entrance goes up in 1934.'
-      : y < 1938 ? 'The marquee went up in 1934, in green and gold.'
+      : y < 1938 ? 'The marquee went up in 1934, in light green.'
       : y < 1960 ? 'The marquee started out green in 1934. By about 1938 it was dark blue.'
       : y < 2025 ? 'The marquee dates from 1934. It has been red since 1960, by most accounts.'
-      : 'The first marquee went up here in 1934, in green and gold.'];
+      : 'The first marquee went up here in 1934, in light green.'];
     case 1: return early
       ? ['Under the grandstand', 'The first grandstand is a bare steel frame. Its street side has no brick or stucco.']
       : ['Main concourse', 'For the 1923 season the old grandstand was cut into pieces and rolled apart to make room.'];

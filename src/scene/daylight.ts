@@ -93,8 +93,8 @@ const OVC_HZ: Key[] = [[30, 0.84, 0.85, 0.87], [8, 0.77, 0.77, 0.78], [0, 0.56, 
 /** Haze: light falls off exponentially with distance. On a fair day, Chicago summer air, about 10 miles' visibility: 7% at
  *  1,000 ft, a third at a mile, five sixths at downtown's five miles (outfield-from-home-1995.jpg and the 1988 photograph:
  *  pale distance even under a blue sky). The sky multiplies it (WX). The haze is laid over the light itself, not the
- *  finished picture, where its brightness counts for more: 0.00005 here looks as 0.000072 did before. */
-export const FOG_DENSITY = 0.000050;
+ *  finished picture, where its brightness counts for more: 0.000034 here looks from the air about as 0.000072 did before. */
+export const FOG_DENSITY = 0.000034;
 
 /** The sky over the game: Retrosheet's three words for it. Where the record has none, fair weather (`sunny`). */
 export type Sky = 'sunny' | 'cloudy' | 'overcast';

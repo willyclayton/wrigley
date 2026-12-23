@@ -365,14 +365,14 @@ function treeMats() {
       + '\n{ vec3 card = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); normal = normalize( normal + card * ( dot( card, normal ) < 0.0 ? -0.55 : 0.55 ) ); }')
       // far off, where the leaves run together in the smaller copies of the map, keep the crown as full as it is close to
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { vec2 tx = vMapUv * 512.0, ax = dFdx( tx ), ay = dFdy( tx ); diffuseColor.a *= 1.0 + 0.32 * max( 0.0, 0.5 * log2( max( dot( ax, ax ), dot( ay, ay ) ) ) ); }`)
+        { vec2 tx = vMapUv * 512.0, ax = dFdx( tx ), ay = dFdy( tx ); diffuseColor.rgb *= vec3( 1.36, 1.40, 1.22 ); diffuseColor.a *= 1.0 + 0.32 * max( 0.0, 0.5 * log2( max( dot( ax, ax ), dot( ay, ay ) ) ) ); }`)
       // light through the leaves: seen from the shaded side, a crown glows yellow-green with the sun behind it
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
         { vec3 sd = directionalLights[ 0 ].direction; float thru = pow( max( dot( - normalize( vViewPosition ), sd ), 0.0 ), 3.0 ) * 0.8 + 0.22 * max( 0.35 - dot( normal, sd ), 0.0 );
           reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.05, 1.0, 0.42 ) * thru * 0.42 * vColor.r; }
         #endif`); };
-  leaf.customProgramCacheKey = () => 'leaf-v5';
+  leaf.customProgramCacheKey = () => 'leaf-v6';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTex(), alphaTest: 0.42, side: THREE.DoubleSide });
   return (treeMatsV = { bark, leaf, depth });
 }

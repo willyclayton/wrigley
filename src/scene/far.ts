@@ -100,7 +100,8 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
         ${kind === 'tree' ? 'float amb = 0.5 + 0.22 * n.y;' : 'float amb = 0.52 + 0.14 * n.y;'}
-        c *= amb * dayAmb + 0.62 * sunL * sunK * sunCol;
+        c *= amb * dayAmb + 0.82 * sunL * sunK * sunCol;
+        ${kind === 'bld' ? 'c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * mix(1.0, 1.3, sunK); // under a bright sky the walls and roofs light one another' : ''}
         c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.42'};
         ${kind === 'bld' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
         ${kind === 'sky' ? 'c = mix(c, haze, 0.55);' : ''}

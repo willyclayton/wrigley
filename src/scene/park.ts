@@ -2461,7 +2461,8 @@ export const VIEWS: Record<string, ViewDef> = {
   ] },
   // in the concourse under the third-base stand (1923 on), halfway between the stands at the front and the street wall,
   // looking along it toward home plate (the line stays inside the concourse all the way: see standStations)
-  concourse: { label: 'Concourse', pos: [-120,-91,5.8], look: [-104,-72.1,6.2], from: 1923, eras: [
+  // 2025: behind home plate, along the walk toward first past the food stands (it faced a bare wall before)
+  concourse: { label: 'Concourse', pos: [-120,-91,5.8], look: [-70,-125,6.2], from: 1923, eras: [
     // 1923-26: the seats run further back, so the walk lies nearer the street wall
     { to: 1926, pos: [-147, 86.8, 5.8], look: [-126, -79, 6.5] },
     { to: 2024, pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5] },

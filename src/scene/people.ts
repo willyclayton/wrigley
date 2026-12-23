@@ -19,7 +19,7 @@ const SHIRT: W = [1, 0, 0, 0, 0], SKIN: W = [0, 1, 0, 0, 0], HAT: W = [0, 0, 1, 
 type V3 = [number, number, number];
 
 /** A tube through a chain of rings. Each ring: centre, half-widths along the local u and v axes. Smooth around, capped at both ends. */
-function tube(rings: { c: V3; ru: number; rv: number }[], n: number, w: W | ((p: V3) => W), opt: { up?: V3; capA?: boolean; capB?: boolean } = {}): THREE.BufferGeometry {
+function tube(rings: { c: V3; ru: number; rv: number }[], n: number, w: W | ((p: V3) => W), opt: { up?: V3; capA?: boolean; capB?: boolean; dome?: number } = {}): THREE.BufferGeometry {
   const pos: number[] = [], wt: number[] = [], wt2: number[] = [], idx: number[] = [];
   const put = (p: V3) => { pos.push(...p); const k = typeof w === 'function' ? w(p) : w; wt.push(k[0], k[1], k[2], k[3]); wt2.push(k[4]); return pos.length / 3 - 1; };
   const A = rings[0].c, B = rings[rings.length - 1].c;
@@ -35,7 +35,7 @@ function tube(rings: { c: V3; ru: number; rv: number }[], n: number, w: W | ((p:
     const a = base[k] + i, b = base[k] + (i + 1) % n, c = base[k + 1] + (i + 1) % n, e = base[k + 1] + i;
     idx.push(a, b, c, a, c, e);
   }
-  const cap = (k: number, out: number) => { const r = rings[k]; const m = r.c.map((x, j) => x + d.getComponent(j) * out * Math.min(r.ru, r.rv) * 0.6) as V3; const ci = put(m);
+  const cap = (k: number, out: number) => { const r = rings[k]; const m = r.c.map((x, j) => x + d.getComponent(j) * out * Math.min(r.ru, r.rv) * (opt.dome ?? 0.6)) as V3; const ci = put(m);
     for (let i = 0; i < n; i++) { const a = base[k] + i, b = base[k] + (i + 1) % n; if (out > 0) idx.push(a, b, ci); else idx.push(a, ci, b); } };
   if (opt.capA !== false) cap(0, -1);
   if (opt.capB !== false) cap(rings.length - 1, 1);
@@ -126,8 +126,8 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     b.setAttribute('cw', new THREE.Float32BufferAttribute(Array(4).fill([0, 0, 1, 0]).flat(), 4)); b.setAttribute('cw2', new THREE.Float32BufferAttribute([0, 0, 0, 0], 1)); b.computeVertexNormals(); parts.push(b);
   }
   if (head === 'brim') { // felt hat or straw boater: a crown and a brim all round
-    parts.push(tube([{ c: [0, hy + 0.12, hz], ru: 0.31, rv: 0.34 }, { c: [0, hy + 0.42, hz], ru: 0.28, rv: 0.31 }], close ? 14 : lite ? 5 : 6, HAT, { capA: false }));
-    parts.push(tube([{ c: [0, hy + 0.1, hz], ru: 0.56, rv: 0.6 }, { c: [0, hy + 0.15, hz], ru: 0.56, rv: 0.6 }], close ? 18 : lite ? 5 : 8, HAT));
+    parts.push(tube([{ c: [0, hy + 0.12, hz], ru: 0.31, rv: 0.34 }, { c: [0, hy + 0.42, hz], ru: 0.28, rv: 0.31 }], close ? 14 : lite ? 6 : 8, HAT, { capA: false, dome: 0.12 })); // flat on top: a full dome here made every hat a cone
+    parts.push(tube([{ c: [0, hy + 0.1, hz], ru: 0.56, rv: 0.6 }, { c: [0, hy + 0.15, hz], ru: 0.56, rv: 0.6 }], close ? 18 : lite ? 7 : 10, HAT, { dome: 0 }));
   }
   const headEnd = parts.length;
   // arms: shoulder, elbow, wrist
