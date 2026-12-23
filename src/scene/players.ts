@@ -4,7 +4,7 @@ import { Style, GearEra, styleFor, gearFor } from './uniforms';
 import * as PT from './playerTextures';
 import { ActorState, Frame, Game, PlaysFile } from './plays';
 import { registerCache } from './cache';
-import { bodiesReady, eyeMap, faceTexture, handGeo, headGeo } from './playerBodies';
+import { bodiesReady, faceTexture, handGeo, headGeo } from './playerBodies';
 import { onHumans } from './humans';
 
 // ---------------------------------------------------------------------------------------------
@@ -574,7 +574,7 @@ export function figure(kit: Kit, poseName: string, seed = 1, o: FigOpt = {}): TH
   if (real) { // one of the crowd's heads, older for umpires and coaches, in the player's own tone, hair and beard
     const r = rnd(seed, 29), who = x.dark ? (isUmp || coach || r < 0.45 ? 'm4' : 'm3') : isUmp || coach ? (r < 0.4 ? 'm1' : r < 0.75 ? 'm2' : 'm6') : r < 0.55 ? 'm0' : r < 0.93 || year < 1995 ? 'm1' : 'm5';
     const f = x.face, h = headGeo(who, f.long);
-    add(h.skin, mapped(`real${who}${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, () => faceTexture(who, f), 0.6), headM); add(h.eyes, mapped('realEyes', eyeMap, 0.35), headM);
+    const look = mapped(`real${who}${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, () => faceTexture(who, f), 0.6); add(h.skin, look, headM); add(h.eyes, look, headM);
   } else { add(geo.head(), x.head, headM); add(geo.nose(), kit.skin, headM); add(geo.ear(1), kit.skin, headM); add(geo.ear(-1), kit.skin, headM); }
   const billLen = [0.2, 0.26, 0.3][s.capShape];
   const maskMat = M('mask', () => new THREE.MeshStandardMaterial({ map: PT.maskTexture(), roughness: 0.6, metalness: 0.3, alphaTest: 0.4, side: THREE.DoubleSide }));

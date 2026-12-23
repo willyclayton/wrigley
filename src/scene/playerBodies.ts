@@ -12,11 +12,13 @@ const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)')
 const lod = LITE ? 1 : 0;
 export const bodiesReady = humansReady;
 
-const FT = { x: 1.10, y: 1.04, z: 1.03, top: 0.405 };      // MakeHuman's head to the one the caps were cut for, ft
+/** MakeHuman's head to the one the caps were cut for: scales, the middle of the skull (measured at the hat band: 0.18 ft ahead
+ *  of the figure's own axis in every head), and the height of the crown of the head, ft. */
+const FT = { x: 1.10, y: 1.04, z: 0.965, mid: 0.18, top: 0.405 };
 /** The smallest cap's inside at each height, half-widths across and fore and aft: no skull may show through a crown. */
-const CROWN: [number, number, number][] = [[0.13, 0.292, 0.332], [0.28, 0.288, 0.328], [0.39, 0.236, 0.272], [0.445, 0.108, 0.128]];
+const CROWN: [number, number, number][] = [[0.02, 0.36, 0.38], [0.11, 0.288, 0.326], [0.28, 0.284, 0.322], [0.39, 0.232, 0.268], [0.445, 0.104, 0.124]];
 /** The same for the neck in its collar, about a line a little behind the head's middle. */
-const COLLAR: [number, number, number][] = [[-0.80, 0.42, 0.24], [-0.63, 0.36, 0.25], [-0.53, 0.19, 0.19], [-0.40, 0.25, 0.27]];
+const COLLAR: [number, number, number][] = [[-0.70, 0.17, 0.17], [-0.53, 0.18, 0.18], [-0.46, 0.185, 0.20], [-0.38, 0.215, 0.25], [-0.28, 0.32, 0.38]];
 const at = (t: [number, number, number][], y: number): [number, number] => {
   for (let i = 0; i < t.length - 1; i++) if (y <= t[i + 1][0]) { const k = Math.max(0, (y - t[i][0]) / (t[i + 1][0] - t[i][0])); return [t[i][1] + (t[i + 1][1] - t[i][1]) * k, t[i][2] + (t[i + 1][2] - t[i][2]) * k]; }
   return [t[t.length - 1][1], t[t.length - 1][2]];
@@ -41,28 +43,29 @@ function part(piece: string, level: number, region: number, move: (v: THREE.Vect
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
 const SKIN = 1, EYES = 5;
-/** Where a head's skin lies in the atlas: [u0, v0, u1, v1], v down. */
-function cell(head: string): [number, number, number, number] {
+/** A face's picture: the skin, W by H, and under it the eyes in a square of side EH, so that a head is one draw. */
+const W = 232, H = 452, EH = 60;
+/** Where a head's skin, or its eyes, lie in the atlas: [u0, v0, u1, v1], v down. */
+function cell(head: string, region = SKIN): [number, number, number, number] {
   const { s } = rawPiece('head.' + head, 0)!, r: [number, number, number, number] = [1, 1, 0, 0];
-  for (let i = 0; i < s.uv.count; i++) if (s.aBone.getW(i) === SKIN) { const u = s.uv.getX(i), v = s.uv.getY(i); r[0] = Math.min(r[0], u); r[1] = Math.min(r[1], v); r[2] = Math.max(r[2], u); r[3] = Math.max(r[3], v); }
+  for (let i = 0; i < s.uv.count; i++) if (s.aBone.getW(i) === region) { const u = s.uv.getX(i), v = s.uv.getY(i); r[0] = Math.min(r[0], u); r[1] = Math.min(r[1], v); r[2] = Math.max(r[2], u); r[3] = Math.max(r[3], v); }
   return r;
 }
-const place = (head: string) => { const { joints, face } = rawPiece('head.' + head, 0)!, z0 = joints.hat[1]; return (v: THREE.Vector3) => v.set(v.x * FT.x, (v.y - face!.top) * FT.y + FT.top, (v.z - z0) * FT.z); };
-/** The head and neck of one of the figures (m0 to m6), and its eyes. */
+const place = (head: string) => { const { face } = rawPiece('head.' + head, 0)!; return (v: THREE.Vector3) => v.set(v.x * FT.x, (v.y - face!.top) * FT.y + FT.top, (v.z - FT.mid) * FT.z); };
+/** The head and neck of one of the figures (m0 to m6), and its eyes; both wear the picture faceTexture makes. */
 export function headGeo(head: string, long: boolean): { skin: THREE.BufferGeometry; eyes: THREE.BufferGeometry } {
-  const put = place(head), c = cell(head);
+  const put = place(head), c = cell(head), e = cell(head, EYES);
   const skin = keep(`head${head}${long}`, () => part('head.' + head, lod, SKIN, v => {
     put(v);
     if (long) { const k = hairAt(v.x, v.y, v.z, true, 0); const r = Math.hypot(v.x, v.z) || 1; v.x += v.x / r * 0.035 * k; v.z += v.z / r * 0.045 * k; }   // the full hair of the 1970s and 1980s stands off the skull
     const inside = (rx: number, rz: number, cz: number) => { const q = Math.hypot(v.x / rx, (v.z - cz) / rz); if (q > 1) { v.x /= q; v.z = cz + (v.z - cz) / q; } };
-    if (v.y > 0.13) { const [rx, rz] = at(CROWN, v.y); inside(rx, rz, 0); }
-    if (v.y < -0.40) { const [rx, rz] = at(COLLAR, v.y); inside(rx, rz, -0.06); }
-  }, (u, w) => [(u - c[0]) / (c[2] - c[0]), (w - c[1]) / (c[3] - c[1])]));
-  return { skin, eyes: keep(`eyes${head}`, () => part('head.' + head, lod, EYES, put)) };
+    if (v.y > 0.02 && Math.abs(v.x) < 0.29) { const [rx, rz] = at(CROWN, v.y); inside(rx, rz, 0); }
+    if (v.y < -0.28 && v.z < 0.12) { const [rx, rz] = at(COLLAR, v.y); inside(rx, rz, -0.06); v.y -= 0.12 * smooth(-0.46, -0.54, v.y); }
+  }, (u, w) => [(u - c[0]) / (c[2] - c[0]), (w - c[1]) / (c[3] - c[1]) * H / (H + EH)]));
+  return { skin, eyes: keep(`eyes${head}`, () => part('head.' + head, lod, EYES, put, (u, w) => [(u - e[0]) / (e[2] - e[0]) * EH / W, (H + 1 + (w - e[1]) / (e[3] - e[1]) * (EH - 1)) / (H + EH)])) };
 }
 /** A hand; `side` 1 is the figure's left. Open and shut have the same vertices, so one eases into the other. */
 export const handGeo = (fist: boolean, side: 1 | -1) => keep(`hand${fist}${side}`, () => part('hand.m.' + (fist ? 'fist' : 'rest'), lod, SKIN, v => v.set(v.x * 1.08 * (side > 0 ? -1 : 1), v.y * 1.08 + 0.02, v.z * 1.08), undefined, side > 0));
-export const eyeMap = () => rawPiece('head.m0', 0)!.color;
 
 // ---- faces ------------------------------------------------------------------------------------
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -74,7 +77,6 @@ function hairAt(x: number, y: number, z: number, long: boolean, noise: number): 
   return onEar * smooth(line - 0.022, line + 0.022, y + (noise - 0.5) * 0.05);
 }
 const where = new Map<string, Float32Array>();
-const W = 232, H = 452;
 /** Where on the head each pixel of its picture lies (x, y, z; NaN off the skin), by drawing the triangles into the picture. */
 function positions(head: string): Float32Array {
   const hit = where.get(head); if (hit) return hit;
@@ -96,8 +98,9 @@ const TO_LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255;
 const TO_SRGB = Uint8Array.from({ length: 4097 }, (_, i) => { const c = i / 4096; return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)); });
 /** A player's face: the atlas skin in his tone, with the hair and the moustache, stubble or beard players.ts gave him. */
 export function faceTexture(head: string, f: Face): THREE.CanvasTexture {
-  const c = cell(head), raw = rawPiece('head.' + head, 0)!, im = raw.color.image as ImageBitmap, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cell(head), raw = rawPiece('head.' + head, 0)!, im = raw.color.image as ImageBitmap, cv = document.createElement('canvas'); cv.width = W; cv.height = H + EH;
   const x2 = cv.getContext('2d', { willReadFrequently: true })!; x2.drawImage(im, c[0] * im.width, c[1] * im.height, (c[2] - c[0]) * im.width, (c[3] - c[1]) * im.height, 0, 0, W, H);
+  const e = cell(head, EYES); x2.drawImage(im, e[0] * im.width, e[1] * im.height, (e[2] - e[0]) * im.width, (e[3] - e[1]) * im.height, 0, H, EH, EH);
   const d = x2.getImageData(0, 0, W, H), px = d.data, at3 = positions(head), tone = new THREE.Color(f.tone).toArray(), hair = new THREE.Color(f.hair).toArray(), put = place(head), L = raw.face!;
   const mark = (p: number[]) => put(new THREE.Vector3(p[0], p[1], p[2])), lip = mark(L.lip), chin = mark(L.chin), corner = mark(L.corner);
   let r = 7 + f.v; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, strand = Float32Array.from({ length: W }, rnd);
@@ -108,8 +111,8 @@ export function faceTexture(head: string, f: Face): THREE.CanvasTexture {
       if (f.facial && z > -0.02) {
         const a = Math.abs(Math.atan2(x, z)), ax = Math.abs(x);
         const lips = smooth(0.85, 1.12, Math.hypot(x / (corner.x + 0.012), (y - corner.y - 0.004) / 0.066));
-        const mo = smooth(0.034, 0.018, Math.abs(y - (lip.y + 0.026 - 0.035 * (ax / corner.x) ** 2))) * smooth(corner.x + 0.05, corner.x + 0.02, ax) * smooth(0.1, 0.16, z);
-        const top = ax < corner.x + 0.03 ? lip.y + 0.05 : corner.y + 0.02 + (0.0 - corner.y - 0.02) * smooth(0.5, 1.15, a), low = chin.y - 0.045 + 0.10 * smooth(0.5, 1.3, a);
+        const mo = smooth(0.030, 0.012, Math.abs(y - (lip.y + 0.020 - 0.040 * (ax / corner.x) ** 2))) * smooth(corner.x + 0.05, corner.x - 0.01, ax) * smooth(0.1, 0.16, z);
+        const cheek = corner.y + 0.03 + (0.0 - corner.y - 0.03) * smooth(0.5, 1.15, a), front = lip.y + 0.030 - 0.045 * (ax / corner.x) ** 2, top = front + (cheek - front) * smooth(corner.x * 0.7, corner.x + 0.10, ax), low = chin.y - 0.045 + 0.10 * smooth(0.5, 1.3, a);
         const beard = smooth(top + 0.02, top - 0.02, y) * smooth(low - 0.03, low + 0.02, y) * smooth(1.36, 1.24, a);
         k = Math.max(k, lips * (f.facial === 1 ? 0.88 * mo : (f.facial === 2 ? 0.30 : 0.84) * Math.max(mo, beard)) * (0.72 + 0.4 * n));
       }

@@ -39,6 +39,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `public/data/schedule/` | Home games by season, one file per decade, with each game's sky, temperature and first pitch where Retrosheet has them (generated: `build-schedules.mjs`, then `build-weather.mjs`) |
 | `public/data/plays/` | Each year's featured game, play by play (generated: `build-plays.mjs`) |
 | `public/data/context.json` | Block geometry in field coordinates (generated) |
+| `public/data/people/` | The people seen close: shapes, poses and pictures (generated: `scripts/people/build.py`) |
 | `scripts/` | Generators for the data sets above |
 
 Coordinates are in feet with home plate at the origin, `+u` along the right-field line and `+v` along the left-field line.
@@ -48,5 +49,6 @@ Coordinates are in feet with home plate at the origin, `+u` along the right-fiel
 - Map outlines: © OpenStreetMap contributors, ODbL.
 - Schedules, results, line-ups, play by play, first pitches and the weather at each game: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 - Photographs: public domain or Creative Commons, credited individually in `public/data/photos.json`.
+- People: made from MakeHuman's body, clothes and hair data, released under CC0 by the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier) and by its community (Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg). The baseball cap, the straw boater and the cup are our own. `scripts/people/build.py` shapes, dresses and poses them, and meshoptimizer (MIT) thins them. No face is meant to be a real person's.
 
 An independent personal project, not affiliated with the Chicago Cubs or Major League Baseball.

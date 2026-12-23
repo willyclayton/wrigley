@@ -616,7 +616,7 @@ export class Engine {
     for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
-    for (const w of [a, b]) if (w) { nearCrowd(w.root, this.camera.position); turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); }
+    for (const w of [a, b]) if (w) { if (nearCrowd(w.root, this.camera.position) && !this.animOn) (w.ctx?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, 0); /* walkers held still are drawn for where the camera is now */ turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); }
     const sm = this.renderer.shadowMap, sun = this.sunLight.shadow; sun.autoUpdate = false; this.aimNear();
     const show = (w: World, on: boolean) => { w.root.visible = on; if (w.vis) w.vis.visible = w.lamps!.visible = on; if (on) this.aimRig(w); };
     if (a && b) {

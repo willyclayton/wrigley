@@ -436,7 +436,7 @@ interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: number; /*
  *  camera has moved NEAR_STEP ft. A phone gets less. */
 const NEAR_R = LITE ? 30 : 46, NEAR_N = LITE ? 70 : 200, NEAR_STEP = 4;
 /** The same for the real figures (humans.ts), and how near the finer cut of them is used: [reach, most, fine]. */
-const nearHuman = () => LITE ? [30, 60, 0] : liteStep ? [40, 110, 0] : [62, 300, 15];
+const nearHuman = () => LITE ? [30, 48, 0] : liteStep ? [40, 110, 0] : [62, 300, 15];
 interface Near {
   at: THREE.Vector3 | null; far: THREE.InstancedMesh[];
   /** Who is drawn in detail now: far mesh number * 65536 + instance, with the 3 x 3 part of the matrix taken from the far mesh. */
