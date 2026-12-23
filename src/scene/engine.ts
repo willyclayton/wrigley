@@ -38,6 +38,9 @@ export class Engine {
   yearA = 2025; yearB: number | null = null; split = 0.5;
   overlay = false; walking = false; pinsVisible = true;
   tapToMove = true;
+  /** Whether a key may walk or turn the visitor (main.ts: not behind a dialog, nor while the panel is being read). */
+  canStep: (e: KeyboardEvent) => boolean = () => true;
+  private strolled = false;
   onPick: (p: Pick | null) => void = () => {};
   onCamera: () => void = () => {};
   /** Called when the camera starts or stops standing at a viewpoint. */
@@ -184,6 +187,7 @@ export class Engine {
     }
     this.setTime(this.time, true);
   }
+  private envRT: THREE.WebGLRenderTarget | null = null;
   /** Set the time of day: the sun, sky, haze and light; after dark the floodlights of years that have them. */
   setTime(min: number, now = false) {
     this.time = THREE.MathUtils.clamp(min, 0, 1439); this.gameBase = this.cityT;
@@ -199,7 +203,7 @@ export class Engine {
     // the sky, blurred, lights every surface from all directions and gives glass and steel something to reflect; rebuilt
     // once the time has settled
     clearTimeout(this.envTimer);
-    const env = () => { const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(); sc.add(this.sky); const old = this.scene.environment; this.scene.environment = pm.fromScene(sc, 0.04, 10, 8000).texture; old?.dispose(); pm.dispose(); this.scene.add(this.sky); this.dirty = true; };
+    const env = () => { const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(); sc.add(this.sky); const rt = pm.fromScene(sc, 0.04, 10, 8000), old = this.envRT; this.scene.environment = rt.texture; this.envRT = rt; old?.dispose(); /* the target, not its texture: three.js frees neither otherwise */ pm.dispose(); this.scene.add(this.sky); this.dirty = true; };
     if (now) env(); else this.envTimer = window.setTimeout(env, 220);
     this.dirty = true; this.shadowDirty = true;
   }
@@ -305,7 +309,7 @@ export class Engine {
     const lift = Math.max(0, Math.min(260, horiz * 0.32) - (p0.y + pos.y) / 2);
     const dip = lift > 0 ? Math.min(0.45, 0.5 * Math.atan2(lift, Math.max(1, horiz) * 0.5)) : 0;
     const dur = THREE.MathUtils.clamp(0.45 + dist / 1000 + (Math.abs(yaw1 - yaw0) + Math.abs(pitch1 - pitch0)) * 0.13, 0.5, 1.6);
-    this.controls.enabled = false; this.walking = false; this.zoomK = this.zoomTo = 1;
+    this.controls.enabled = false; this.walking = this.strolled = false; this.zoomK = this.zoomTo = 1;
     this.onMode(stand);
     this.tween = { t: instant ? 1 : 0, dur, p0, p1: pos.clone(), q1: look.clone(), yaw0, pitch0, yaw1, pitch1, lift, dip, fov0: cam.fov, stand };
     this.lens();
@@ -340,7 +344,7 @@ export class Engine {
     const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir); dir.y = 0;
     const far = Math.hypot(p.x - 150, p.z + 150) > 170;
     const look = !this.walking && far ? V(150, 150, 8) : p.clone().addScaledVector(dir.lengthSq() > 1e-4 ? dir.normalize() : new THREE.Vector3(0.7, 0, -0.7), 80).setY(p.y - (this.walking ? 0 : 4));
-    this.flyTo(p, look, false, true); this.onGo();
+    this.flyTo(p, look, matchMedia('(prefers-reduced-motion: reduce)').matches, true); this.onGo();
   }
   /** Back to the orbiting overview from a standing viewpoint, without jumping. */
   setWalk(on: boolean) { if (!on && this.walking) this.setView('aerial'); }
@@ -386,6 +390,8 @@ export class Engine {
     // A paused guide still polls its clock. Camera input and game ticks
     // invalidate independently, so never force a refresh just for polling.
     if (t === this.guidePosition && !this.dirty) return;
+    // a glance to the side eases back once the visitor lets go and moves on, so that the walk ends facing the field
+    if (seconds > 0 && t !== this.guidePosition && !this.touches.size) { const k = Math.exp(-seconds * 0.7); this.headYaw *= k; this.headPitch *= k; }
     this.guidePosition = t;
     walkFor(this.viewYear).pose(t, this.camera.position, this.guideDir);
     this.yaw = Math.atan2(-this.guideDir.x, -this.guideDir.z) + this.headYaw;
@@ -421,9 +427,9 @@ export class Engine {
       } else if (!this.guide && this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
       lx = e.clientX; ly = e.clientY;
     });
-    cv.addEventListener('pointerup', e => { if (this.tapToMove && !this.guide && down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
+    cv.addEventListener('pointerup', e => { if (this.tapToMove && e.button === 0 && !this.guide && down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
     cv.addEventListener('pointercancel', () => { down = null; });
-    window.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT') return; this.keys.add(e.key.toLowerCase()); });
+    window.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey || !this.canStep(e)) return; this.keys.add(e.key.toLowerCase()); });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
   }
@@ -525,7 +531,10 @@ export class Engine {
     } else if (this.walking) {
       const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0);
       const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
+      const turn = (this.keys.has('q') ? 1 : 0) - (this.keys.has('e') ? 1 : 0);
+      if (turn) { this.yaw += turn * dt * 1.2; this.dirty = true; }
       if (f || s) {
+        if (!this.strolled) { this.strolled = true; this.onGo(); } // no longer at the view that is lit
         const sp = (this.keys.has('shift') ? 17 : 6) * dt;
         const p = this.camera.position, mx = (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * sp, mz = (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * sp;
         // walls stop you: nothing solid may lie within a few feet in the direction of travel, at chest height

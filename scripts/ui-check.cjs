@@ -1,0 +1,121 @@
+// What the controls do in awkward moments, without drawing (about a minute). Each check is a fault found in the interface
+// test of 23 December 2026.   BASE=http://127.0.0.1:5181/ node scripts/ui-check.cjs [pattern]
+// The pattern picks checks by name, so that the parts can run side by side: 'year|compare', '^(?!.*(year|compare))'.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(process.argv[2] || '');
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--enable-unsafe-swiftshader'] }); let bad = 0;
+  const open = async (hash, size = [1280, 800], before) => {
+    const phone = size[0] < 900 && size[2] !== 'mouse', c = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: phone, isMobile: phone }), p = await c.newPage();
+    p.setDefaultTimeout(60000); p.issues = []; p.on('pageerror', e => p.issues.push(e.message));
+    await p.addInitScript(() => { for (const m of ['drawArrays', 'drawElements', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[m] = () => {}; });
+    if (before) await before(p);
+    await p.goto(BASE + hash); if (!before?.fails) await p.waitForSelector('#loading.done', { state: 'attached' });
+    p.has = s => p.evaluate(s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.visibility !== 'hidden' && c.opacity !== '0'; }, s);
+    p.press = s => p.evaluate(s => { const e = document.querySelector(s); e.focus(); e.click(); }, s);
+    p.focused = () => p.evaluate(() => { const a = document.activeElement; return a === document.body ? 'body' : a.id || a.className || a.tagName; });
+    p.cam = () => p.evaluate(() => engine.camera.position.toArray().map(Math.round));
+    p.still = () => p.waitForFunction(() => !engine.tween);
+    p.built = y => p.waitForFunction(y => engine.viewYear === y && document.querySelector('#building').hidden, y);
+    return p;
+  };
+  const check = async (name, f) => { if (!only.test(name)) return; const t = Date.now(); let pages = []; const o = async (...a) => { const p = await open(...a); pages.push(p); return p; };
+    try { await f(o); for (const p of pages) assert.deepEqual(p.issues, []); console.log(`ok   ${name} (${((Date.now() - t) / 1000).toFixed(0)} s)`); } catch (e) { bad++; console.log(`FAIL ${name}: ${e.message.split('\n').slice(0, 6).join(' ')}`); }
+    for (const p of pages) await p.context().close(); };
+
+  await check('a tap that closes a menu leaves the camera alone', async o => {
+    const p = await o('#y=1945', [390, 844]); await p.still(); const at = await p.cam();
+    for (const s of ['#more', '#year']) { await p.press(s); const y = s === '#year' ? await p.evaluate(() => { const a = document.querySelector('#yearpick').getBoundingClientRect().bottom, b = document.querySelector('#timeline').getBoundingClientRect().top; if (b - a < 8) throw new Error('no park to tap'); return (a + b) / 2; }) : 400; await p.touchscreen.tap(200, y); await p.waitForTimeout(300); assert.deepEqual(await p.cam(), at); }
+    assert.equal(await p.has('#yearpick'), false); assert.equal(await p.has('#menu'), false);
+  });
+  await check('compare: closing returns to the year it began in, by daylight', async o => {
+    const p = await o('#y=2025'); await p.press('#q-compare'); await p.built(1937); assert.ok(await p.evaluate(() => engine.darkness()) < 0.2);
+    await p.press('#comparebar [data-swap]'); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => document.activeElement.dataset.swap), '1');
+    await p.press('#comparebar [data-swap]'); await p.built(1937); await p.press('#comparebar [data-close]'); await p.built(2025); assert.equal(await p.focused(), 'q-compare');
+  });
+  await check('compare: a standing view uses the earlier year', async o => {
+    const p = await o('#y=2025&c=1914&v=seat'); await p.waitForFunction(() => engine.worlds.has(1914)); await p.waitForTimeout(400); const both = await p.cam();
+    await p.press('#comparebar [data-close]'); await p.waitForTimeout(400); const now = await p.cam(); assert.notDeepEqual(both, now);
+    const q = await o('#y=1914&v=seat'); assert.deepEqual(await q.cam(), both);
+  });
+  await check('Escape works from every slider, and closes one thing at a time', async o => {
+    const p = await o('#y=1945&walk=30'); await p.focus('#walk-progress'); await p.press('#walk .year-launch'); await p.waitForTimeout(200); await p.focus('#yp-in');
+    await p.keyboard.press('Escape'); assert.equal(await p.has('#yearpick'), false); assert.equal(await p.has('#walk'), true); assert.equal(await p.focused(), 'year-launch');
+    await p.focus('#walk-progress'); await p.keyboard.press('Escape'); assert.equal(await p.has('#walk'), false);
+    await p.press('#more'); await p.press('#q-time'); await p.focus('#tb-range'); await p.keyboard.press('Escape'); assert.equal(await p.has('#timebox'), false); assert.equal(await p.focused(), 'more');
+  });
+  await check('focus returns when things close, and dialogs hold it', async o => {
+    const p = await o('#y=1945'); await p.press('#more'); await p.press('#t-help'); assert.equal(await p.focused(), 'help-card'); assert.ok(await p.evaluate(() => document.querySelector('#top').inert));
+    await p.keyboard.press('Escape'); assert.equal(await p.focused(), 'more'); assert.ok(!await p.evaluate(() => document.querySelector('#top').inert));
+    await p.press('#q-info'); await p.press('[data-tab=photos]'); await p.press('.ph'); assert.equal(await p.focused(), 'x'); await p.keyboard.press('Escape'); assert.equal(await p.focused(), 'ph');
+    await p.press('#panel-x'); await p.waitForTimeout(500); assert.equal(await p.focused(), 'q-info');
+  });
+  await check('letters do nothing under the year picker, and it follows the timeline', async o => {
+    const p = await o('#y=2025'); await p.press('#year'); await p.focus('#timeline'); await p.keyboard.press('Home'); assert.equal(await p.textContent('#yp-grid .on'), '1914');
+    for (const k of ['g', 'c', 'h']) await p.keyboard.press(k); assert.equal(await p.has('#walk'), false); assert.equal(await p.has('#comparebar'), false); assert.equal(await p.has('#panel'), false);
+  });
+  await check('a cancelled year picker lets the walk go on', async o => {
+    const p = await o('#y=1945'); await p.press('#walk-in'); await p.press('#walk .year-launch'); assert.equal(await p.textContent('#walk-toggle'), 'Resume walk'); await p.press('#yp-x'); assert.equal(await p.textContent('#walk-toggle'), 'Pause');
+  });
+  await check('a look aside eases back by the end of the walk', async o => {
+    const p = await o('#y=1945'); await p.press('#walk-in'); await p.mouse.move(600, 300); await p.mouse.down(); await p.mouse.move(100, 300, { steps: 8 }); await p.mouse.up();
+    const yaw = () => p.evaluate(() => engine.headYaw), a = await yaw(); assert.ok(Math.abs(a) > 1, `turned ${a}`); await p.waitForTimeout(6000); assert.ok(Math.abs(await yaw()) < 0.12);
+    await p.press('#walk-toggle'); await p.mouse.down(); await p.mouse.move(300, 300, { steps: 8 }); await p.mouse.up(); const b = await yaw(); await p.waitForTimeout(700); assert.equal(await yaw(), b);
+  });
+  await check('a schedule that fails says so and can be asked for again', async o => {
+    let down = true; const p = await o('#y=1951', [1280, 800], p => p.route('**/1950s.json', r => down ? r.abort() : r.continue()));
+    await p.press('#q-info'); await p.press('[data-tab=season]'); await p.waitForSelector('[data-retry]'); down = false; await p.press('[data-retry]'); await p.waitForSelector('#panel-body .sched'); assert.equal(await p.locator('[data-retry]').count(), 0);
+  });
+  await check('a slow schedule shows that the year is loading', async o => {
+    const p = await o('#y=2025', [1280, 800], p => p.route('**/1950s.json', async r => { await new Promise(s => setTimeout(s, 2500)); await r.continue(); }));
+    await p.press('#year'); await p.press('#yp-grid [data-y="1955"]'); await p.waitForFunction(() => /1955/.test(document.querySelector('#building:not([hidden])')?.textContent ?? '')); await p.built(1955);
+  });
+  await check('a page that cannot start says so', async o => {
+    const no = p => p.route('**/context.json', r => r.abort()); no.fails = true; const p = await o('#y=1945', [390, 844], no);
+    await p.waitForSelector('#load-retry:not([hidden])'); assert.match(await p.textContent('#load-msg'), /could not be loaded/); p.issues.length = 0;
+  });
+  await check('links opened in the same tab are obeyed whole', async o => {
+    const p = await o('#y=2025'); await p.evaluate(() => { location.hash = '#y=1960&c=1914'; }); await p.built(1960); await p.waitForSelector('#comparebar [data-side=b]:has-text("1914")');
+    await p.evaluate(() => { location.hash = '#y=1945&walk=50'; }); await p.built(1945); await p.waitForFunction(() => { const e = document.querySelector('#walk-progress'); return Math.abs(e.value / e.max - 0.5) < 0.02; });
+    const q = await o('#y=1945&c=abc&t=abc'); assert.equal(await q.has('#comparebar'), false); assert.match(await q.textContent('#tb-clock'), /\d:\d\d/);
+  });
+  await check('the header and the model agree after quick changes of year', async o => {
+    const p = await o('#y=2025'), agree = async (y, c = null) => { await p.waitForFunction(([y, c]) => engine.viewYear === y && engine.yearB === c && document.querySelector('#building').hidden && document.querySelector('#fade').hidden, [y, c]); assert.equal(await p.textContent('#year'), String(y)); if (c) assert.equal(await p.textContent('.splitlabel.l'), String(y)); };
+    await p.press('#dock [data-y="1970"]'); await p.waitForTimeout(20); await p.press('#dock [data-y="2025"]'); await p.waitForTimeout(3500); await agree(2025);
+    await p.press('#dock [data-y="1937"]'); await p.waitForTimeout(15); await p.press('#q-compare'); await p.waitForTimeout(3500); await agree(1937, 2025); await p.press('#comparebar [data-close]');
+    for (const ms of [120, 155, 170]) { const y = await p.evaluate(() => engine.viewYear); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(ms); await p.keyboard.press('c'); await p.waitForTimeout(2500); await agree(y + 1, 2025); await p.press('#comparebar [data-close]'); }
+  });
+  await check('Escape puts away the panel, then the view, then the comparison', async o => {
+    const p = await o('#y=1945&v=plate&c=2025'); await p.waitForFunction(() => engine.worlds.has(2025)); await p.waitForTimeout(300); await p.press('#q-info'); const lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view ?? '');
+    await p.keyboard.press('Escape'); assert.equal(await p.evaluate(() => document.body.classList.contains('panel-open')), false); assert.equal(await lit(), 'plate');
+    await p.keyboard.press('Escape'); assert.equal(await lit(), 'aerial'); assert.equal(await p.has('#comparebar'), true); await p.keyboard.press('Escape'); assert.equal(await p.has('#comparebar'), false);
+  });
+  await check('a year picked from a spot, in the tour, or in the walk keeps the place', async o => {
+    const p = await o('#y=1945&v=plate'); await p.keyboard.down('w'); await p.waitForTimeout(500); await p.keyboard.up('w'); await p.waitForTimeout(100); assert.equal(await p.evaluate(() => document.querySelectorAll('#views .on').length), 0); const at = await p.cam();
+    await p.press('#dock [data-y="1970"]'); await p.built(1970); assert.deepEqual(await p.cam(), at);
+    await p.press('#t-tour'); await p.press('#tour-next'); const t = await p.textContent('#tour-title'); await p.press('#tour .year-launch'); await p.press('#yearpick .jumps [data-y="1988"]'); await p.built(1988); await p.waitForFunction(() => document.querySelector('#tour-year').textContent === '1988'); assert.equal(await p.textContent('#tour-title'), t);
+    await p.press('#tour-exit'); await p.press('#walk-in'); await p.keyboard.press('4'); assert.equal(await p.has('#walk'), false); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'infield');
+  });
+  await check('leaving the demo goes back to where it began', async o => {
+    const p = await o('#y=1937&v=bleachers'); await p.press('#demo-launch'); await p.waitForSelector('#demo:not([aria-busy])'); await p.waitForTimeout(500); await p.press('#demo-exit'); await p.built(1937); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'bleachers'); assert.match(p.url(), /y=1937&v=bleachers/);
+  });
+  await check('nothing hangs out of the window or lies on something else', async o => {
+    const p = await o('#y=1945'); // one page, turned and resized: that finds what a turned phone leaves behind as well
+    for (const size of [[390, 844], [360, 640], [844, 390], [667, 375], [820, 1180], [900, 600], [1280, 800]]) {
+      await p.setViewportSize({ width: size[0], height: size[1] }); await p.waitForTimeout(300);
+      const boxes = (what, ids) => p.evaluate(([what, ids]) => { const out = [], r = ids.map(s => [s, document.querySelector(s)]).filter(([, e]) => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(([s, e]) => [s, e.getBoundingClientRect()]);
+        for (const [s, b] of r) if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(`${what}: ${s} is out of the window (${[b.left, b.top, b.right, b.bottom].map(Math.round)} of ${innerWidth}x${innerHeight})`);
+        for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) { const [a, b] = [r[i][1], r[j][1]], x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 1 && y > 1) out.push(`${what}: ${r[i][0]} and ${r[j][0]} overlap by ${Math.round(x)}x${Math.round(y)}`); }
+        return out; }, [what, ids]);
+      const faults = [], all = ['#year', '#parkname', '#top', '#views', '#dock', '#timebox', '#comparebar', '#card', '#yearpick', '#panel', '#gamebar', '#menu'].filter(s => s !== '#menu');
+      faults.push(...await boxes('explorer', all));
+      await p.press('#more'); await p.press('#q-time'); await p.waitForTimeout(250); faults.push(...await boxes('light', all)); await p.press('#more'); await p.press('#more');
+      await p.evaluate(() => engine.onPick({ feature: 'lowerDeck', year: 1945, point: engine.camera.position.clone() })); await p.waitForTimeout(300); faults.push(...await boxes('card', ['#card', '#top', '#year'])); assert.ok(await p.has('#card .x')); await p.press('#card .x');
+      await p.press('#q-compare'); await p.waitForFunction(() => engine.worlds.has(2025)); await p.waitForTimeout(400); faults.push(...await boxes('compare', all)); await p.press('#comparebar [data-close]');
+      await p.press('#walk-in'); await p.press('#walk-toggle'); await p.waitForTimeout(400); faults.push(...await boxes('walk', ['#walk .tour-head', '#walk-title', '#walk-progress', '#walk-toggle', '#walk-skip', '#views'])); await p.press('#walk-exit');
+      assert.deepEqual(faults, [], size.join('x'));
+    }
+  });
+  await browser.close(); process.exitCode = bad ? 1 : 0; if (bad) console.log(`${bad} failed`);
+})().catch(e => { console.error(e); process.exitCode = 1; });
