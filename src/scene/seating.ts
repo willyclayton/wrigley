@@ -253,6 +253,8 @@ export const crowdClock = { value: 0 };
 export const crowdPitch = { value: 0 };
 /** How loud the crowd is, 0 to 1: a share of it on its feet after a big hit or a run (plays.ts Frame.cheer). */
 export const crowdCheer = { value: 0 };
+/** The crowd singing after a win (win.ts): x how far it has got up, 0 to 1; y the beat of the song. */
+export const crowdSong = { value: new THREE.Vector2() };
 /** Each spectator, told apart by instance number, sways and shifts on whole-number multiples of the loop's 0.1 Hz so the
  *  loop closes without a jump; everyone leans in as the pitch comes, and about one in seven rises a little after the catch.
  *  Hips are at the origin of the figure, so the upper body moves and the feet stay put. */
@@ -263,8 +265,10 @@ const CROWD_MOTION = `
   transformed.z += cK * 0.06 * sin(cW * (2.0 + floor(cPh2 * 4.0)) * uT + cPh2 * 6.2831853);
   transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP));
   transformed.y += step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uP) * (1.0 - smoothstep(6.4, 7.6, uP));
-  float cUp = step(1.0 - 0.85 * uCheer, cPh) * uCheer;
-  transformed.y += cUp * 1.1 * smoothstep(-0.3, 0.4, transformed.y) * (0.88 + 0.12 * sin(uT * 8.0 + cPh * 40.0));
+  float cSong = step(cPh, 0.96) * smoothstep(cPh * 0.7, cPh * 0.7 + 0.3, uSong.x), cUp = max(step(1.0 - 0.85 * uCheer, cPh) * uCheer, cSong);
+  transformed.y += cUp * 1.1 * smoothstep(-0.3, 0.4, transformed.y) * (0.88 + 0.12 * sin(uT * 8.0 + cPh * 40.0) * (1.0 - cSong));
+  // singing: everyone sways together, a step to each beat
+  transformed.x += cSong * (0.16 + 0.34 * cK) * sin(3.14159265 * uSong.y + 0.9 * (cPh2 - 0.5)); transformed.y += cSong * 0.13 * abs(sin(3.14159265 * uSong.y + 0.9 * (cPh2 - 0.5)));
 `;
 /** The city clock in seconds (engine.ts cityT); people on foot step to it. */
 export const walkClock = { value: 0 };
@@ -280,7 +284,7 @@ const WALK_MOTION = `
   transformed.y += iGait.z * 0.11 * abs(cos(wA));
 `;
 /** What the detailed figures (humans.ts) move by. */
-export const CLOCKS = { t: crowdClock, pitch: crowdPitch, cheer: crowdCheer, walk: walkClock };
+export const CLOCKS = { t: crowdClock, pitch: crowdPitch, cheer: crowdCheer, walk: walkClock, song: crowdSong };
 /** Set while frames come late (crowdDetail): fewer of the detailed figures, and the lighter cut of them. */
 let liteStep = false;
 /** How near a walker must be to be drawn with the detailed figure, and with its finer cut, ft. */
@@ -313,14 +317,14 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   if (kind === 'fans') m.map = fanKit();
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer;
+    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nuniform vec2 uSong;\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
       .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
     if (close) dressFans(sh, kind === 'fans');
   };
-  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v1' : close ? 'close-v1' : 'crowd-v4';
+  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v2' : close ? 'close-v2' : 'crowd-v5';
   fanMaterials.set(kind, m); return m;
 }
 

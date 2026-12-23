@@ -35,6 +35,8 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/players.ts` | The men on the field, placed from a real line-up: who is where, the ball, dugouts and bullpens |
 | `src/scene/player*.ts` | One man: the body and his movement (`playerRig`, `playerAct`, `playerPoses`), and his uniform and gear by year (`playerFigure`, `playerCut`, `playerTextures`, `playerBodies`) |
 | `src/scene/plays.ts` | The featured game, play by play: parses Retrosheet events and times every pitch, run and throw |
+| `src/scene/win.ts`, `src/ui/win.ts` | The W button: what the park does after a Cubs win, by year, and the crowd's noise |
+| `src/scene/cloth.ts`, `poleScreen.ts` | Flags in the wind; the “Hey Hey” screens on the foul poles |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
 | `public/data/schedule/` | Home games by season, one file per decade, with each game's sky, temperature and first pitch where Retrosheet has them (generated: `build-schedules.mjs`, then `build-weather.mjs`) |
@@ -51,6 +53,7 @@ Coordinates are in feet with home plate at the origin, `+u` along the right-fiel
 - Schedules, results, line-ups, play by play, first pitches and the weather at each game: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 - Photographs: public domain or Creative Commons, credited individually in `public/data/photos.json`.
 - People: made from MakeHuman's body, clothes and hair data, released under CC0 by the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier) and by its community (Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg). The baseball cap, the straw boater and the cup are our own. `scripts/people/build.py` shapes, dresses and poses them, and meshoptimizer (MIT) thins them. No face is meant to be a real person's.
+- “Go Cubs Go” (Steve Goodman, 1984) is not included here. The W button loads Spotify's own player, which plays it from Spotify under Spotify's terms; the crowd's noise is made in the browser.
 - Players' movement: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The recordings were read from Bruce Hahne's BVH conversion of it (cgspeed.com). `scripts/people/moves.py` fits them to the figures.
 
 An independent personal project, not affiliated with the Chicago Cubs or Major League Baseball.

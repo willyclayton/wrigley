@@ -1,8 +1,10 @@
+import { clothMat, flagGeo, WIND_YAW } from './cloth';
 import * as THREE from 'three';
 import * as T from './textures';
 import { blockText, sheetTex } from './texturesExt';
 import { mat, sharedMat, steelMat } from './park';
-import { nightGlow } from './daylight';
+import { glowTexture, nightGlow } from './daylight';
+import { lampWords, WIN, winExtra, type WinPart } from './win';
 import { hash } from './geom';
 
 /** How the street side of the board is finished in a given year. */
@@ -70,7 +72,7 @@ function bowCap(w: number, sag: number, z0: number, y: number, up: boolean, seg 
  * The centre-field scoreboard of 1937: 27 x 75 ft of sheet steel on a frame behind the top row of the bleachers.
  * Local frame: +z faces the plate, origin on the ground under the middle of the face.
  */
-export function buildScoreboard(year: number, o: { home: string; vis: string }, steel: THREE.Material, chalk: THREE.Material): THREE.Group {
+export function buildScoreboard(year: number, o: { home: string; vis: string }, steel: THREE.Material, chalk: THREE.Material, yaw = 0): THREE.Group {
   const sb = new THREE.Group();
   // face colour by era: olive before the 2010 repaint, darker blue-green after (research/catalog/scoreboard.md 3.2)
   const Y0 = 60.5, bodyCol = year >= 2010 ? 0x2f4a3f : year >= 1944 ? 0x4a5a45 : 0x6a3b2b, TOP = Y0 + H, back = boardBackEra(year);
@@ -123,20 +125,29 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
   const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 26, 6), chalk); yard.rotation.z = Math.PI / 2; yard.position.set(0, TOP + 27, mz);
   sb.add(mast, yard);
   for (const sg of [-1, 1]) { const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 14.3, 4), chalk); stay.position.set(sg * 6.5, TOP + 30, mz); stay.rotation.z = sg * 1.137; sb.add(stay); }
-  const cloth = (col: number) => sharedMat('flag' + col, () => new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.9 }));
-  { const us = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.4), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.usFlagTexture(), side: THREE.DoubleSide, roughness: 0.9 }))); us.position.set(3.9, TOP + 37.6, mz); sb.add(us); }
+  const cloth = (col: number) => sharedMat('flag' + col, () => clothMat({ color: col })), lie = WIND_YAW - yaw; // laid along the wind, whichever way the board faces
+  { const us = new THREE.Mesh(flagGeo(7.5, 4.4, 1, 0, 2), sharedMat('usflagCloth' + (year < 1960), () => clothMat({ map: T.usFlagTexture(year < 1960 ? 48 : 50) }))); us.position.set(0.25, TOP + 37.6, mz); us.rotation.y = lie; sb.add(us); }
   if (year >= 1938) {
     // One pennant per National League club, a string per division, hung from the yardarm ends and (with three divisions) the
     // mast. Photographed: two strings of six, none on the mast, c.1983 (two six-club divisions, 1969-93); three strings in 1997
     // (5-5-4, 1994-97); 5-6-5 in 2006 and 2009 (1998-2012); 5-5-5 in 2013 and 2025. Before 1969 no photograph resolves them:
     // two strings of half the league each is an assumption (8 clubs to 1961, 10 to 1968).
-    const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.9, 0), new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(4.4, 0, 0)]); tri.computeVertexNormals();
+    const strings = new THREE.Group(); strings.name = 'standings'; sb.add(strings);
     const per = year >= 2013 ? [5, 5, 5] : year >= 1998 ? [5, 6, 5] : year >= 1994 ? [5, 5, 4] : year >= 1969 ? [6, 0, 6] : year >= 1962 ? [5, 0, 5] : [4, 0, 4];
     const pal = [0x1d4f9f, 0x3a2a22, 0x1a1a1a, 0xc4422f, 0x3b2f7a, 0x2c6e4a, 0xd7a82a, 0x2f6fd0, 0xc8202f, 0xf2efe4, 0x1a1a1a, 0xe0562a, 0x6a1f2f, 0x17233f, 0x1b3f8f, 0xf2efe4];
     let n = 0;
     per.forEach((count, k) => { if (!count) return; const x = (k - 1) * 12.6, gap = count > 5 ? 2.9 : 3.3, low = TOP + 25 - (count - 1) * gap - 1.2; // six to a string hang closer, clear of the clock (2009)
-      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, TOP + 27 - low, 4), chalk); line.position.set(x, (TOP + 27 + low) / 2, mz); if (k !== 1) sb.add(line);
-      for (let i = 0; i < count; i++) { const f = new THREE.Mesh(tri, cloth(pal[n++ % pal.length])); f.position.set(x + 0.3, TOP + 25 - i * gap, mz); f.rotation.z = -0.12; sb.add(f); } });
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, TOP + 27 - low, 4), chalk); line.position.set(x, (TOP + 27 + low) / 2, mz); if (k !== 1) strings.add(line);
+      for (let i = 0; i < count; i++) { const f = new THREE.Mesh(flagGeo(4.4, 1.8, 3 + n, 1), cloth(pal[n++ % pal.length])); f.position.set(x + 0.05, TOP + 25 - i * gap, mz); f.rotation.y = lie; strings.add(f); } });
+  }
+  // after a win (win.ts): the pennants come down, the W flag goes up at the yard's left end as seen from the seats (November 2016
+  // photograph: no pennants, the flag at that end; 1977 the same), and from 1978 the blue light burns
+  if (year >= WIN.flag) {
+    const strings = sb.getObjectByName('standings'), white = year >= WIN.white, hoist = (t: number) => { const k = Math.min(1, Math.max(0, (t - 3) / 7)); return k * k * (3 - 2 * k); };
+    const flag = winExtra(sb, () => { const f = new THREE.Mesh(flagGeo(8, 5.3, 6, 0, 2), sharedMat('winFlag' + white, () => clothMat({ map: T.winFlagTexture(white) }, true))); f.rotation.y = lie; f.position.set(-12.55, 0, mz); return f; }, (o, f) => { o.position.y = TOP + 3 + 21.2 * hoist(f.t); });
+    const blue = year >= WIN.blue ? winExtra(sb, () => { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.16, 2.2) })), h = new THREE.Points(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]), new THREE.PointsMaterial({ map: glowTexture(), color: 0x1f5cff, size: 26, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 1 })); g.add(b, h); g.position.set(-15, TOP + 1.3, 0.4); return g; }) : null;
+    const part: WinPart = f => { if (strings) { strings.position.y = f ? -26 * Math.min(1, f.t / 3) : 0; strings.visible = !f || f.t < 3; } flag(f); blue?.(f); };
+    sb.userData.win = part;
   }
   // floodlights along the top edge, for night games
   if (year >= 2015) for (let i = 0; i < 14; i++) { const x = -35 + i * 70 / 13, l = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.9), mat({ color: 0xe9ebe8, roughness: 0.5 })); l.position.set(x, TOP + 1.6, 1.0); l.rotation.x = 0.35; sb.add(l); } // small LED floods and cameras on a light frame
@@ -176,6 +187,7 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
     const glowM = sharedMat('sbMsgM' + era, () => nightGlow(mat({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4, roughness: 0.5 }), 0.4, 1.0, 'emissiveIntensity', 'street'));
     const msg = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 1.5), [mat({ color: 0x14110d }), mat({ color: 0x14110d }), mat({ color: 0x14110d }), mat({ color: 0x14110d }), glowM, mat({ color: 0x14110d })]);
     msg.position.set(0, Y0 - 0.4 - mh / 2, -0.8); sb.add(msg);
+    const ww = era === 'bud' ? 28.5 : era === 'amber' ? 30 : 44; msg.userData.win = winExtra(msg, () => { const t = lampWords('CUBS WIN!!!', ww, mh); return new THREE.Mesh(new THREE.PlaneGeometry(ww, mh), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 2.2, roughness: 0.6 })); }, o => { o.position.set(era === 'bud' ? -0.25 : 0, 0, 0.78); });
   }
   sb.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'scoreboard'; m.castShadow = true; } });
 

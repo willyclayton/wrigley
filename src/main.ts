@@ -1,3 +1,4 @@
+import { setupWin } from './ui/win';
 import { Walk, walkFor } from './scene/arrival';
 import '@fontsource/fraunces/latin-500.css';
 import '@fontsource/fraunces/latin-600.css';
@@ -456,7 +457,7 @@ async function setCompare(y: number | null, fade = true) {
 let comparedFrom: { year: number; other: number } | null = null;
 /** Turn the split on with the earlier year on the left, or off. 1938 is not offered: its game is shown at sunset, and one
  *  clock lights both sides. */
-function toggleCompare() {
+function toggleCompare() { win.stop();
   if (state.compare !== null) { closeCompare(); return; }
   engine.split = .5 * (panelOpen && !PHONE() ? freeShare() : 1);
   const y = modelYear(state.year), other = y >= 1960 ? 1937 : LAST_YEAR;
@@ -784,6 +785,7 @@ window.addEventListener('keydown', e => {
   }
   // Escape closes the topmost thing open, and last of all brings a standing camera back to the overview
   if (e.key === 'Escape') {
+    if (win.on && $('#lightbox').hidden && $('#help').hidden) { win.stop(); return; }
     if (!$('#memory').hidden) { leaveMemory(); return; }
     if (!$('#help').hidden) openHelp(false); else if (!$('#yearpick').hidden) openYearPick(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true;
     else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#menu').hidden) closeMenu(); else if (!$('#timebox').hidden) closeTime();
@@ -808,9 +810,9 @@ function openHelp(open: boolean) {
   const row = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
   const kb = (...ks: string[]) => ks.map(x => `<kbd>${x}</kbd>`).join('');
   $('#help-body').innerHTML = TOUCH
-    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Walk in', 'From the street to a seat, in any year')}${row('The row of views', 'Fly straight to any of them')}</dl></section>` +
+    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Walk in', 'From the street to a seat, in any year')}${row('The row of views', 'Fly straight to any of them')}${row('The W', 'The Cubs win: flag, song and lights')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row('Tap the year', 'Pick any season, or slide along the timeline')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
-    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
+    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('Shift') + ' ' + kb('F'), 'Frame rate and drawing quality')}${row(kb('?'), 'This list')}</dl></section>`;
   ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
 }
@@ -861,6 +863,9 @@ function renderTime() {
   document.querySelectorAll<HTMLElement>('#timebox [data-t]').forEach(b => press(b, b.dataset.t === (ownClock ? String(m) : 'game')));
 }
 function setSkyBy(w: Sky) { ownSky = true; engine.setSky(w); renderTime(); }
+// the W: the park after a win (ui/win.ts); it leaves the hour as it found it
+const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y), reduced: REDUCED, clock: renderTime,
+  rest: was => (ownClock ? was : gameClock(engine.yearA)), clear: () => { closeMenu(); closeTime(); showCard(null); if (state.compare !== null) closeCompare(); } });
 function setTime(m: number) { ownClock = true; engine.setTime(m); renderTime(); }
 const closeTime = () => { $('#timebox').hidden = true; $('#q-time').classList.remove('on'); $('#q-time').setAttribute('aria-expanded', 'false'); };
 $('#q-time').addEventListener('click', () => { const b = $('#timebox'); closeMenu(); b.hidden = !b.hidden; $('#q-time').classList.toggle('on', !b.hidden); $('#q-time').setAttribute('aria-expanded', String(!b.hidden)); });
@@ -911,7 +916,7 @@ function visitStop(index: number, initial = false) {
   $<HTMLButtonElement>('#tour-back').disabled = index === 0;
   $('#tour-next').textContent = route[index + 1] ? 'Next stop' : 'Finish tour';
 }
-function startTour() {
+function startTour() { win.stop();
   closeMenu(); closeTime(); hideToast(); showCard(null);
   if (state.compare !== null) void setCompare(null);
   if (panelOpen) setPanel(false);
@@ -1032,7 +1037,7 @@ function retrace(year: number) {
   syncWalk(true);
 }
 /** Go to the street corner in the year being shown. `go` sets off at once, for a visitor who has asked to walk in. */
-function startWalk(go = false) {
+function startWalk(go = false) { win.stop();
   closeMenu(); closeTime(); clearMemory(); hideToast(); showCard(null);
   if (panelOpen) setPanel(false);
   if (state.compare !== null) void setCompare(null);
@@ -1254,7 +1259,7 @@ function pauseDemo(pause:boolean) {
   if (pause) $('#demo').classList.remove('clear-field');
   $('#demo-pause').textContent = pause ? 'Play' : 'Pause';
 }
-function startDemo() {
+function startDemo() { win.stop();
   if (walkingIn()) finishWalk();
   openYearPick(false); closeTime(); closeMenu(); clearMemory(); showCard(null); hideToast();
   if (panelOpen) setPanel(false);

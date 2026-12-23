@@ -34,7 +34,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **Dugouts** are sunk below the field: a step down, a floor about 2.2 ft under field level, the bench on that floor. Station ranges are `[72,146]` from 2018, `[44,110]` 1978-2017 and `[50,96]` before. The front is open (no roof edge low enough to cut through heads). The Cubs are on the third-base side in every era. Roof by era (details-2026.md section 1): plain light grey to 1977, plain dark from 1978, white fascia by 1996; visitors' roof "WELCOME TO THE FRIENDLY CONFINES" from 2005, two lines adding "OF WRIGLEY FIELD" from 2010; Cubs' roof "CHICAGO" 2008, "CHICAGO CUBS" from 2009. **Roof text reads upright for the fans sitting behind**, so from the field it is upside down: the texture is drawn rotated 180°.
 - **Backstop:** a sloped screen on poles before 1988; a vertical net about 43 ft with sagging top cable, 1988-2017; since 2018 thin netting about 36 ft that runs to the outfield end of each dugout. It is nearly invisible in photos, so draw the cables, not the mesh.
 - **Light towers (1988):** upright portal frames standing on the roof (not leaning lattices). Full semicircular arches per bay, two catwalks, banks of lamps. Arches confirmed in 2024 photos.
-- **Foul poles:** cream (#f2efe4) to 1969, yellow from 1970. No screen in 1954, 1970 or 1978. The screen with "Hey Hey" (painted 1999) is drawn from 1999. It is 2.2 ft wide, from 21 to 58 ft, on the fair side facing home, with a gold ball on top. Retired-number flags on the poles:
+- **Foul poles:** cream (#f2efe4) to 1969, yellow from 1970. No screen in 1954, 1970 or 1978. The screen with "Hey Hey" is drawn from 1999, an assumption (no source for the year was found again on 23 Dec 2026; the first photograph is June 2006). It is 2.2 ft wide, from 21 to 58 ft, on the fair side facing home, with a gold ball on top. Its letters are modeled as plates, not painted on a picture: `poleScreen.ts`, measured from the 2006 and 2008 photographs. Retired-number flags on the poles:
   - Left: Banks 14 (1982), Santo 10 (2003), Jenkins 31 (2009).
   - Right: Williams 26 (1987), Sandberg 23 (2005), Maddux 31 (2009).
 - **Video boards (2015):** WINTRUST in blue channel letters on the LF board, with a speaker stack at its CF end; Budweiser in red script on the RF board. The letters are 3D (face plus returns) on steel, not flat decals.
@@ -410,6 +410,27 @@ Four testers used the site as a phone, a computer, a broken network and a first 
 - **The Clark & Addison view stands on the park's own corner**, inside the signals and lamp posts. `tall` in a `ViewDef` is the place for an upright screen.
 - **Visitor text uses American spelling**; comments and research notes need not.
 - **Not tested:** a real phone, Safari, Firefox, a screen reader, a trackpad, or a real graphics card.
+
+### Faces, flags and the W · 23 Dec 2026
+
+**Faces** (`scripts/people/build.py`, `playerBodies.ts`, `playerCut.ts`)
+- What made them frightening, in order: eyes painted flat on the skin picture and staring, lips apart with dark between them, pale brows, hair starting in a hard line, and light shining into the eye sockets. Now the eyes are separate balls with their own small picture (`eyecell`), the lids' shadow is painted on the white, the whites are gray (194, 184, 176) and not white, and the irises are dark. **A pale blue iris glows under a cap:** keep it under about 120 on screen.
+- Look at faces in the park, in shade and sun, at 3 to 4 ft. The bench page flatters them.
+- An undershirt is one smooth piece from under the jersey's opening to its own neckband. The head's neck is left off beneath it (`underTee`). Before that the two surfaces crossed and white slivers showed. `underTee` must stop at the foot of the neck (t < 1.16), or it cuts the chin.
+- The build uses numpy, scipy and Pillow and takes about 25 s on four cores.
+
+**Flags** (`cloth.ts`)
+- Model a flag flat with `flagGeo`, give it `clothMat`, turn it by `WIND_YAW`. The vertex shader hangs it from the hoist and the folds are lit per pixel. All flags share one wind, right to left from behind the plate: the direction in the 5 Sept 1997 scoreboard photograph and the 2008 right-field pole photograph. With the wind along the line of sight every flag is edge-on from the seats.
+- The clock is `walkClock`, so frozen renders and reduced motion hold them still.
+
+**The W button** (`win.ts` in `src/scene/` and `src/ui/`)
+- Dates: W flag about 1938 (baseballhall.org, "Fly the W"); its colors reversed in the early 1980s and a blue light in 1978 (Wikipedia, "Cubs Win Flag"); the song written in 1984 and sung after every home win since 2007 (mlb.com, "history of Go Cubs Go"; Wikipedia, "Go, Cubs, Go"); the lights flashing with it, and a W in them, first on April 10, 2023 (Bleacher Nation, Cubbies Crib). The first game of 2007 it was sung at was not found.
+- Before 2023 the lights stay steady, before 2007 nobody sings, before 1938 there is no flag, and in 2020 there is no crowd to hear. The caption says which.
+- **The recording is not in the repository, and neither are the words or the tune.** The page loads Spotify's own player only when the W is pressed. A visitor who is not signed in to Spotify may get only a 30-second preview; the claps come back when it ends. If the player cannot load, a link to the song takes its place. The roar, whistles and claps are made in the browser (`crowdNoise`); the claps stop while the song plays, because the beats cannot be lined up with it exactly.
+- **Flashing lights can cause seizures.** `lightShow` stays under three flashes a second (at most 1.7) and does not flash at all with reduced motion. `scripts/ui-check.cjs` counts them: run `'light show'` after changing a pattern.
+- Anything that takes part puts a function on `userData.win`; it gets a frame, or null to put everything back. `engine.winFreeze = <seconds>` holds a moment for a render (8.7 a flash, 31.9 the W).
+- A W is readable in three rows of lamps only as nine columns, `X...X...X / .X.X.X.X. / ..X...X..`.
+- **Not tested:** Spotify's player itself (its host was refused in the environment this was built in), and the sound on a real speaker.
 
 ### Navigation and live demo · showcase
 

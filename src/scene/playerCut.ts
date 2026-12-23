@@ -153,29 +153,44 @@ function calfAt(heavy: number, far: number, u: number): number {
 }
 /** An opening round the neck: half as wide as `a`, and so far forward and back in a plane tipped forward; `v`: 2 round in front, near 1 a V. */
 interface Hole { a: number; front: number; back: number; v: number }
-const opening = (o: { open: number; v: number }): Hole => ({ a: 0.395, front: o.open, back: 0.27, v: o.v }), CREW: Hole = { a: 0.355, front: 0.235, back: 0.245, v: 1.9 };
-const tipped = (y: number, z: number): [number, number] => [0.877 * (z - 0.1) - 0.48 * (y - 2.15), 0.877 * (y - 2.15) + 0.48 * (z - 0.1)];
+const opening = (o: { open: number; v: number }): Hole => ({ a: 0.335, front: o.open, back: 0.235, v: o.v }), CREW: Hole = { a: 0.30, front: 0.215, back: 0.205, v: 1.9 };
+/** How far out from the neck the cloth is laid anew: the pattern's own collar and lapels, folded there, are cut away. */
+const YK = 0.24;
 const reach = (H: Hole, x: number, s: number) => { const p = s > 0 ? H.v : 1.8; return (Math.abs(x / H.a) ** p + Math.abs(s / (s > 0 ? H.front : H.back)) ** p) ** (1 / p); };
+/** A point of the chest or the shoulders as seen from inside the chest against the plane of the neck, which tips forward: where in that
+ *  plane [x, forward], and how far out it is, 1 on the plane. All round the shoulders each direction meets the cloth once. */
+const CO = [1.6, 0.03], CD = 0.877 * (2.15 - CO[0]) + 0.48 * (0.1 - CO[1]), CS = -0.48 * (CO[0] - 2.15) + 0.877 * (CO[1] - 0.1);
+const tipped = (x: number, y: number, z: number): [number, number, number] => { const d = 0.877 * (y - CO[0]) + 0.48 * (z - CO[1]), k = CD / Math.max(d, 0.06); return [x * k, CS + (0.877 * (z - CO[1]) - 0.48 * (y - CO[0])) * k, d / CD]; };
 /** How far outside such an opening a point is, about, ft. */
-function neck(x: Bit, i: number, H: Hole): number { const [s, h] = tipped(x.p[i * 3 + 1], x.p[i * 3 + 2]); return h < -0.3 ? 1 : (reach(H, x.p[i * 3], s) - 1) * 0.36; }
-/** The line `w` outside an opening on a surface, evened out: at each of `n` turns [x, y, z], `lift` off the cloth. */
-function hem(x: Bit, H: Hole, w: number, lift: number, n: number): V3[] {
-  const c = cut(x, i => -neck(x, i, H), -w), at: [number, number][] = []; for (const i of c.rim) { const [s, h] = tipped(c.p[i * 3 + 1], c.p[i * 3 + 2]); if (h > -0.28) at.push([Math.atan2(c.p[i * 3], s), h]); }
+function neck(x: Bit, i: number, H: Hole): number { const [a, s, t] = tipped(x.p[i * 3], x.p[i * 3 + 1], x.p[i * 3 + 2]); return t < 0.13 ? 1 : (reach(H, a, s) - 1) * 0.36; }
+/** Whether a spot of the neck lies under an undershirt. */
+export const underTee = (x: number, y: number, z: number) => { const [a, s, t] = tipped(x, y, z); return t < 1.16 && (t < 0.13 || (reach(CREW, a, s) - 1) * 0.36 > 0.012); };
+/** The line `w` outside an opening on a surface, evened out: at each of `n` turns, where in the plane and how far out. */
+function rimAt(x: Bit, H: Hole, w: number, n: number, from: number, soft = 0.14): V3[] {
+  const c = cut(x, i => -neck(x, i, H), -w), at: [number, number][] = []; for (const i of c.rim) { const [a, s, t] = tipped(c.p[i * 3], c.p[i * 3 + 1], c.p[i * 3 + 2]); at.push([Math.atan2(a, s), t]); }
   return Array.from({ length: n }, (_, k) => {
-    const q = k / n * 2 * Math.PI, sn = Math.sin(q), cs = Math.cos(q), r = (1 + w / 0.36) / reach(H, sn, cs); let m = 0, t = 1e-9;
-    for (const [e, h] of at) { const d = Math.atan2(Math.sin(e - q), Math.cos(e - q)), g = Math.exp(-((d / 0.2) ** 2)); m += g * h; t += g; } const h = m / t + lift, s = r * cs;
-    return [r * sn, 2.15 + 0.877 * h - 0.48 * s, 0.1 + 0.877 * s + 0.48 * h];
+    const q = from + k / n * 2 * Math.PI, sn = Math.sin(q), cs = Math.cos(q), r = (1 + w / 0.36) / reach(H, sn, cs); let m = 0, t = 1e-30;
+    for (const [e, h] of at) { const d = Math.atan2(Math.sin(e - q), Math.cos(e - q)), g = Math.exp(-((d / soft) ** 2)); m += g * h; t += g; } return [r * sn, r * cs, m / t];
   });
 }
-/** Closed lines joined into a band, each point going with the bones of the nearest of `like`. */
-function band(rows: V3[][], like: Bit[], ao: number[]): Bit {
-  const n = rows[0].length, out: Bit = { p: [], n: [], uv: [], far: [], fold: [], b: [], w: [], ao: [], idx: [], rim: [] };
-  rows.forEach((row, r) => row.forEach((p, k) => {
-    out.p.push(...p); const a = row[(k + 1) % n], b = row[(k + n - 1) % n], u = rows[Math.min(rows.length - 1, r + 1)][k], d = rows[Math.max(0, r - 1)][k], e = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], f = [u[0] - d[0], u[1] - d[1], u[2] - d[2]], m = [f[1] * e[2] - f[2] * e[1], f[2] * e[0] - f[0] * e[2], f[0] * e[1] - f[1] * e[0]], l = Math.hypot(...m) || 1; out.n.push(m[0] / l, m[1] / l, m[2] / l);
+/** Back from the plane to the body, `lift` further out. */
+const out = ([a, s, t]: V3, lift: number): V3 => { const v = [a, 2.15 - 0.48 * s - CO[0], 0.1 + 0.877 * s - CO[1]], l = t + lift / Math.hypot(...v); return [v[0] * l, CO[0] + v[1] * l, CO[1] + v[2] * l]; };
+const hem = (x: Bit, H: Hole, w: number, lift: number, n: number): V3[] => rimAt(x, H, w, n, 0).map(p => out(p, lift));
+/** The shoulders of a shirt, up to its opening: the line `w` outside it, from the edge of the pattern's cloth in to the skin, which it lies on. */
+function lay(x: Bit, skin: Bit, H: Hole, w: number, lift: number, n: number, from = 0): V3[] {
+  const a = rimAt(x, H, Math.max(YK, w), n, from); if (w >= YK) return a.map(p => out(p, lift));
+  const v = Math.min(w, 0.1), b = rimAt(skin, H, v, n, from), wide = rimAt(skin, H, v, n, from, 0.5), k = smooth(YK, YK * 0.3, w);   // a neckband spans the hollows between the muscles
+  return rimAt(skin, H, w, n, from).map((p, i) => out([p[0], p[1], a[i][2] + (Math.max(b[i][2], wide[i][2]) + 0.05 - a[i][2]) * k], lift));
+}
+/** Closed lines joined into a band, each point going with the bones of the nearest of `like`. `open`: the lines have two ends. */
+function band(rows: V3[][], like: Bit[], ao: number[], open = false): Bit {
+  const n = rows[0].length, turns = open ? n - 1 : n, on = (k: number) => open ? Math.min(n - 1, Math.max(0, k)) : (k + n) % n, out: Bit = { p: [], n: [], uv: [], far: [], fold: [], b: [], w: [], ao: [], idx: [], rim: [] };
+  rows.forEach((row, r) => { for (let k = 0; k < n; k++) {
+    const p = row[k]; out.p.push(...p); const a = row[on(k + 1)], b = row[on(k - 1)], u = rows[Math.min(rows.length - 1, r + 1)][k], d = rows[Math.max(0, r - 1)][k], e = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], f = [u[0] - d[0], u[1] - d[1], u[2] - d[2]], m = [f[1] * e[2] - f[2] * e[1], f[2] * e[0] - f[0] * e[2], f[0] * e[1] - f[1] * e[0]], l = Math.hypot(...m) || 1; out.n.push(m[0] / l, m[1] / l, m[2] / l);
     const x = like[r]; let j = 0, far = 1e9; for (let i = 0; i < x.far.length; i++) { const q = (x.p[i * 3] - p[0]) ** 2 + (x.p[i * 3 + 1] - p[1]) ** 2 + (x.p[i * 3 + 2] - p[2]) ** 2; if (q < far) { far = q; j = i; } }
     for (let c = 0; c < 4; c++) { out.b.push(x.b[j * 4 + c]); out.w.push(x.w[j * 4 + c]); } out.uv.push(k / n, 0); out.far.push(0); out.fold.push(0.5, 0.5); out.ao.push(ao[r]);
-  }));
-  for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k < n; k++) { const a = r * n + k, b = r * n + (k + 1) % n, c = a + n, d = b + n; out.idx.push(a, c, b, b, c, d); }
+  } });
+  for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k < turns; k++) { const a = r * n + k, b = r * n + (k + 1) % n, c = a + n, d = b + n; out.idx.push(a, c, b, b, c, d); }
   return out;
 }
 /** Padding strapped over a surface: a smooth shell round the line `a` to `b` (0 to 1), by the front half's angle, clear of what is under it.
@@ -205,17 +220,8 @@ function shirt(o: CutOpts, lod: number, whole = false): Bit {
   if (o.collar) return x;
   const NECK = opening(o);
   // the pattern's slit below the neck is closed, as far as the season's opening
-  for (let i = 0; i < x.far.length; i++) { const [s, h] = tipped(x.p[i * 3 + 1], x.p[i * 3 + 2]), a = Math.abs(x.p[i * 3]); if (h < -0.3 || s < 0.12 || a > 0.32) continue; const b = Math.min(0.13, Math.max(0, (0.4 - s) * 0.76)) * smooth(0.12, 0.2, s); x.p[i * 3] = Math.sign(x.p[i * 3]) * Math.max(0, a - b) * 0.32 / (0.32 - b); }
-  // the pattern's lapels are pressed flat: near the opening the cloth lies in one smooth sheet
-  const near: { i: number; q: number; w: number; h: number; s: number; m: number }[] = []; for (let i = 0; i < x.far.length; i++) { const w = neck(x, i, NECK); if (w > -0.2 && w < 0.34) { const [s, h] = tipped(x.p[i * 3 + 1], x.p[i * 3 + 2]); near.push({ i, q: Math.atan2(x.p[i * 3], s), w, h, s, m: 0 }); } }
-  const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-  for (const e of near) { const hs = near.filter(f => apart(e.q, f.q) < 0.22 && Math.abs(f.w - e.w) < 0.05).map(f => f.h).sort((p, q) => p - q); e.m = hs[Math.floor(hs.length * 0.4)]; }
-  for (const e of near) {
-    const k = smooth(0.26, 0.1, e.w); if (k <= 0) continue; let t = 0, m = 0; const n = [0, 0, 0];
-    for (const f of near) { const g = Math.exp(-((apart(e.q, f.q) / 0.16) ** 2) - ((f.w - e.w) / 0.045) ** 2); if (g < 0.01) continue; t += g; m += g * f.m; const up = x.n[f.i * 3 + 1] * 0.877 + x.n[f.i * 3 + 2] * 0.48 < 0 ? 0 : g; for (let c = 0; c < 3; c++) n[c] += x.n[f.i * 3 + c] * up; }
-    const h = e.h + (m / t - e.h) * k, l = Math.hypot(...n) || 1; x.p[e.i * 3 + 1] = 2.15 + 0.877 * h - 0.48 * e.s; x.p[e.i * 3 + 2] = 0.1 + 0.877 * e.s + 0.48 * h; for (let c = 0; c < 3; c++) x.n[e.i * 3 + c] += (n[c] / l - x.n[e.i * 3 + c]) * k;
-  }
-  return whole ? x : cut(x, i => -neck(x, i, NECK), o.piping ? -o.piping * 0.7 : 0);
+  for (let i = 0; i < x.far.length; i++) { const y = x.p[i * 3 + 1] - 2.15, z = x.p[i * 3 + 2] - 0.1, s = 0.877 * z - 0.48 * y, h = 0.877 * y + 0.48 * z, a = Math.abs(x.p[i * 3]); if (h < -0.3 || s < 0.12 || a > 0.32) continue; const b = Math.min(0.13, Math.max(0, (0.4 - s) * 0.76)) * smooth(0.12, 0.2, s); x.p[i * 3] = Math.sign(x.p[i * 3]) * Math.max(0, a - b) * 0.32 / (0.32 - b); }
+  return whole ? x : cut(x, i => -neck(x, i, NECK), -YK);
 }
 /** A trouser leg let out or taken in, and gathered under the knee where the season's was. */
 function trouser(o: CutOpts, c: string, lod: number): Bit {
@@ -246,9 +252,19 @@ export function uniformGeo(o: CutOpts, lod: number): THREE.BufferGeometry {
   return keep(`uni${JSON.stringify(o)}${lod}`, () => {
     const S = new Sew(false), R = bodyRest(o.heavy).j;
     const sh = shirt(o, lod), row = (v: number) => 1 - (v > 1 ? Math.max(2, YOKE * (1 - (v - 1) / 0.15)) : YOKE + Math.min(1, 1 - v) * (510 - YOKE)) * PX; S.bit(sh, i => [sh.uv[i * 2], row(sh.uv[i * 2 + 1])]);
+    const NECK = opening(o), n = lod ? 20 : 48, whole = o.collar ? sh : shirt(o, lod, true), skin = piece('throat', lod, o.heavy);
+    if (!o.collar) { // the shoulders, laid anew; the picture runs on over them by the pattern's own measure of height
+      const at = piece('shirt', lod, o.heavy); let a = 0, b = 0; at.far.forEach((_, i) => { if (at.p[i * 3 + 1] < at.p[a * 3 + 1]) a = i; if (at.p[i * 3 + 1] > at.p[b * 3 + 1]) b = i; }); const v = (y: number) => at.uv[a * 2 + 1] + (y - at.p[a * 3 + 1]) * (at.uv[b * 2 + 1] - at.uv[a * 2 + 1]) / (at.p[b * 3 + 1] - at.p[a * 3 + 1]);
+      // two halves, joined along the shoulders; the stripes run straight up each from where they reach it
+      const W = lod ? [YK + 0.16, 0.13, 0] : [YK + 0.18, YK + 0.09, YK + 0.02, 0.2, 0.155, 0.11, 0.07, 0.035, 0], rows = W.map((w, r) => lay(whole, skin, NECK, w, r === 0 ? 0.004 : 0.011, n, -Math.PI / 2)), h = n / 2;
+      for (const side of [0, 1]) {
+        const half = rows.map(q => Array.from({ length: h + 1 }, (_, k) => q[(k + side * h) % n])), y = band(half, W.map(w => w > 0.12 ? whole : skin), W.map(() => 1), true), edge = half[0], turn = (p: V3) => { const u = 0.25 + Math.atan2(p[0], p[2] - 0.03) / (2 * Math.PI); return side && u < 0.1 ? u + 1 : !side && u > 0.75 ? u - 1 : u; };
+        S.bit(y, i => { const x = y.p[i * 3], up = side ? -1 : 1; let k = 0; while (k < h - 1 && (edge[k + 1][0] - x) * up < 0) k++; const a = edge[k], b = edge[k + 1], t = Math.min(1, Math.max(0, (x - a[0]) / ((b[0] - a[0]) || 1))); return [turn(a) + (turn(b) - turn(a)) * t, row(v(y.p[i * 3 + 1]))]; });
+      }
+    }
     const trim = (d: (i: number) => number, w: number) => { const t = push(copy(cut(sh, d, w)), () => 0.007); t.rim = []; S.bit(t, () => [(SWATCH.x + SWATCH.w / 2) * PX, 1 - (SWATCH.y + SWATCH.h / 2) * PX]); };
     if (o.piping) { // the band round the neck
-      const NECK = opening(o), x = shirt(o, lod, true), n = lod ? 20 : 44, w = o.piping, t = band([hem(x, NECK, w + 0.004, -0.012, n), hem(x, NECK, w, 0.012, n), hem(x, NECK, w * 0.5, 0.017, n), hem(x, NECK, 0, 0.012, n), hem(x, NECK, -0.004, -0.035, n)], [x, x, x, x, x], [0.8, 1, 1, 0.9, 0.4]); S.bit(t, () => [(SWATCH.x + SWATCH.w / 2) * PX, 1 - (SWATCH.y + SWATCH.h / 2) * PX]);
+      const w = o.piping, L = (d: number, up: number) => lay(whole, skin, NECK, d, up, n), t = band([L(w + 0.004, 0.002), L(w, 0.021), L(w * 0.5, 0.026), L(0, 0.02), L(-0.004, -0.02)], [skin, skin, skin, skin, skin], [0.8, 1, 1, 0.9, 0.4]); S.bit(t, () => [(SWATCH.x + SWATCH.w / 2) * PX, 1 - (SWATCH.y + SWATCH.h / 2) * PX]);
       if (o.vest) { const d = edgeDist(sh, (x, y) => Math.abs(x) >= 0.5 && y > 1.2); trim(i => d[i], 0.05); } }
     if (o.collar) { const c = piece('collar', lod, o.heavy); S.bit(c, i => round(CELL.arm, c.uv[i * 2], 0.4)); }
     for (const c of 'LR') {
@@ -316,24 +332,35 @@ const tail = (h: number) => loft([[0.8, 0.44 + 0.08 * h, 0.52 + 0.08 * h, 0.04],
 export const TOP = 3.04, HEADK = 1 / 1.05;
 export const headPlace = () => new THREE.Matrix4().makeTranslation(0, TOP - 0.405 * HEADK, 0.18).multiply(new THREE.Matrix4().makeScale(HEADK, HEADK, HEADK));
 const lift = (rings: Ring[], n: number): Ring[] => { if (n < 2) return rings; const out: Ring[] = []; const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3); for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < n; k++) { const q = (j: number) => rings[Math.min(rings.length - 1, Math.max(0, j))]; out.push([0, 1, 2, 3].map(c => cr(q(i - 1)[c] ?? 0, q(i)[c] ?? 0, q(i + 1)[c] ?? 0, q(i + 2)[c] ?? 0, k / n)) as unknown as Ring); } out.push(rings[rings.length - 1]); return out; };
+/** The caps' crowns, close on the skulls that wear them (their widest is .26 by .32 at the band, .23 by .27 at .30, .18 by .22 at .37):
+ *  the flat cap of the early years, the round one, the one with a stiffened front, and the batting helmet, a shell half an inch off the head. */
 const CROWNS: Ring[][] = [
-  [[0.15, 0.3, 0.342, 0], [0.28, 0.3, 0.34, 0], [0.39, 0.25, 0.285, -0.01], [0.445, 0.12, 0.14, -0.01], [0.452, 0.03, 0.03, -0.01]],
-  [[0.15, 0.302, 0.344, 0], [0.27, 0.303, 0.343, 0.004], [0.37, 0.276, 0.312, 0.004], [0.435, 0.214, 0.246, 0], [0.475, 0.12, 0.138, 0], [0.485, 0.03, 0.03, 0]],
-  [[0.15, 0.305, 0.347, 0], [0.28, 0.306, 0.346, 0.012], [0.39, 0.279, 0.315, 0.018], [0.462, 0.216, 0.248, 0.012], [0.505, 0.12, 0.138, 0.004], [0.515, 0.03, 0.03, 0]],
-  [[0.08, 0.332, 0.378, 0], [0.31, 0.33, 0.375, 0], [0.45, 0.28, 0.32, 0], [0.52, 0.13, 0.15, 0], [0.528, 0.03, 0.03, 0]],
+  [[0.15, 0.290, 0.340, 0], [0.23, 0.286, 0.336, 0], [0.31, 0.256, 0.300, -0.005], [0.375, 0.200, 0.232, -0.01], [0.417, 0.118, 0.136, -0.01], [0.428, 0.03, 0.03, -0.01]],
+  [[0.15, 0.291, 0.342, 0], [0.23, 0.287, 0.338, 0.003], [0.31, 0.262, 0.308, 0.005], [0.385, 0.204, 0.238, 0.002], [0.434, 0.120, 0.138, 0], [0.448, 0.03, 0.03, 0]],
+  [[0.15, 0.292, 0.345, 0], [0.24, 0.290, 0.344, 0.008], [0.325, 0.266, 0.314, 0.016], [0.405, 0.206, 0.242, 0.014], [0.455, 0.120, 0.138, 0.006], [0.468, 0.03, 0.03, 0.002]],
+  [[0.08, 0.318, 0.366, 0], [0.21, 0.318, 0.366, 0], [0.31, 0.293, 0.338, 0], [0.395, 0.232, 0.268, 0], [0.458, 0.138, 0.158, 0], [0.474, 0.03, 0.03, 0]],
 ];
 const crown = (shape: number, lod: number) => loft(lift(CROWNS[shape], lod ? 1 : 3), { segs: lod ? 14 : 24, capTop: true });
 /** A cap's or a helmet's bill: a half ellipse reaching forward from the band, curved down at the sides, with thickness. */
 function bill(L: number, lod: number): THREE.BufferGeometry {
   const n = lod ? 8 : 18, m = lod ? 1 : 3, pos: number[] = [], uv: number[] = [], idx: number[] = [], w = n + 1;
-  for (const dy of [0, -0.02]) for (let r = 0; r <= m; r++) for (let i = 0; i <= n; i++) { const t = (i / n) * Math.PI, k = r / m, x = 0.302 * Math.cos(t), z = 0.12 + 0.02 * Math.sin(t) + (0.06 + (L + 0.12) * Math.sin(t)) * k; pos.push(x * (1 - 0.04 * k), dy * (1 - 0.5 * k) - 0.62 * x * x - 0.10 * (z - 0.2), z); uv.push(i / n, k); }
+  for (const dy of [0, -0.02]) for (let r = 0; r <= m; r++) for (let i = 0; i <= n; i++) { const t = (i / n) * Math.PI, k = r / m, x = 0.271 * Math.cos(t), z = 0.125 + (L + 0.195) * Math.sin(t) ** 0.85 * k; pos.push(x * (0.94 + 0.06 * k), dy * (1 - 0.5 * k) - 0.62 * x * x - 0.10 * (z - 0.2), z); uv.push(i / n, k); }
   const at = (s: number, r: number, i: number) => (s * (m + 1) + r) * w + i;
   for (let r = 0; r < m; r++) for (let i = 0; i < n; i++) { idx.push(at(0, r, i), at(0, r + 1, i + 1), at(0, r + 1, i), at(0, r, i), at(0, r, i + 1), at(0, r + 1, i + 1)); idx.push(at(1, r, i), at(1, r + 1, i), at(1, r + 1, i + 1), at(1, r, i), at(1, r + 1, i + 1), at(1, r, i + 1)); }
   for (let i = 0; i < n; i++) idx.push(at(0, m, i), at(0, m, i + 1), at(1, m, i), at(1, m, i), at(0, m, i + 1), at(1, m, i + 1));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-const flap = (side: number) => loft([[0.14, 0.336, 0.382, 0], [-0.1, 0.336, 0.372, 0], [-0.2, 0.33, 0.33, 0], [-0.26, 0.31, 0.27, 0]], { segs: 8, arc: side > 0 ? [0.36, 0.66] : [-0.16, 0.14] });
-const shell = () => loft([[0.12, 0.336, 0.382, 0], [-0.12, 0.332, 0.372, 0], [-0.36, 0.3, 0.33, 0]], { segs: 14, arc: [0.4, 1.1] });
+/** What covers an ear: the helmet's side carried down over it to the jaw, its corners rounded; `a`: its middle and half its width, as a share of the way round. */
+const flap = (side: number, a = -0.035, half = 0.12) => {
+  const g = loft([0.14, 0.09, 0.04, -0.03, -0.1, -0.15, -0.19, -0.215, -0.225].map(y => [y, 0.3, 0.3] as Ring), { segs: 12, arc: [-1, 1], own: true }), P = g.getAttribute('position'), U = g.getAttribute('uv');
+  const R = [[-0.225, 0.322, 0.335], [-0.12, 0.342, 0.358], [0.02, 0.346, 0.368], [0.075, 0.322, 0.367], [0.14, 0.306, 0.352]];   // it stands off the ear and comes in to the jaw
+  for (let i = 0; i < P.count; i++) {
+    const y = P.getY(i), k = Math.max(0, (0.0 - y) / 0.228), w = half * (y > 0.09 ? 1.25 : 1) * Math.sqrt(Math.max(0.1, 1 - k ** 3.2)), th = 2 * Math.PI * (a + (U.getX(i) * 2 - 1) * w); let j = 0; while (j < R.length - 2 && y > R[j + 1][0]) j++;
+    const q = Math.min(1, Math.max(0, (y - R[j][0]) / (R[j + 1][0] - R[j][0]))); P.setXYZ(i, side * (R[j][1] + (R[j + 1][1] - R[j][1]) * q) * Math.cos(th), y, -(R[j][2] + (R[j + 1][2] - R[j][2]) * q) * Math.sin(th));
+  }
+  if (side < 0) { const I = g.index!; for (let t = 0; t < I.count; t += 3) { const x = I.getX(t); I.setX(t, I.getX(t + 1)); I.setX(t + 1, x); } } g.computeVertexNormals(); return g;
+};
+const shell = () => loft([[0.12, 0.319, 0.367, 0], [-0.12, 0.318, 0.36, 0], [-0.32, 0.29, 0.31, 0]], { segs: 14, arc: [0.4, 1.1] });
 const balloon = () => loft([[1.3, 0.42, 0.06, 0.62], [1.15, 0.72, 0.17, 0.62], [0.3, 0.76, 0.2, 0.62], [-0.45, 0.64, 0.18, 0.62], [-0.62, 0.4, 0.06, 0.62]], { segs: 16, n: 3.2, capTop: true, capBot: true });
 export const maskGeo = () => keep('mask', () => { const S = new Sew(false); S.solid(loft([[0.33, 0.24, 0.36, 0], [0.12, 0.3, 0.45, 0], [-0.2, 0.3, 0.45, 0], [-0.46, 0.2, 0.34, 0]], { segs: 10, arc: [0.07, 0.43], own: true }), headPlace(), boneId('head'), [1, 1, 1], 0.5, (u, v) => [u, v]); return S.done(); });
 /** A bat up y from the knob at 0. */
@@ -399,7 +426,11 @@ export function gearGeo(o: GearOpts, lod: number): THREE.BufferGeometry {
   const S = new Sew(true), no = (): [number, number] => [0, 0], R = bodyRest(o.heavy).j, skin = rgb(o.skin), joint = (b: string): V3 => { const i = boneId(b) * 3; return [R[i], R[i + 1], R[i + 2]]; };
   const lit = (x: Bit, ao: (i: number) => number): Bit => ({ ...x, ao: x.far.map((_, i) => ao(i)) });   // the shade was worked out under whole sleeves and trousers; here it is by what covers him this season
   { const t0 = piece('throat', lod, o.heavy), NECK = opening(o), t = cut(t0, i => neck(t0, i, NECK), 0.05); t.rim = []; const up = skirted(lit(t, i => 0.5 + 0.5 * smooth(1.85, 2.1, t.p[i * 3 + 1])), y => y > 2.2, 0.07); S.bit(up, no, skin, 0.6);
-    if (o.tee) { const n = lod ? 18 : 36, sh = piece('shirt', lod, o.heavy), c = rgb(o.tee), y0 = cut(t, i => -neck(t, i, CREW), -0.02), y = push(copy(cut(y0, i => neck(y0, i, NECK), 0.015)), () => 0.008); y.rim = []; y.ao = y.far.map(() => 0.8); S.bit(y, no, c, 0.95); S.bit(band([hem(sh, NECK, 0.03, -0.045, n), hem(t, CREW, 0.055, 0.016, n), hem(t, CREW, 0.02, 0.026, n), hem(t, CREW, 0, 0.012, n), hem(t, CREW, -0.01, -0.03, n)], [sh, t, t, t, t], [0.4, 0.75, 1, 0.9, 0.4]), no, c, 0.95); }
+    if (o.tee) { // an undershirt: one smooth piece from under the jersey's opening in to its own neckband (headGeo leaves the neck off beneath it)
+      const n = lod ? 18 : 40, c = rgb(o.tee), at = (k: number): Hole => ({ a: NECK.a + (CREW.a - NECK.a) * k, front: NECK.front + (CREW.front - NECK.front) * k, back: NECK.back + (CREW.back - NECK.back) * k, v: NECK.v + (CREW.v - NECK.v) * k });
+      const rows = [hem(t0, NECK, 0.03, 0.018, n), hem(t0, at(0.33), 0.03, 0.03, n), hem(t0, at(0.66), 0.035, 0.032, n), hem(t0, CREW, 0.062, 0.032, n), hem(t0, CREW, 0.052, 0.046, n), hem(t0, CREW, 0.024, 0.054, n), hem(t0, CREW, 0, 0.042, n), hem(t0, CREW, -0.012, -0.03, n)];
+      S.bit(band(rows.reverse(), rows.map(() => t0), [0.4, 0.85, 1, 0.9, 0.8, 0.8, 0.7, 0.45]), no, c, 0.95);
+    }
   }
   if (o.belt) S.bit(push(copy(piece('belt', lod, o.heavy)), () => -0.012), no, rgb(o.belt), 0.5);
   const low = sole() + 0.44 + 0.34 * o.high;

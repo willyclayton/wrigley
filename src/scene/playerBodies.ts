@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { registerCache } from './cache';
 import { humansReady, rawPiece } from './humans';
-import { HEADK, TOP } from './playerCut';
+import { HEADK, TOP, underTee } from './playerCut';
 import type { Face } from './playerTextures';
 
 // Real heads for the figures on the field (players.ts), cut from the same MakeHuman people as the crowd (humans.ts,
@@ -15,15 +15,15 @@ export const bodiesReady = humansReady;
  *  of the figure's own axis in every head), and the height of the crown of the head, ft. */
 const FT = { x: 1.10, y: 1.04, z: 0.965, mid: 0.18, top: 0.405 };
 /** The smallest cap's inside at each height, half-widths across and fore and aft: no skull may show through a crown. */
-const CROWN: [number, number, number][] = [[0.02, 0.36, 0.38], [0.11, 0.288, 0.326], [0.28, 0.284, 0.322], [0.39, 0.232, 0.268], [0.445, 0.104, 0.124]];
+const CROWN: [number, number, number][] = [[0.02, 0.36, 0.38], [0.11, 0.276, 0.326], [0.23, 0.272, 0.322], [0.31, 0.242, 0.284], [0.375, 0.186, 0.216], [0.415, 0.1, 0.12]];
 const at = (t: [number, number, number][], y: number): [number, number] => {
   for (let i = 0; i < t.length - 1; i++) if (y <= t[i + 1][0]) { const k = Math.max(0, (y - t[i][0]) / (t[i + 1][0] - t[i][0])); return [t[i][1] + (t[i + 1][1] - t[i][1]) * k, t[i][2] + (t[i + 1][2] - t[i][2]) * k]; }
   return [t[t.length - 1][1], t[t.length - 1][2]];
 };
 const geos = registerCache(new Map<string, THREE.BufferGeometry>());
 const SKIN = 1, EYES = 5;
-/** A face's picture: the skin, W by H, and under it the eyes in a square of side EH, so that a head is one draw. */
-const W = 232, H = 452, EH = 60;
+/** A face's picture: the skin, W by H, and under it the two eyes, EW by EH, so that a head is one draw. */
+const W = 248, H = 448, EW = 128, EH = 64;
 /** Where a head's skin, or its eyes, lie in the atlas: [u0, v0, u1, v1], v down. */
 function cell(head: string, region = SKIN): [number, number, number, number] {
   const { s } = rawPiece('head.' + head, 0)!, r: [number, number, number, number] = [1, 1, 0, 0];
@@ -32,12 +32,13 @@ function cell(head: string, region = SKIN): [number, number, number, number] {
 }
 const place = (head: string) => { const { face } = rawPiece('head.' + head, 0)!; return (v: THREE.Vector3) => v.set(v.x * FT.x, (v.y - face!.top) * FT.y + FT.top, (v.z - FT.mid) * FT.z); };
 /** The head and neck of one of the figures (m0 to m6) with its eyes, wearing the picture faceTexture makes, on the body's bones. */
-export function headGeo(head: string, long: boolean, lod: number): THREE.BufferGeometry {
-  const key = `head${head}${long}${lod}`, hit = geos.get(key); if (hit) return hit;
+export function headGeo(head: string, long: boolean, lod: number, tee = false): THREE.BufferGeometry {
+  const key = `head${head}${long}${lod}${tee}`, hit = geos.get(key); if (hit) return hit;
   const put = place(head), c = cell(head), e = cell(head, EYES), { s } = rawPiece('head.' + head, lod)!, P = s.position, Q = s.normal, U = s.uv, B = s.aBone, G = s.aWgt, I = s.index, v = new THREE.Vector3(), map = new Map<number, number>();
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], bone: number[] = [], wgt: number[] = [], idx: number[] = [];
   for (let t = 0; t < I.count; t += 3) {
     const reg = B.getW(I.getX(t)); if (reg !== SKIN && reg !== EYES) continue;
+    if (tee && reg === SKIN && [0, 1, 2].some(k => { const i = I.getX(t + k); return underTee(P.getX(i), P.getY(i), P.getZ(i)); })) continue;
     for (let k = 0; k < 3; k++) {
       const i = I.getX(t + k); let j = map.get(i);
       if (j === undefined) {
@@ -49,7 +50,7 @@ export function headGeo(head: string, long: boolean, lod: number): THREE.BufferG
         // back onto the body: the neck is left as it was modelled, so that it meets the shoulders
         const w = smooth(-0.62, -0.34, v.y); pos.push(x + (v.x * HEADK - x) * w, y + ((v.y - FT.top) * HEADK + TOP - y) * w, z + (v.z * HEADK + FT.mid - z) * w);
         nor.push(Q.getX(i), Q.getY(i), Q.getZ(i)); bone.push(B.getX(i), B.getY(i), B.getZ(i), 0); wgt.push(G.getX(i), G.getY(i), G.getZ(i), 0);
-        const a = U.getX(i), b = U.getY(i); uv.push(...(reg === SKIN ? [(a - c[0]) / (c[2] - c[0]), (b - c[1]) / (c[3] - c[1]) * H / (H + EH)] : [(a - e[0]) / (e[2] - e[0]) * EH / W, (H + 1 + (b - e[1]) / (e[3] - e[1]) * (EH - 1)) / (H + EH)]));
+        const a = U.getX(i), b = U.getY(i); uv.push(...(reg === SKIN ? [(a - c[0]) / (c[2] - c[0]), (b - c[1]) / (c[3] - c[1]) * H / (H + EH)] : [(a - e[0]) / (e[2] - e[0]) * EW / W, (H + 1 + (b - e[1]) / (e[3] - e[1]) * (EH - 1)) / (H + EH)]));
       }
       idx.push(j);
     }
@@ -96,24 +97,24 @@ const TO_SRGB = Uint8Array.from({ length: 4097 }, (_, i) => { const c = i / 4096
 export function faceTexture(head: string, f: Face): THREE.CanvasTexture {
   const c = cell(head), raw = rawPiece('head.' + head, 0)!, im = raw.color.image as ImageBitmap, cv = document.createElement('canvas'); cv.width = W; cv.height = H + EH;
   const x2 = cv.getContext('2d', { willReadFrequently: true })!; x2.drawImage(im, c[0] * im.width, c[1] * im.height, (c[2] - c[0]) * im.width, (c[3] - c[1]) * im.height, 0, 0, W, H);
-  const e = cell(head, EYES); x2.drawImage(im, e[0] * im.width, e[1] * im.height, (e[2] - e[0]) * im.width, (e[3] - e[1]) * im.height, 0, H, EH, EH);
+  const e = cell(head, EYES); x2.drawImage(im, e[0] * im.width, e[1] * im.height, (e[2] - e[0]) * im.width, (e[3] - e[1]) * im.height, 0, H, EW, EH);
   const d = x2.getImageData(0, 0, W, H), px = d.data, at3 = positions(head), tone = new THREE.Color(f.tone).toArray(), hair = new THREE.Color(f.hair).toArray(), put = place(head), L = raw.face!;
   const mark = (p: number[]) => put(new THREE.Vector3(p[0], p[1], p[2])), lip = mark(L.lip), chin = mark(L.chin), corner = mark(L.corner);
   let r = 7 + f.v; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, strand = Float32Array.from({ length: W }, rnd);
   for (let i = 0; i < W * H; i++) {
-    const x = at3[i * 3], y = at3[i * 3 + 1], z = at3[i * 3 + 2], n = 0.6 * rnd() + 0.4 * strand[i % W]; let k = 0;
+    const x = at3[i * 3], y = at3[i * 3 + 1], z = at3[i * 3 + 2], n = 0.6 * rnd() + 0.4 * strand[i % W]; let k = 0, dim = 1;   // a beard grows darker than the hair
     if (!isNaN(x)) {
-      k = 0.94 * hairAt(x, y, z, f.long, n);
+      k = Math.max(0.94 * hairAt(x, y, z, f.long, n), y < 0.2 && z > 0.12 ? 2 - px[i * 4 + 3] / 127.5 : 0);   // the brows are in the picture's alpha (build.py facecell)
       if (f.facial && z > -0.02) {
         const a = Math.abs(Math.atan2(x, z)), ax = Math.abs(x);
         const lips = smooth(0.85, 1.12, Math.hypot(x / (corner.x + 0.012), (y - corner.y - 0.004) / 0.066));
         const mo = smooth(0.030, 0.012, Math.abs(y - (lip.y + 0.020 - 0.040 * (ax / corner.x) ** 2))) * smooth(corner.x + 0.05, corner.x - 0.01, ax) * smooth(0.1, 0.16, z);
         const cheek = corner.y + 0.03 + (0.0 - corner.y - 0.03) * smooth(0.5, 1.15, a), front = lip.y + 0.030 - 0.045 * (ax / corner.x) ** 2, top = front + (cheek - front) * smooth(corner.x * 0.7, corner.x + 0.10, ax), low = chin.y - 0.045 + 0.10 * smooth(0.5, 1.3, a);
-        const beard = smooth(top + 0.02, top - 0.02, y) * smooth(low - 0.03, low + 0.02, y) * smooth(1.36, 1.24, a);
-        k = Math.max(k, lips * (f.facial === 1 ? 0.88 * mo : (f.facial === 2 ? 0.30 : 0.84) * Math.max(mo, beard)) * (0.72 + 0.4 * n));
+        const ragged = 0.03 * (n - 0.5), beard = smooth(top + 0.012, top - 0.055, y + ragged) * smooth(low - 0.05, low + 0.03, y + ragged) * smooth(1.40, 1.22, a);
+        k = Math.max(k, lips * (f.facial === 1 ? 0.85 * mo : (f.facial === 2 ? 0.30 : 0.74) * Math.max(0.9 * mo, beard)) * (0.6 + 0.55 * n)), dim = 0.5;
       }
     }
-    const g = 0.55 + 0.8 * n;
+    const g = (0.35 + 0.8 * n) * dim;
     for (let q = 0; q < 3; q++) { const s = TO_LIN[px[i * 4 + q]] * 2 * tone[q]; px[i * 4 + q] = TO_SRGB[Math.min(4096, Math.max(0, Math.round((s + (hair[q] * g - s) * k) * 4096)))]; }
     px[i * 4 + 3] = 255;
   }

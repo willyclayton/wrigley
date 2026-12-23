@@ -123,5 +123,32 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
       assert.deepEqual(faults, [], size.join('x'));
     }
   });
+  await check('the W starts the celebration, follows the year, and puts everything back', async o => {
+    const p = await o('#y=2025&v=seat'), on = () => p.evaluate(() => engine.celebrating), time = () => p.evaluate(() => engine.time), t0 = await time(), note = () => p.evaluate(() => document.querySelector('#win-note').textContent);
+    const at = t => p.evaluate(t => { engine.winFreeze = t; engine.winTick(); const w = engine.worlds.get(engine.yearA).root, seen = n => { const o = w.getObjectByName(n); return !!o && o.visible; }; return { pennants: seen('standings'), hands: seen('handFlags') }; }, t);
+    await p.press('#q-win'); assert.equal(await on(), true); await p.waitForFunction(() => engine.darkness() > 0.98); assert.match(await note(), /since 2007.*2023/); assert.equal(await p.has('#win-now'), false); assert.deepEqual(await at(12), { pennants: false, hands: true });
+    await p.evaluate(() => { document.querySelector('.jumps [data-y="1970"]').click(); }); await p.built(1970); await p.waitForFunction(() => /white W on blue/.test(document.querySelector('#win-note').textContent)); assert.equal(await on(), true); assert.equal(await p.has('#win-now'), true); await p.waitForFunction(() => engine.darkness() < 0.1); assert.equal((await at(12)).hands, false);
+    await p.press('#win-now'); await p.built(2025); await p.waitForFunction(() => engine.darkness() > 0.98);
+    await p.keyboard.press('Escape'); assert.equal(await on(), false); assert.equal(await p.has('#win'), false); await p.waitForFunction(t => engine.time === t, t0);
+    assert.deepEqual(await p.evaluate(() => { const w = engine.worlds.get(2025).root; return [w.getObjectByName('standings').visible, w.getObjectByName('standings').position.y, w.getObjectByName('handFlags').visible, engine.winLevels.length]; }), [true, 0, false, 0]);
+    await p.press('#q-win'); await p.press('#walk-in'); assert.equal(await on(), false);
+  });
+  // No part of the picture may flash more than three times in a second (WCAG 2.3.1); with less motion asked for it may not flash.
+  await check('the light show keeps under three flashes a second', async o => {
+    for (const calm of [false, true]) {
+      const p = await o('#y=2025&v=seat', [1280, 800], calm ? p => p.emulateMedia({ reducedMotion: 'reduce' }) : undefined); await p.press('#q-win');
+      const worst = await p.evaluate(() => { const S = []; for (let t = 5; t < 80; t += 1 / 60) { engine.winFreeze = t; engine.winTick(); const l = engine.winLevels; S.push([...l, l.reduce((a, b) => a + b) / 6]); }
+        let most = 0; for (let k = 0; k < 7; k++) { const ups = []; let lo = S[0][k], hi = lo, up = true; S.forEach((r, i) => { const x = r[k]; if (up) { hi = Math.max(hi, x); if (x < hi - 0.1) { up = false; lo = x; } } else { lo = Math.min(lo, x); if (x > lo + 0.1) { up = true; hi = x; ups.push(i); } } }); ups.forEach((a, i) => { most = Math.max(most, ups.slice(i).filter(b => b - a < 60).length); }); } return most; });
+      assert.ok(calm ? worst <= 1 : worst >= 1 && worst <= 3, `${worst} flashes in a second${calm ? ' with reduced motion' : ''}`);
+    }
+  });
+  await check('the celebration caption fits beside the controls', async o => {
+    const p = await o('#y=2016&v=seat', [1280, 800]); await p.press('#q-win');
+    for (const size of [[1280, 800], [1024, 768], [768, 1024], [844, 390], [667, 375], [390, 844], [360, 740]]) {
+      await p.setViewportSize({ width: size[0], height: size[1] }); await p.waitForTimeout(400);
+      const hit = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), w = r('#win'), out = []; if (w.left < 0 || w.right > innerWidth || w.bottom > innerHeight) out.push('off the screen'); for (const s of ['#year', '#top', '#views', '#dock']) { const q = r(s); if (q.width && !(q.right <= w.left || w.right <= q.left || q.bottom <= w.top || w.bottom <= q.top)) out.push(s); } return out; });
+      assert.deepEqual(hit, [], size.join('x'));
+    }
+  });
   await browser.close(); process.exitCode = bad ? 1 : 0; if (bad) console.log(`${bad} failed`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

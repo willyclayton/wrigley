@@ -122,11 +122,13 @@ export const DAY = {
 };
 
 /** A material whose glow follows the dark: `key` goes from `day` to `night` as the lights come on. */
-interface Glow { m: THREE.Material; day: number; night: number; key: 'emissiveIntensity' | 'opacity'; kind: 'flood' | 'street' }
+interface Glow { m: THREE.Material; day: number; night: number; key: 'emissiveIntensity' | 'opacity'; kind: 'flood' | 'street'; /** which bank of floodlights */ bank?: number }
 const glows: Glow[] = [];
-export function nightGlow(m: THREE.Material, day: number, night: number, key: Glow['key'] = 'emissiveIntensity', kind: Glow['kind'] = 'street') { glows.push({ m, day, night, key, kind }); setGlow(glows[glows.length - 1]); return m; }
-let floodNow = 0, streetNow = 0;
-function setGlow(g: Glow) { const k = g.kind === 'flood' ? floodNow : streetNow; (g.m as unknown as Record<string, number>)[g.key] = g.day + (g.night - g.day) * k; if (g.key === 'opacity') g.m.visible = k > 0.01; }
+export function nightGlow(m: THREE.Material, day: number, night: number, key: Glow['key'] = 'emissiveIntensity', kind: Glow['kind'] = 'street', bank?: number) { glows.push({ m, day, night, key, kind, bank }); setGlow(glows[glows.length - 1]); return m; }
+let floodNow = 0, streetNow = 0, bankNow: number[] = [];
+/** How bright each bank of floodlights burns, 0 to 1 (the light show after a win, win.ts); empty: all full. */
+export function bankLevels(l: number[]) { bankNow = l; for (const g of glows) if (g.bank !== undefined) setGlow(g); }
+function setGlow(g: Glow) { const k = (g.kind === 'flood' ? floodNow : streetNow) * (g.bank === undefined ? 1 : bankNow[g.bank] ?? 1); (g.m as unknown as Record<string, number>)[g.key] = g.day + (g.night - g.day) * k; if (g.key === 'opacity') g.m.visible = k > 0.01; }
 
 /** Everything the engine needs for a time of day. */
 export interface DayLight {

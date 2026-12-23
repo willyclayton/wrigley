@@ -127,7 +127,7 @@ export class Figure {
   detail(lod: number): boolean {
     const L = this.look, real = bodiesReady(); if (lod < 0) lod = this.lod; if (lod === this.lod && real === this.real) return false;
     if (lod !== this.lod) { this.cloth.geometry = uniformGeo(L.cut, lod); this.gear.geometry = this.own[lod] ??= gearGeo(L.gear, lod); for (const [m, f] of this.rest) m.geometry = f(lod); this.group.userData.spare = this.own.filter(Boolean); }
-    if (real) { const f = L.face; this.head.geometry = headGeo(L.head, f.long, lod); this.head.material = M(`real${L.head}${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, () => new THREE.MeshStandardMaterial({ map: faceTexture(L.head, f), roughness: 0.6 })); delete this.head.userData.orig; }
+    if (real) { const f = L.face; this.head.geometry = headGeo(L.head, f.long, lod, !!L.gear.tee); this.head.material = M(`real${L.head}${f.tone}${f.hair}${f.long}${f.facial}${f.v}`, () => new THREE.MeshStandardMaterial({ map: faceTexture(L.head, f), roughness: 0.6 })); delete this.head.userData.orig; }
     else this.head.geometry = plain ??= plainHead();
     this.lod = lod; this.real = real; return true;
   }

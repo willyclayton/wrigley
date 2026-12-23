@@ -145,7 +145,7 @@ export function officeTexture(): THREE.CanvasTexture {
 /** Pennant on the roof poles (alternating with the national flag in the 1914 photographs). */
 export function pennantTexture(): THREE.CanvasTexture {
   return tex('early-pennant', 128, 64, (c, w, h) => {
-    c.clearRect(0, 0, w, h); c.fillStyle = '#f0ece0'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h / 2); c.lineTo(0, h); c.closePath(); c.fill();
-    c.fillStyle = '#23365c'; c.beginPath(); c.moveTo(0, 14); c.lineTo(w * 0.56, h / 2); c.lineTo(0, h - 14); c.closePath(); c.fill();
+    c.fillStyle = '#f0ece0'; c.fillRect(0, 0, w, h); c.fillStyle = '#23365c'; // the cloth itself comes to a point (cloth.ts), and the picture is drawn in with it
+    for (let x = 0; x < w * 0.56; x++) { const k = 0.56 * (1 - x / w / 0.56) / (1 - x / w); c.fillRect(x, h / 2 * (1 - k), 1.5, h * k); }
   }, false);
 }

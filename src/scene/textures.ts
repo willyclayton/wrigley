@@ -374,15 +374,35 @@ export function roofFlagTexture(key: string): THREE.CanvasTexture {
     c.fillStyle = sch[0]; c.fillRect(0, 0, w, h);
     if (yr) { c.fillStyle = sch[1]; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 66px Arial, Helvetica, sans-serif'; c.fillText(key, w / 2, h / 2 + 4, w - 16); }
     else if (sch[1]) { c.fillStyle = sch[1]; c.fillRect(0, h / 3, w, h / 3); }
+    weave(c, w, h);
   }, false);
 }
 
-/** A plain stars-and-stripes for the masthead. */
-export function usFlagTexture(): THREE.CanvasTexture {
-  return canvasTex('usflag', 190, 100, (c, w, h) => {
-    for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#f4f2ea' : '#b22234'; c.fillRect(0, (i * h) / 13, w, h / 13 + 1); }
-    c.fillStyle = '#2b3a6e'; c.fillRect(0, 0, w * 0.4, (h * 7) / 13);
-    c.fillStyle = '#f4f2ea'; for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) c.fillRect(6 + k * 12, 5 + r * 10, 3, 3);
+/** The stars and stripes: 48 stars in six even rows from 1912, 50 in nine staggered rows from July 1960 (the 49 of the year between is not drawn). */
+export function usFlagTexture(stars: 48 | 50): THREE.CanvasTexture {
+  return canvasTex('usflag' + stars, 760, 400, (c, w, h) => {
+    for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#f1eee4' : '#a81f31'; c.fillRect(0, (i * h) / 13, w, h / 13 + 1); }
+    const W = w * 0.4, H = (h * 7) / 13, star = (x: number, y: number, r: number) => { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * 0.382 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.fill(); };
+    c.fillStyle = '#26305f'; c.fillRect(0, 0, W, H); c.fillStyle = '#f1eee4';
+    if (stars === 48) for (let r = 0; r < 6; r++) for (let k = 0; k < 8; k++) star(W * (k + 0.75) / 8.5, H * (r + 0.75) / 6.5, 13);
+    else for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) star(W * (1 + 2 * k + r % 2) / 12, H * (r + 1) / 10, 12.5);
+    weave(c, w, h);
+  }, false);
+}
+/** Cloth close to: the threads, seams along the edges, and the heading at the hoist with its two grommets. */
+function weave(c: CanvasRenderingContext2D, w: number, h: number) {
+  c.fillStyle = 'rgba(0,0,0,0.035)'; for (let x = 0; x < w; x += 3) c.fillRect(x, 0, 1, h); for (let y = 0; y < h; y += 3) c.fillRect(0, y, w, 1);
+  c.fillStyle = 'rgba(0,0,0,0.10)'; c.fillRect(0, h * 0.022, w, 1.5); c.fillRect(0, h * 0.978, w, 1.5); c.fillRect(w * 0.985, 0, 1.5, h);
+  c.fillStyle = '#ded9c8'; c.fillRect(0, 0, w * 0.014, h);
+}
+/** The flag run up over the scoreboard after a win: white with a blue W since the early 1980s, before that blue with a white W
+ *  (1977 photograph, research/img/p2/scoreboard/1977_end_sheffield_wall_winflag.jpg; Nov 2016, 2016_back_from_redline_W.jpg). */
+export function winFlagTexture(white: boolean): THREE.CanvasTexture {
+  return canvasTex('winflag' + white, 600, 400, (c, w, h) => {
+    const [bg, ink] = white ? ['#f4f2ea', '#0e2f78'] : ['#1b2f66', '#f1eee4']; c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.strokeStyle = ink; c.lineWidth = 50; c.lineJoin = 'miter'; c.miterLimit = 6; c.beginPath(); c.save(); c.rect(0, h * 0.17, w, h * 0.66); c.clip(); c.beginPath();
+    [[0.24, 0.08], [0.375, 0.86], [0.5, 0.26], [0.625, 0.86], [0.76, 0.08]].forEach(([x, y], k) => (k ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h))); c.stroke(); c.restore();
+    weave(c, w, h);
   }, false);
 }
 
@@ -485,7 +505,9 @@ const WELCOME_LED: BoardMsg = { ink: '#f3f1ea', font: SERIF, rows: [['WELCOME TO
  *  below; 2016: brighter red, LED board. Body colours are estimates from black-and-white and later colour photographs.
  *  1934-37: "originally light green" (Pathy, research/catalog/early.md 4.5); #8fb79a is an estimate, no photograph before
  *  1939 was found. The letters are held white as in the 1939 photograph (assumption). */
-export function marqueeTexture(year: number, glow = false): THREE.CanvasTexture {
+/** What it says after a win: 1997's letters on the lamp board, 2024's on the LED one ("CUBS WIN!": 2024_marquee-cubs-win_54300316640.jpg). */
+const WIN_LED: BoardMsg = { ink: '#f4f4f0', font: '900 #px Arial, sans-serif', rows: [['CUBS WIN!', 0, 8.1, 205, 26]] };
+export function marqueeTexture(year: number, glow = false, win = false): THREE.CanvasTexture {
   const era = year >= 2016 ? 5 : year >= 1982 ? 4 : year >= 1960 ? 3 : year >= 1938 ? 2 : 1;
   // The changeable-letter board before 1982 carries words only in the two years a photograph reads it:
   //  1939 "PLAYING HERE / CINCINNATI SEPT. 9-10" (public/photos/marquee-snapshot-1939.jpg; Retrosheet has the Reds at Wrigley
@@ -495,12 +517,12 @@ export function marqueeTexture(year: number, glow = false): THREE.CanvasTexture 
   //  TIFF is no sharper). Retrosheet has the Pirates at Wrigley on 23 and 24 April 1951 and no game on the 22nd, so 23 is used.
   // Every other year before 1982 the board is left empty: no photograph reads it.
   const msg: [string, string] | null = year === 1939 ? ['PLAYING HERE', 'CINCINNATI SEPT. 9-10'] : year === 1951 ? ['BUY YOUR TICKETS EARLY', 'PITTSBURGH APRIL 23-24'] : null;
-  const board = era >= 4 ? BOARD_MSG[year] ?? (era === 5 ? WELCOME_LED : WELCOME_LAMP) : null;
+  const board = win ? (era === 5 ? WIN_LED : BOARD_MSG[1997]) : era >= 4 ? BOARD_MSG[year] ?? (era === 5 ? WELCOME_LED : WELCOME_LAMP) : null;
   // glow: the night map, black but for what is lit. 1982-2015 the letters, stripes and border are red-orange neon tubes and the
   // board burns in its own colour (2010 night photograph, research/img/p2/facade-old/2010_marquee_night_neon_4784636571.jpg)
   const neon = glow && era === 4, c100 = year === 2014;
   const v5 = era === 5 ? (year >= 2024 ? 'c' : year >= 2019 ? 'b' : 'a') : '';
-  return canvasTex('marquee3' + era + v5 + (msg || BOARD_MSG[year] || c100 ? '-' + year : '') + (neon ? 'N' : ''), 1440, 916, (c, w, h) => {
+  return canvasTex('marquee3' + era + v5 + (msg || BOARD_MSG[year] || c100 ? '-' + year : '') + (neon ? 'N' : '') + (win ? 'W' : ''), 1440, 916, (c, w, h) => {
     const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
     // 2024-25 the red has faded to a salmon (2024 and November 2025 photographs, research/img/p2/facade-new/
     // 2024_marquee-cubs-win_54300316640.jpg, 2025_marquee-corner-front_nov25.jpg)
@@ -986,14 +1008,6 @@ export function glassPanelTexture(): THREE.CanvasTexture {
   });
 }
 /** Stars and stripes, simplified. */
-export function flagTexture(): THREE.CanvasTexture {
-  return canvasTex('usflag', 128, 64, (c, w, h) => {
-    for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#f2efe4' : '#b3162c'; c.fillRect(0, i * h / 13, w, h / 13 + 1); }
-    c.fillStyle = '#1c2a5a'; c.fillRect(0, 0, w * 0.42, h * 7 / 13);
-    c.fillStyle = '#f2efe4'; for (let r = 0; r < 5; r++) for (let q = 0; q < 6; q++) c.fillRect(4 + q * 8.4, 3 + r * 6.4, 2, 2);
-  }, false);
-}
-
 /** Clay-tile pent roof: courses of barrel tiles. 128 px = 4 ft along. */
 export function tileTexture(base: string): THREE.CanvasTexture {
   return canvasTex('tile' + base, 128, 128, (c, w, h) => {
@@ -1251,20 +1265,15 @@ export function retiredFlagTexture(num: string, name = ''): THREE.CanvasTexture 
     if (name) { c.font = '800 50px Arial, Helvetica, sans-serif'; c.fillText(name, w / 2, 44, w - 30); }
     c.font = '900 168px "Arial Black", Arial, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = '#c62a2f';
     const y = name ? h / 2 + 40 : h / 2 + 10; c.strokeText(num, w / 2, y); c.fillText(num, w / 2, y);
+    weave(c, w, h);
   }, false);
 }
-/** The foul-pole screen: a welded mesh in a steel frame with "Hey Hey" (1999 on, for Jack Brickhouse) and the distance in
- *  red letters one above another (2006, 2008 photographs). Tall and narrow: 2.2 x 37 ft. */
-export function poleScreenTexture(dist: string, hey: boolean): THREE.CanvasTexture {
-  return canvasTex('polescr' + dist + hey, 128, 2048, (c, w, h) => {
-    c.clearRect(0, 0, w, h); c.fillStyle = '#e7bd3a';
-    const s = w / 6; for (let i = 0; i <= 6; i++) c.fillRect(i * s - 1, 0, 2.5, h); for (let y = 0; y < h; y += s) c.fillRect(0, y, w, 2.5);
-    c.fillRect(0, 0, 7, h); c.fillRect(w - 7, 0, 7, h); c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
-    for (let y = 0; y < h; y += 330) c.fillRect(0, y, w, 6);
-    c.fillStyle = '#b3232d'; c.textAlign = 'center'; c.textBaseline = 'middle'; const L = 112; // about 2.1 ft a letter
-    if (hey) { c.font = `700 ${L}px Georgia, "Times New Roman", serif`; ['H', 'e', 'y', '', 'H', 'e', 'y'].forEach((ch, k) => { if (ch) c.fillText(ch, w / 2, 90 + k * (L * 0.92), w - 8); }); }
-    c.font = `700 ${L + 10}px Georgia, "Times New Roman", serif`; dist.split('').forEach((ch, k) => c.fillText(ch, w / 2, h * 0.6 + k * (L + 22), w - 8));
-  }, false);
+/** One diamond of the foul-pole screen's yellow mesh (2006 photograph): blended, not cut out, so that far off it thins to a yellow veil. */
+export function poleMeshTexture(): THREE.CanvasTexture {
+  const t = canvasTex('polemesh', 64, 64, (c, w, h) => {
+    c.fillStyle = 'rgba(214,160,42,0.004)'; c.fillRect(0, 0, w, h); c.lineWidth = 7;
+    for (const [a, b, col] of [[0, 1, '#d9a73a'], [1, 0, '#f0cb5a']] as [number, number, string][]) { c.strokeStyle = col; c.beginPath(); for (const o of [-1, 0, 1]) { c.moveTo((a + o) * w * 1 - (b - a) * 8, -8); c.lineTo((b + o) * w + (b - a) * 8, h + 8); } c.stroke(); }
+  }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
 /** A concession sign over a stand in the concourse: lettering on a dark green board with a thin border. */

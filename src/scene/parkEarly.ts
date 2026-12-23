@@ -1,3 +1,4 @@
+import { clothMat, flagGeo, WIND_YAW } from './cloth';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { EARLY_FRAME, P2, Station, V, dist, flatPoly, lerp2, ribbon } from './geom';
@@ -201,14 +202,14 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     }
     if (i > 0 && i < roofed.length - 1 && flags.length < 22) { // "twenty-two American flags on poles atop the roof"; pennants alternate with them in the photographs
       at(R0 + 1, RY, RY + 12, 0.12, flags);
-      const fl = new THREE.PlaneGeometry(4.5, 2.6); fl.rotateY(Math.atan2(dir[0], dir[1])); fl.translate(s.a[0] + dir[0] * (R0 + 1) + dir[1] * 2.3, RY + 10.6, -(s.a[1] + dir[1] * (R0 + 1) - dir[0] * 2.3)); (i % 2 ? cloth : pennant).push(fl);
+      const fl = flagGeo(4.5, 2.6, i, i % 2 ? 0 : 1); fl.translate(0.12, 0, 0); fl.rotateY(WIND_YAW); fl.translate(s.a[0] + dir[0] * (R0 + 1), RY + 10.6, -(s.a[1] + dir[1] * (R0 + 1))); (i % 2 ? cloth : pennant).push(fl);
     }
   });
   add('roof', mergeGeometries(cols)!, steel);
   add('roof', truss.build()!, alphaMat('truss-early', T.trussTexture('#3b4a44'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), { cast: false });
   add('roof', mergeGeometries(flags)!, white, { cast: false });
-  add('roof', mergeGeometries(cloth)!, sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.flagTexture(), side: THREE.DoubleSide, roughness: 0.9 })), { cast: false });
-  if (pennant.length) add('roof', mergeGeometries(pennant)!, alphaMat('pennant-early', TE.pennantTexture(), { roughness: 0.9 }), { cast: false });
+  add('roof', mergeGeometries(cloth)!, sharedMat('usflagCloth48', () => clothMat({ map: T.usFlagTexture(48) })), { cast: false });
+  if (pennant.length) add('roof', mergeGeometries(pennant)!, sharedMat('pennant-early', () => clothMat({ map: TE.pennantTexture() })), { cast: false });
   // the gable at the first-base end: a light-painted pediment and frieze, panelled with vertical battens, under the roof only;
   // the stand is open below it (Rigot panorama, April 1914 construction photograph)
   {
@@ -293,7 +294,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     const fc = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), mat({ map })); fc.position.set(0, hgt / 2, 0);
     g.add(body, fc); g.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'oldScoreboard'; m.castShadow = true; } }); park.add(g);
   };
-  const pole = (p: P2, h: number) => { const m = add('oldScoreboard', new THREE.CylinderGeometry(0.4, 0.6, h, 8), white); m.position.copy(V(p[0], p[1], h / 2)); const fl = add('oldScoreboard', new THREE.PlaneGeometry(14, 8), sharedMat('usflag', () => new THREE.MeshStandardMaterial({ map: T.flagTexture(), side: THREE.DoubleSide, roughness: 0.9 })), { cast: false }); fl.position.copy(V(p[0] + 7, p[1], h - 5)); };
+  const pole = (p: P2, h: number) => { const m = add('oldScoreboard', new THREE.CylinderGeometry(0.4, 0.6, h, 8), white); m.position.copy(V(p[0], p[1], h / 2)); const fl = add('oldScoreboard', flagGeo(14, 8, 4), sharedMat('usflagCloth48', () => clothMat({ map: T.usFlagTexture(48) })), { cast: false }); fl.position.copy(V(p[0], p[1], h - 5)); fl.rotation.y = WIND_YAW; fl.translateX(0.4); };
 
   // closing the left-field corner between the end of the stand and the outfield boundary (position estimated): in 1914 a board
   // fence (unpainted vertical boards in the opening-day panorama); from 1915 a low light-coloured wall, about 4-5 ft, with cars

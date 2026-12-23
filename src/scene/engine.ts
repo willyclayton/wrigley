@@ -6,10 +6,11 @@ import { buildPark, ParkOpts, viewAt } from './park';
 import { placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
-import { DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, hazeLight, type Sky } from './daylight';
+import { bankLevels, DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, hazeLight, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
 import { loadHumans } from './humans';
-import { crowdCheer, crowdClock, crowdDetail, crowdPitch, Figure, nearCrowd, Strollers, walkClock } from './seating';
+import { BPM, handFlags, lightShow, WIN, winExtra, winParts, type WinPart } from './win';
+import { crowdCheer, crowdClock, crowdDetail, crowdPitch, crowdSong, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Frame, Game, PlaysFile } from './plays';
 import { videoBoardTexture } from './textures';
 import { V, fromEarly } from './geom';
@@ -23,7 +24,7 @@ import { turf, turfSee } from './turf';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group;
-  /** How much of the sky each point sees (skyvis.ts), and the light of its lamps (lampvol.ts). */ vis?: SkyVis; lamps?: LampVol; pins: THREE.Group; banks: { pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
+  /** How much of the sky each point sees (skyvis.ts), and the light of its lamps (lampvol.ts). */ vis?: SkyVis; lamps?: LampVol; pins: THREE.Group; banks: { bank: number; pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
   /** People walking along the concourse (seating.ts strollers), placed for a time on the city clock. */
   stroll?: Strollers;
   /** Near players in full, far ones plainly (players.ts); true when it changed or added any. */
@@ -106,6 +107,30 @@ export class Engine {
       return { t: at.t, reel: { i: at.i + 1, n: w.game.reel.clips.length } };
     }
     return { t: (this.time - (w.anchorMin ?? this.time)) * 60 + (w.anchor ?? 0) + (this.cityT - this.gameBase) };
+  }
+  // ---- a win (win.ts): the crowd on its feet, the flag, the boards, the lights ----
+  private win: { at: number; calm: boolean; root: THREE.Object3D | null; year: number; parts: WinPart[] } | null = null; private winLevels: number[] = [];
+  /** Hold the celebration at one moment, s (renders). */ winFreeze: number | null = null;
+  /** Where the recording has got to, s, if one is playing: the crowd and the lights go by it. */ songAt: (() => number | null) | null = null;
+  get celebrating() { return !!this.win; }
+  /** Start or stop the celebration in the year on show. `calm`: no flashing. */
+  celebrate(on: boolean, calm = false) {
+    if (on === !!this.win) return;
+    if (on) this.win = { at: this.cityT, calm, root: null, year: 0, parts: [] };
+    else { this.win!.parts.forEach(p => p(null)); this.win = null; this.winLevels = []; bankLevels([]); crowdSong.value.set(0, 0); if (this.post) this.post.hold = false; for (const w of this.worlds.values()) w.reelBase = this.cityT; }
+    this.dirty = this.shadowDirty = true;
+  }
+  private winTick() {
+    const p = this.win!, w = this.worlds.get(this.yearA); if (!w) return; const y = w.year;
+    if (p.root !== w.root) { // the year has changed under it
+      p.parts.forEach(q => q(null)); p.root = w.root; p.year = y; p.parts = winParts(w.root);
+      if (y >= WIN.hands) p.parts.push(winExtra(w.root, () => handFlags(w.root, 0.022, this.coarse ? 260 : 900) ?? new THREE.Group()));
+    }
+    const t = this.winFreeze ?? this.cityT - p.at, song = this.songAt?.() ?? null, beat = (song ?? t) * BPM / 60, up = Math.min(1, Math.max(0, (t - 0.3) / 3.2));
+    crowdCheer.value = Math.min(1, t / 1.2); crowdSong.value.set(y >= WIN.sing ? up : 0, beat);
+    const show = y >= WIN.lights ? lightShow(t, beat, p.calm) : { bank: [], w: 0 }; bankLevels(show.bank); this.winLevels = show.bank.map(k => k + 0.3 * show.w);
+    if (this.post) this.post.hold = y >= WIN.lights && t > 5; // the eye does not chase the flashes
+    p.parts.forEach(q => q({ t, beat, w: show.w }));
   }
   setHighlights(on: boolean) { this.highlights = on; for (const w of this.worlds.values()) w.reelBase = this.cityT; this.dirty = true; }
   /** The panels' share of the window (px), kept clear of the park: `pad` is the goal, `padNow` eases toward it. */
@@ -203,8 +228,8 @@ export class Engine {
   /** Point the rig at a year's light banks, or switch it off for years without them. Strengths set against
    *  night-from-rooftop-2004.jpg: a bright, even field and the seats readable under the decks. */
   private aimRig(w: World) {
-    this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 2.1 * this.flood; });
-    const lit = w.banks.length > 0 && this.flood >= 0.01; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 1.0 : 0.8) * this.flood : 0; });
+    this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 2.1 * this.flood * (this.winLevels[b.bank] ?? 1); });
+    const lit = w.banks.length > 0 && this.flood >= 0.01, l = this.winLevels, k = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 1; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 1.0 : 0.8) * this.flood * k : 0; });
   }
 
   private world(year: number): World {
@@ -220,7 +245,7 @@ export class Engine {
       const pins = new THREE.Group(); pins.name = 'pins';
       for (const p of this.pinsFor(year)) { const s = makePin(); s.position.copy(V(p.pos[0], p.pos[1], p.pos[2])); s.userData.photoId = p.id; pins.add(s); }
       root.add(pins);
-      const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { pos: number[]; aim: number[] } | undefined; if (l) banks.push({ pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
+      const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { bank: number; pos: number[]; aim: number[] } | undefined; if (l) banks.push({ bank: l.bank, pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
       const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'], stroll: park.userData.stroll as World['stroll'], see: players.userData.see as World['see'] };
       park.traverse(o => { if (o.userData.lineBoard) nw.board = o as THREE.Mesh; });
       { const f = park.children.find(o => o.userData.feature === 'field' && ((o as THREE.Mesh).material as THREE.MeshStandardMaterial)?.map) as THREE.Mesh | undefined; if (f) park.add(turf((f.material as THREE.MeshStandardMaterial).map!)); }
@@ -585,7 +610,7 @@ export class Engine {
     // the game loop: one pitch every ten seconds, players and crowd moving with it; drawn at most 30 times a second, and not
     // at all in a hidden tab. `animFreeze` holds it at one moment (renders and the g= link parameter).
     const view = this.dirty; // the view itself has changed (the camera, a fade, the light), as against the scene's clock below
-    if (this.animOn && !document.hidden && now - this.lastAnim > this.animMs) {
+    if ((this.animOn || this.win) && !document.hidden && now - this.lastAnim > this.animMs) {
       const dt = Math.min(0.25, (now - this.lastAnim) / 1000);
       this.lastAnim = now; const t = this.animFreeze ?? (now / 1000) % 10; crowdClock.value = t; crowdPitch.value = t; crowdCheer.value = 0;
       this.cityT = this.cityFreeze ?? this.cityT + dt; walkClock.value = this.cityT;
@@ -593,12 +618,15 @@ export class Engine {
       // the players: the featured game where its plays have arrived, otherwise the ten-second loop
       [this.yearA, this.yearB].forEach((y, k) => {
         const w = y !== null ? this.worlds.get(y) : undefined; if (!w) return;
-        const at = w.game && w.tickGame ? this.gameAt(w) : null, fr = at ? w.tickGame!(at.t) : null;
+        // after a win the game is over: both sides come off the field, and the caption gives way to the celebration's own
+        const at = w.game && w.tickGame ? this.win ? { t: w.game.over + 1 + (this.winFreeze ?? this.cityT - this.win.at), reel: undefined } : this.gameAt(w) : null, fr = at ? w.tickGame!(at.t) : null;
         if (!fr) { w.tick?.(t); if (k === 0) this.onGame(null, null); return; }
         fr.hud.reel = at!.reel;
+        if (this.win) { crowdPitch.value = 0; if (k === 0) this.onGame(null, null); return; }
         if (k === 0) { crowdPitch.value = isNaN(fr.rel) || fr.rel > 5.3 ? 0 : 4.6 + fr.rel; crowdCheer.value = fr.cheer; this.onGame(fr, w.game!); }
         this.lineBoard(w, fr);
       });
+      if (this.win) this.winTick(); else if (this.winLevels.length) { this.winLevels = []; bankLevels([]); }
       this.dirty = true;
       if (++this.shadowN >= this.shadowEvery) { this.shadowN = 0; this.shadowDirty = true; } // at lower quality, moving shadows follow less often
     }

@@ -251,7 +251,7 @@ export class Game {
   /** Changes in the field over time: [time, team, position, player]. */
   private defLog: [number, 0 | 1, number, string][] = [];
   private breaks: { t0: number; t1: number; field: 0 | 1 }[] = [];
-  private end = 0;
+  private end = 0; /** When the last out is made, s on the game's clock. */ get over() { return this.end; }
 
   constructor(file: PlaysFile, year: number, minutes: number | null, dug?: { home: P2; vis: P2 }) {
     this.year = year; this.hands = file.hands ?? {}; if (dug) this.dug = dug;

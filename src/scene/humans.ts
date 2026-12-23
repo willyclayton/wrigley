@@ -67,13 +67,13 @@ export function rawPiece(piece: string, lod: number) { return data && data.head.
 
 // ---- drawing ----------------------------------------------------------------------------------
 /** The clocks the crowd and the walkers go by (seating.ts). */
-export interface Clocks { t: { value: number }; pitch: { value: number }; cheer: { value: number }; walk: { value: number } }
+export interface Clocks { t: { value: number }; pitch: { value: number }; cheer: { value: number }; walk: { value: number }; song: { value: THREE.Vector2 } }
 export type Mode = 'seat' | 'walk';
 const mats = new Map<Mode, { look: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial }>();
 function vertexHead(mode: Mode): string {
   const d = data!, id = (k: string) => String(d.pose[k]), jm = d.head.sexes.m.joints, jf = d.head.sexes.f.joints, f = (x: number) => x.toFixed(4);
   return `
-uniform highp sampler2D uBones; uniform float uT, uP, uCheer, uWalk;
+uniform highp sampler2D uBones; uniform float uT, uP, uCheer, uWalk; uniform vec2 uSong;
 attribute vec4 aBone, aWgt; attribute vec4 iPose; ${mode === 'walk' ? 'attribute vec3 iGait;' : ''}
 vec4 hA, hB, hC;
 void row(float r, float k, float up, float fore) {
@@ -109,31 +109,35 @@ void human(inout vec3 p, inout vec3 n) {
   bool cup = iPose.x == ${id('drink')}.0 || iPose.x == ${id('sip')}.0 || iPose.x == ${id('standDrink')}.0, seated = iPose.x < ${id('stand')}.0 - 0.5;
   float kAB = iPose.y == iPose.x ? 0.0 : smoothstep(0.35, 0.8, sin(cW * uT + sd * 6.2831853));
   float up = seated ? smoothstep(0.0, 0.10, sd - (1.0 - 0.85 * uCheer)) * smoothstep(0.0, 0.3, uCheer) : 0.0;
+  // singing after a win: nearly all on their feet, some with their arms up, some clapping, all swaying to the beat
+  float song = step(sd, 0.96) * smoothstep(sd * 0.7, sd * 0.7 + 0.3, uSong.x), bt = 3.14159265 * uSong.y + 0.9 * (s2 - 0.5); if (seated) up = max(up, song);
   float clap = (cup ? 0.0 : step(0.62, s2) * smoothstep(5.0, 5.5, uP) * (1.0 - smoothstep(6.9, 7.7, uP))); clap = max(clap, cup ? 0.0 : step(0.4, s2) * smoothstep(0.1, 0.35, uCheer)) * (1.0 - up);
   float beat = 0.5 + 0.5 * sin(uT * cW * (24.0 + floor(sd * 5.0) * 2.0) + sd * 40.0), rest = (1.0 - clap) * (1.0 - up);
   row(o + iPose.x, rest * (1.0 - kAB), 0.0, 0.0); row(o + iPose.y, rest * kAB, 0.0, 0.0);
   float c0 = seated ? ${id('clap')}.0 : ${id('applaud')}.0, c1 = seated ? ${id('clap2')}.0 : ${id('applaud')}.0;
   row(o + c0, clap * beat, 0.0, 0.0); row(o + c1, clap * (1.0 - beat), 0.0, 0.0);
   float s0 = cup ? ${id('standDrink')}.0 : s3 < 0.62 ? ${id('cheer')}.0 : s3 < 0.82 ? ${id('cheer1')}.0 : ${id('applaud')}.0, s1 = cup ? ${id('stand')}.0 : s3 < 0.62 ? ${id('cheer1')}.0 : s3 < 0.82 ? ${id('cheer')}.0 : ${id('stand')}.0, pump = 0.32 * (0.5 + 0.5 * sin(uT * cW * 14.0 + sd * 40.0));
+  if (song > 0.0 && !cup) { bool arms = s3 < 0.4; s0 = arms ? ${id('cheer')}.0 : ${id('applaud')}.0; s1 = arms ? ${id('cheer1')}.0 : ${id('stand')}.0; pump = arms ? 0.5 + 0.5 * sin(bt) : s3 < 0.78 ? 0.34 * (0.5 + 0.5 * cos(2.0 * bt)) : 0.86; }
   row(o + s0, up * (1.0 - pump), 1.645, 0.62); row(o + s1, up * pump, 1.645, 0.62);`}
   if (reg > ${CUP - 0.5} && reg < ${CUP + 0.5} && !cup) { hA = hB = hC = vec4(0.0); }
   n = vec3(dot(hA.xyz, n), dot(hB.xyz, n), dot(hC.xyz, n)); vec4 v = vec4(p, 1.0); p = vec3(dot(hA, v), dot(hB, v), dot(hC, v));
   ${mode === 'seat' ? `
   // breathing and shifting in the seat, on whole-number multiples of the loop's 0.1 Hz; everyone leans in as the pitch comes
-  float cK = clamp(p.y / 2.7, 0.0, 1.0); p.x += cK * 0.05 * sin(cW * (1.0 + floor(sd * 3.0)) * uT + sd * 6.2831853); p.z += cK * (0.03 * sin(cW * (2.0 + floor(s2 * 3.0)) * uT + s2 * 6.2831853) + (seated ? 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP)) : 0.0));` : ''}
+  float cK = clamp(p.y / 2.7, 0.0, 1.0); p.x += cK * 0.05 * sin(cW * (1.0 + floor(sd * 3.0)) * uT + sd * 6.2831853); p.z += cK * (0.03 * sin(cW * (2.0 + floor(s2 * 3.0)) * uT + s2 * 6.2831853) + (seated ? 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP)) : 0.0));
+  p.x += song * 0.34 * smoothstep(-1.4, 4.4, p.y) * sin(bt); p.y += song * 0.09 * abs(sin(bt));` : ''}
 }
 `;
 }
 /** The material the figures are drawn with, and the one for their shadows. */
 function materials(mode: Mode, c: Clocks) {
   const hit = mats.get(mode); if (hit) return hit;
-  const d = data!, vh = vertexHead(mode), uni = (sh: THREE.WebGLProgramParametersWithUniforms) => { sh.uniforms.uBones = { value: d.bones }; sh.uniforms.uT = c.t; sh.uniforms.uP = c.pitch; sh.uniforms.uCheer = c.cheer; sh.uniforms.uWalk = c.walk; };
+  const d = data!, vh = vertexHead(mode), uni = (sh: THREE.WebGLProgramParametersWithUniforms) => { sh.uniforms.uBones = { value: d.bones }; sh.uniforms.uT = c.t; sh.uniforms.uP = c.pitch; sh.uniforms.uCheer = c.cheer; sh.uniforms.uWalk = c.walk; sh.uniforms.uSong = c.song; };
   const look = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, map: d.color, normalMap: d.normal, side: THREE.DoubleSide, alphaTest: 0.42, normalScale: new THREE.Vector2(0.9, 0.9) });
   const kit = mode === 'seat' ? fanKit() : null;
   look.onBeforeCompile = sh => {
     uni(sh); if (kit) sh.uniforms.uKit = { value: kit };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 iA, iB, iC;\nvarying vec4 vTint; varying vec4 vHu;\n' + (kit ? 'varying vec4 vKit;' : '') + vh)
+      .replace('#include <common>', '#include <common>\nattribute vec3 iA, iB, iC;\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit ? 'varying vec4 vKit;' : '') + vh)
       .replace('#include <beginnormal_vertex>', `
         vec3 hp = position, objectNormal = normal; float reg = aBone.w, fl0 = mod(iPose.z, 8.0), sd0 = iPose.w;
         ${kit ? `vKit = vec4(position.x / 1.42 + 0.5, (2.16 - position.y) / 1.86, normal.z, 0.0); { float ks = fract(dot(instanceMatrix[3].xz, vec2(0.75487766, 0.56984029))), kw = fract(ks * 13.7); // who wears which: as fanKit.ts dressFans
@@ -145,12 +149,13 @@ function materials(mode: Mode, c: Clocks) {
         float early = floor(fl0 / 4.0), sh1 = fract(sd0 * 31.7);
         vec3 shoe = early > 0.5 ? mix(vec3(0.030, 0.018, 0.012), vec3(0.11, 0.045, 0.02), sh1) : sh1 < 0.42 ? vec3(0.55, 0.55, 0.53) : sh1 < 0.66 ? vec3(0.035) : sh1 < 0.86 ? vec3(0.16, 0.17, 0.19) : vec3(0.09, 0.05, 0.03);
         vTint = reg < 0.5 ? vec4(iA * 2.0, 0.93) : reg < 1.5 ? vec4(skin * 2.0, 0.56) : reg < 2.5 ? vec4(iA * 2.0, 0.9) : reg < 3.5 ? vec4(iC * 2.0, 0.92) : reg < 4.5 ? vec4(iA * 2.0, 0.5) : reg < 5.5 ? vec4(vec3(1.0), 0.6) : reg < 6.5 ? vec4(vec3(1.62, 1.6, 1.54), 0.55) : reg < 7.5 ? vec4(shoe * 2.0, 0.5) : vec4(vec3(0.05, 0.05, 0.07), 0.6);
-        vHu = vec4(aWgt.w, reg, 0.0, 0.0);`)
+        vHu = vec4(aWgt.w, reg, 0.0, 0.0); vMop = iA;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = hp;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec4 vHu;\n' + (kit ? 'varying vec4 vKit; uniform sampler2D uKit;' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit ? 'varying vec4 vKit; uniform sampler2D uKit;' : ''))
       .replace('#include <map_fragment>', `
         vec4 tx = texture2D(map, vMapUv); diffuseColor = vec4(tx.rgb * vTint.rgb, vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5} ? tx.a : 1.0);
+        if (vHu.y > ${SKIN - 0.5} && vHu.y < ${SKIN + 0.5}) diffuseColor.rgb = mix(diffuseColor.rgb, vMop * (0.5 + tx.g), clamp(2.0 - 2.0 * tx.a, 0.0, 1.0)); // brows, stubble and the scalp under the hair, painted in the skin's alpha (build.py facecell)
         ${kit ? `if (vKit.w > 0.5) { // the fan jerseys (fanKit.ts), printed on the shirt
           float kq = floor(vKit.w + 0.5), who = floor(kq / 4.0), part = kq - who * 4.0, rw = who < 3.5 ? 0.0 : 2.0; bool front = vKit.z > 0.0; vec2 panel = clamp(vKit.xy, 0.02, 0.98); if (!front) panel.x = 1.0 - panel.x; if (part > 1.5) panel = vec2(0.05, 0.75);
           vec2 page = (vec2(mod(who, 4.0), rw + (front ? 1.0 : 0.0)) + panel) * 0.25; vec2 gx = dFdx(vKit.xy) * 0.25, gy = dFdy(vKit.xy) * 0.25; diffuseColor.rgb = textureGrad(uKit, vec2(page.x, 1.0 - page.y), gx, gy).rgb * (0.55 + 0.9 * tx.g);
@@ -161,10 +166,10 @@ function materials(mode: Mode, c: Clocks) {
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = clamp(vHu.x * 1.12, 0.0, 1.0); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-2'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-4'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
-  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-1';
+  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-2';
   const m = { look, depth }; mats.set(mode, m); return m;
 }
 

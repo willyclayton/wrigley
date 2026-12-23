@@ -3,10 +3,12 @@
 The bodies, clothes, hair and skins are MakeHuman's (CC0; see README.md). The cap, the boater and the cup are made here.
 A person is drawn from pieces that share one skeleton per sex: an outfit (clothes, arms, hands, legs, shoes), a head (face,
 neck, eyes, hair) and a hat. The neck's lower edge is the same on every head and body of a sex, so any head fits any outfit."""
-import os, sys, json, struct, subprocess, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import os, sys, json, struct, subprocess, tempfile, multiprocessing
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')      # the cores go to the workers (spread)
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage
+from scipy.spatial import cKDTree
 import mh, pose
 from pose import FT
 OUT = os.environ.get('OUT', 'public/data/people'); MESHOPT = os.environ['MESHOPT']; TMP = tempfile.mkdtemp()
@@ -38,9 +40,10 @@ def body(sex, **k):
     """A body of another build: the base below the neck reshaped, the neck's edge and all above it left alone."""
     B = BASEBODY[sex]; S = mh.shape({'m': 'male', 'f': 'female'}[sex], **k); hd = np.maximum(sm(5.55, 6.05, P0[:, 1]) * (np.abs(P0[:, 0]) < 1.5), sm(4.4, 5.3, P0[:, 1]) * (1 - sm(.9, 1.9, np.abs(P0[:, 0]))))
     D = S - B; D[:, 1] -= np.median(D[(np.abs(P0[:, 1] - 5.9) < .15) & (np.abs(P0[:, 0]) < 1), 1]); return B + D * (1 - hd)[:, None]
-def headshape(sex, race, age, weight=.5, extra=(), smile=.3):
+def headshape(sex, race, age, weight=.5, extra=(), smile=.2):
+    """A face at rest in daylight: the lips shut and a little turned up, the lids neither wide nor heavy, the brows where they lie."""
     B = BASEBODY[sex]; S = mh.shape({'m': 'male', 'f': 'female'}[sex], race, age, .5, weight, .5, extra)
-    for n, w in (('mouth-corner-puller', smile), ('mouth-upward-retraction', smile * .25), ('eyebrows-left-up', .35), ('eyebrows-right-up', .35), ('eyebrows-left-inner-up', .3), ('eyebrows-right-inner-up', .3), ('eye-left-opened-up', .12), ('eye-right-opened-up', .12)): S = S + w * mh.unit(race, n)
+    for n, w in (('mouth-corner-puller', smile), ('eyebrows-left-up', .28), ('eyebrows-right-up', .28), ('eyebrows-left-inner-up', .22), ('eyebrows-right-inner-up', .22), ('eye-left-slit', .20), ('eye-right-slit', .20)): S = S + w * mh.unit(race, n)
     k = (np.abs(P0[:, 1] - 6.4) < .15) & (np.abs(P0[:, 0]) < .8); return B + (S - B - (S - B)[k].mean(0)) * headness[:, None]
 
 # ---------------------------------------------------------------- pictures: every source picture is a cell of one atlas
@@ -138,7 +141,7 @@ def flatten(M, ao, vis, lock=None):
 RING = {}
 def thin(parts, budgets):
     """Each part to its own number of triangles, so hands and faces keep theirs; one merged piece."""
-    f = os.path.join(TMP, 'job'); buf = [np.array([len(parts)], '<u4').tobytes()]
+    f = os.path.join(TMP, 'job%d' % os.getpid()); buf = [np.array([len(parts)], '<u4').tobytes()]
     for p, b in zip(parts, budgets):
         s = np.ptp(p['V'], axis=0).max(); cu = np.stack([[c.w, c.h] for c in CELLS])[p['C']] / SIZE; uv = (p['UV'] * cu); A = np.concatenate([p['N'], uv], 1).astype('<f4')
         buf += [np.array([len(p['V']), p['T'].size, b * 3, 5], '<u4').tobytes(), np.array([1.], '<f4').tobytes(), np.array([.25, .25, .25, 2.5, 2.5], '<f4').tobytes(), (p['V'] / s).astype('<f4').tobytes(), A.tobytes(), (p['L'].astype('<u4') if 'L' in p else np.zeros(len(p['V']), '<u4')).tobytes(), p['T'].astype('<u4').tobytes()]
@@ -161,35 +164,78 @@ def lookup(tri, uvt, val, n, count, seed=7):
     q = (uvt[i] * w[..., None]).sum(1); v = (val[tri[i]] * w).sum(1); A = np.zeros((n, n)); C = np.zeros((n, n)); k = (((1 - q[:, 1]) * n).astype(int).clip(0, n - 1), (q[:, 0] * n).astype(int).clip(0, n - 1)); np.add.at(A, k, v); np.add.at(C, k, 1)
     im = Image.fromarray((np.where(C > 0, A / np.maximum(C, 1), 0) * 255).astype('u1')).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.5)); return np.asarray(im).astype(float) / 255
 HT = np.concatenate([FV[_hf][:, [0, 1, 2]], FV[_hf][:, [0, 2, 3]]]); HU = BUV[np.concatenate([FU[_hf][:, [0, 1, 2]], FU[_hf][:, [0, 2, 3]]])]
-FACENESS = lookup(HT, HU, sm(5.85, 6.75, P0[:, 1]), 512, 1500000)      # 0 where the neck meets the body, 1 from the jaw up
-CHEEK = BUV[np.unique(FU[((REG == 0) & (P0[:, 2] > .9) & (P0[:, 1] > 7.) & (np.abs(P0[:, 0]) > .3))[FV].all(1)])]
 BODYSKIN = {}
-def skincell(race, sex, age, rect, w, h, brow=None):
-    im = picture('skin_%s_%s_%s.jpg' % (age, race, sex), 2048); L = srgb2lin(im[::4, ::4, :3]); n = im.shape[0]
-    c = CHEEK; cheek = srgb2lin(im[..., :3])[((1 - c[:, 1]) * n).astype(int).clip(0, n - 1), (c[:, 0] * n).astype(int).clip(0, n - 1)].mean(0)
-    body_ = L.reshape(-1, 3).mean(0); K = np.array([.2126, .7152, .0722]); a = detail(brow(im) if brow else im, body_ * (cheek @ K) / (body_ @ K) * .97)      # as light as the tint at the cheeks, with the flush a face has over the body's colour
-    if sex not in BODYSKIN: BODYSKIN[sex] = detail(picture('skin_young_caucasian_%s.jpg' % sex, 2048))
-    t = np.asarray(Image.fromarray((FACENESS * 255).astype('u1')).resize((n, n), Image.BILINEAR)).astype(np.float32)[..., None] / 255
-    a[..., :3] = a[..., :3] * t + BODYSKIN[sex][..., :3] * (1 - t); return cell(a, w, h, rect)
-
-def browed(P, which, strength=.8):
-    """Paints MakeHuman's eyebrow strips onto the skin picture, looked up through the face as seen from the front."""
-    f = 'proxies/eyebrows_eyebrow%03d.pack' % which; m, a = mh.load(f); V = mh.fit(f, P); (fv, fu), _ = mh.quads(a['faceSizes'], a['faceVerts'].astype(int), a['faceUVs'].astype(int)); uv = a['uvs'].reshape(-1, 2)
-    t = np.asarray(Image.open(mh.A + 'textures/' + m['material']['diffuse']).convert('RGBA')).astype(float) / 255; rng = np.random.default_rng(5)
-    def samples(tri, n): i = rng.integers(0, len(tri), n); a, b = rng.random(n), rng.random(n); f = a + b > 1; a[f], b[f] = 1 - a[f], 1 - b[f]; w = np.stack([1 - a - b, a, b], 1); return i, w
-    i, w = samples(fv, 300000); p = (V[fv[i]] * w[..., None]).sum(1); q = (uv[fu[i]] * w[..., None]).sum(1); al = t[((1 - q[:, 1]) * t.shape[0]).astype(int).clip(0, t.shape[0] - 1), (q[:, 0] * t.shape[1]).astype(int).clip(0, t.shape[1] - 1), 3]
-    lo = V.min(0)[:2] - .02; K = 160.; G = np.zeros((900, 900)); ix = ((p[:, :2] - lo) * K).astype(int).clip(0, 899); np.maximum.at(G, (ix[:, 0], ix[:, 1]), al)
-    near = (P[FV][:, :, 2].min(1) > .6) & (REG[FV] == 0).all(1) & (P[FV][:, :, 1].max(1) > V[:, 1].min() - .1) & (P[FV][:, :, 1].min(1) < V[:, 1].max() + .1); FQ, FUQ = FV[near], FU[near]
-    TT = np.concatenate([FQ[:, [0, 1, 2]], FQ[:, [0, 2, 3]]]); UU = np.concatenate([FUQ[:, [0, 1, 2]], FUQ[:, [0, 2, 3]]])
-    i, w = samples(TT, 900000); p = (P[TT[i]] * w[..., None]).sum(1); q = (BUV[UU[i]] * w[..., None]).sum(1); ix = ((p[:, :2] - lo) * K).astype(int); ok = ((ix >= 0) & (ix < 900)).all(1); g = np.zeros(len(p)); g[ok] = G[ix[ok, 0], ix[ok, 1]]
-    def paint(im):
-        n = im.shape[0]; A = np.zeros((n, n)); np.maximum.at(A, (((1 - q[:, 1]) * n).astype(int).clip(0, n - 1), (q[:, 0] * n).astype(int).clip(0, n - 1)), g)
-        A = np.asarray(Image.fromarray((A * 255).astype('u1')).filter(ImageFilter.GaussianBlur(1.2))).astype(float) / 255 * strength; im = im.copy(); im[..., :3] = im[..., :3] * (1 - A[..., None]) + np.array([.16, .115, .09]) * A[..., None]; return im
-    return paint
+HEADRECT = (.628, .137, .992, .845); FW, FH = 248, 448
+def _spread(a, b, lo, hi, k):
+    """A stretch of the head's picture for a..b that gives lo..hi, where the features are, k times the room of the rest."""
+    x = np.linspace(a, b, 2001); d = 1 + (k - 1) * sm(lo - .03, lo + .02, x) * (1 - sm(hi - .02, hi + .03, x)); c = np.concatenate([[0], np.cumsum((d[1:] + d[:-1]) / 2)]); return x, c / c[-1]
+_U, _UV = _spread(HEADRECT[0], HEADRECT[2], .795, .955, 3.2), _spread(HEADRECT[1], HEADRECT[3], .375, .605, 3.6)
+def faceuv(uv):
+    """From MakeHuman's picture of the whole skin to a head's own. The foot of the neck and the inside of the mouth lie elsewhere in it: those faces take the plain patch in the corner."""
+    out = np.stack([np.interp(uv[..., 0], *_U), np.interp(uv[..., 1], *_UV)], -1); m = uv.mean(1); far = (m[:, 0] < HEADRECT[0]) | (m[:, 0] > HEADRECT[2]) | (m[:, 1] < HEADRECT[1]) | (m[:, 1] > HEADRECT[3]); out[far] = (.985, .99); return out
+def raster(tri, uv, w, h, *vals):
+    """Values given per corner, spread over the triangles of a picture w by h; and which pixels are covered."""
+    out = [np.zeros((h, w, v.shape[-1])) for v in vals]; hit = np.zeros((h, w), bool); q = np.stack([uv[..., 0] * w, (1 - uv[..., 1]) * h], -1)
+    for t in range(len(tri)):
+        a, b, c = q[t]; d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(d) < 1e-9: continue
+        x0, y0 = np.maximum(np.floor(q[t].min(0)).astype(int), 0); x1, y1 = np.minimum(np.ceil(q[t].max(0)).astype(int) + 1, (w, h))
+        if x1 <= x0 or y1 <= y0: continue
+        X, Y = np.meshgrid(np.arange(x0, x1) + .5 - a[0], np.arange(y0, y1) + .5 - a[1]); e = (X * (c[1] - a[1]) - (c[0] - a[0]) * Y) / d; f = ((b[0] - a[0]) * Y - X * (b[1] - a[1])) / d; g = 1 - e - f; k = (e >= -.01) & (f >= -.01) & (g >= -.01)
+        if not k.any(): continue
+        hit[y0:y1, x0:x1] |= k; W = np.stack([g[k], e[k], f[k]], 1)
+        for o, v in zip(out, vals): o[y0:y1, x0:x1][k] = W @ v[t]
+    near = ndimage.distance_transform_edt(~hit, return_distances=False, return_indices=True); return [o[near[0], near[1]] for o in out], hit      # what is not covered takes the nearest colour, so no seam shows
+def sample(im, uv): h, w = im.shape[:2]; c = [(1 - uv[..., 1]) * h - .5, uv[..., 0] * w - .5]; return np.stack([ndimage.map_coordinates(im[..., k], c, order=1, mode='nearest') for k in range(3)], -1)
+LIPS = np.maximum(*[(lambda t: np.clip(t / t.max() * 1.6, 0, 1))(np.linalg.norm(mh.target('mouth/mouth-%slip-volume-incr' % k), axis=1)) for k in ('lower', 'upper')])
+def eyeballs(P): V = mh.fit('proxies/eyes_low-poly.pack', P); return [((lambda q: (q.min(0) + q.max(0)) / 2)(V[V[:, 0] * s > 0]), np.ptp(V[V[:, 0] * s > 0][:, 0]) / 2) for s in (1, -1)]
+def brows(P, which):
+    """MakeHuman's eyebrow strips as seen from the front: how much hair at (x, y)."""
+    f = 'proxies/eyebrows_eyebrow%03d.pack' % which; m, a = mh.load(f); V = mh.fit(f, P); (fv, fu), _ = mh.quads(a['faceSizes'], a['faceVerts'].astype(int), a['faceUVs'].astype(int)); uv = a['uvs'].reshape(-1, 2); t = np.asarray(Image.open(mh.A + 'textures/' + m['material']['diffuse']).convert('RGBA')).astype(float) / 255
+    lo, hi = V.min(0)[:2] - .03, V.max(0)[:2] + .03; K = 420.; w, h = np.ceil((hi - lo) * K).astype(int); (o,), hit = raster(fv, (V[fv][..., :2] - lo) / (hi - lo), w, h, uv[fu]); A = ndimage.map_coordinates(t[..., 3], [(1 - o[..., 1]) * t.shape[0] - .5, o[..., 0] * t.shape[1] - .5], order=1) * hit; A = ndimage.gaussian_filter(A, 1.6)
+    return lambda x, y: ndimage.map_coordinates(A, [(1 - (y - lo[1]) / (hi - lo)[1]) * h - .5, (x - lo[0]) / (hi - lo)[0] * w - .5], order=1, cval=0)
+def hairline(X, Z, long):
+    """The height of the edge of the hair at each spot round the head, dm."""
+    a = np.abs(np.arctan2(X, Z - .15)); front = 7.70 - .10 * sm(.0, .7, a); burn = 7.05 if not long else 7.15
+    y = np.where(a < 1.0, front, front + (burn - front) * sm(1.0, 1.28, a)); ear = 7.30; y = np.where(a > 1.42, burn + (ear - burn) * sm(1.42, 1.55, a), y); return np.where(a > 1.8, ear + (6.62 - ear) * sm(1.8, 2.2, a), y)
+def facecell(k, sex, race, age, P, brow, hairs):
+    """The picture of one head, painted by where each spot of it lies on the head (heights as on the base mesh, whose eyes are at 7.284). Colour: the skin about its own mean, halved, for
+    the tint to multiply. Alpha: 1 is skin, 1/2 hair (brows, the hairline, a cropped head), which takes the colour of the hair."""
+    T = np.concatenate([FV[_hf][:, [0, 1, 2]], FV[_hf][:, [0, 2, 3]]]); U = BUV[np.concatenate([FU[_hf][:, [0, 1, 2]], FU[_hf][:, [0, 2, 3]]])]
+    (p, uv, lip), hit = raster(T, faceuv(U), FW * 2, FH * 2, P[T], U, LIPS[T][..., None]); eyes = eyeballs(P); x, y, z = p[..., 0], p[..., 1] - eyes[0][0][1] + 7.284, p[..., 2]; name = {'m': 'male', 'f': 'female'}[sex]
+    L = srgb2lin(sample(picture('skin_%s_%s_%s.jpg' % (age, race, name), 2048), uv)); L = ndimage.gaussian_filter(L, (.8, .8, 0)); dark = race == 'african'; rng = np.random.default_rng(11)
+    face = (y > 6.7) & (y < 7.6) & (z > .75) & hit; rel = L / np.median(L[face], 0); lum = (rel @ np.array([.2126, .7152, .0722]))[..., None]; rel = lum ** .75 * (1 + .55 * (rel / np.maximum(lum, .05) - 1))      # the pictures were lit when they were taken: some of that light, and of its colour, out
+    d = np.min([np.linalg.norm(p - c, axis=-1) / r for c, r in eyes], 0)
+    rel += (1 - rel) * (.62 * (1 - sm(1.9, 3.2, d)) * sm(1.05, 1.25, d))[..., None]      # and the shadows of the sockets, which the light here casts itself
+    rel += (np.array([.86, .72, .70]) if dark else np.array([.86, .60, .58]) if sex == 'm' else np.array([.84, .52, .52]))[None, None] * (.75 * lip) - rel * (.75 * lip)
+    flush = np.exp(-(((np.abs(x) - .40) / .20) ** 2 + ((y - 6.98) / .16) ** 2)) * (z > .4) + .7 * np.exp(-((x / .12) ** 2 + ((y - 6.98) / .12) ** 2)) * (z > 1.2); rel *= 1 - flush[..., None] * np.array([-.02, .07, .07]) * (.5 if dark else 1.)
+    line = hairline(x, z, sex == 'f'); rel += (1 - rel) * (.85 * sm(-.25, .02, y - line))[..., None]      # the scalp as plain skin: its hair is a matter of alpha
+    lash = (1 - sm(1.10, 1.24, d)) * (z > .9) * np.where(y > 7.27, 1., .45); rel *= 1 - .62 * lash[..., None]
+    a = .5 * np.clip(rel, 0, 1.9)
+    if sex not in BODYSKIN: BODYSKIN[sex] = detail(picture('skin_young_caucasian_%s.jpg' % name, 2048))
+    t = sm(5.85, 6.75, y)[..., None]; a = lin2srgb(a) * t + sample(BODYSKIN[sex], uv) * (1 - t)
+    neck = hit & (y < y[hit].min() + .12); a[:int(.05 * a.shape[0]), int(.94 * a.shape[1]):] = np.median(a[neck], 0)
+    # hair: the brows; the scalp under the hair, faded out beyond its edge; or a cropped or a bald head's own
+    n = ndimage.gaussian_filter(rng.random(x.shape), (.7, .7)); n = (n - n.min()) / np.ptp(n); h = np.where(z > .5, np.clip(brows(P, brow)(x, p[..., 1]) * 1.7, 0, 1), 0) * .9; over = y - line + (n - .5) * .10
+    if hairs is not None: q = cKDTree(hairs).query(p.reshape(-1, 3), distance_upper_bound=.5)[0].reshape(x.shape); h = np.maximum(h, sm(-.12, .05, over) * (1 - sm(.03, .13, q + (n - .5) * .06)) * .95)
+    elif k == 'm2': h = np.maximum(h, sm(-.05, .06, over) * (1 - sm(7.45, 7.75, y + (n - .5) * .3 - .35 * sm(.2, -.6, z))) * (.45 + .4 * n))
+    else: h = np.maximum(h, sm(-.16, .10, over + (n - .5) * .16) * (.70 + .28 * n))
+    im = np.concatenate([a, 1 - .5 * np.clip(h, 0, 1)[..., None]], -1); c = cell(im, FW, FH); c.face = True; return c
+def eyecell(iris, ring):
+    """Both eyes from the front, side by side: the white with the lid's shadow on it, the iris, the pupil, and the sky in it."""
+    n = 256; Y, X = np.mgrid[0:n, 0:n]; X = (X + .5) / n * 2 - 1; Y = 1 - (Y + .5) / n * 2; r = np.hypot(X, Y + .02); th = np.arctan2(Y, X); rng = np.random.default_rng(4); q = 40
+    st = np.interp((th / np.pi + 1) / 2 * q * 6, np.arange(q * 6 + 1), rng.random(q * 6 + 1)); col = lambda c: srgb2lin(np.array(c, float) / 255)
+    im = col((194, 184, 176))[None, None] * (1 - .10 * sm(.45, 1., np.abs(X)))[..., None] * np.stack([np.ones_like(X), 1 - .10 * sm(.5, .95, np.abs(X)), 1 - .12 * sm(.5, .95, np.abs(X))], -1)
+    I = 1 - sm(.43, .47, r); c = col(iris) * (.72 + .55 * st * sm(.16, .3, r) + .35 * sm(.1, -.35, Y))[..., None]; c = c + (col(ring) - c) * (sm(.33, .45, r) * .85)[..., None]; im = im + (c - im) * I[..., None]; im *= (1 - .97 * (1 - sm(.15, .19, r)))[..., None]
+    im *= (1 - .68 * sm(.04, .50, Y))[..., None]; im += (1 - im) * (.95 * (1 - sm(.06, .10, np.hypot(X + .17, Y - .17))))[..., None] + (1 - im) * (.18 * (1 - sm(.05, .14, np.hypot(X - .2, Y + .2))))[..., None]
+    a = np.concatenate([lin2srgb(im), np.ones((n, n, 1))], -1); return cell(np.concatenate([a, a], 1), 128, 64)
+def eyemesh(sex, P, cel):
+    """MakeHuman's eyeballs with their pictures laid on from the front."""
+    M, _ = garment('eyes_low-poly', sex, P, lambda I: ABS, cel); (cl, r), (cr, _) = eyeballs(P); c = M.V[M.T]; left = c[..., 0].mean(1) > 0; q = (c - np.where(left[:, None, None], cl, cr))[..., :2] / r
+    M.UV = np.stack([(np.clip(q[..., 0], -1, 1) * .49 + .5) / 2 + np.where(left[:, None], 0., .5), np.clip(q[..., 1], -1, 1) * .49 + .5], -1); return M
 
 # ---------------------------------------------------------------- what is built
-HEADRECT = (.628, .137, .992, .845)
-EYES = {k: cell(absolute(picture('eyes_%s.png' % k)), 64, 64) for k in ('brown', 'blue', 'darkbrown')}
+EYES = {k: eyecell(*c) for k, c in dict(brown=((116, 77, 46), (44, 27, 17)), blue=((82, 101, 116), (32, 42, 54)), darkbrown=((98, 62, 40), (34, 22, 16))).items()}
 HEADS = {   # sex, features, age (0 = 25, 1 = 90), weight, skin, eyebrows, hair, eyes, small changes to the features
     'm0': ('m', 'caucasian', .02, .45, 'young', 1, 'short02', 'brown', [('nose/nose-scale-horiz-incr', .2), ('mouth/mouth-angles-up', .35), ('head/head-oval', .3)]),
     'm1': ('m', 'caucasian', .40, .60, 'middleage', 4, 'short04', 'blue', [('chin/chin-width-incr', .4), ('nose/nose-hump-incr', .5), ('head/head-rectangular', .35)]),
@@ -210,7 +256,7 @@ def hairpicture(h):
     import glob; f = [x for x in glob.glob(mh.A + 'textures/hair_%s*' % h) if 'normal' not in x]; d = [x for x in f if '_dye' in x]; return picture(os.path.basename((d or f)[0])), bool(d)
 HAIRS = {}
 def haircell(h):
-    if h not in HAIRS: im, _ = hairpicture(h); HAIRS[h] = cell(detail(im, None, .8, True), 216, 216)
+    if h not in HAIRS: im, _ = hairpicture(h); HAIRS[h] = cell(detail(im, None, .8, True), 256, 256)
     return HAIRS[h]
 def flat(im, rects, contrast):
     """Each part of a garment's picture as a multiplier about its own mean; `contrast` 0 wipes what is printed on it."""
@@ -226,7 +272,7 @@ def cloth(name, w, rects=((0, 0, 1, 1),), contrast=(1.,), im=None, normal=True, 
     return cell(flat(im, rects, contrast), int(w * (use[2] - use[0])), int(w * (use[3] - use[1])), use, picture(n) if normal and os.path.exists(mh.A + 'textures/' + n) else None)
 suit = flat(picture('outfit_male_elegantsuit01_dye.jpg'), [(0, 0, 1, 1)], [.7]); so = picture('outfit_male_elegantsuit01.jpg')
 suit = np.asarray(Image.fromarray((suit * 255).astype('u1')).resize(so.shape[1::-1])).astype(np.float32) / 255
-for r in ((.325, .53, .345, .90), (.345, .815, .50, .99), (.345, .53, .392, .72)): suit[zone(so, r)] = so[zone(so, r)]
+for r in ((.325, .53, .345, .90), (.345, .815, .418, .99), (.418, .898, .50, .99), (.345, .53, .392, .72)): suit[zone(so, r)] = so[zone(so, r)]
 CC = dict(
     tee=cloth('male_casualsuit06', 448, [(0, 0, 1, .57), (0, .57, 1, 1)], [.75, 0]),
     shirt=cloth('male_casualsuit01', 448, contrast=[.8]),
@@ -271,10 +317,10 @@ def cup(J):
 
 def cap(sup, hy, hz):
     """A baseball cap: six gores rising to a button, the front pair stood up, a curved bill. `sup(theta, y)`: the radius the head needs."""
-    n = 30; V, T = [], []; rows = [(0, 0), (.16, 0), (.34, 0), (.52, 0), (.70, 0), (.85, 0), (.95, 0)]; top = 1.02; tilt = lambda z: .22 * z      # dm above the band; the band sits lower at the back
+    n = 30; V, T = [], []; rows = [(0, 0), (.16, 0), (.34, 0), (.52, 0), (.70, 0), (.85, 0), (.955, 0)]; top = .90      # dm above the band; the band sits lower at the back
     def pt(k, i):
         a = 2 * np.pi * i / n; s, c = np.sin(a), np.cos(a); f = rows[k][0]; y = f * top; r0 = sup(a, 0) + .05; front = max(0, c)
-        r = r0 * (1 - max(0, f - .06) ** 2.6 * (1.0 - .03 * front)) ** .5 * (1 + .0 * f); r = r if f < .3 else max(r, (sup(a, y) + .05) if f < .7 else 0); r += .05 * front * f * (1 - f) * 2
+        r = r0 * (1 - max(0, f - .06) ** 2.15 * (1.0 - .06 * front)) ** .5; r = r if f < .3 else max(r, (sup(a, y) + .05) if f < .7 else 0); r += .05 * front * f * (1 - f) * 2
         return np.array([r * s, y + (-.30 * (1 - c) / 2 if f < .4 else -.30 * (1 - c) / 2 * (1 - f) / .6), r * c])
     for k in range(len(rows)): V += [pt(k, i) for i in range(n)]
     V.append(np.array([0, top * 1.0, .05]))
@@ -307,6 +353,16 @@ def boater(sup, hy, hz):
         for i in range(n): a, b = k * n + i, k * n + (i + 1) % n; T += [[a, b, b + n], [a, b + n, a + n]]; B += [k == 4] * 2
     return np.array(V) + np.array([0, hy, hz]), np.array(T), np.array(B)
 
+def spread(f, names):
+    """f for each name, on every core; the pictures a worker made come back with its pieces and join the parent's."""
+    global _F; n0 = len(CELLS); _F = (f, n0); out = {}
+    with multiprocessing.get_context('fork').Pool(os.cpu_count()) as pool:
+        for k, (r, cells, lods) in zip(names, pool.imap(_one, names)):
+            shift = len(CELLS) - n0; CELLS.extend(cells)
+            for l in lods: l['C'] = np.where(l['C'] >= n0, l['C'] + shift, l['C'])
+            out[k] = (r, lods)
+    return out
+def _one(k): f, n0 = _F; del CELLS[n0:]; r, lods = f(k); return r, CELLS[n0:], lods
 def build():
     os.makedirs(OUT, exist_ok=True); HEADF = np.isin(REG[FV], (0, 1)).all(1); pieces = {}; J = {}; poses = {}
     B = {}
@@ -314,17 +370,19 @@ def build():
         BASEBODY[s] = curl(BASEBODY[s]); J[s] = pose.joints(BASEBODY[s]); J[s]['floor'] = BASEBODY[s][REG == 9][:, 1].min() * FT - .055; poses[s] = pose.poses(J[s], s == 'f')
     stand_in = {s: skinmesh(BASEBODY[s], (REG[FV] != 255).all(1) & ~HEADF, LIMB[s]) for s in 'mf'}
     # heads
-    shapes = {}
-    for i, (k, (sex, race, age, wt, skin, brow, hair, eye, extra)) in enumerate(HEADS.items()):
-        P = shapes[k] = headshape(sex, race, age, wt, extra, (.25, .5, .75)[i % 3]); c = skincell(race, {'m': 'male', 'f': 'female'}[sex], skin, HEADRECT, 232, 452, browed(P, brow, .5))
-        H = skinmesh(P, HEADF, c); eyes, _ = garment('eyes_low-poly', sex, P, lambda I: ABS, EYES[eye]); parts = [H, eyes]
-        if hair: parts.append(garment('hair_' + hair, sex, P, lambda I: HAIR, haircell(hair))[0])
+    for h in HEADS.values():
+        if h[6]: haircell(h[6])
+    def head(k):
+        i = list(HEADS).index(k); sex, race, age, wt, skin, brow, hair, eye, extra = HEADS[k]
+        P = headshape(sex, race, age, wt, extra, (.14, .26, .38)[i % 3]); locks = garment('hair_' + hair, sex, P, lambda I: HAIR, haircell(hair))[0] if hair else None; c = facecell(k, sex, race, skin, P, brow, None if locks is None else locks.V)
+        H = skinmesh(P, HEADF, c); H.UV = faceuv(H.UV); parts = [H, eyemesh(sex, P, EYES[eye])]; eyes = parts[1]
+        if hair: parts.append(locks)
         vis = occlusion([H, eyes], [stand_in[sex]]); ao = occlusion(parts, [stand_in[sex]]); ao[1] = (np.maximum(ao[1][0], .8), ao[1][1])      # the sockets would leave the eyes black
         fl = [flatten(M, a[0], (vis[i][1] if i < 2 else a[1])) for i, (M, a) in enumerate(zip(parts, ao))]
         if hair:   # hair is lit as a rounded mass, not as the separate strips it is made of
             h = fl[2]; cen = np.array([0, P[REG == 0][:, 1].max() - 1.05, .1]); d = h['V'] - cen; d[:, 1] = np.maximum(d[:, 1], -.4 + 0 * d[:, 1]); d /= np.linalg.norm(d, axis=1, keepdims=True); flip = np.sign((h['N'] * d).sum(1))[:, None]; m = h['N'] * np.where(flip == 0, 1, flip) * .5 + d; h['N'] = m / np.linalg.norm(m, axis=1, keepdims=True)
-        n = {None: 0, 'afro01': 420}.get(hair, 620)
-        pieces['head.' + k] = [thin(fl, [1500, 120, n * 2][:len(fl)]), thin(fl, [420, 30, n // 2 + 60][:len(fl)])]
+        return P, [thin(fl, [4200, 170, 2400][:len(fl)]), thin(fl, [900, 60, 460][:len(fl)])]
+    made = spread(head, list(HEADS)); shapes = {k: r for k, (r, _) in made.items()}; pieces.update({'head.' + k: l for k, (_, l) in made.items()})
     # hats, made to clear every head of the sex
     for s in 'mf':
         S = [P[(REG == 0)] for k, P in shapes.items() if k[0] == s]; hy = np.mean([p[:, 1].max() for p in S]) - .90; hz = .12; A = np.concatenate(S)
@@ -339,7 +397,8 @@ def build():
         for k, M in hats.items():
             ao, vis = occlusion([M], [skinmesh(BASEBODY[s], HEADF, LIMB[s])])[0]; f = flatten(M, ao, np.ones(len(M.T), bool)); pieces['hat.%s.%s' % (s, k)] = [thin([f], [{'cap': 700, 'boater': 540, 'fedora': 700}[k]]), thin([f], [200])]
     # outfits
-    for k, (sex, b, g, region, c, shoe, cut) in OUTFITS.items():
+    def outfit(k):
+        sex, b, g, region, c, shoe, cut = OUTFITS[k]
         P = curl(body(sex, **{**dict(race='caucasian'), **b})) if b else BASEBODY[sex]; G, d1 = garment('outfit_' + g, sex, P, region, CC[c]); S, d2 = garment('shoes_' + shoe, sex, P, lambda I: SHOE, SHOES[shoe])
         gone = np.zeros(19158, bool); gone[d1] = True; gone[d2] = True
         if cut is not None: G = clip(G, G.region == PANTS, np.array([0, 1., 0]), cut); gone[(P0[:, 1] < cut + .25) & (P0[:, 1] > -7.2)] = False
@@ -349,7 +408,8 @@ def build():
         seen = widen(K, res[2][1], 1); wrist = np.zeros(len(K.V), bool); wrist[np.intersect1d(K.T[hand], K.T[~hand])] = True
         for sel in (hand, ~hand): fl.append(flatten(Mesh(K.V, K.T[sel], K.UV[sel], K.region[sel], K.cel[sel], K.W), res[2][0], seen[sel], wrist))      # the ring they share is kept by both
         fl.append(flatten(C, np.ones(len(C.V)), np.ones(len(C.T), bool)))
-        bare = len(fl[3]['T']) > 1500; pieces['body.' + k] = [thin(fl, [1700, 260, 760, 420 if bare else 200, 200]), thin(fl, [560, 80, 170, 130 if bare else 60, 60])]
+        bare = len(fl[3]['T']) > 1500; return None, [thin(fl, [1700, 260, 760, 420 if bare else 200, 200]), thin(fl, [560, 80, 170, 130 if bare else 60, 60])]
+    pieces.update({'body.' + k: l for k, (_, l) in spread(outfit, list(OUTFITS)).items()})
     # hands on their own for the players: the right one, at rest and closed round a bat, in the frame players.ts uses: from the
     # wrist, fingers down -y, palm to +z, in dm
     f = (REG[FV] != 255).all(1) & ~HEADF; two = []
@@ -365,14 +425,22 @@ def build():
     J['faces'] = {k: dict(eye=mj(P, 'eye.L____tail'), lip=mj(P, 'oris04.L____head'), chin=mj(P, 'jaw____tail'), corner=mj(P, 'levator05.L____tail'), top=round(float(P[REG == 0][:, 1].max()) * FT, 4)) for k, P in shapes.items()}      # for the beards the players wear
     return pieces, J, poses
 
+def layout(sizes, tries=400):
+    """Where each picture lies in the atlas: each in turn where it lies lowest on what is already there, in the best of many orders."""
+    rng = np.random.default_rng(1); n = len(sizes); best = None
+    for t in range(tries):
+        key = [(-h * (1 + (.35 * rng.random() if t else 0)), -w) for w, h in sizes]; sky = np.zeros(SIZE // 8, int); at = [None] * n
+        for i in sorted(range(n), key=lambda i: key[i]):
+            w, h = sizes[i]; k = -(-w // 8); tops = np.lib.stride_tricks.sliding_window_view(sky, k); y = tops.max(1); waste = (y[:, None] - tops).sum(1); x = min(range(len(y)), key=lambda x: (y[x] + waste[x] / k, x)); at[i] = (x * 8, int(y[x])); sky[x:x + k] = y[x] + h
+        if best is None or sky.max() < best[0]: best = (sky.max(), at)
+        if best[0] <= SIZE: return best[1]
+    raise SystemExit('atlas full: the best of %d orders is %d px high; %d px of %d are wanted' % (tries, best[0], sum(w * h for w, h in sizes), SIZE ** 2))
 def pack_cells():
-    im = Image.new('RGBA', (SIZE, SIZE), (188, 188, 188, 255)); nm = Image.new('RGB', (SIZE, SIZE), (128, 128, 255)); sky = np.zeros(SIZE // 8, int); used = 0
-    for c in sorted(CELLS, key=lambda c: (-c.h, -c.w)):      # each where it lies lowest on what is already there
-        n = -(-c.w // 8); y, x = min((int(sky[i:i + n].max()), i) for i in range(len(sky) - n + 1))
-        if y + c.h > SIZE: raise SystemExit('atlas full: %d px of %d' % (sum(c.w * c.h for c in CELLS), SIZE ** 2))
-        sky[x:x + n] = y + c.h; c.x, c.y = x * 8, y; used += c.w * c.h; im.paste(c.img, (c.x, c.y))
+    im = Image.new('RGBA', (SIZE, SIZE), (188, 188, 188, 255)); nm = Image.new('RGB', (SIZE, SIZE), (128, 128, 255))
+    for c, (c.x, c.y) in zip(CELLS, layout([(c.w, c.h) for c in CELLS])):
+        im.paste(c.img, (c.x, c.y))
         if c.normal is not None: nm.paste(c.normal, (c.x, c.y))
-    print('atlas: %d cells, %.0f%% used' % (len(CELLS), 100 * used / SIZE ** 2)); return im, nm
+    print('atlas: %d cells, %.0f%% used' % (len(CELLS), 100 * sum(c.w * c.h for c in CELLS) / SIZE ** 2)); return im, nm
 def write(pieces, J, poses):
     im, nm = pack_cells(); im.save(OUT + '/color.webp', quality=82, alpha_quality=80, method=6); nm.resize((SIZE // 2,) * 2, Image.LANCZOS).save(OUT + '/normal.webp', quality=80, method=6)
     head = dict(bones=pose.BONES, sexes={}, pieces={}); blob = []; off = 0
