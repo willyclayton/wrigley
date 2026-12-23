@@ -1028,7 +1028,7 @@ export function dormerTexture(wall: string, trim: string, wire = false, rail = '
 }
 
 /** Close-up grain for the playing surface: red channel grass blades, green channel dirt grain; tiles seamlessly. */
-function detailTexture(): THREE.CanvasTexture {
+export function detailTexture(): THREE.CanvasTexture {
   const hit = cache.get('fieldDetail'); if (hit) return hit as THREE.CanvasTexture;
   const S = 256, layer = (draw: (c: CanvasRenderingContext2D) => void) => {
     const cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!;
@@ -1066,6 +1066,12 @@ function detailTexture(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
   cache.set('fieldDetail', t); return t;
 }
+/** GLSL: lean the normal by a height in feet, `reliefH`, worked out earlier in the shader. */
+export const RELIEF = /* glsl */`{
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(reliefH), hy = dFdy(reliefH);
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+  vec3 leant = abs(det) * normal - sign(det) * (hx * r1 + hy * r2); float ll = dot(leant, leant); if (ll > 1e-24) normal = leant / sqrt(ll);
+}`;
 /** Adds the close-up grain to a ground material: grass blades where the painted colour is green, grit where it is dirt,
  *  in world feet, fading out with distance so it never shimmers. */
 export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M {
@@ -1086,9 +1092,16 @@ export function withGroundDetail<M extends THREE.MeshStandardMaterial>(m: M): M 
           float dd = mix(d1.g, d1.r, grassy) * 0.55 + mix(d2.g, d2.r, grassy) * 0.25 + d2.b * 0.1 + d3.b * 0.1;
           float fade = 1.0 - smoothstep(60.0, 300.0, length(vDetailP - cameraPosition));
           diffuseColor.rgb *= mix(1.0, 0.55 + 0.9 * dd, fade * mix(0.7, 1.0, grassy));
-        }`);
+          // the hue of the photographs' turf, 80 to 95 degrees (LEARNINGS.md, Turf), under this sun
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.955, 1.0, 1.10), grassy);
+          // sunlight comes through the blades as well as off them: yellower where they stand up into it
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.10, 1.06, 0.72), grassy * fade * smoothstep(0.45, 0.85, d1.r) * 0.6);
+          reliefH = (mix(d1.g, d1.r, grassy) * mix(0.018, 0.07, grassy) + d2.b * mix(0.022, 0.05, grassy)) * (1.0 - smoothstep(20.0, 90.0, length(vDetailP - cameraPosition)));
+        }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`)
+      .replace('void main() {', 'float reliefH = 0.0;\nvoid main() {');
   };
-  m.customProgramCacheKey = () => 'groundDetail-v3';
+  m.customProgramCacheKey = () => 'groundDetail-v4';
   return m;
 }
 

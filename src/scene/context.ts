@@ -1541,9 +1541,19 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       B('blockOld', 'steel').box(c[0], c[1], h + 21.5, 0.3, 3, 0.3, ANG_E, K(0x3a3a3a));
     }
   }
+  // the people on the roofs: the stands' own spectators (seating.ts), about as full as the park is; which seats are taken is made up
+  const roofCrowd = new Crowd(year), roofShare = 0.45 + 0.5 * (game.share ?? 0.7); roofCrowd.avoid = viewSpots(year); roofCrowd.clear = 5;
+  /** A line of people from a to b facing `to`, their hips at y; `stand` for those on their feet. */
+  const roofRow = (a: P2, b: P2, y: number, to: P2, seed: number, stand: number, gap = 1.8) => {
+    const L = dist(a, b), n = Math.floor(L / gap), rot = Math.atan2(to[0], -to[1]);
+    for (let i = 0; i < n; i++) {
+      const h = hash(seed * 31.7 + i * 3.9), up = hash(h * 61.3) < stand; if (hash(seed * 7.3 + Math.floor(i / 3) * 5.1) * 0.5 + hash(h * 17.9) * 0.5 > roofShare) continue;
+      const t = (i + 0.5 + (hash(h * 9.7) - 0.5) * 0.3) / n; roofCrowd.add(a[0] + (b[0] - a[0]) * t, y + (up ? 2.95 : 1.4), -(a[1] + (b[1] - a[1]) * t), rot + (hash(h * 91.7) - 0.5) * 0.6, h, up);
+    }
+  };
   // before the clubs, people simply climbed onto the flat roofs on game days (1914 photographs on Sheffield; 1978 on 1032 W Waveland)
   if (year < 1988) {
-    const cr = B('blockOld', 'crowd'), fronts: [P2, P2, number][] = [];
+    const fronts: [P2, P2, number][] = [];
     for (const b of data.buildings) {
       const ge = b.p.map(toGrid), ce = ge.reduce((a, q) => a + q[0], 0) / ge.length, cn = ge.reduce((a, q) => a + q[1], 0) / ge.length, h = heights.get(b.id);
       if (!h || (STOREYS[b.id] ?? b.levels) < 2.5) continue;
@@ -1553,7 +1563,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     fronts.forEach(([a, b2, h], i) => {
       if (hash(i * 3.7 + 1) > (year < 1930 ? 0.75 : 0.5)) return;
       const L = dist(a, b2), f0 = 0.15 + hash(i * 5.1) * 0.3, f1 = Math.min(0.95, f0 + 0.3 + hash(i * 2.3) * 0.3);
-      cr.wall([a[0] + (b2[0] - a[0]) * f0, a[1] + (b2[1] - a[1]) * f0], [a[0] + (b2[0] - a[0]) * f1, a[1] + (b2[1] - a[1]) * f1], h, h + 5.4, i * 0.37, i * 0.37 + L * (f1 - f0) / 22, 0, 1, WHITE);
+      const m: P2 = [(a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2], k = dist(m, PARK); // looking across the street at the park
+      if (L > 4) roofRow([a[0] + (b2[0] - a[0]) * f0, a[1] + (b2[1] - a[1]) * f0], [a[0] + (b2[0] - a[0]) * f1, a[1] + (b2[1] - a[1]) * f1], h, [(PARK[0] - m[0]) / k, (PARK[1] - m[1]) / k], i + 3, 0.7, 2.3);
     });
   }
 
@@ -1569,7 +1580,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const w5 = data.buildings.find(b => b.id === 826048746); if (w5 && year >= 2004) roofs.push({ p: w5.p, base: -1, rows: 7 });
     // Sheffield roofs the map has no outline for, all carrying stands or decks in the 2010 photograph
     if (year >= 2005) for (const [e0, n0, e1, n1, id] of [[456, 263, 482, 283], [500, 204, 526, 252], [458, 173, 482, 198, 3639], [458, 140, 484, 168]]) roofs.push({ p: G(e0, n0, e1, n1), base: -1, id }); // 3639: S5
-    const al = B('rooftops', 'bleacher'), tr = B('rooftops', 'truss'), rl = B('rooftops', 'railing'), cr = B('rooftops', 'crowd'), pl = B('rooftops', 'plain');
+    const al = B('rooftops', 'bleacher'), tr = B('rooftops', 'truss'), rl = B('rooftops', 'railing'), pl = B('rooftops', 'plain');
     // seats: bare aluminium, blue from 2006 (2006-2024 photographs); frames grey, green-painted on Sheffield from 2008
     const alu = K(0xc4c8ca), seatK = year >= 2006 ? K(0x3d63a6) : alu, steelW = K(year < 2004 ? 0x6a5a4a : 0x8d9396), steelS = year >= 2008 ? K(0x2f5a44) : steelW;
     roofs.forEach((r, ri) => {
@@ -1587,8 +1598,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         ring(pl, [T(lo, q0, dk), T(back, q0, dk), T(back, q1, dk), T(lo, q1, dk)], K(0x8a7a66), 12);
         rl.wall(P(lo, q0), P(lo, q1), dk, dk + 3.6, 0, wd / 4, 0, 1, alu);
         for (const q of [q0, q1]) rl.wall(P(lo, q), P(back, q), dk, dk + 3.6, 0, (back - lo) / 4, 0, 1, alu);
-        cr.wall(P(lo + 2.5, q0 + 2), P(lo + 2.5, q1 - 2), dk, dk + 5.4, ri * 0.7, ri * 0.7 + (wd - 4) / 22, 0, 1, WHITE);
-        cr.wall(P(lo + 7, q0 + 3), P(lo + 7, q1 - 3), dk, dk + 5.4, ri * 0.3 + 0.5, ri * 0.3 + 0.5 + (wd - 6) / 30, 0, 1, WHITE);
+        roofRow(P(lo + 2.5, q0 + 2), P(lo + 2.5, q1 - 2), dk, [-dir[0], -dir[1]], ri * 5 + 1, 0.6, 2.2); roofRow(P(lo + 7, q0 + 3), P(lo + 7, q1 - 3), dk, [-dir[0], -dir[1]], ri * 5 + 2, 0.9, 3);
         return;
       }
       const N = r.rows ?? Math.max(4, Math.min(11, Math.round((hi - lo - 4) / 2.7))), tread = Math.min(2.9, (hi - lo - 4) / N), rise = 1.45, deck = base + 1.6;
@@ -1597,7 +1607,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const d0 = lo + 4 + i * tread, d1 = d0 + tread, y = deck + (i + 1) * rise;
         ring(al, [T(d0, q0, y), T(d1, q0, y), T(d1, q1, y), T(d0, q1, y)], seatK, 4);
         ring(al, [T(d0, q0, y - rise), T(d0, q1, y - rise), T(d0, q1, y), T(d0, q0, y)], K(0x8d9396), 4, [-dir[0], 0.01, dir[1]]);
-        if (hash(ri * 13 + i * 7) < 0.9) cr.wall(P(d0 + tread * 0.55, q0 + 1), P(d0 + tread * 0.55, q1 - 1), y, y + 3.7, ri + i * 0.37, ri + i * 0.37 + (wd - 2) / 17, 0, 1, WHITE);
+        roofRow(P(d0 + tread * 0.55, q0 + 1), P(d0 + tread * 0.55, q1 - 1), y - 1.4, [-dir[0], -dir[1]], ri * 17 + i * 1.3 + 40, 0);
       }
       const topY = deck + N * rise, hb = lo + 4 + N * tread;
       // steel frame under the seats, open at the sides and back
@@ -1616,6 +1626,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       } else if (ri % 3 === 0) pl.wall(P(hb + 0.3, q0), P(hb + 0.3, q1), topY + 3.6, topY + 6.4, 0, 1, 0, 1, K([0x1f3f7a, 0x2f5a44][ri % 2]));
     });
   }
+
+  roofCrowd.flush(g, year < 1988 ? 'blockOld' : 'rooftops');
 
   // ------------------------------------------------------------------ elevated railway east of Sheffield
   {
@@ -1968,7 +1980,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
     }
     const near = (q: Place) => dist([q.u, q.v], PARK);
-    for (const [style, places] of cars) put(instances(carGeo(style as 't'), carMaterial(), places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), 'streets'));
+    for (const [style, places] of cars) {
+      const all = places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), n = LITE ? 24 : 90; // the whole detail only on the cars nearest the park
+      put(instances(carGeo(style as 't'), carMaterial(), all.slice(0, n), 'streets')); if (all.length > n) put(instances(carGeo(style as 't', true), carMaterial(), all.slice(n), 'streets'));
+    }
     void CAR_LEN;
 
     // people on the streets. A thin scatter all day (tier 0: people about, vendors, latecomers); and the crowd walking to the

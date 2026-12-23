@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hash } from './geom';
 import { NEAR } from './context';
 import { DAY } from './daylight';
+import { EXPOSURE, TO_SCENE } from './light';
 import { TOWERS } from '../data/towers';
 
 // The city beyond the modelled blocks, out to the haze: the land with its street grid, Lincoln Park and the lake; the
@@ -31,17 +32,19 @@ const ART_N = new Set([0, 4, -4, 8, -8]); // Addison, Irving Park, Belmont, Mont
 /** Horizon colour as the sky draws it, and as linear light before tone mapping (exposure 0.62, ACES). */
 export const HAZE = new THREE.Color(0.80, 0.87, 0.93), HAZE_LIN = new THREE.Color(0.771, 1.404, 2.538);
 // The haze's density is set by the sky (daylight.ts FOG_DENSITY and WX), through DAY.fogD.
-// three's exponential fog squares the distance; make it the plain exponential of real haze, for every material
-THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )', 'exp( - fogDensity * vFogDepth )');
+// The haze itself, for every material, is in light.ts (part 4); `finish` below is the same haze for the shaders here.
 
 const common = /* glsl */`
-  uniform vec3 sun; uniform vec3 haze; uniform float fogD; uniform float dayAmb, sunK, night; uniform vec3 sunCol;
+  uniform vec3 sun; uniform vec3 haze, hazeL; uniform float fogD; uniform float dayAmb, sunK, night; uniform vec3 sunCol;
   float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  vec3 hazeIt(vec3 c, vec3 w) { float d = length(w - cameraPosition); float f = 1.0 - exp(-d * fogD); return mix(c, haze, f); }`;
+  ${TO_SCENE}
+  /** A colour painted for the screen, with the haze over it, as light. */
+  vec4 finish(vec3 c, vec3 w) { vec3 r = w - cameraPosition; float f = 1.0 - exp(-length(r) * fogD), s = max(dot(normalize(r), sun), 0.0);
+    vec3 h = hazeL + toScene(sunCol * 0.9) * sunK * (0.06 * pow(s, 4.0) + 0.17 * pow(s, 24.0)); return vec4(mix(toScene(c), h, f), 1.0); }`;
 
 function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { sun: DAY.sun, haze: DAY.haze, fogD: DAY.fogD, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol },
+    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, sun: DAY.sun, haze: DAY.haze, fogD: DAY.fogD, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol },
     vertexShader: /* glsl */`
       attribute vec3 color; attribute vec3 wall; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
       void main() { vec4 p = modelMatrix * vec4(position, 1.0); vW = p.xyz; vN = normalize(mat3(modelMatrix) * normal); vC = color; vWall = wall;
@@ -107,7 +110,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
           c = pow(max(c, vec3(0.0)), vec3(0.76)) * (0.81 + 0.19 * smoothstep(20.0, 350.0, vW.y));
           c = mix(c, haze, 0.18 * smoothstep(800.0, 3500.0, length(vW - cameraPosition)));
         }
-        gl_FragColor = vec4(hazeIt(c, vW), 1.0);
+        gl_FragColor = finish(c, vW);
       }`,
   });
 }
@@ -379,7 +382,7 @@ function skyline(year: number): THREE.Mesh | null {
 function land(year: number): THREE.Mesh {
   const g = new THREE.CircleGeometry(11000, 128); g.rotateX(-Math.PI / 2);
   const m = new THREE.ShaderMaterial({
-    uniforms: { haze: DAY.haze, fogD: DAY.fogD, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 } },
+    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, haze: DAY.haze, fogD: DAY.fogD, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 } },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: common + /* glsl */`
       varying vec3 w; uniform float early, lamps;
@@ -413,15 +416,16 @@ function land(year: number): THREE.Mesh {
         float shore = 5300.0 + 220.0 * sin(n / 2100.0 + 1.0);
         if (e > ${PARK_E.toFixed(1)}) c = mix(vec3(0.36, 0.47, 0.30), vec3(0.30, 0.40, 0.26), n2(f / 55.0));
         c = mix(c, asphalt, band(e - ${(PARK_E + 70).toFixed(1)}, 50.0, fwE));
-        if (e > shore - 60.0) c = mix(c, vec3(0.78, 0.74, 0.62), 1.0 - smoothstep(shore - 20.0, shore, e));
-        if (e > shore) c = vec3(0.34, 0.50, 0.62) + 0.05 * n2(f / 90.0);
+        // sand and water by how much of the pixel each covers: from the air the beach is thinner than one, and a hard edge broke into dashes
+        float ew = max(fwidth(e), 4.0), inSand = clamp((e - shore + 60.0) / ew + 0.5, 0.0, 1.0), inLake = clamp((e - shore) / ew + 0.5, 0.0, 1.0);
+        c = mix(mix(c, vec3(0.78, 0.74, 0.62), inSand), vec3(0.34, 0.50, 0.62) + 0.05 * n2(f / 90.0), inLake);
         c *= dayAmb * (0.6 + 0.4 * sunK);
         // street lights after dark: sodium orange on the grid and the arterials (incandescent before the 1950s), a glow
         // over the far carpet of the city
         vec3 lampC = mix(vec3(1.0, 0.82, 0.55), vec3(1.0, 0.62, 0.28), lamps);
         c += lampC * night * (road * 0.22 + sw * 0.08 + carpet * 0.05 * (0.6 + 0.4 * h2(floor(f / 60.0)))) * (1.0 - step(shore, e));
         c = mix(c, haze, smoothstep(8000.0, 10800.0, r));
-        gl_FragColor = vec4(hazeIt(c, w), 1.0); }`,
+        gl_FragColor = finish(c, w); }`,
   });
   const land = new THREE.Mesh(g, m); land.position.set(150, -1.5, -150); land.renderOrder = -1; land.raycast = () => {};
   return land;

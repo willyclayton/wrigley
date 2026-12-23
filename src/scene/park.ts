@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { P2, Station, V, densify, dist, flatPoly, hash, lerp, lerp2, ribbon, smooth } from './geom';
 import * as T from './textures';
 import { glowTexture, nightGlow } from './daylight';
+import { HDR } from './light';
 import { buildEarlyPark } from './parkEarly';
 import { Crowd, Span, buildSeating, strollers } from './seating';
 import { buildScoreboard } from './scoreboard';
@@ -16,6 +17,9 @@ import { BAYS, bayOf, bayYear, buildFacade, facadeEra } from './facade';
 import { bleacherGateSpec, bleacherStreet, endPanelTex, statue, streetEnds2006 } from './bleacherStreet';
 import { brickBond, brickBondNormal } from './texturesExt';
 import { registerCache } from './cache';
+
+/** The video boards give their own light: brighter than paper in the scene's light, so that they stay readable by day. */
+const BOARD_GAIN = new THREE.Color().setScalar(HDR ? 1.7 : 1);
 
 /** Board hitter: the season's best hitter, shown on the right-field video board (2015 on). */
 export interface BoardHitter { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null }
@@ -417,7 +421,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           }
         }
       }
-      else if (year <= 1981) for (const run of eye) add('battersEye', ribbon(run, (D, s) => prof(D, s).slice(0, 2).map(q => [q[0], q[1] + 0.3] as P2), [6, 6]), sharedMat('astro', () => mat({ color: 0x2f8a45, map: T.concreteDetail('#e8f2e6', 'turf'), roughness: 1 })));
+      else if (year <= 1981) for (const run of eye) add('battersEye', ribbon(run, (D, s) => prof(D, s).slice(0, 2).map(q => [q[0], q[1] + 0.3] as P2), [6, 6]), sharedMat('astro', () => mat({ color: 0x28703a /* known from text only (interior.md); the shade is an assumption */, map: T.concreteDetail('#e8f2e6', 'turf'), roughness: 1 })));
       else if (year >= 2015) {
         // 2015-25 (2016, 2024, 2025 photographs): a two-level box behind the ivy, about 80 ft wide and up to about 28 ft:
         // dark tinted windows, a green canopy, an upper window strip; an LED ribbon across its top; then eight to ten rows of
@@ -715,7 +719,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       // the back: a panelled light grey box, narrow and wide columns of panels with dark seams, a flat top (2015, 2022 photographs)
       const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), sharedMat('vbBack2', () => mat({ map: T.canvasTex('vbBackTex2', 512, 256, (c, cw, ch) => { c.fillStyle = '#9aa0a2'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#1a232b'; c.lineWidth = 4; const xs = [0, 0.12, 0.5, 0.62, 1]; for (const x of xs) { c.beginPath(); c.moveTo(x * cw, 0); c.lineTo(x * cw, ch); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(0, j * ch / 5); c.lineTo(cw, j * ch / 5); c.stroke(); } for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(k) * 0.05})`; c.fillRect(hash(k * 3) * cw, hash(k * 7) * ch, 2 + hash(k * 5) * 30, 1 + hash(k * 9) * 3); } }, false), roughness: 0.6, metalness: 0.3 }))); back.position.set(0, y0 + h / 2, 0);
       const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, h + 0.6, 5), steelMat(0x1f4a36)); bezel.position.set(0, y0 + h / 2, 0.4);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, h - 3), new THREE.MeshBasicMaterial({ map: T.videoBoardTexture(kind, o.home, o.vis, year, o.hitter ?? null, o.line ?? null), toneMapped: false })); scr.position.set(0, y0 + h / 2, 3.05);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, h - 3), new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: T.videoBoardTexture(kind, o.home, o.vis, year, o.hitter ?? null, o.line ?? null), toneMapped: false })); scr.position.set(0, y0 + h / 2, 3.05);
       if (kind === 'lf' && o.line) scr.userData.lineBoard = { home: o.home, vis: o.vis, line: o.line };   // engine.ts fills the line in as the game goes
       g.add(back, bezel, scr);
       { // the sponsor's name in channel letters standing on a steel frame on the top edge (2015, 2016, 2018, 2024 photographs):

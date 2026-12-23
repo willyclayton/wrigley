@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { registerCache } from './cache';
+import { detailTexture, RELIEF } from './textures';
 
 /**
  * Canvas-drawn textures and cached materials for the neighbourhood (context.ts).
@@ -88,7 +89,7 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
     c.fillStyle = base; c.fillRect(0, 0, w, h);
     blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' ? 0.05 : 0.16, r);
     blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : 0.09, r);
-    grain(c, w, h, 16000, kind === 'macadam' || kind === 'cinder' || kind === 'alleyDirt' ? 0.16 : 0.1, r);
+    grain(c, w, h, 16000, kind === 'macadam' || kind === 'cinder' || kind === 'alleyDirt' ? 0.10 : 0.045, r, 1);
     if (kind === 'macadam' || kind === 'alleyDirt' || kind === 'cinder' || kind === 'gravel') {
       // wheel ruts and puddled low spots
       blotch(c, w, h, 14, 12, 40, '58,48,38', kind === 'gravel' ? 0.07 : 0.3, r);
@@ -534,22 +535,6 @@ function railTex(): THREE.CanvasTexture {
     for (let x = 0; x < w; x += 8) c.fillRect(x, 0, 2, h); c.fillRect(0, 0, 5, h);
   });
 }
-/** A row of spectators, about 16 ft wide, for the rooftop stands. */
-function crowdTex(): THREE.CanvasTexture {
-  return alphaTex('crowd', 512, 64, (c, w, h) => {
-    const r = rng(1988); c.clearRect(0, 0, w, h);
-    const shirts = ['#2a55a8', '#d8d8d8', '#c33a34', '#f0f0ee', '#27407a', '#9aa4b0', '#e0c060', '#3a6a4a', '#d98a50', '#6e87c0', '#f2f2f2', '#1f3f8a'];
-    const skin = ['#e2b594', '#c98f6a', '#8a5a3c', '#f0c8a8', '#a8744e'];
-    for (let x = 30; x < w - 26; x += 50 + r() * 16) {
-      if (r() < 0.12) continue;
-      const hh = 36 + r() * 8, bw = 38 + r() * 10;
-      c.fillStyle = shirts[Math.floor(r() * shirts.length)]; c.beginPath(); c.roundRect(x - bw / 2, h - hh, bw, hh, [12, 12, 2, 2]); c.fill();
-      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x - bw / 2, h - hh * 0.45, bw, hh * 0.45);
-      c.fillStyle = skin[Math.floor(r() * skin.length)]; c.beginPath(); c.ellipse(x, h - hh - 7, 11, 8, 0, 0, 7); c.fill();
-      if (r() < 0.5) { c.fillStyle = r() < 0.6 ? '#1f3f8a' : '#e8e8e8'; c.beginPath(); c.ellipse(x, h - hh - 9, 11.5, 6.5, 0, Math.PI, 0); c.fill(); }
-    }
-  });
-}
 /** Elevated track deck from above and below: ties, rails and guard timbers with daylight between. */
 function tiesTex(): THREE.CanvasTexture {
   return alphaTex('ties', 128, 128, (c, w, h) => {
@@ -681,7 +666,7 @@ function farWallTex(): THREE.CanvasTexture {
 
 // ---------------------------------------------------------------- materials
 
-type MatKey = 'atlasOld' | 'atlasNew' | 'common' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'crowd' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
+type MatKey = 'atlasOld' | 'atlasNew' | 'common' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
 export function mat(key: MatKey): THREE.Material {
   const hit = mats.get(key); if (hit) return hit;
   let m: THREE.Material;
@@ -699,7 +684,6 @@ export function mat(key: MatKey): THREE.Material {
     case 'porch': m = cut(porchTex()); break;
     case 'truss': m = cut(trussTex(), { roughness: 0.6, metalness: 0.5 }); break;
     case 'railing': m = cut(railTex(), { roughness: 0.5, metalness: 0.6 }); break;
-    case 'crowd': m = cut(crowdTex(), { roughness: 1 }); break;
     case 'ties': m = cut(tiesTex(), { roughness: 0.9 }); break;
     case 'track': m = S({ map: trackTex(), bumpMap: bumpOf(trackTex()), bumpScale: 1.5 }); break;
     case 'silo': m = S({ map: siloTex(), bumpMap: bumpOf(siloTex()), bumpScale: 0.8 }); break;
@@ -721,5 +705,30 @@ export function groundMat(key: string, map: () => THREE.CanvasTexture, layer: nu
   const k = 'g' + key + layer; const hit = mats.get(k); if (hit) return hit;
   const t = map();
   const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: bump ? bumpOf(t) : null, bumpScale: bump, roughness: rough, vertexColors: true, polygonOffset: layer > 0, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer });
-  mats.set(k, m); return m;
+  mats.set(k, withPavementDetail(m, /^(yard|lot|dig|planterBrick)/.test(key) ? 0.4 : 1)); return m;
+}
+/** What a painted tile is too coarse for, in world feet: the stones in asphalt and the sand in concrete close to the eye, with
+ *  their relief, and broad worn and stained patches that never repeat with the tile. Colour in the mean is unchanged. */
+function withPavementDetail(m: THREE.MeshStandardMaterial, k: number): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.detailMap = { value: detailTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetailP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvDetailP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetailP;\nuniform sampler2D detailMap;')
+      .replace('void main() {', 'float reliefH = 0.0, worn = 0.0;\nvoid main() {')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          float far = length(vDetailP - cameraPosition), fade = 1.0 - smoothstep(25.0, 130.0, far);
+          vec2 g = vDetailP.xz; float a = texture2D(detailMap, g / 1.9).g, b = texture2D(detailMap, g / 5.3 + 0.41).g;
+          float w1 = texture2D(detailMap, g / 61.0 + 0.13).b, w2 = texture2D(detailMap, g / 217.0 + 0.57).b, w3 = texture2D(detailMap, mat2(0.8, 0.6, -0.6, 0.8) * g / 23.0).b;
+          worn = clamp((w1 + w2 + w3 - 1.5) * 1.6, -1.0, 1.0);
+          diffuseColor.rgb *= 1.0 + worn * 0.16 * ${k.toFixed(2)};
+          diffuseColor.rgb *= mix(1.0, 0.62 + 0.76 * (a * 0.6 + b * 0.4), fade * ${k.toFixed(2)});
+          reliefH = a * 0.012 * (1.0 - smoothstep(8.0, 40.0, far)) * ${k.toFixed(2)};
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - 0.12 - worn * 0.14, 0.5, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`);
+  };
+  m.customProgramCacheKey = () => 'pavement-v1-' + k;
+  return m;
 }

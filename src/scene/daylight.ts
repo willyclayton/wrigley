@@ -92,8 +92,9 @@ const OVC_HZ: Key[] = [[30, 0.84, 0.85, 0.87], [8, 0.77, 0.77, 0.78], [0, 0.56, 
 
 /** Haze: light falls off exponentially with distance. On a fair day, Chicago summer air, about 10 miles' visibility: 7% at
  *  1,000 ft, a third at a mile, five sixths at downtown's five miles (outfield-from-home-1995.jpg and the 1988 photograph:
- *  pale distance even under a blue sky). The sky multiplies it (WX). */
-export const FOG_DENSITY = 0.000072;
+ *  pale distance even under a blue sky). The sky multiplies it (WX). The haze is laid over the light itself, not the
+ *  finished picture, where its brightness counts for more: 0.00005 here looks as 0.000072 did before. */
+export const FOG_DENSITY = 0.000050;
 
 /** The sky over the game: Retrosheet's three words for it. Where the record has none, fair weather (`sunny`). */
 export type Sky = 'sunny' | 'cloudy' | 'overcast';
@@ -117,6 +118,7 @@ export const DAY = {
   amb: { value: 1 }, sunK: { value: 1 }, sunCol: { value: kf(99, SUNCOL) }, night: { value: 0 }, dusk: { value: 0 },
   /** Cloud cover (0 clear, 1 a full deck), the deck's colour, and the haze density. */
   cover: { value: 0 }, ovc: { value: kf(99, OVC) }, fogD: { value: FOG_DENSITY },
+  /** The haze as light (hazeLight), shared with three's own fog. */ hazeL: { value: new THREE.Color(1, 1.4, 2) },
 };
 
 /** A material whose glow follows the dark: `key` goes from `day` to `night` as the lights come on. */
@@ -140,9 +142,9 @@ export function dayLight(min: number): DayLight {
   const flood = 1 - ss(-5, 7, e), street = 1 - ss(-4, 4, e);
   const w = WX[SKY], day = 1 - night;
   const out: DayLight = {
-    elev: e, sunDir: dir, sunI: 2.7 * ss(-1, 14, e) * w.sun, sunColor: kf(e, SUNCOL), moonI: 0.2 * night * (1 - w.cover * 0.8),
-    hemiI: kn(e, [[20, 1.2], [5, 0.95], [0, 0.66], [-4, 0.36], [-8, 0.17], [-14, 0.085]]) * (1 + (w.hemi - 1) * day), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
-    envI: kn(e, [[20, 0.55], [0, 0.36], [-6, 0.09], [-14, 0.03]]) * (1 + (w.env - 1) * day), exposure: 0.62 + 0.2 * night, night, flood, street,
+    elev: e, sunDir: dir, sunI: 4.4 * ss(-1, 14, e) * w.sun, sunColor: kf(e, SUNCOL), moonI: 0.2 * night * (1 - w.cover * 0.8),
+    hemiI: kn(e, [[20, 0.78], [5, 0.74], [0, 0.62], [-4, 0.42], [-8, 0.30], [-14, 0.26]]) * (1 + (w.hemi - 1) * day), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
+    envI: kn(e, [[20, 0.32], [0, 0.34], [-6, 0.30], [-14, 0.22]]) * (1 + (w.env - 1) * day), exposure: 0.62 + 0.2 * Math.max(night, ss(16, 3, e)), night, flood, street,
   };
   // under a deck the skylight is grey, not blue
   out.hemiSky.lerp(new THREE.Color(0.90, 0.91, 0.93), w.pale * 0.85 * day);
@@ -167,6 +169,11 @@ function aces(c: number[], exposure: number): number[] {
   const x = c.map(v => v * exposure / 0.6), a = IN.map(r => fit(r[0] * x[0] + r[1] * x[1] + r[2] * x[2]));
   return OUT.map(r => enc(THREE.MathUtils.clamp(r[0] * a[0] + r[1] * a[1] + r[2] * a[2], 0, 1)));
 }
+/** Haze as light: the horizon's screen colour turned back into light, half its blue taken out, since a camera set for daylight
+ *  shows distance pale rather than blue (outfield-from-home-1995.jpg). light.ts and far.ts mix it over distance. */
+export function hazeLight(exposure: number, out = new THREE.Color()): THREE.Color {
+  untone(DAY.haze.value, exposure, out); const l = out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722; return out.lerp(new THREE.Color(l, l, l), 0.5);
+}
 /** The linear colour that tone-maps (ACES, `exposure`) to the screen colour `c`. */
 export function untone(c: THREE.Color, exposure: number, out = new THREE.Color()): THREE.Color {
   const t = [c.r, c.g, c.b]; let x = t.map(v => Math.max(v, 0.002) * 0.9);
@@ -178,10 +185,13 @@ export function untone(c: THREE.Color, exposure: number, out = new THREE.Color()
 let glowTex: THREE.Texture | null = null;
 export function glowTexture(): THREE.Texture {
   if (glowTex) return glowTex;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d')!;
-  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, 'rgba(255,250,235,0.85)'); g.addColorStop(0.35, 'rgba(255,236,200,0.28)'); g.addColorStop(1, 'rgba(255,230,190,0)');
-  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  // a bright core and a long, soft tail: it is added as light, where a straight ramp would show its rim
+  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!, img = c.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const r = Math.min(1, Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2)), a = (0.75 * Math.exp(-r * r * 60) + 0.25 / (1 + r * r * 40)) * (1 - r * r) ** 2, i = (y * S + x) * 4;
+    img.data[i] = 255; img.data[i + 1] = 246; img.data[i + 2] = 226; img.data[i + 3] = Math.round(a * 255);
+  }
+  c.putImageData(img, 0, 0);
   glowTex = new THREE.CanvasTexture(cv); glowTex.colorSpace = THREE.SRGBColorSpace; return glowTex;
 }
 const glowMats = registerCache(new Map<string, THREE.PointsMaterial>());
@@ -191,5 +201,5 @@ export function lampGlows(heads: THREE.Vector3[], color: number, size: number): 
   const g = new THREE.BufferGeometry().setFromPoints(heads), key = color + ':' + size;
   let m = glowMats.get(key);
   if (!m) { m = new THREE.PointsMaterial({ map: glowTexture(), color, size, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }); nightGlow(m, 0, 0.95, 'opacity', 'street'); glowMats.set(key, m); }
-  const p = new THREE.Points(g, m); p.raycast = () => {}; p.frustumCulled = false; p.renderOrder = 5; return p;
+  const p = new THREE.Points(g, m); p.raycast = () => {}; p.frustumCulled = false; p.renderOrder = 5; p.userData.streetLamps = true; return p;
 }
