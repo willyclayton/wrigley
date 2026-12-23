@@ -339,7 +339,7 @@ const G = (k: string, f: () => THREE.BufferGeometry) => { let g = geos.get(k); i
 const stripesFor = (r: number) => Math.max(4, Math.round((2 * Math.PI * r) / 0.115)) / 4;
 
 /** Torso half-widths at a height above the waist. */
-const TORSO: Ring[] = [[-0.08, 0.49, 0.36, 0], [0.08, 0.52, 0.39, 0], [0.4, 0.53, 0.385, 0.005], [0.8, 0.6, 0.405, 0.02], [1.1, 0.655, 0.4, 0.01], [1.28, 0.65, 0.35, 0], [1.4, 0.4, 0.28, 0], [1.5, 0.2, 0.2, 0.02]];
+const TORSO: Ring[] = [[-0.08, 0.49, 0.36, 0], [0.08, 0.52, 0.39, 0], [0.4, 0.53, 0.385, 0.005], [0.8, 0.6, 0.405, 0.02], [1.1, 0.655, 0.4, 0.01], [1.28, 0.655, 0.35, 0], [1.38, 0.585, 0.31, 0], [1.45, 0.4, 0.27, 0], [1.51, 0.2, 0.2, 0.02]];
 const torsoRings = (b: number, heavy: number, pad = 0): Ring[] => TORSO.map(([y, rx, rz, cz], i) => {
   const belly = i === 1 || i === 2 ? b * heavy : i === 3 ? (b + 1) / 2 : 1;
   return [y, rx * (i < 5 ? belly : 1) + pad, rz * (i < 5 ? belly * (i < 4 ? heavy : 1) : 1) + pad, cz! + (i > 0 && i < 4 ? (heavy - 1) * 0.3 : 0)];
@@ -362,8 +362,9 @@ const geo = {
     ? [[0.14, 0.17 * b, 0.19 * b], [0, 0.21 * b, 0.22 * b], [-hem * SHIN * 0.6, 0.19 * b, 0.21 * b, -0.02], [-hem * SHIN, 0.15 * b + 0.02, 0.16 * b + 0.02, -0.01]]
     : [[0.14, 0.17 * b, 0.19 * b], [0, 0.225 * b, 0.235 * b], [-hem * SHIN * 0.55, 0.235 * b, 0.25 * b, -0.02], [-hem * SHIN + 0.05, 0.225 * b, 0.24 * b, -0.02], [-hem * SHIN - 0.02, 0.17, 0.185, -0.02]], { segs: 10, capTop: true, uRep: stripesFor(0.22 * b) })),
   shoe: () => G('shoe', () => { const g = loft([[0.3, 0.08, 0.1, -0.16], [0.2, 0.135, 0.155, -0.115], [0, 0.15, 0.16, -0.11], [-0.24, 0.165, 0.125, -0.145], [-0.46, 0.165, 0.1, -0.17], [-0.58, 0.14, 0.085, -0.185], [-0.63, 0.08, 0.05, -0.2]], { segs: 8, n: 2.5, capTop: true, capBot: true }); g.rotateX(-Math.PI / 2); return g; }),
-  upperArm: () => G('uarm', () => loft([[0.13, 0.1, 0.1], [0.02, 0.18, 0.185], [-0.35, 0.165, 0.175], [-1.0, 0.13, 0.135], [-1.08, 0.1, 0.1]], { segs: 8, capTop: true, capBot: true })),
-  sleeve: (b: number, f: number) => G(`sleeve${b}|${f}`, () => loft([[0.16, 0.11, 0.11], [0.04, 0.185 * b + 0.015, 0.195 * b + 0.015], [-0.3 * f, 0.185 * b + 0.015, 0.195 * b + 0.015], [-f, 0.17 * b + 0.02, 0.18 * b + 0.02]], { segs: 8, capTop: true, capBot: true, uRep: stripesFor(0.19 * b) })),
+  upperArm: () => G('uarm', () => loft([[0.1, 0.06, 0.06], [0.05, 0.13, 0.135], [-0.05, 0.17, 0.18], [-0.35, 0.165, 0.175], [-1.0, 0.13, 0.135], [-1.08, 0.1, 0.1]], { segs: 8, capTop: true, capBot: true })),
+  // the shoulder's ball is kept just over the slope of the jersey's shoulders: standing higher, it read as a puffed sleeve
+  sleeve: (b: number, f: number) => G(`sleeve${b}|${f}`, () => loft([[0.11, 0.06, 0.06], [0.07, 0.13 * b, 0.135 * b], [-0.04, 0.182 * b + 0.01, 0.192 * b + 0.01], [-0.12 - 0.22 * f, 0.185 * b + 0.015, 0.195 * b + 0.015], [-f, 0.17 * b + 0.02, 0.18 * b + 0.02]], { segs: 8, capTop: true, capBot: true, uRep: stripesFor(0.19 * b) })),
   forearm: () => G('farm', () => loft([[0.08, 0.1, 0.1], [-0.02, 0.135, 0.14], [-0.2, 0.135, 0.14], [-0.6, 0.1, 0.105], [-0.85, 0.08, 0.075], [-0.9, 0.06, 0.055]], { segs: 8, capTop: true, capBot: true })),
   foreSleeve: (b: number, f: number) => G(`fsleeve${b}|${f}`, () => loft([[0.12, 0.12 * b, 0.12 * b], [0, 0.165 * b, 0.17 * b], [-f * 0.85, 0.11 + 0.045 * b, 0.115 + 0.045 * b]], { segs: 8, capTop: true, capBot: true, uRep: stripesFor(0.16 * b) })),
   hand: (fist: boolean) => G(`hand${fist}`, () => loft(fist
