@@ -26,14 +26,15 @@ import { brickBond, brickBondNormal, leafDoorTex, signTex } from './texturesExt'
 /** Today's field coordinates -> three.js transform for anything built in old-park coordinates. */
 export function placeEarly(g: THREE.Object3D) { g.position.set(EARLY_FRAME.o[0], 0, -EARLY_FRAME.o[1]); g.rotation.y = EARLY_FRAME.rot; }
 
-const SHEFF = 298, WAVE = 364, FRONT = 58, DEPTH = 100;
+export const SHEFF = 298, WAVE = 364;
+const FRONT = 58, DEPTH = 100;
 
 // Plan of the stand front: wings 58 ft outside the foul lines, joined behind the plate by a quarter-circle whose centre is
 // 12 ft up the diagonal, which puts the screen about 53 ft behind the plate (Selter estimates 62; the May 1914 negative was
 // taken from foul ground some 45 ft behind the plate, so it cannot be much less than 50). Eight bays of about 33 ft in each
 // wing (the Rigot panorama shows seven to eight flag and column bays along the third-base wing).
 const ARC = 12, ARC_R = FRONT + ARC, WING3 = 270; // third-base wing ends about 270 ft up the line (Rigot panorama, seen square-on)
-function standStations(): Station[] {
+export function standStations(): Station[] {
   const pts: [P2, P2][] = [];
   for (let i = 0; i <= 8; i++) { const y = WING3 - ((WING3 - ARC) * i) / 8; pts.push([[-FRONT, y], [-FRONT - DEPTH, y]]); }
   for (let i = 1; i < 8; i++) { const a = Math.PI + (Math.PI / 2) * (i / 8); pts.push([[ARC + ARC_R * Math.cos(a), ARC + ARC_R * Math.sin(a)], [ARC + (ARC_R + DEPTH) * Math.cos(a), ARC + (ARC_R + DEPTH) * Math.sin(a)]]); }

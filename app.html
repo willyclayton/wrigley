@@ -27,7 +27,7 @@
 <div id="stage"><canvas id="gl" aria-label="3D model of Wrigley Field"></canvas><div id="divider" role="slider" aria-label="Comparison split" aria-valuemin="5" aria-valuemax="95" tabindex="0" hidden><span></span></div></div>
 <canvas id="fade" hidden aria-hidden="true"></canvas>
 <section id="walk" hidden aria-label="Walk to your seat">
-  <div class="tour-head"><span><i></i> <strong id="walk-park">Wrigley Field</strong></span><button class="year-launch" aria-label="Choose a year, currently 2025">2025</button><button id="walk-exit">Explore</button></div>
+  <div class="tour-head"><span><i></i> <strong id="walk-park">Wrigley Field</strong></span><button class="year-launch" aria-label="Choose a year, currently 2025">2025</button><button class="sound" role="switch" aria-checked="false" aria-label="Ballpark sound" title="Ballpark sound: the crowd, vendors, the organ, the street (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="s-on" d="M15.8 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/><path class="s-off" d="M16.2 9.6l4.8 4.8m0-4.8-4.8 4.8"/></svg><em>Sound</em><u aria-hidden="true"></u></button><button id="walk-exit">Explore</button></div>
   <div class="walk-footer">
     <div aria-live="polite"><small id="walk-game"></small><h1 id="walk-title"></h1><p id="walk-note"></p></div>
     <input id="walk-progress" type="range" min="0" step="any" aria-label="Position along walk to home plate" />
@@ -35,14 +35,14 @@
   </div>
 </section>
 <section id="tour" hidden aria-label="Ballpark tour">
-  <div class="tour-head"><span><i></i> <strong id="tour-park"></strong> <b id="tour-year"></b></span><button class="year-launch" aria-label="Choose a year"></button><button id="tour-exit">Exit tour</button></div>
+  <div class="tour-head"><span><i></i> <strong id="tour-park"></strong> <b id="tour-year"></b></span><button class="year-launch" aria-label="Choose a year"></button><button class="sound" role="switch" aria-checked="false" aria-label="Ballpark sound" title="Ballpark sound: the crowd, vendors, the organ, the street (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="s-on" d="M15.8 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/><path class="s-off" d="M16.2 9.6l4.8 4.8m0-4.8-4.8 4.8"/></svg><em>Sound</em><u aria-hidden="true"></u></button><button id="tour-exit">Exit tour</button></div>
   <div class="tour-caption">
     <div aria-live="polite" aria-atomic="true"><small id="tour-count"></small><h1 id="tour-title"></h1><p id="tour-note"></p></div>
     <div class="tour-actions"><button id="tour-back" aria-label="Previous stop">Back</button><button id="tour-next"></button><button id="tour-reset" aria-label="Return to this viewpoint" title="Return to this viewpoint">Reset</button></div>
   </div>
 </section>
 <section id="demo" hidden aria-label="Interactive demo">
-  <div class="tour-head"><span><i></i> Wrigley Field</span><button id="demo-chapters" aria-haspopup="dialog" aria-controls="chapter-list">Chapters</button><button id="demo-exit" aria-label="Exit demo">Exit</button></div>
+  <div class="tour-head"><span><i></i> Wrigley Field</span><button class="sound" role="switch" aria-checked="false" aria-label="Ballpark sound" title="Ballpark sound: the crowd, vendors, the organ, the street (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="s-on" d="M15.8 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/><path class="s-off" d="M16.2 9.6l4.8 4.8m0-4.8-4.8 4.8"/></svg><em>Sound</em><u aria-hidden="true"></u></button><button id="demo-chapters" aria-haspopup="dialog" aria-controls="chapter-list">Chapters</button><button id="demo-exit" aria-label="Exit demo">Exit</button></div>
   <dialog id="chapter-list" aria-labelledby="chapter-heading">
     <header><button id="archive-back" hidden>‹ Chapters</button><h2 id="chapter-heading">Explore Wrigley</h2><button id="chapter-close" aria-label="Close chapters">×</button></header>
     <div class="chapter-labels"><span>Play chapter</span><span>Archive</span></div>
@@ -73,6 +73,7 @@
 </header>
 
 <nav id="top">
+  <button class="sound" role="switch" aria-checked="false" aria-label="Ballpark sound" title="Ballpark sound: the crowd, vendors, the organ, the street (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="s-on" d="M15.8 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/><path class="s-off" d="M16.2 9.6l4.8 4.8m0-4.8-4.8 4.8"/></svg><em>Sound</em><u aria-hidden="true"></u></button>
   <button id="q-info" aria-label="History, season, photos and sources" aria-expanded="false" title="History, season, photos and sources (H)">History</button>
   <button id="more" aria-label="More options" aria-expanded="false" title="More">&#8943;</button>
   <div id="menu" hidden>

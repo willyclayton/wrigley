@@ -56,7 +56,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
     for (const k of ['g', 'c', 'h']) await p.keyboard.press(k); assert.equal(await p.has('#walk'), false); assert.equal(await p.has('#comparebar'), false); assert.equal(await p.has('#panel'), false);
   });
   await check('a cancelled year picker lets the walk go on', async o => {
-    const p = await o('#y=1945'); await p.press('#walk-in'); await p.press('#walk .year-launch'); assert.equal(await p.textContent('#walk-toggle'), 'Resume walk'); await p.press('#yp-x'); assert.equal(await p.textContent('#walk-toggle'), 'Pause');
+    const p = await o('#y=1945'); await p.press('#walk-in'); await p.waitForFunction(() => +document.querySelector('#walk-progress').value > 0); await p.press('#walk .year-launch'); assert.equal(await p.textContent('#walk-toggle'), 'Resume walk'); await p.press('#yp-x'); assert.equal(await p.textContent('#walk-toggle'), 'Pause');
   });
   await check('a look aside eases back by the end of the walk', async o => {
     const p = await o('#y=1945'); await p.press('#walk-in'); await p.mouse.move(600, 300); await p.mouse.down(); await p.mouse.move(100, 300, { steps: 8 }); await p.mouse.up();
@@ -119,7 +119,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
       await p.press('#more'); await p.press('#q-time'); await p.waitForTimeout(250); faults.push(...await boxes('light', all)); await p.press('#more'); await p.press('#more');
       await p.evaluate(() => engine.onPick({ feature: 'lowerDeck', year: 1945, point: engine.camera.position.clone() })); await p.waitForTimeout(300); faults.push(...await boxes('card', ['#card', '#top', '#year'])); assert.ok(await p.has('#card .x')); await p.press('#card .x');
       await p.press('#q-compare'); await p.waitForFunction(() => engine.worlds.has(2025)); await p.waitForTimeout(400); faults.push(...await boxes('compare', all)); await p.press('#comparebar [data-close]');
-      await p.press('#walk-in'); await p.press('#walk-toggle'); await p.waitForTimeout(400); faults.push(...await boxes('walk', ['#walk .tour-head', '#walk-title', '#walk-progress', '#walk-toggle', '#walk-skip', '#views'])); await p.press('#walk-exit');
+      await p.press('#walk-in'); await p.press('#walk-toggle'); await p.waitForTimeout(400); faults.push(...await boxes('walk', ['#walk .tour-head span', '#walk .tour-head .year-launch', '#walk .tour-head .sound', '#walk-exit', '#walk-title', '#walk-progress', '#walk-toggle', '#walk-skip', '#views'])); await p.press('#walk-exit');
       assert.deepEqual(faults, [], size.join('x'));
     }
   });
@@ -161,6 +161,31 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
       const hit = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), w = r('#win'), out = []; if (w.left < 0 || w.right > innerWidth || w.bottom > innerHeight) out.push('off the screen'); for (const s of ['#year', '#top', '#views', '#dock']) { const q = r(s); if (q.width && !(q.right <= w.left || w.right <= q.left || q.bottom <= w.top || w.bottom <= q.top)) out.push(s); } return out; });
       assert.deepEqual(hit, [], size.join('x'));
     }
+  });
+  // The sound switch. A real click, not the page's own: a browser gives no sound without one.
+  const flick = p => p.locator('.sound:visible').first().click(), gain = (p, k, lo, hi) => p.waitForFunction(([k, lo, hi]) => { const b = sound.state.bus; return b && b[k] >= lo && b[k] <= hi; }, [k, lo, hi]), files = p => p.evaluate(() => performance.getEntriesByType('resource').filter(r => /data\/sound\//.test(r.name)).map(r => r.name.split('/').pop()));
+  await check('the sound switch: silent until pressed, goes by the place, gives way to the W, and is remembered', async o => {
+    const p = await o('#y=1984&v=seat'), state = () => p.locator('.sound:visible').first().getAttribute('aria-checked'); assert.equal(await state(), 'false'); assert.deepEqual(await files(p), []); assert.equal(await p.evaluate(() => sound.state.ctx), null);
+    await flick(p); assert.equal(await state(), 'true'); await p.waitForFunction(() => sound.state.beds.includes('murmur')); await gain(p, 'inside', 0.95, 1); await gain(p, 'murmur', 0.2, 1); assert.equal(await p.evaluate(() => sound.state.mix.place), 'seats'); assert.ok((await p.evaluate(() => sound.state.bus.outside)) < 0.05);
+    await p.waitForFunction(() => sound.state.heard.some(h => /peanuts|hotdogs|beer|pop|score|program/.test(h[0])));
+    await p.press('#views [data-view="marquee"]'); await gain(p, 'outside', 0.95, 1); await gain(p, 'inside', 0, 0.05); assert.equal(await p.evaluate(() => sound.state.mix.place), 'street'); await p.waitForFunction(() => sound.state.heard.some(h => /^car/.test(h[0])));
+    await p.press('#q-win'); await gain(p, 'master', 0, 0.02); assert.equal(await p.has('#top .sound'), false); await p.keyboard.press('m'); assert.equal(await p.textContent('#win-sound'), 'Crowd off'); await p.keyboard.press('Escape'); await gain(p, 'master', 0.95, 1);
+    await p.keyboard.press('m'); assert.equal(await state(), 'false'); await p.waitForFunction(() => sound.state.ctx === null); await p.keyboard.press('m'); assert.equal(await state(), 'true');
+    await p.reload(); await p.waitForSelector('#loading.done', { state: 'attached' }); assert.equal(await state(), 'true'); assert.equal(await p.evaluate(() => sound.state.ctx), null); await p.mouse.click(640, 400); await p.waitForFunction(() => sound.state.running === 'running'); assert.equal(await state(), 'true');
+  });
+  await check('the sound on the way in, and by year', async o => {
+    const p = await o('#y=1945');
+    const way = await p.evaluate(() => [1914, 1930, 1945, 1984, 2025].map(y => { const w = engine.walkFor(y), q = engine.camera.position.clone(), d = q.clone(), out = []; for (let i = 0; i <= 200; i++) { w.pose(i / 200, q, d); out.push(sound.state.at(q.x, -q.z, q.y, y)); } let jump = 0; for (let i = 1; i < out.length; i++) jump = Math.max(jump, Math.abs(out[i].bowl - out[i - 1].bowl), Math.abs(out[i].outside - out[i - 1].outside)); const places = out.map(m => m.place).filter((x, i, a) => x !== a[i - 1]); return { y, places, jump: +jump.toFixed(2), step: +(w.length / 200).toFixed(1) }; }));
+    for (const w of way) { assert.equal(w.places[0], 'street', JSON.stringify(w)); assert.equal(w.places.at(-1), 'seats', JSON.stringify(w)); assert.ok(w.places.length <= 4 && w.jump < 0.5, JSON.stringify(w)); }
+    const cry = (y, i) => p.evaluate(([y, i]) => sound.state.cries(y, i).flat().join(' '), [y, i]);
+    assert.doesNotMatch(await cry(1925, true), /beer/); assert.match(await cry(1950, true), /beer/); assert.match(await cry(1950, true), /hotdogs/); assert.match(await cry(1915, false), /peanuts/); assert.equal(await cry(2020, true), ''); assert.equal(await cry(2020, false), '');
+    assert.match(await p.evaluate(() => sound.state.passing(1920).join(' ')), /hooves.*tram/); assert.doesNotMatch(await p.evaluate(() => sound.state.passing(1980).join(' ')), /hooves|tram|oldcar/);
+    // each named spot is what it looks like
+    for (const [y, v, want] of [[1945, 'bleachers', 'seats'], [1945, 'concourse', 'concourse'], [1945, 'infield', 'seats'], [2025, 'upper', 'seats'], [2025, 'concourse', 'concourse'], [2025, 'seat', 'seats'], [2025, 'marquee', 'street'], [2025, 'waveland', 'street'], [2025, 'aerial', 'above'], [1914, 'bleachers', 'seats']]) {
+      const got = await p.evaluate(async ([y, v]) => { engine.setView(v, true, y); await new Promise(r => setTimeout(r, 80)); while (engine.tween) await new Promise(r => setTimeout(r, 40)); const c = engine.camera.position; return sound.state.at(c.x, -c.z, c.y, y).place; }, [y, v]); assert.equal(got, want, `${v} in ${y}`); }
+  });
+  await check('sounds that fail to load say so and switch off', async o => {
+    const p = await o('#y=1984&v=seat', [390, 844], async p => { await p.route('**/data/sound/**', r => r.abort()); }); await flick(p); await p.waitForFunction(() => /did not load/.test(document.querySelector('#toast').textContent)); assert.equal(await p.locator('.sound:visible').first().getAttribute('aria-checked'), 'false');
   });
   await browser.close(); process.exitCode = bad ? 1 : 0; if (bad) console.log(`${bad} failed`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

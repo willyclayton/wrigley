@@ -1673,7 +1673,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         { path: nbPath, stop: nbPath.project(fromGrid(eNear(nb, -130 + platEnd - 8)!, -130 + platEnd - 8)), headway: 180, offset: 0, cars: carsN, pitch: 49.5, car, y: RAIL },
         { path: sbPath, stop: sbPath.project(fromGrid(eNear(sb, -130 - platEnd + 8)!, -130 - platEnd + 8)), headway: 180, offset: 95, cars: carsN, pitch: 49.5, car, y: RAIL },
       ]);
-      cityTicks.push(tr.tick); trainArrivals = tr.arrivals;
+      cityTicks.push(tr.tick); trainArrivals = g.userData.trainsIn = tr.arrivals; g.userData.station = fromGrid((eNear(nb, -130)! + eNear(sb, -130)!) / 2, -130);
     }
   }
 

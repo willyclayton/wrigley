@@ -113,6 +113,9 @@ export class Engine {
   /** Hold the celebration at one moment, s (renders). */ winFreeze: number | null = null;
   /** Where the recording has got to, s, if one is playing: the crowd and the lights go by it. */ songAt: (() => number | null) | null = null;
   get celebrating() { return !!this.win; }
+  /** How many 'L' trains come to a stand at Addison between two times on the city clock, and where the station is (ui/sound.ts). */
+  trainsIn(t0: number, t1: number): number { return (this.worlds.get(this.yearA)?.ctx?.userData.trainsIn as ((a: number, b: number) => number) | undefined)?.(t0, t1) ?? 0; }
+  get station(): [number, number] { return (this.worlds.get(this.yearA)?.ctx?.userData.station as [number, number] | undefined) ?? [560, -250]; }
   // ---- once round the park: from wherever the visitor is, up over the field and then round and round it, one turn to each round of
   // the light show, lower over the outfield, where the racks face the camera, and higher behind the plate, to see over the roof
   private ring: { t: number; a: number; p0: THREE.Vector3; q0: THREE.Quaternion; bump: THREE.Vector3 } | null = null; private showOff = 0;

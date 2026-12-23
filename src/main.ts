@@ -1,4 +1,5 @@
 import { setupWin } from './ui/win';
+import { setupSound } from './ui/sound';
 import { Walk, walkFor } from './scene/arrival';
 import '@fontsource/fraunces/latin-500.css';
 import '@fontsource/fraunces/latin-600.css';
@@ -365,7 +366,8 @@ function renderPanel() {
       <li>Built in code, not scanned: the plan comes from map outlines and published dimensions, and every part of the park changes with the year.</li>
       <li>Each change is dated from a photograph or document of the time. Where none settles a year, the last state seen is kept.</li>
       <li>Turn on <b>How sure are we?</b> in the ⋯ menu to color the model by how sure it is, then tap anything for its source.</li>
-      <li>Seasons, schedules and line-ups come from Retrosheet and Wikipedia; photos are public domain or Creative Commons.</li></ul>
+      <li>Seasons, schedules and line-ups come from Retrosheet and Wikipedia; photos are public domain or Creative Commons.</li>
+      <li>The crowd, street and train sounds are public-domain field recordings from other places, not from Wrigley. The vendors are a computer voice, and the organ is played by the computer from tunes of 1892 to 1908.</li></ul>
       <p class="credits">Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. An independent project, not affiliated with the Chicago Cubs or Major League Baseball.</p>`;
   }
 }
@@ -756,6 +758,8 @@ window.addEventListener('keydown', e => {
   const tag = (e.target as HTMLElement).tagName;
   const slider = (e.target as HTMLInputElement).type === 'range'; // a slider keeps its own keys and leaves the rest; a text box keeps all but Escape
   if ((slider ? /^(Arrow|Home|End|Page)/.test(e.key) : tag === 'INPUT' && e.key !== 'Escape') || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+  // the one key that works on every screen, but not under a dialog; while the park celebrates it is the caption's own crowd button
+  if (e.key.toLowerCase() === 'm' && !e.shiftKey && $('#help').hidden && $('#yearpick').hidden && !(demoActive() && chapterList.open)) { if (win.on) $('#win-sound').click(); else sound.toggle(); return; }
   if (demoActive()) {
     if (chapterList.open) return;
     if (e.key === 'Escape') endDemo();
@@ -810,9 +814,9 @@ function openHelp(open: boolean) {
   const row = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
   const kb = (...ks: string[]) => ks.map(x => `<kbd>${x}</kbd>`).join('');
   $('#help-body').innerHTML = TOUCH
-    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Walk in', 'From the street to a seat, in any year')}${row('The row of views', 'Fly straight to any of them')}${row('The W', 'The Cubs win: flag, song and lights')}</dl></section>` +
+    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Walk in', 'From the street to a seat, in any year')}${row('The row of views', 'Fly straight to any of them')}${row('The W', 'The Cubs win: flag, song and lights')}${row('The speaker', 'Ballpark sound on or off')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row('Tap the year', 'Pick any season, or slide along the timeline')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
-    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
+    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('M'), 'Ballpark sound on or off')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('Shift') + ' ' + kb('F'), 'Frame rate and drawing quality')}${row(kb('?'), 'This list')}</dl></section>`;
   ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
 }
@@ -873,6 +877,10 @@ const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y)
     const b = before; before = null; if (!b || state.view || !(engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1))) return;
     if (b.id && b.year !== standYear()) goView(b.id); else { engine.flyTo(b.pos, b.look, REDUCED(), b.stand); if (b.id) setView(b.id); }
   } });
+// the ballpark sound and its switch, on every screen that has a row at the top (ui/sound.ts); it listens to the game on the field
+const sound = setupSound({ engine, year: () => engine.yearA, share: y => { const g = featured(y); return (g && crowdShare(y, g.att)) ?? 0.7; }, toast });
+(window as any).sound = sound; // for the checks
+{ const caption = engine.onGame; engine.onGame = (f, g) => { caption(f, g); sound.game(engine.animOn ? f : null); }; }
 function setTime(m: number) { ownClock = true; engine.setTime(m); renderTime(); }
 const closeTime = () => { $('#timebox').hidden = true; $('#q-time').classList.remove('on'); $('#q-time').setAttribute('aria-expanded', 'false'); };
 $('#q-time').addEventListener('click', () => { const b = $('#timebox'); closeMenu(); b.hidden = !b.hidden; $('#q-time').classList.toggle('on', !b.hidden); $('#q-time').setAttribute('aria-expanded', String(!b.hidden)); });
