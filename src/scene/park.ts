@@ -2413,9 +2413,12 @@ function marquee(year: number, steel: THREE.Material): THREE.Group {
   // the sign is lit after dark (its letters and border in lamps and neon)
   // (1982-2015 only the neon and the board: marqueeTexture's night map; otherwise the face as drawn, no night photograph)
   const tex = T.marqueeTexture(year), glowT = year >= 1982 && year < 2016 ? T.marqueeTexture(year, true) : tex;
-  const face = sharedMat('marqueeFace' + tex.uuid, () => nightGlow(mat({ map: tex, emissiveMap: glowT, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5 }), 0, glowT === tex ? 0.85 : 1.4));
+  const face = sharedMat('marqueeFace' + tex.uuid, () => nightGlow(mat({ map: tex, emissiveMap: glowT, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5 }), 0, glowT === tex ? 1.1 : 1.4));
   const f = new THREE.Mesh(fg, face); f.position.set(0, 19, 0.03);
   g.add(b, f);
+  // what the lit sign throws on the wall, the canopy and the walk: red-orange from the neon, 1982-2015 (2010 night photograph,
+  // research/img/p2/facade-old/2010_marquee_night_neon_4784636571.jpg); from 2016 the red of the lit face, how strong is an assumption
+  if (year >= 1982) g.userData.signLight = { at: [-11, 0, 11].map(x => [x, 27, 5]), color: year >= 2016 ? new THREE.Color(0.62, 0.24, 0.2) : new THREE.Color(0.5, 0.16, 0.07), reach: 62 };
   // steel outriggers back to the building columns, with diagonal braces
   for (const x of [-10, 10]) for (const y of [26, 38]) {
     const rod = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 5.5), steel); rod.position.set(x, y, -4.2); g.add(rod);

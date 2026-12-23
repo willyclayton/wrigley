@@ -102,7 +102,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
         ${kind === 'tree' ? 'float amb = 0.5 + 0.22 * n.y;' : 'float amb = 0.52 + 0.14 * n.y;'}
         c *= amb * dayAmb + 0.82 * sunL * sunK * sunCol;
         ${kind === 'bld' ? 'c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * mix(1.0, 1.3, sunK); // under a bright sky the walls and roofs light one another' : ''}
-        c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.42'};
+        c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.62'};
         ${kind === 'bld' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
         ${kind === 'sky' ? 'c = mix(c, haze, 0.55);' : ''}
         // The haze uniform is already display-referred. Lift the shaded masonry
@@ -424,7 +424,7 @@ function land(year: number): THREE.Mesh {
         // street lights after dark: sodium orange on the grid and the arterials (incandescent before the 1950s), a glow
         // over the far carpet of the city
         vec3 lampC = mix(vec3(1.0, 0.82, 0.55), vec3(1.0, 0.62, 0.28), lamps);
-        c += lampC * night * (road * 0.22 + sw * 0.08 + carpet * 0.05 * (0.6 + 0.4 * h2(floor(f / 60.0)))) * (1.0 - step(shore, e));
+        c += lampC * night * (road * 0.46 + sw * 0.16 + carpet * 0.10 * (0.6 + 0.4 * h2(floor(f / 60.0)))) * (1.0 - step(shore, e));
         c = mix(c, haze, smoothstep(8000.0, 10800.0, r));
         gl_FragColor = finish(c, w); }`,
   });

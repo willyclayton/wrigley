@@ -4,7 +4,7 @@ import { BOX } from './skyvis';
 // The light of a year's own lamps, in a small volume read by every lit surface (light.ts, part 2): the street lamps after
 // dark, and the lamps in the concourse by day and night, which stand where the model puts them (context.ts lampGlows, the
 // concourse kits' glowing lenses). A hundred real lights would be far too slow; this costs one more texture read.
-//  rgb = light from the street lamps, in their colour; a = light from the lamps indoors. Halved, to leave room for two at once.
+//  rgb = light from the street lamps and the lit marquee, in their colour; a = light from the lamps indoors. Halved, to leave room for two at once.
 
 const N = 128, L = 10, Y0 = -8, Y1 = 56;
 const AREA = new THREE.Box3(new THREE.Vector3(BOX.min.x, Y0, BOX.min.z), new THREE.Vector3(BOX.max.x, Y1, BOX.max.z));
@@ -33,6 +33,8 @@ export class LampVol extends THREE.Light {
     const v = new THREE.Vector3(); root.updateMatrixWorld();
     root.traverse(o => {
       if (o.userData.streetLamps) { const pts = o as THREE.Points, p = pts.geometry.attributes.position, c = (pts.material as THREE.PointsMaterial).color; for (let i = 0; i < p.count; i++) lamp(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld), c, 95); return; }
+      const sign = o.userData.signLight as { at: number[][]; color: THREE.Color; reach: number } | undefined; // a lit sign, by the glow it throws on what is round it
+      if (sign) for (const q of sign.at) lamp(v.set(q[0], q[1], q[2]).applyMatrix4(o.matrixWorld), sign.color, sign.reach);
       const m = o as THREE.Mesh, mt = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || o.userData.feature !== 'concourse' || !mt.isMeshStandardMaterial || !(mt.emissiveIntensity > 1) || mt.emissiveMap) return;
       // the lenses are merged into one mesh: one lamp to every eight feet of them
       const p = m.geometry.attributes.position, seen = new Map<string, { s: THREE.Vector3; n: number }>();
