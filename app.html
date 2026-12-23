@@ -109,9 +109,11 @@
   <button id="win-now" hidden>See it in 2025, with the lights</button>
 </section>
 <nav id="views" aria-label="Viewpoints"></nav>
-<aside id="memory" hidden aria-live="polite">
-  <h2></h2><p></p>
-  <button id="alternate"></button><button id="return-year"></button>
+<aside id="memory" hidden aria-label="What changed here">
+  <div class="mem-head"><button id="mem-prev" aria-label="The change before">&lsaquo;</button><div><span id="mem-year"></span><h2></h2></div><button id="mem-next" aria-label="The next change">&rsaquo;</button><button id="mem-x" aria-label="Close">&times;</button></div>
+  <div id="mem-years" role="group" aria-label="Years this view changed"></div>
+  <p aria-live="polite"></p>
+  <div class="mem-acts"><button id="alternate"></button><button id="return-year"></button></div>
 </aside>
 
 <div id="yearpick" hidden role="dialog" aria-label="Choose a year"><div class="yp-heading"><strong>Jump to a year</strong><button id="yp-x" aria-label="Close">&times;</button></div><form class="yp-top"><input id="yp-in" type="number" inputmode="numeric" min="1914" max="2025" placeholder="Enter a year · 1914–2025" required aria-label="Year" /><button type="submit">Go</button></form><div class="jumps" aria-label="Quick years"></div><div id="yp-grid"></div></div>

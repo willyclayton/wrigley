@@ -296,12 +296,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // (2023 and September 2025 photographs). The left-field fence is held to 2014. Above the brick elsewhere there is only the
     // basket, which reads from the stands as one thin line with its yellow rail.
     const ribbonHere = (s: Station) => year >= 2015 || (year >= 2012 && s.a[0] > 345 && s.a[1] < 72);
-    const ribT = year >= 2012 ? T.wallRibbonTexture(year, o.hitter ?? null) : null;
+    const ribT = year >= 2012 ? T.wallRibbonTexture(year) : null;
     const ribMat = (t: THREE.Texture) => sharedMat('wallRibM' + t.uuid, () => nightGlow(mat({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.4 }), 0.55, 1.1, 'emissiveIntensity', 'street'));
     const ribM = ribT && ribMat(ribT);
     // the left-field ribbon's sponsor panel in the two seasons a photograph reads it (wallRibbonTexture); plain otherwise
     const lfSponsor = year === 2016 ? 'State Farm' : year === 2024 ? 'Jim Beam' : '';
-    const ribML = ribT && lfSponsor ? ribMat(T.wallRibbonTexture(year, o.hitter ?? null, lfSponsor)) : ribM;
+    const ribML = ribT && lfSponsor ? ribMat(T.wallRibbonTexture(year, lfSponsor)) : ribM;
     const surroundM = sharedMat('ribSurround', () => mat({ color: 0x2b5a3e, roughness: 0.75, metalness: 0.15 }));
     for (const run of splitRuns(bl, corner)) {
       const left = run[0].a[0] < 200;
@@ -723,8 +723,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       // the back: a panelled light grey box, narrow and wide columns of panels with dark seams, a flat top (2015, 2022 photographs)
       const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), sharedMat('vbBack2', () => mat({ map: T.canvasTex('vbBackTex2', 512, 256, (c, cw, ch) => { c.fillStyle = '#9aa0a2'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#1a232b'; c.lineWidth = 4; const xs = [0, 0.12, 0.5, 0.62, 1]; for (const x of xs) { c.beginPath(); c.moveTo(x * cw, 0); c.lineTo(x * cw, ch); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(0, j * ch / 5); c.lineTo(cw, j * ch / 5); c.stroke(); } for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(k) * 0.05})`; c.fillRect(hash(k * 3) * cw, hash(k * 7) * ch, 2 + hash(k * 5) * 30, 1 + hash(k * 9) * 3); } }, false), roughness: 0.6, metalness: 0.3 }))); back.position.set(0, y0 + h / 2, 0);
       const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, h + 0.6, 5), steelMat(0x1f4a36)); bezel.position.set(0, y0 + h / 2, 0.4);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, h - 3), new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: T.videoBoardTexture(kind, o.home, o.vis, year, o.hitter ?? null, o.line ?? null), toneMapped: false })); scr.position.set(0, y0 + h / 2, 3.05);
-      if (kind === 'lf' && o.line) scr.userData.lineBoard = { home: o.home, vis: o.vis, line: o.line };   // engine.ts fills the line in as the game goes
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, h - 3), new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: T.videoBoardTexture(kind, year), toneMapped: false })); scr.position.set(0, y0 + h / 2, 3.05);
       scr.userData.win = winExtra(scr, () => { const m = new THREE.Mesh(scr.geometry, new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: winBoardTexture(), toneMapped: false })); m.position.z = 0.06; return m; });
       g.add(back, bezel, scr);
       { // the sponsor's name in channel letters standing on a steel frame on the top edge (2015, 2016, 2018, 2024 photographs):
@@ -1910,7 +1909,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       // facing up the stand, about 6.5 x 3.5 ft against the fans). How many there are and where is not photographed: four are
       // placed, two each side of home (an assumption), and the 2011 state is held to 2025 (an assumption).
       if (year >= 2011) {
-        const faceM = sharedMat('auxScore', () => nightGlow(mat({ map: T.auxScoreTexture(), emissiveMap: T.auxScoreTexture(), emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }), 0.35, 0.8, 'emissiveIntensity', 'street'));
+        const auxT = T.auxScoreTexture(), faceM = sharedMat('auxScore' + auxT.uuid, () => nightGlow(mat({ map: auxT, emissiveMap: auxT, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }), 0.35, 0.8, 'emissiveIntensity', 'street'));
         const boxM = sharedMat('auxBox', () => mat({ color: 0x1a1b1c, roughness: 0.6, metalness: 0.3 }));
         for (const t of [0.24, 0.4, 0.6, 0.76]) {
           const s = st.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);

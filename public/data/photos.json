@@ -153,7 +153,7 @@
   "year": 1950,
   "yearApprox": true,
   "era": "1987",
-  "description": "A linen postcard view from above home plate: the double-deck grandstand, the 1937 bleachers and the scoreboard. The colours are the printer's tints.",
+  "description": "A linen postcard view from above home plate: the double-deck grandstand, the 1937 bleachers and the scoreboard. The colors are the printer's tints.",
   "credit": "Unknown postcard publisher, via Wikimedia Commons",
   "license": "Public domain",
   "licenseUrl": null,
@@ -171,7 +171,7 @@
   "year": 1954,
   "yearApprox": true,
   "era": "1987",
-  "description": "Ivy to the top of the wall and no basket yet; red doors, white distance boards and the empty centre-field benches kept as a batter's eye.",
+  "description": "Ivy to the top of the wall and no basket yet; red doors, white distance boards and the empty center-field benches kept as a batter's eye.",
   "credit": "Unknown postcard publisher, via Wikimedia Commons",
   "license": "Public domain",
   "licenseUrl": null,
@@ -195,7 +195,7 @@
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
   "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_-_Cubs_vs._Reds_1970.jpg",
   "viewpoint": "behind-home-lower",
-  "lookingAt": "the field, bleachers and the skyline beyond centre field"
+  "lookingAt": "the field, bleachers and the skyline beyond center field"
  },
  {
   "id": "left-field-rooftops-1978",
@@ -225,13 +225,13 @@
   "year": 1988,
   "yearApprox": false,
   "era": "2005",
-  "description": "30 September 1988, against the Pirates. Behind him: the green basket, a door in the ivy and the closed centre-field benches.",
+  "description": "30 September 1988, against the Pirates. Behind him: the green basket, a door in the ivy and the closed center-field benches.",
   "credit": "White House Photographic Office, via Wikimedia Commons",
   "license": "Public domain",
   "licenseUrl": null,
   "sourceUrl": "https://commons.wikimedia.org/wiki/File:President_Reagan_Throwing_out_the_First_Pitch_at_a_Baseball_Game_between_the_Chicago_Cubs_and_Pittsburgh_Pirates_at_Wrigley_Field_in_Chicago,_Illinois_-_DPLA_-_a89954cb1853a67f27c64cb50552c491.jpg",
   "viewpoint": "behind-home-lower",
-  "lookingAt": "the mound and the centre-field wall"
+  "lookingAt": "the mound and the center-field wall"
  },
  {
   "id": "sandberg-at-bat-1988",
@@ -249,7 +249,7 @@
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
   "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ryne_Sandberg_homers_at_Wrigley_Field_-_9-2-1988.jpg",
   "viewpoint": "behind-home-upper",
-  "lookingAt": "the field and the centre-field scoreboard"
+  "lookingAt": "the field and the center-field scoreboard"
  },
  {
   "id": "opening-day-1994",
@@ -279,7 +279,7 @@
   "year": 1995,
   "yearApprox": false,
   "era": "2005",
-  "description": "4 September 1995: yellow distance numbers on the brick, green doors and the closed centre-field section under the scoreboard.",
+  "description": "4 September 1995: yellow distance numbers on the brick, green doors and the closed center-field section under the scoreboard.",
   "credit": "David Wilson, via Wikimedia Commons",
   "license": "CC BY 2.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
@@ -333,13 +333,13 @@
   "year": 2003,
   "yearApprox": false,
   "era": "2005",
-  "description": "The centre-field scoreboard over the 1937 bleachers, before the 2006 expansion.",
+  "description": "The center-field scoreboard over the 1937 bleachers, before the 2006 expansion.",
   "credit": "Michael Barera, via Wikimedia Commons",
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
   "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wrigley_Field_August_2003_01.jpg",
   "viewpoint": "behind-home-upper",
-  "lookingAt": "the centre-field scoreboard and bleachers"
+  "lookingAt": "the center-field scoreboard and bleachers"
  },
  {
   "id": "night-from-rooftop-2004",
@@ -365,7 +365,7 @@
   "thumb": "photos/thumbs/junipers-2005.jpg",
   "width": 1600,
   "height": 1200,
-  "title": "The junipers in centre field",
+  "title": "The junipers in center field",
   "year": 2005,
   "yearApprox": false,
   "era": "2005",
@@ -375,7 +375,7 @@
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
   "sourceUrl": "https://commons.wikimedia.org/wiki/File:20050828_16_Wrigley_Field_(12490960514).jpg",
   "viewpoint": "third-base-side",
-  "lookingAt": "the outfield and centre-field bleachers"
+  "lookingAt": "the outfield and center-field bleachers"
  },
  {
   "id": "bleacher-gate-2007",

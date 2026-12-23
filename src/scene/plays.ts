@@ -18,7 +18,9 @@ const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
 
 export type P2 = [number, number];
 type Rec = (string | number)[];
-export interface PlaysFile { id: string; source: string; file: string; hands: Record<string, string>; rec: Rec[] }
+export interface PlaysFile { id: string; source: string; file: string; hands: Record<string, string>; rec: Rec[];
+  /** For the scoreboards (scripts/build-boards.mjs): the other games of that date [league 0 NL 1 AL 2 FL, visitors, home, their runs by inning, both, final score, first pitch in Chicago, minutes, night], the clubs with none, each batter's season before the game, and uniform numbers where known. */
+  others?: [number, string, string, number[], number[], number, number, number, number, number][]; idle?: [number, string][]; bat?: Record<string, number[]>; nums?: Record<string, number> }
 
 /** Home, first, second, third, and home again. */
 export const BASES: P2[] = [[0, 0], [90, 0], [90, 90], [0, 90], [0, 0]];
@@ -289,6 +291,7 @@ export class Game {
     flush();
     this.reconstructed = this.pas.filter(p => p.recon).length > this.pas.length / 2;
     this.length = this.schedule(timeOfGame * 60, subsBefore);
+    for (const r of recs) if (r[0] === 's') this.moves.push([0, r]); for (const [i, l] of subsBefore) for (const r of l) this.moves.push([i, r]);
   }
 
   private makePA(inning: number, half: 0 | 1, batter: string, recs: Rec[], st: State): PA | null {
@@ -735,6 +738,8 @@ export class Game {
 
   // ---- what is where, at time t ------------------------------------------------------------------
   /** Bases, outs and score in a turn at bat at time t: after the last event that has settled. */
+  /** Every man who came into the game: before which turn at bat, and his record (boards.ts keeps the orders from it). */
+  readonly moves: [number, Rec][] = [];
   private stateAt(pa: PA, t: number): State { let s = pa.before; for (const e of pa.events) if (t >= e.tSettled) s = e.after; return s; }
 
   frame(t: number): Frame {

@@ -1,3 +1,4 @@
+import { lampText, liveTexture, stripWords } from './boards';
 import { clothMat, flagGeo, WIND_YAW } from './cloth';
 import * as THREE from 'three';
 import * as T from './textures';
@@ -165,10 +166,11 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
     // research/img/p2/scoreboard/1983_front_buckner_msgboard.jpg the three fill its width, about 22 + 28.5 + 22 ft by 5.8 ft
     // (the catalog's 14 ft panels are too small). 1988-2005: the matrix alone, about 30 x 5 ft (1995, 1997 photographs). From
     // 2006 a colour LED strip about 62 x 6 ft (2006 and 2009 photographs: 2006_batters-eye-lounge_169955527.jpg,
-    // 2009_front_underarmour.jpg), a Cubs roundel at each end in 2009, held 2009-14. Its messages are not copied.
+    // 2009_front_underarmour.jpg), a Cubs roundel at each end in 2009, held 2009-14. It gives the batter, as photographed in 1983 and 1988 (boards.ts stripWords).
     const era = year <= 1987 ? 'bud' : year <= 2005 ? 'amber' : year >= 2009 ? 'led9' : 'led';
     const [mw, mh] = era === 'bud' ? [73, 5.8] : era === 'amber' ? [30, 5] : [62, 6];
-    const tex = T.canvasTex('sbMsg' + era, 1024, Math.round(1024 * mh / mw / 2) * 2 || 64, (c, w, h) => {
+    const TW = era === 'amber' ? 1024 : 2048, tex = liveTexture(TW, Math.round(TW * mh / mw / 2) * 2, (c, w, h, now) => {
+      const say = now ? stripWords(now) : null, words = (x: number, max: number) => { if (!say) return; if (say[1]) { lampText(c, say[0], x, h * 0.29, h * 0.46, max, '#ffa632', era === 'bud' ? 5 : 6); lampText(c, say[1], x, h * 0.74, h * 0.46, max, '#ffa632', era === 'bud' ? 5 : 6); } else lampText(c, say[0], x, h * 0.52, h * 0.6, max, '#ffa632', era === 'bud' ? 5 : 6); };
       const ft = w / mw; c.fillStyle = '#0d0c0b'; c.fillRect(0, 0, w, h);
       const dots = (x0: number, x1: number, col: string) => { c.fillStyle = col; for (let x = x0 + 3; x < x1 - 2; x += 4) for (let y = 3; y < h - 2; y += 4) if (hash(x * 7.3 + y * 13.1) < 0.06) c.fillRect(x, y, 2, 2); };
       if (era === 'bud') {
@@ -177,14 +179,15 @@ export function buildScoreboard(year: number, o: { home: string; vis: string }, 
         c.font = `italic 700 ${Math.round(h * 0.6)}px Georgia, serif`; c.fillText('Budweiser', a / 2, h / 2 + 2, a * 0.86);
         c.fillStyle = '#f6f5f0'; c.fillRect(b + 4, 2, w - b - 6, h - 4); c.strokeStyle = '#1b1b1f'; c.lineWidth = h * 0.08; c.strokeRect(b + 4 + h * 0.12, h * 0.12, w - b - 6 - h * 0.24, h * 0.76);
         c.fillStyle = '#1b1b1f'; c.font = `800 ${Math.round(h * 0.52)}px Arial, sans-serif`; c.fillText('BUD LIGHT', (b + w) / 2 + 2, h / 2 + 2, (w - b) * 0.8);
-        dots(a, b, 'rgba(255,170,40,0.55)');
-      } else if (era === 'amber') dots(0, w, 'rgba(255,170,40,0.5)');
+        dots(a, b, 'rgba(255,170,40,0.25)'); words((a + b) / 2, b - a - 16);
+      } else if (era === 'amber') { dots(0, w, 'rgba(255,170,40,0.2)'); words(w / 2, w - 30); }
       else {
         c.fillStyle = '#121a33'; c.fillRect(2, 2, w - 4, h - 4);
         if (era === 'led9') for (const x of [h * 0.7, w - h * 0.7]) { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, h / 2, h * 0.34, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#c8202e'; c.lineWidth = h * 0.08; c.beginPath(); c.arc(x, h / 2, h * 0.26, 0, Math.PI * 2); c.stroke(); c.fillStyle = '#0e3386'; c.font = `800 ${Math.round(h * 0.2)}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CUBS', x, h / 2 + 1); }
+        if (say) { c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#dfe4ff'; c.font = `800 ${Math.round(h * (say[1] ? 0.44 : 0.5))}px Arial, sans-serif`; c.fillText(say[0], w / 2, h * (say[1] ? 0.34 : 0.54), w * 0.7); c.font = `500 ${Math.round(h * 0.28)}px Arial, sans-serif`; if (say[1]) c.fillText(say[1], w / 2, h * 0.76, w * 0.7); }
       }
-    }, false);
-    const glowM = sharedMat('sbMsgM' + era, () => nightGlow(mat({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4, roughness: 0.5 }), 0.4, 1.0, 'emissiveIntensity', 'street'));
+    });
+    const glowM = sharedMat('sbMsgM' + tex.uuid, () => nightGlow(mat({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4, roughness: 0.5 }), 0.4, 1.0, 'emissiveIntensity', 'street'));
     const msg = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 1.5), [mat({ color: 0x14110d }), mat({ color: 0x14110d }), mat({ color: 0x14110d }), mat({ color: 0x14110d }), glowM, mat({ color: 0x14110d })]);
     msg.position.set(0, Y0 - 0.4 - mh / 2, -0.8); sb.add(msg);
     const ww = era === 'bud' ? 28.5 : era === 'amber' ? 30 : 44; msg.userData.win = winExtra(msg, () => { const t = lampWords('CUBS WIN!!!', ww, mh); return new THREE.Mesh(new THREE.PlaneGeometry(ww, mh), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 2.2, roughness: 0.6 })); }, o => { o.position.set(era === 'bud' ? -0.25 : 0, 0, 0.78); });

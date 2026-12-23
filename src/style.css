@@ -88,7 +88,14 @@ details.game summary:hover { background: rgba(255, 255, 255, 0.04); }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ph { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #1a2026; padding: 0; }
 .ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s; } .ph:hover img { transform: scale(1.05); }
-.ph span { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 8px 6px; font-size: 11.5px; font-weight: 600; text-align: left; background: linear-gradient(transparent, rgba(0, 0, 0, 0.8)); }
+.ph span { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 9px 7px; font-size: 11.5px; font-weight: 550; line-height: 1.25; text-align: left; background: linear-gradient(transparent, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.88)); }
+.ph span b { display: block; font: 600 19px/1.1 var(--display); color: #ffe7b8; margin-bottom: 1px; }
+.ph.near { box-shadow: 0 0 0 2px var(--gold); }
+.ph-now { display: flex; align-items: center; gap: 10px; margin: 16px 0 14px; color: var(--gold); font-weight: 600; font-size: 12.5px; }
+.ph-now b { font: 600 22px/1 var(--display); } .ph-now::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.6; }
+.lb-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 52px 16px 0; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.lb-step button { min-height: 40px; padding: 0 14px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); font-weight: 600; color: var(--ink); } .lb-step button:disabled { opacity: 0.4; }
+.lb-acts { display: flex; flex-wrap: wrap; gap: 8px; } #lightbox .act.quiet { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
 .tier { display: grid; grid-template-columns: 14px 1fr; gap: 3px 10px; margin-bottom: 12px; } .tier i { width: 12px; height: 12px; border-radius: 4px; margin-top: 4px; } .tier b { font-weight: 600; } .tier span { grid-column: 2; color: var(--dim); font-size: 13px; }
 .src { font-size: 12.5px; color: var(--dim); } .src a, .gd a, #lightbox a, #card a { color: var(--gold); text-decoration: none; } .src li { margin-bottom: 6px; } .src ul { padding-left: 18px; margin: 0; }
 
@@ -485,8 +492,8 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
 #dock button,#memory button { font-size:14px; font-weight:600; min-height:44px; padding:0 17px; border-radius:25px }
 #dock button:not([hidden]) { display:flex; align-items:center; gap:8px; white-space:nowrap }
 #dock svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.7; flex:none }
-#rewind,#alternate { color:#0c3028; background:#ffedc7 }
-#rewind:hover,#alternate:hover { background:#ffda92 }
+#alternate { color:#0c3028; background:#ffedc7 }
+#memory #alternate:hover { background:#ffda92 }
 /* The viewpoints: one row over the dock, every view a tap away. It scrolls sideways where the window is narrower than the row. */
 #views { bottom:calc(var(--base) + 64px); display:flex; align-items:center; gap:3px; padding:4px; border-radius:26px; max-width:calc(100vw - 18px); overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none }
 #views::-webkit-scrollbar { display:none }
@@ -499,13 +506,27 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
 #views button:hover { background:#ffffff22 }
 #views button:focus-visible { outline:3px solid #ffcf70; outline-offset:-3px }
 #views button.on { background:#ffe7b8; color:#102d23 }
-#memory { width:min(470px,calc(100vw - 24px)); padding:18px; max-height:calc(100dvh - var(--base) - 86px); overflow:auto }
-#memory h2 { font:600 21px/1.15 var(--display); margin:0 }
-#memory p { margin:7px 0 14px; color:#e3ece7 }
-#return-year { margin-left:4px }
+/* What changed here: the change on screen, the years of the others, and the row of views above it. */
+#memory { width:min(560px,calc(100vw - 18px)); padding:10px 12px 12px; max-height:calc(100dvh - var(--base) - 150px); overflow:auto }
+#memory .mem-head { display:grid; grid-template-columns:44px 1fr 44px 44px; align-items:center; gap:2px }
+#memory .mem-head > div { display:flex; align-items:baseline; gap:10px; min-width:0; padding:0 4px }
+#memory .mem-head button { padding:0; font-size:24px; font-weight:400; line-height:1 }
+#memory button:hover { background:#ffffff1f } #memory button:disabled { opacity:.28; pointer-events:none }
+#mem-year { font:600 21px/1.15 var(--display); color:var(--gold); font-variant-numeric:tabular-nums }
+#memory h2 { font:600 18px/1.15 var(--display); margin:0 }
+#memory p { margin:8px 6px 10px; color:#e3ece7; font-size:14px; line-height:1.45 }
+#mem-years { display:flex; gap:4px; margin:2px -4px 0; padding:4px 6px; overflow-x:auto; scrollbar-width:none } #mem-years::-webkit-scrollbar { display:none }
+#memory #mem-years button { flex:1 0 auto; min-width:52px; min-height:40px; padding:0 10px; font-variant-numeric:tabular-nums; background:#ffffff12 }
+#memory #mem-years [aria-pressed=true] { background:#ffe7b8; color:#102d23 }
+#memory .mem-acts { display:flex; gap:6px } #memory .mem-acts:not(:has(button:not([hidden]))) { display:none } #memory [hidden] { display:none }
+#return-year { background:#ffffff14 }
+#memory #mem-years button:focus-visible { outline:3px solid #ffcf70; outline-offset:0 }
+body:has(#memory:not([hidden])) #views { bottom:calc(var(--base) + var(--mem-h,200px) + 8px) }
+@media(max-height:480px) { #memory { max-height:none; padding:4px 8px 8px } #memory p { display:none } #memory .mem-acts { margin-top:4px } #memory button { min-height:38px } }
+@media(max-width:480px) { #memory .mem-head > div { flex-direction:column; gap:0 } #mem-year { font-size:17px } }
 #yearpick { max-height:calc(100dvh - var(--crown) - 180px); top:calc(var(--crown) + 50px) }
 #yearpick[hidden] ~ #timeline, body:has(#memory:not([hidden]), #yearpick:not([hidden]), #card:not([hidden]), #menu:not([hidden])) #dock,
-.panel-open :is(#dock,#views), body:has(#memory:not([hidden]), #yearpick:not([hidden]), #card:not([hidden]), #menu:not([hidden])) #views { display:none }
+.panel-open :is(#dock,#views), body:has(#yearpick:not([hidden]), #card:not([hidden]), #menu:not([hidden])) #views { display:none }
 #timeline { bottom:var(--base) }
 #panel[hidden] { display:none }
 @media(min-width:821px) {
@@ -549,7 +570,8 @@ body:not(.score-open) #gamebar, .panel-open #gamebar, body:has(#menu:not([hidden
 .jumps [aria-pressed=true] { color:#ffe1a5; background:#ffffff1c }
 #dock button:hover,.jumps button:hover { background:#ffffff1c }
 #dock #walk-in:hover,#demo #demo-take:hover { background:#ffcf70 }
-#views #rewind { margin-left:6px; font-weight:600 }
+#views #rewind { margin-left:4px; font-weight:600; color:#ffe4a6; box-shadow:inset 0 0 0 1px #ffe4a666 }
+#views #rewind[aria-expanded=true] { background:#ffe4a6; color:#102d23 }
 .cmp #views #rewind { display:none }
 #yearpick { background:#0a2624f7; border-color:#ffffff30; border-radius:22px; padding:5px; max-height:calc(100dvh - var(--crown) - 162px) }
 .yp-heading { display:flex; justify-content:space-between; align-items:center; padding-left:12px }
@@ -806,8 +828,6 @@ body.scrubbing #yearpick { opacity:0; pointer-events:none }
 #dock #q-compare.on { background:#ffffff26 !important; color:#ffe1a5; box-shadow:inset 0 0 0 1.5px #ffe1a5 } /* gold stays with Walk in */
 #card details { margin-top:4px } #card summary { min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--gold); font-size:13px; font-weight:600 }
 /* the change at the end of the row is named where the whole row still fits; its tooltip names it everywhere */
-#rewind em { font-style:normal }
-@media(max-width:1560px) { #rewind em { display:none } }
 /* the year over the timeline stands in front of the picker */
 #yearpick:not([hidden]) ~ #timeline { z-index:31 }
 

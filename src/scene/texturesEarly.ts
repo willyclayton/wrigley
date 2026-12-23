@@ -1,3 +1,5 @@
+import { backdrop, boardClub, liveTexture, type Pair } from './boards';
+import { lineRows } from './textures';
 import * as THREE from 'three';
 import { hash } from './geom';
 import { registerCache } from './cache';
@@ -20,52 +22,61 @@ const PAINT = '#e6e2d2', BOARD = '#16211b';
 
 /** 1914 scoreboard as rebuilt about 1 May, about 100 ft x 25 ft: batter / ball-strike / out / umpire block at the left,
  *  a long blank dark field, then the out-of-town column and a lighter inning grid in the right third (Rigot panorama,
- *  23 April 1914, for the lettering; May 1914 photograph 1914_leftfield-may_wplfm.jpg for the length and the layout). */
+ *  23 April 1914, for the lettering; May 1914 photograph 1914_leftfield-may_wplfm.jpg for the length and the layout). Live (boards.ts):
+ *  the four Federal League games, then the Cubs' and the White Sox', as listed in April; "1 OUT" has its figure to the left there. The
+ *  two rows of figures under BATTER cannot be read: here only the man up is shown, by his place in the order (an assumption). */
 export function board1914Texture(): THREE.CanvasTexture {
-  return tex('early-board14b', 2000, 500, (c, w, h) => {
+  const w = 2000, h = 500, L = 150, X = w - 700, x0 = X + 216, gw = w - X - 228;
+  const face = backdrop(w, h, c => {
     c.fillStyle = BOARD; c.fillRect(0, 0, w, h);
     c.fillStyle = PAINT; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const L = 150; // centre of the left block
     c.font = '700 46px Arial, sans-serif'; c.fillText('BATTER', L, 52);
     c.font = '700 40px Arial, sans-serif'; c.fillText('BALL', L - 62, 232); c.fillText('STRIKE', L + 72, 232); c.fillText('OUT', L + 10, 360);
     c.font = '700 26px Arial, sans-serif'; c.fillText('UMPIRE', L + 6, 440); c.font = '700 16px Arial, sans-serif'; c.fillText('PLATE', L - 100, 418); c.fillText('BASES', L + 112, 418);
-    c.font = '700 26px Arial, sans-serif';
-    for (let i = 0; i < 7; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(L - 126 + i * 36, 100, 30, 36); c.fillRect(L - 126 + i * 36, 146, 30, 36); c.fillStyle = PAINT; c.fillText(String(1 + (i * 3) % 9), L - 111 + i * 36, 119); }
-    for (let i = 0; i < 3; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(L - 120 + i * 38, 268, 30, 40); c.fillStyle = PAINT; c.fillText(String(i + 1), L - 105 + i * 38, 289); }
-    c.fillStyle = '#0a0f0c'; c.fillRect(L + 40, 268, 30, 40); c.fillRect(L + 82, 268, 30, 40); c.fillRect(L - 60, 340, 30, 40);
-    // out-of-town section: pitcher / catcher column, club list, inning grid
-    const X = w - 700; c.fillStyle = PAINT; c.font = '700 22px Arial, sans-serif'; c.fillText('P', X + 18, 30); c.fillText('C', X + 52, 30);
-    const clubs = ['CHICAGO', 'KAN. CITY', "IND'PLIS", 'ST. LOUIS', 'BALTIMORE', 'BUFFALO', 'BROOKLYN', 'PITTSBURG', 'CUBS', 'CINCINNATI', 'SOX', 'CLEVELAND']; // read from the Rigot panorama, 23 April 1914
-    c.textAlign = 'left'; c.font = '700 20px Arial, sans-serif';
-    clubs.forEach((t, r) => { const y = 70 + r * 35; c.font = `700 ${t === 'CUBS' || t === 'SOX' ? 26 : 19}px Arial, sans-serif`; c.fillStyle = '#0a0f0c'; c.fillRect(X, y - 14, 30, 28); c.fillRect(X + 36, y - 14, 30, 28); c.fillStyle = PAINT; c.fillText(t, X + 76, y, 132); });
-    c.fillStyle = '#8f948c'; c.fillRect(X + 216, 12, w - X - 228, h - 60);
+    c.fillStyle = '#0a0f0c'; for (let i = 0; i < 7; i++) { c.fillRect(L - 126 + i * 36, 100, 30, 36); c.fillRect(L - 126 + i * 36, 146, 30, 36); }
+    for (let i = 0; i < 3; i++) c.fillRect(L - 120 + i * 38, 268, 30, 40); c.fillRect(L + 40, 268, 30, 40); c.fillRect(L + 82, 268, 30, 40); c.fillRect(L - 60, 340, 30, 40);
+    c.fillStyle = PAINT; c.font = '700 22px Arial, sans-serif'; c.fillText('P', X + 18, 30); c.fillText('C', X + 52, 30);
+    c.fillStyle = '#0a0f0c'; for (let r = 0; r < 12; r++) { c.fillRect(X, 56 + r * 35, 30, 28); c.fillRect(X + 36, 56 + r * 35, 30, 28); }
+    c.fillStyle = '#8f948c'; c.fillRect(x0, 12, gw, 460);
     c.strokeStyle = '#1b231e'; c.lineWidth = 3;
-    for (let i = 0; i <= 12; i++) { const x = X + 216 + i * (w - X - 228) / 12; c.beginPath(); c.moveTo(x, 12); c.lineTo(x, h - 48); c.stroke(); }
-    for (let r = 0; r <= 12; r++) { const y = 52 + r * 35; c.beginPath(); c.moveTo(X + 216, y); c.lineTo(w - 12, y); c.stroke(); }
-    c.fillStyle = '#1b231e'; c.textAlign = 'center'; c.font = '700 20px Arial, sans-serif';
-    for (let i = 0; i < 12; i++) c.fillText(String(i + 1), X + 216 + (i + 0.5) * (w - X - 228) / 12, 32);
+    for (let i = 0; i <= 12; i++) { const x = x0 + i * gw / 12; c.beginPath(); c.moveTo(x, 12); c.lineTo(x, 472); c.stroke(); }
+    for (let r = 0; r <= 12; r++) { const y = 52 + r * 35; c.beginPath(); c.moveTo(x0, y); c.lineTo(w - 12, y); c.stroke(); }
+    c.fillStyle = '#1b231e'; c.textAlign = 'center'; c.font = '700 20px Arial, sans-serif'; for (let i = 0; i < 12; i++) c.fillText(String(i + 1), x0 + (i + 0.5) * gw / 12, 32);
     grime(c, w, h, 5000, 0.05);
-  }, false);
+  });
+  const CLUB: Record<string, string> = { CHF: 'CHICAGO', KCF: 'KAN. CITY', IND: "IND'PLIS", PTF: 'PITTSBURG', CHN: 'CUBS', CHA: 'SOX', PIT: 'PITTSBURG' };
+  return liveTexture(w, h, (c, _w, _h, now) => {
+    c.drawImage(face, 0, 0); c.textBaseline = 'middle'; if (!now) return;
+    const put = (n: number | string, x: number, y: number, px = 28) => { c.fillStyle = PAINT; c.textAlign = 'center'; c.font = `700 ${px}px Arial, sans-serif`; c.fillText(String(n), x, y); };
+    if (now.bat) put(now.bat.order, L - 111, now.half ? 165 : 119); for (let i = 1; i <= now.balls; i++) put(i, L - 105 + (i - 1) * 38, 289); for (let i = 1; i <= now.strikes; i++) put(i, L + 55 + (i - 1) * 42, 289); if (now.outs) put(now.outs, L - 45, 361);
+    const open = now.phase === 'game' && !now.between, other = (f: (p: Pair) => boolean) => now.pairs.filter(p => p.say !== 'none' && f(p)), own: Pair = { lg: 2, vis: now.vis, home: now.home, say: 'line', line: now.line, done: 0, hot: null, final: null };
+    [own, ...other(p => p.lg === 2).slice(0, 3), ...other(p => p.home === 'CHN' || p.vis === 'CHN').slice(0, 1), ...other(p => p.home === 'CHA' || p.vis === 'CHA').slice(0, 1)].forEach((p, k) => [p.home, p.vis].forEach((code, r) => {
+      const y = 70 + (k * 2 + r) * 35, name = CLUB[code] ?? boardClub(code, 1914), side = r ? 0 : 1; c.fillStyle = PAINT; c.textAlign = 'left'; c.font = `700 ${name === 'CUBS' || name === 'SOX' ? 26 : 19}px Arial, sans-serif`; c.fillText(name, X + 76, y, 132);
+      p.line[side].slice(0, 12).forEach((n, i) => { if (p === own && now.phase === 'pre' || (p === own && open && side === now.half && i === now.inning - 1 && !n)) return; c.fillStyle = '#10150f'; c.textAlign = 'center'; c.font = '700 24px Arial, sans-serif'; c.fillText(String(n), x0 + (i + 0.5) * gw / 12, y); });
+    }));
+  });
 }
 
-/** 1915-1922 centre-field board, 66 ft x 26 ft: three flat panels, dark - light - dark (c.1920 Daily News photograph). */
+/** 1915-1922 centre-field board, 66 ft x 26 ft: three flat panels, dark - light - dark (c.1920 Daily News photograph). Live (boards.ts):
+ *  the count and the game's own two rows. No photograph reads the board (research/catalog/early.md, open question 3), so what it gave
+ *  is an assumption, and the out-of-town rows are left blank. */
 export function board1915Texture(home: string, vis: string): THREE.CanvasTexture {
-  return tex('early-board15' + home + vis, 1216, 448, (c, w, h) => {
-    c.fillStyle = BOARD; c.fillRect(0, 0, w, h);
+  const face = backdrop(1216, 448, c => {
+    const w = 1216, h = 448; c.fillStyle = BOARD; c.fillRect(0, 0, w, h);
     c.fillStyle = PAINT; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 30px Arial, sans-serif';
     ['BATTER', 'BALL', 'STRIKE', 'OUT', 'UMPIRE'].forEach((t, i) => { const y = 60 + i * 82; c.fillStyle = PAINT; c.fillText(t, 22, y, 150); c.fillStyle = '#0a0f0c'; c.fillRect(190, y - 24, 56, 48); });
     // middle panel: a light painted advertising board (kept generic)
     c.fillStyle = '#d8d2bd'; c.fillRect(280, 0, 520, h); c.strokeStyle = '#3b3a32'; c.lineWidth = 6; c.strokeRect(296, 16, 488, h - 32);
     c.fillStyle = '#4a4a40'; c.fillRect(350, 70, 380, 34); c.fillRect(400, 150, 280, 22); c.fillRect(380, 210, 320, 22); c.fillRect(350, 320, 380, 44);
-    // right panel: line scores
-    c.font = '700 20px Arial, sans-serif';
-    // the two clubs of the day, then seven out-of-town rows left blank: no photograph reads the 1915-22 board (research/catalog/
-    // early.md, open question 3), and in 1915 the home club, the Chi-Feds, played in the Federal League, not the National.
-    const rows = [vis.toUpperCase(), home.toUpperCase(), '', '', '', '', '', '', ''];
-    rows.forEach((t, r) => { const y = 34 + r * 47; c.fillStyle = PAINT; c.fillText(t, 818, y, 120); for (let i = 0; i < 9; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(948 + i * 29, y - 17, 23, 34); if (r < 2 && i < 5) { c.fillStyle = PAINT; c.fillText(String(Math.floor(hash(r * 7 + i) * 2.2)), 953 + i * 29, y); } } });
+    for (let r = 0; r < 9; r++) for (let i = 0; i < 9; i++) { c.fillStyle = '#0a0f0c'; c.fillRect(948 + i * 29, 17 + r * 47, 23, 34); }
     c.fillStyle = '#0a0f0c'; c.fillRect(276, 0, 6, h); c.fillRect(798, 0, 6, h);
     grime(c, w, h, 5000, 0.05);
-  }, false);
+  });
+  return liveTexture(1216, 448, (c, _w, _h, now) => {
+    c.drawImage(face, 0, 0); c.textBaseline = 'middle';
+    lineRows(c, now, home, vis, 1, { name: (t, r) => { c.fillStyle = PAINT; c.textAlign = 'left'; c.font = '700 20px Arial, sans-serif'; c.fillText(t, 818, 34 + r * 47, 120); }, run: (n, i, r) => { c.fillStyle = PAINT; c.textAlign = 'center'; c.font = '700 22px Arial, sans-serif'; c.fillText(n, 959.5 + i * 29, 35 + r * 47, 22); } });
+    if (now) { c.fillStyle = PAINT; c.textAlign = 'center'; c.font = '700 36px Arial, sans-serif'; [now.bat?.order ?? 0, now.balls, now.strikes, now.outs].forEach((n, i) => { if (n) c.fillText(String(n), 218, 61 + i * 82); }); }
+  });
 }
 
 /** Street face of the north part of the Sheffield wall, 1914-22, one bay (about 14 ft between pilasters) by 14.5 ft: three

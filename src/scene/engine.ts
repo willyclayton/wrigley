@@ -13,7 +13,7 @@ import { BPM, handFlags, lightShow, SHOW, W_AT, WIN, winExtra, winParts, type Wi
 import { crowdCheer, crowdClock, crowdDetail, crowdPitch, crowdSong, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Vendors } from './vendors';
 import type { Frame, Game, PlaysFile } from './plays';
-import { videoBoardTexture } from './textures';
+import { boardNow, type Now, type Paint } from './boards';
 import { V, fromEarly } from './geom';
 import { forget } from './cache';
 import { Governor, LEVELS } from './quality';
@@ -39,7 +39,8 @@ export interface World { year: number; root: THREE.Group;
    *  city clock when it did. */
   reelStart?: number; reelBase?: number;
   /** The video board's line score (2015 on), redrawn when an inning's runs change. */
-  board?: THREE.Mesh; boardKey?: string }
+  /** The live scoreboards (boards.ts): their painters, what they show, those still to repaint, the featured game's first pitch. */
+  boards?: Paint[]; now?: Now; stale?: Paint[]; boardAt?: number; first?: number; plays?: PlaysFile }
 /** The plays of a year's featured game (main.ts): the file, the time of game in minutes, and the clock minute at which the
  *  page stands at its first pitch, or (`at: 'last'`, a game remembered for its end) at the start of its last turn at bat. */
 export interface PlaysSpec { file: PlaysFile; minutes: number | null; minute: number; at: 'first' | 'last' }
@@ -286,7 +287,7 @@ export class Engine {
       root.add(pins);
       const banks: World['banks'] = []; root.children[0].traverse(o => { const l = o.userData.lamp as { bank: number; pos: number[]; aim: number[] } | undefined; if (l) banks.push({ bank: l.bank, pos: new THREE.Vector3(...l.pos), aim: new THREE.Vector3(...l.aim) }); });
       const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'], stroll: park.userData.stroll as World['stroll'], hawk: park.userData.vendors as World['hawk'], see: players.userData.see as World['see'] };
-      park.traverse(o => { if (o.userData.lineBoard) nw.board = o as THREE.Mesh; });
+      { const live = new Set<Paint>(); park.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) { const p = (x as THREE.MeshStandardMaterial).map?.userData.paint as Paint | undefined; if (p) live.add(p); } }); nw.boards = [...live]; nw.first = names.start ?? 800; }
       { const f = park.children.find(o => o.userData.feature === 'field' && ((o as THREE.Mesh).material as THREE.MeshStandardMaterial)?.map) as THREE.Mesh | undefined; if (f) park.add(turf((f.material as THREE.MeshStandardMaterial).map!)); }
       w = nw; this.worlds.set(year, w); this.scene.add(root);
       if (this.liteCrowd) crowdDetail(root, true); // built while frames are late: the lighter crowd from the start
@@ -294,7 +295,7 @@ export class Engine {
       this.playsFor(year).then(p => {
         if (!p || this.worlds.get(year) !== nw) return;
         const g = (players.userData.setPlays as (f: PlaysFile, m: number | null) => Game)(p.file, p.minutes);
-        nw.game = g; nw.anchorMin = p.minute; nw.anchor = p.at === 'first' ? g.firstPitch - 8 : g.lastTurn + 1;
+        nw.game = g; nw.plays = p.file; nw.anchorMin = p.minute; nw.anchor = p.at === 'first' ? g.firstPitch - 8 : g.lastTurn + 1;
         nw.reelStart = p.at === 'last' ? g.reel.clips[g.reel.clips.length - 1]?.r0 ?? 0 : 0; nw.reelBase = this.cityT; this.dirty = true;
       }).catch(e => console.warn('plays', year, e));
       // Keep the years on screen and the last one or two shown, so stepping back is instant; drop the rest. Each year costs
@@ -665,7 +666,7 @@ export class Engine {
         fr.hud.reel = at!.reel;
         if (this.win) { crowdPitch.value = 0; if (k === 0) this.onGame(null, null); return; }
         if (k === 0) { crowdPitch.value = isNaN(fr.rel) || fr.rel > 5.3 ? 0 : 4.6 + fr.rel; crowdCheer.value = fr.cheer; this.onGame(fr, w.game!); }
-        this.lineBoard(w, fr);
+        this.boards(w, fr, at!.t);
       });
       if (this.win) this.winTick(); else if (this.winLevels.length) { this.winLevels = []; bankLevels([]); }
       this.dirty = true;
@@ -714,16 +715,11 @@ export class Engine {
     if (to.width !== w || to.height !== h) { to.width = w; to.height = h; }
     to.getContext('2d')!.drawImage(this.canvas, 0, 0, w, h);
   }
-  /** The video board's line score, inning by inning as the game goes (Retrosheet writes a ten-run inning as (10)). */
-  private lineBoard(w: World, fr: Frame) {
-    const b = w.board?.userData.lineBoard as { home: string; vis: string; line: { vis: string; home: string; hlu?: [string, number][] } } | undefined; if (!b) return;
-    const tok = (n: number) => (n >= 10 ? `(${n})` : String(n)), sum = (l: number[]) => l.reduce((a, x) => a + x, 0);
-    const vl = fr.line[0].map(tok).join(''), hl = fr.line[1].map(tok).join('') + (fr.hud.phase === 'post' && fr.line[1].length < fr.line[0].length ? 'x' : '');
-    if (w.boardKey === vl + '|' + hl) return;
-    // its own material: under "How sure are we?" the board wears a color shared by many walls, which must not take its picture
-    const mat = (w.board!.userData.orig ?? w.board!.material) as THREE.MeshBasicMaterial, old = w.boardKey !== undefined ? mat.map : null; w.boardKey = vl + '|' + hl;
-    mat.map = videoBoardTexture('lf', b.home, b.vis, w.year, null, { ...b.line, vline: vl, hline: hl, vs: sum(fr.line[0]), hs: sum(fr.line[1]) }, false);
-    old?.dispose(); mat.needsUpdate = true;
+  /** The scoreboards as the game stands (boards.ts): looked at twice a second, repainted when what they show has changed, one board a frame. */
+  private boards(w: World, fr: Frame, t: number) {
+    if (!w.boards?.length || !w.game || !w.plays) return; const robot = navigator.webdriver;
+    if (robot || this.cityT - (w.boardAt ?? -9) > 0.4 || this.cityT < (w.boardAt ?? 0)) { w.boardAt = this.cityT; const now = boardNow(w.game, w.plays, fr, t, w.first ?? 800); if (now.key !== w.now?.key) { w.now = now; w.stale = [...w.boards]; } }
+    while (w.stale?.length) { w.stale.shift()!(w.now!); if (!robot) break; }
   }
 }
 

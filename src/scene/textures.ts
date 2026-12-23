@@ -1,3 +1,4 @@
+import { backdrop, boardClub, eyelets, inningWords, liveTexture, ops, rate, type Now, type Pair } from './boards';
 import * as THREE from 'three';
 import { P2, hash } from './geom';
 import { registerCache } from './cache';
@@ -306,22 +307,28 @@ export function openSignTexture(text: string): THREE.CanvasTexture {
   }, false);
 }
 
-/** Field-level scoreboards before 1937: a dark count panel and a line-score grid. Layout read from the 1914 panorama;
- *  the 1923-36 board is not documented in detail and reuses it. */
+/** The field-level board of 1923-36: a count panel and a line-score grid. It is not documented in detail, so the layout is the 1914
+ *  board's (an assumption), live, with the day's other National League games under the Cubs' own. */
 export function oldBoardTexture(home: string, vis: string): THREE.CanvasTexture {
-  return canvasTex('oldboard' + home + vis, 800, 560, (c, w, h) => {
-    c.fillStyle = '#1c3a2c'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#e8e4d6'; c.lineWidth = 4; c.strokeRect(8, 8, w - 16, h - 16);
-    c.fillStyle = '#e8e4d6'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '700 30px Arial, sans-serif';
-    ['BATTER', 'BALL', 'STRIKE', 'OUT', 'UMPIRE'].forEach((t, i) => { c.fillText(t, 30, 70 + i * 96); c.fillStyle = '#0b1410'; c.fillRect(190, 46 + i * 96, 70, 48); c.fillStyle = '#e8e4d6'; });
-    c.font = '700 22px Arial, sans-serif';
-    const rows = [vis.toUpperCase(), home.toUpperCase(), 'ST. LOUIS', 'KANSAS CITY', 'BROOKLYN', 'BUFFALO', 'PITTSBURGH', 'BALTIMORE'];
-    rows.forEach((t, r) => {
-      const y = 60 + r * 60; c.fillStyle = '#e8e4d6'; c.fillText(t, 300, y, 150);
-      for (let i = 0; i < 9; i++) { c.fillStyle = '#0b1410'; c.fillRect(462 + i * 35, y - 20, 28, 40); if (r < 2 && i < 6) { c.fillStyle = '#e8e4d6'; c.fillText(String(Math.floor(hash(r * 7 + i) * 2.2)), 470 + i * 35, y); } }
-    });
+  const face = backdrop(800, 560, c => {
+    const w = 800, h = 560; c.fillStyle = '#1c3a2c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e8e4d6'; c.lineWidth = 4; c.strokeRect(8, 8, w - 16, h - 16);
+    c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '700 30px Arial, sans-serif'; ['BATTER', 'BALL', 'STRIKE', 'OUT', 'UMPIRE'].forEach((t, i) => { c.fillStyle = '#e8e4d6'; c.fillText(t, 30, 70 + i * 96); c.fillStyle = '#0b1410'; c.fillRect(190, 46 + i * 96, 70, 48); });
+    for (let r = 0; r < 8; r++) for (let i = 0; i < 9; i++) { c.fillStyle = '#0b1410'; c.fillRect(462 + i * 35, 40 + r * 60, 28, 40); }
     speckle(c, w, h, 3000, 0.05);
-  }, false);
+  });
+  return liveTexture(800, 560, (c, _w, _h, now) => {
+    c.drawImage(face, 0, 0); c.textBaseline = 'middle'; const ink = '#e8e4d6';
+    lineRows(c, now, home, vis, 4, { name: (t, r) => { c.fillStyle = ink; c.textAlign = 'left'; c.font = '700 22px Arial, sans-serif'; c.fillText(t, 300, 60 + r * 60, 150); }, run: (n, i, r) => { c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 24px Arial, sans-serif'; c.fillText(n, 476 + i * 35, 61 + r * 60, 26); } });
+    if (now) { c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 36px Arial, sans-serif'; [now.bat ? now.bat.num ?? now.bat.order : 0, now.balls, now.strikes, now.outs].forEach((n, i) => { if (n) c.fillText(String(n), 225, 71 + i * 96); }); }
+  });
+}
+/** The plain line-score rows of the early boards: the game here on the first two, then others of the same league, `pairs` in all. A half
+ *  inning goes up once it is over; one with runs in shows them as they score. */
+export function lineRows(c: CanvasRenderingContext2D, now: Now | null, home: string, vis: string, pairs: number, d: { name: (t: string, r: number) => void; run: (n: string, i: number, r: number) => void }) {
+  if (!now) { d.name(vis.toUpperCase(), 0); d.name(home.toUpperCase(), 1); return; }
+  const lg = now.home === 'CHF' ? 2 : 0, open = now.phase === 'game' && !now.between;
+  d.name(boardClub(now.vis, now.year), 0); d.name('CHICAGO', 1); if (now.phase !== 'pre') now.line.forEach((l, r) => l.slice(0, 9).forEach((n, i) => { if (!(open && r === now.half && i === now.inning - 1) || n) d.run(String(n), i, r); }));
+  now.pairs.filter(p => p.lg === lg && p.say !== 'none').slice(0, pairs - 1).forEach((p, k) => { d.name(boardClub(p.vis, now.year), 2 + k * 2); d.name(boardClub(p.home, now.year), 3 + k * 2); p.line.forEach((l, r) => l.slice(0, 9).forEach((n, i) => d.run(String(n), i, 2 + k * 2 + r))); if (p.hot) d.run(String(p.hot[1]), p.line[p.hot[0]].length, 2 + k * 2 + p.hot[0]); });
 }
 
 export function windowTexture(era: 'old' | 'new'): THREE.CanvasTexture {
@@ -406,59 +413,67 @@ export function winFlagTexture(white: boolean): THREE.CanvasTexture {
   }, false);
 }
 
-/** Face of the 1937 centre-field scoreboard, 75 x 27 ft, laid out from a 2025 photograph: league headings and UMPIRES
- *  across the top, six games a side as pairs of rows with pitcher numbers and ten inning slots, the BATTER / BALL /
- *  STRIKE / OUT lamps down the middle, and the inning numbers along the bottom. The home game is the last pair on the
- *  National side, between red lines. Fewer games are shown for the years with fewer clubs (4 a side to 1960, 5 to 1968).
- *  Reddish brown until it was painted green in 1944. */
+/** Face of the 1937 centre-field scoreboard, 75 x 27 ft, laid out from a 2025 photograph: league headings and UMPIRES across the
+ *  top, six games a side as pairs of rows with pitchers' numbers and ten inning slots, the BATTER / BALL / STRIKE / OUT figures down
+ *  the middle, and the inning numbers along the bottom. Fewer games are shown for the years with fewer clubs (4 a side to 1960, 5 to
+ *  1968). Reddish brown until it was painted green in 1944. It is live (boards.ts), and works as its photographs show:
+ *  - a half inning's runs go up when it is over; before that its slot is empty until a run scores, then a yellow figure (the MLB
+ *    club's guide and NPR, 12 August 2017; the slot of the inning under way is bare in the 2007 and 2025 photographs). Yellow before
+ *    2017 is an assumption.
+ *  - a finished game has its total in the tenth column (1997: New York 3, Cubs 8; 7 September 2025: Seattle 18, Atlanta 2).
+ *  - a game still to come at night reads NITE GAME and an idle pair NO GAME, over the two rows (1983, 1995, 2013).
+ *  - a count of nothing is left dark (1988, 2025). BATTER is a uniform number: 22 is Buckner in 1983, 23 Sandberg in 1988.
+ *  - the Cubs' rows are the fourth pair in 1983 and the last from 1988 on, between red lines. The white rules are missing in 1983 and
+ *    there in 1988; the red lines are held back to 1969 from 1977. Between those dates each is an assumption.
+ *  Umpires' and other clubs' pitchers' numbers are not known and stay blank. */
 export function scoreboardTexture(year: number, home: string, vis: string): THREE.CanvasTexture {
-  const green = year >= 1944, games = year < 1961 ? 4 : year < 1969 ? 5 : 6;
-  return canvasTex('sb2' + (green ? 'g' : 'b') + games + (year >= 2010) + home + vis, 2048, 738, (c, w, h) => {
-    const F = w / 75, X = (ft: number) => ft * F, Y = (ft: number) => ft * F, ink = '#f4f2ea', slot = '#0b130f';
+  const green = year >= 1944, games = year < 1961 ? 4 : year < 1969 ? 5 : 6, own = year >= 1969 && year < 1988 ? 3 : games - 1, ruled = year >= 1988, red0 = year >= 1969;
+  const W = 2048, H = 738, F = W / 75, X = (ft: number) => ft * F, Y = X, ink = '#f4f2ea', slot = '#0b130f', hot = '#ffd23c', top = 3.9, bot = 24.6, rh = (bot - top) / (games * 2), px = Math.min(34, rh * F * 0.74);
+  const L = 1.6, R = 44.0, xi = (x0: number, i: number) => x0 + 13.4 + i * 1.52; // centre of inning slot i (1..10)
+  const sans = (p: number, wt = 800) => `${wt} ${p}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
+  const text = (c: CanvasRenderingContext2D, t: string, x: number, y: number, p: number, align: CanvasTextAlign = 'center', col = ink, squeeze = 0.82, max?: number) => { c.save(); c.translate(X(x), Y(y)); c.scale(squeeze, 1); c.font = sans(p); c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(t, 0, 0, max && X(max) / squeeze); c.restore(); };
+  const face = backdrop(W, H, c => {
+    const line = (x0: number, y0: number, x1: number, y1: number, col = ink, wd = 0.22) => { c.strokeStyle = col; c.lineWidth = wd * F; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
     // green face: a lighter olive before the 2010 repaint (1977 and 1997 photographs), a darker blue-green after (2013 and
     // 2025 photographs; research/catalog/scoreboard.md 3.2)
-    c.fillStyle = green ? (year >= 2010 ? '#2f4a3f' : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, w, h); speckle(c, w, h, 6000, 0.04);
-    const sans = (px: number, wt = 800) => `${wt} ${px}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
-    const text = (t: string, x: number, y: number, px: number, align: CanvasTextAlign = 'center', col = ink, squeeze = 0.82) => { c.save(); c.translate(X(x), Y(y)); c.scale(squeeze, 1); c.font = sans(px); c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(t, 0, 0); c.restore(); };
-    const line = (x0: number, y0: number, x1: number, y1: number, col = ink, wd = 0.22) => { c.strokeStyle = col; c.lineWidth = wd * F; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
-    // headings
-    text('NATIONAL', 18.5, 2.1, 62, 'center', ink, 0.9); text('AMERICAN', 56.5, 2.1, 62, 'center', ink, 0.9); text('UMPIRES', 37.5, 2.4, 40);
-    const NL = year < 1953 ? ['BOSTON', 'BROOKLYN', 'NEW YORK', 'PHILADELPHIA', 'PITTSBURGH', 'CINCINNATI', 'ST. LOUIS', 'CHICAGO'] : year < 1958 ? ['MILWAUKEE', 'BROOKLYN', 'NEW YORK', 'PHILADELPHIA', 'PITTSBURGH', 'CINCINNATI', 'ST. LOUIS', 'CHICAGO']
-      : year < 1969 ? ['LOS ANGELES', 'SAN FRANCISCO', 'MILWAUKEE', 'CINCINNATI', 'NEW YORK', 'HOUSTON', 'PHILADELPHIA', 'PITTSBURGH', 'ST. LOUIS', 'CHICAGO'] : ['SAN DIEGO', 'ATLANTA', 'SAN FRANCISCO', 'ST. LOUIS', 'NEW YORK', 'CINCINNATI', 'LOS ANGELES', 'PITTSBURGH', 'PHILADELPHIA', 'HOUSTON', 'MONTREAL', 'CHICAGO'];
-    const AL = year < 1954 ? ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'WASHINGTON', 'CHICAGO', 'ST. LOUIS', 'PHILADELPHIA'] : year < 1961 ? ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'WASHINGTON', 'CHICAGO', 'KANSAS CITY', 'BALTIMORE']
-      : year < 1969 ? ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'MINNESOTA', 'CHICAGO', 'KANSAS CITY', 'BALTIMORE', 'LOS ANGELES', 'WASHINGTON'] : ['NEW YORK', 'BOSTON', 'CLEVELAND', 'DETROIT', 'MINNESOTA', 'CHICAGO', 'KANSAS CITY', 'BALTIMORE', 'CALIFORNIA', 'OAKLAND', 'MILWAUKEE', 'TEXAS'];
-    const nl = NL.slice(0, games * 2), al = AL.slice(0, games * 2);
-    nl[games * 2 - 2] = vis.toUpperCase(); nl[games * 2 - 1] = home.toUpperCase() === 'CHICAGO' ? (year >= 1969 ? 'CUBS' : 'CHICAGO') : home.toUpperCase();
-    const top = 3.9, bot = 24.6, rh = (bot - top) / (games * 2), px = Math.min(34, rh * F * 0.74);
-    const block = (x0: number, names: string[], live: boolean, seed: number) => {
-      const xi = (i: number) => x0 + 13.4 + i * 1.52; // centre of inning slot i (1..10)
-      for (let r = 0; r < names.length; r++) {
-        const y = top + (r + 0.5) * rh, played = live ? 8 : Math.floor(hash(seed + (r >> 1) * 7.7) * 9);
-        if (hash(seed + r * 3.1) > 0.25) text(String(1 + Math.floor(hash(seed + r * 5.3) * 58)), x0 + 1.3, y, px, 'center');
-        if (hash(seed + r * 9.7) > 0.7) text(String(1 + Math.floor(hash(seed + r * 2.9) * 58)), x0 + 3.7, y, px, 'center');
-        text(names[r], x0 + 5.4, y, px, 'left');
-        for (let i = 1; i <= 10; i++) {
-          if (i <= played) text(String([0, 0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 4][Math.floor(hash(seed + r * 13 + i * 3.7) * 12)]), xi(i), y, px);
-          else if (i > 8 && hash(seed + r * 1.7 + i) > 0.6) { c.fillStyle = slot; c.fillRect(X(xi(i) - 0.55), Y(y - rh * 0.36), X(1.1), Y(rh * 0.72)); }
-        }
-      }
-      for (let g = 0; g <= games; g++) { const y = top + g * 2 * rh, red = live && g >= games - 1; line(x0, y, x0 + 29.4, y, red ? '#d8352a' : ink, red ? 0.3 : 0.22); }
-      for (const i of [3.5, 6.5, 9.5, 10.5]) line(xi(i), top, xi(i), bot);
-      text('SP', x0 + 1.3, 25.7, 26); text('RP', x0 + 3.7, 25.7, 26); text('INNING', x0 + 5.4, 25.7, 26, 'left');
-      for (let i = 1; i <= 10; i++) text(String(i), xi(i), 25.7, 30);
+    c.fillStyle = green ? (year >= 2010 ? '#2f4a3f' : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 6000, 0.04);
+    text(c, 'NATIONAL', 18.5, 2.1, 62, 'center', ink, 0.9); text(c, 'AMERICAN', 56.5, 2.1, 62, 'center', ink, 0.9); text(c, 'UMPIRES', 37.5, 2.4, 40);
+    for (const x0 of [L, R]) {
+      if (ruled) { for (let g = 0; g <= games; g++) line(x0, top + g * 2 * rh, x0 + 29.4, top + g * 2 * rh); for (const i of [3.5, 6.5, 9.5, 10.5]) line(xi(x0, i), top, xi(x0, i), bot); }
+      if (red0 && (x0 === L || !ruled)) for (const g of [own, own + 1]) line(x0, top + g * 2 * rh, x0 + 29.4, top + g * 2 * rh, '#d8352a', 0.3);
+      text(c, 'SP', x0 + 1.3, 25.7, 26); text(c, 'RP', x0 + 3.7, 25.7, 26); text(c, 'INNING', x0 + 5.4, 25.7, 26, 'left');
+      for (let i = 1; i <= 10; i++) text(c, String(i), xi(x0, i), 25.7, 30);
+    }
+    for (const [i, lab] of ['PLATE', '1ST', '2ND', '3RD'].entries()) text(c, lab, 33.2 + i * 2.9, 4.2, 17);
+    text(c, 'BATTER', 37.5, 7.6, 44); text(c, 'BALL', 34.6, 12.9, 26); text(c, 'STRIKE', 40.4, 12.9, 26); text(c, 'OUT', 37.5, 17.6, 26);
+    for (const [x, y, w, h] of [[36.4, 10.1, 1.9, 2.6], [38.6, 10.1, 1.9, 2.6], [34.6, 15, 1.7, 2.4], [40.4, 15, 1.7, 2.4], [37.5, 19.7, 1.7, 2.4]]) { c.fillStyle = slot; c.globalAlpha = 0.55; c.fillRect(X(x - w / 2), Y(y - h / 2), X(w), Y(h)); c.globalAlpha = 1; }
+    // the yellow hits line: read in the 1983, 1997 and 2025 photographs, there but not legible in the 1951 aerial, held back to 1944
+    if (green) { text(c, 'VIS', 33.7, 23.6, 28, 'center', '#f0c93a'); text(c, 'HITS', 37.6, 23.6, 26, 'center', '#f0c93a'); text(c, 'CUBS', 41.6, 23.6, 28, 'center', '#f0c93a'); }
+  });
+  return liveTexture(W, H, (c, _w, _h, now) => {
+    c.drawImage(face, 0, 0);
+    const rows = (x0: number, at: number, p: Pair, sp?: (number | null)[][]) => {
+      const y = (r: number) => top + (at * 2 + r + 0.5) * rh, put = (t: string, i: number, r: number, col = ink) => text(c, t, xi(x0, i), y(r), px, 'center', col), dark = (i: number, r: number) => { c.fillStyle = slot; c.fillRect(X(xi(x0, i) - 0.55), Y(y(r) - rh * 0.36), X(1.1), Y(rh * 0.72)); };
+      for (const r of [0, 1]) { text(c, boardClub(r ? p.home : p.vis, year), x0 + 5.4, y(r), px, 'left', ink, 0.82, 7.5); (sp?.[r] ?? []).forEach((n, k) => { if (n !== null) text(c, String(n), x0 + (k ? 3.7 : 1.3), y(r), px); }); }
+      if (p.say === 'nite' || p.say === 'none') { [...(p.say === 'nite' ? 'NITE' : 'NO')].forEach((l, k) => put(l, k + (p.say === 'nite' ? 1 : 1.4), 0)); [...'GAME'].forEach((l, k) => put(l, k + 5, 1)); return; }
+      if (p.say !== 'line') return;
+      for (const r of [0, 1]) { const l = p.line[r], from = Math.max(0, l.length - (p.final ? 9 : 10)); l.slice(from).forEach((n, k) => put(String(n), k + 1, r)); if (p.final) put(String(p.final[r]), 10, r); else if (p.hot?.[0] === r) put(String(p.hot[1]), Math.min(10, l.length + 1 - from), r, hot); }
+      if (!p.final) dark(Math.min(10, p.line[p.done % 2].length + 1), p.done % 2 ? 1 : 0), p.hot && put(String(p.hot[1]), Math.min(10, p.line[p.hot[0]].length + 1), p.hot[0], hot);
     };
-    block(1.6, nl, true, 3.3 + year); block(44.0, al, false, 11.9 + year);
-    // centre column
-    for (const [i, lab] of ['PLATE', '1ST', '2ND', '3RD'].entries()) { text(lab, 33.2 + i * 2.9, 4.2, 17); text(String([10, 2, 15, 11][i]), 33.2 + i * 2.9, 5.6, 30); }
-    text('BATTER', 37.5, 7.6, 44);
-    const lamp = (x: number, y: number, wd: number, ht: number, on: string) => { c.fillStyle = slot; c.fillRect(X(x - wd / 2), Y(y - ht / 2), X(wd), Y(ht)); if (on) { c.fillStyle = '#e9e7df'; c.font = sans(ht * F * 0.9, 700); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(on, X(x), Y(y + 0.05)); } };
-    lamp(36.4, 10.1, 1.9, 2.6, ''); lamp(38.6, 10.1, 1.9, 2.6, '5');
-    text('BALL', 34.6, 12.9, 26); text('STRIKE', 40.4, 12.9, 26);
-    lamp(34.6, 15, 1.7, 2.4, ''); lamp(37.5, 15, 1.7, 2.4, ''); lamp(40.4, 15, 1.7, 2.4, '1');
-    text('OUT', 37.5, 17.6, 26); lamp(37.5, 19.7, 1.7, 2.4, '');
-    // the yellow hits line: read in the 1983, 1997 and 2025 photographs; a yellow line in the same place on the c.1954
-    // postcard (not legible), so it is held back to the 1944 repaint (an assumption before 1983)
-    if (green) { text('VIS', 34, 23.6, 28, 'center', '#f0c93a'); text('1', 35.9, 23.6, 28, 'center', '#f0c93a'); text('HITS', 37.6, 23.6, 26, 'center', '#f0c93a'); text('2', 39.3, 23.6, 28, 'center', '#f0c93a'); text('CUBS', 41.3, 23.6, 28, 'center', '#f0c93a'); }
+    if (!now) { text(c, vis.replace(/ \(.*/, '').toUpperCase(), L + 5.4, top + (own * 2 + 0.5) * rh, px, 'left'); text(c, year >= 1969 ? 'CUBS' : home.toUpperCase(), L + 5.4, top + (own * 2 + 1.5) * rh, px, 'left'); return; }
+    // the Cubs' own rows, then the other games of the date, each on its home club's side while there is room there
+    const open = now.phase === 'game' && !now.between, all = now.line[0].length + now.line[1].length, l = now.line.map((x, h) => open && h === now.half ? x.slice(0, now.inning - 1) : x) as [number[], number[]];
+    const run = open ? now.line[now.half][now.inning - 1] ?? 0 : 0;
+    rows(L, own, { lg: 0, vis: now.vis, home: now.home, say: now.phase === 'pre' ? 'blank' : 'line', line: l, done: open ? (now.inning - 1) * 2 + now.half : all, hot: run ? [now.half, run] : null, final: now.phase === 'post' ? now.score : null }, now.pitchers);
+    const free = [[...Array(games).keys()].filter(g => g !== own), [...Array(games).keys()]], sox = now.pairs.findIndex(p => p.vis === 'CHA' || p.home === 'CHA'), rank = { line: 0, blank: 1, nite: 2, none: 3 };
+    if (!ruled && red0 && sox >= 0) { rows(R, own, now.pairs[sox]); free[1] = free[1].filter(g => g !== own); }   // the White Sox had the bracketed rows on the other side (1983)
+    const rest = now.pairs.filter((_, i) => ruled || !red0 || i !== sox).map((p, i) => ({ p, i })).sort((a, b) => rank[a.p.say] - rank[b.p.say] || a.i - b.i).map(x => x.p), late: Pair[] = [];
+    const take = [0, 1].map(s => rest.filter(p => (p.lg === 1 ? 1 : 0) === s)); [0, 1].forEach(s => { late.push(...take[s].splice(free[s].length)); }); [0, 1].forEach(s => { while (take[s].length < free[s].length && late.length) take[s].push(late.shift()!); });
+    [0, 1].forEach(s => take[s].forEach((p, k) => rows(s ? R : L, free[s][k], p)));
+    // the middle: the man at bat, the count, the outs, the hits
+    const n = now.bat?.num; if (n != null) { if (n > 9) eyelets(c, String(n)[0], X(36.4), Y(10.1), Y(2.2)); eyelets(c, String(n).slice(-1), X(38.6), Y(10.1), Y(2.2)); }
+    if (now.balls) eyelets(c, String(now.balls), X(34.6), Y(15), Y(2)); if (now.strikes) eyelets(c, String(now.strikes), X(40.4), Y(15), Y(2)); if (now.outs) eyelets(c, String(now.outs), X(37.5), Y(19.7), Y(2));
+    if (green && now.phase !== 'pre') { text(c, String(now.hits[0]), 35.6, 23.6, 28, 'center', '#f0a53a'); text(c, String(now.hits[1]), 39.7, 23.6, 28, 'center', '#f0a53a'); }
   }, false);
 }
 
@@ -584,11 +599,11 @@ export const teamAbbr = abbr;
 type Hitter = { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null };
 type Line = { vis: string; home: string; vline: string; hline: string; vs: number; hs: number; hlu?: [string, number][] };
 
-/** The LED ribbon on the bleacher front over the outfield corners (2012 on). The August 2012 and 2023 photographs show it giving a
- *  batter's season line in lit blocks with a sponsor panel between: here the season's best hitter, with the sponsor panel left
- *  plain green (its wording changed by season and is not invented). */
-export function wallRibbonTexture(year: number, hitter: Hitter | null, sponsor: '' | 'State Farm' | 'Jim Beam' = ''): THREE.CanvasTexture {
-  return canvasTex('wallRib' + year + sponsor + JSON.stringify(hitter), 2048, 160, (c, w, h) => {
+/** The LED ribbon on the bleacher front over the outfield corners (2012 on). The August 2012 and 2023 photographs show it giving the
+ *  batter's season line in lit blocks with a sponsor panel between: here whoever is up in the game on the field, with his real line for
+ *  the season so far; the sponsor panel is plain green (its wording changed by season and is not invented). */
+export function wallRibbonTexture(year: number, sponsor: '' | 'State Farm' | 'Jim Beam' = ''): THREE.CanvasTexture {
+  return liveTexture(2048, 160, (c, w, h, now) => {
     c.fillStyle = '#06100b'; c.fillRect(0, 0, w, h);
     const third = w / 3;
     for (const x of [0, 2 * third]) { c.fillStyle = '#0d2a1c'; c.fillRect(x + 8, 10, third - 16, h - 20); }
@@ -602,85 +617,65 @@ export function wallRibbonTexture(year: number, hitter: Hitter | null, sponsor: 
       if (sponsor === 'Jim Beam') { c.fillStyle = '#0b0b0b'; c.fillRect(third + 8, 10, third - 16, h - 20); c.fillStyle = '#f4f1e8'; c.font = '700 74px Georgia, serif'; c.fillText('Jim Beam', w / 2, h / 2 + 4, third - 80); }
       else { c.fillStyle = '#f4f1e8'; c.font = '700 68px Arial, sans-serif'; c.fillText('State Farm', w / 2, h / 2 + 2, third - 80); }
     }
-    if (!hitter) return;
-    c.textBaseline = 'middle'; c.textAlign = 'left';
-    const sans = (wt: number, px: number) => `${wt} ${px}px "Arial Narrow", Arial, sans-serif`;
-    const block = (x0: number, title: string, cols: [string, string | number | null | undefined][]) => {
-      c.fillStyle = '#ffffff'; c.font = sans(800, 50); c.fillText(title, x0 + 34, h * 0.32, 250);
-      c.fillStyle = '#f2c14e'; c.font = sans(700, 34); c.fillText(year + ' SEASON', x0 + 34, h * 0.72, 250);
-      const live = cols.filter(q => q[1] != null && q[1] !== ''), cw = (third - 330) / Math.max(1, live.length);
-      live.forEach(([k, v], i) => {
-        const x = x0 + 300 + cw * (i + 0.5); c.textAlign = 'center';
-        c.fillStyle = '#9fd6b0'; c.font = sans(700, 32); c.fillText(k, x, h * 0.3);
-        c.fillStyle = '#ffffff'; c.font = sans(800, 48); c.fillText(String(v), x, h * 0.68, cw - 10);
-        c.textAlign = 'left';
-      });
+    if (!now || now.phase === 'pre') return;
+    c.textBaseline = 'middle'; const sans = (wt: number, px: number) => `${wt} ${px}px "Arial Narrow", Arial, sans-serif`;
+    if (!now.bat?.season) {   // between innings: the score
+      const b = (x: number, t: string) => { c.textAlign = 'center'; c.fillStyle = '#ffffff'; c.font = sans(800, 64); c.fillText(t, x, h / 2 + 2, third - 60); };
+      b(third / 2, `${teamAbbr(now.vis)} ${now.score[0]}   ${teamAbbr(now.home)} ${now.score[1]}`); b(2.5 * third, now.phase === 'post' ? 'FINAL' : `${now.half ? 'END' : 'MIDDLE'} ${inningWords(now)}`); return;
+    }
+    const block = (x0: number, title: string, sub: string, cols: [string, string | number][]) => {
+      c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = sans(800, 50); c.fillText(title, x0 + 34, h * 0.32, 250); c.fillStyle = '#f2c14e'; c.font = sans(700, 34); c.fillText(sub, x0 + 34, h * 0.72, 250);
+      const cw = (third - 330) / cols.length; c.textAlign = 'center';
+      cols.forEach(([k, v], i) => { const x = x0 + 300 + cw * (i + 0.5); c.fillStyle = '#9fd6b0'; c.font = sans(700, 32); c.fillText(k, x, h * 0.3); c.fillStyle = '#ffffff'; c.font = sans(800, 48); c.fillText(String(v), x, h * 0.68, cw - 10); });
     };
-    const last = hitter.name.split(' ').slice(-1)[0].toUpperCase();
-    block(0, (hitter.num != null ? hitter.num + '  ' : '') + last, [['AVG', hitter.avg], ['HR', hitter.hr], ['RBI', hitter.rbi]]);
-    const rate: [string, string | number | null | undefined][] = [['OBP', hitter.obp], ['SLG', hitter.slg], ['OPS', hitter.ops]];
-    block(2 * third, last, rate.some(q => q[1] != null && q[1] !== '') ? rate : [['SB', hitter.sb]]);
+    const b = now.bat, s = b.season!, last = b.name.split(' ').slice(1).join(' ').toUpperCase() || b.name.toUpperCase();
+    block(0, (b.num !== null ? b.num + '  ' : '') + last, year + ' SEASON', [['AVG', rate(s[1], s[0])], ['HR', s[2]], ['RBI', s[3]]]);
+    block(2 * third, last, `TODAY ${b.h}-${b.ab}`, [['OBP', rate(s[1] + s[4] + s[5], s[0] + s[4] + s[5] + s[6])], ['SLG', rate(s[7], s[0])], ['OPS', ops(s)]]);
   });
 }
 
-/** The 2015 video boards. Left (WINTRUST): the line score of the game on the field in the model, from Retrosheet, and the
- *  Cubs' batting order. Right (Budweiser): the season's best hitter as the board shows a batter, with his season line
- *  (seasons.json, from Wikipedia's season articles). No photograph of the boards fixes a particular screen: these are the
- *  boards' usual in-game screens filled with that season's real numbers. */
-/** `keep` false: a line score that changes as the game goes on (engine.ts), drawn fresh and not cached. */
-export function videoBoardTexture(kind: 'lf' | 'rf', home: string, vis: string, year = 2025, hitter: Hitter | null = null, line: Line | null = null, keep = true): THREE.CanvasTexture {
-  const key = 'vb2' + kind + year + home + vis + (kind === 'rf' ? JSON.stringify(hitter) : JSON.stringify(line));
-  return canvasTex(key, 1024, 448, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0f2f78'); g.addColorStop(1, '#061638');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.save(); c.globalAlpha = 0.05; c.fillStyle = '#ffffff'; for (let x = -h; x < w; x += 22) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h + 8, 0); c.lineTo(x + 8, h); c.fill(); } c.restore();
-    c.textBaseline = 'middle';
-    const cond = (wt: number, px: number) => `${wt} ${px}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`;
+/** The 2015 video boards, live. Left (WINTRUST): the line score and the order of the side at bat, the man up marked. Right (Budweiser):
+ *  the batter's card, with his day and his season so far (Retrosheet); between innings, the score. No photograph of the boards fixes a
+ *  particular screen: these are the boards' usual in-game screens. */
+export function videoBoardTexture(kind: 'lf' | 'rf', year = 2025): THREE.CanvasTexture {
+  const POS = ['', 'P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'PH', 'PR'], cond = (wt: number, px: number) => `${wt} ${px}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`;
+  const back = backdrop(1024, 448, c => {
+    const w = 1024, h = 448, g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0f2f78'); g.addColorStop(1, '#061638'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.globalAlpha = 0.05; c.fillStyle = '#ffffff'; for (let x = -h; x < w; x += 22) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h + 8, 0); c.lineTo(x + 8, h); c.fill(); }
+  });
+  return liveTexture(1024, 448, (c, w, h, now) => {
+    c.drawImage(back, 0, 0); c.textBaseline = 'middle';
+    if (!now || (kind === 'rf' && now.phase === 'pre')) { cubsRoundel(c, w / 2, h / 2 - 30, 110); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = cond(700, 52); c.fillText('WRIGLEY FIELD', w / 2, h - 60); return; }
     if (kind === 'lf') {
-      if (!line) { cubsRoundel(c, w / 2, h / 2 - 30, 110); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = cond(700, 52); c.fillText('WRIGLEY FIELD', w / 2, h - 60); return; }
-      // line score: team, innings, runs
-      const toks = (l: string) => (l.match(/\(\d+\)|[0-9x]/g) ?? []).map(t => t.replace(/[()]/g, '')), vt = toks(line.vline), ht = toks(line.hline); // Retrosheet writes a 10-run inning as (10)
-      const inn = Math.max(9, vt.length, ht.length), x0 = 210, cw = Math.min(62, (w - x0 - 130) / inn), xr = x0 + inn * cw + 40;
-      c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(30, 30, w - 60, 172);
-      c.fillStyle = '#9cc3ff'; c.font = cond(700, 30); c.textAlign = 'center';
-      for (let k = 0; k < inn; k++) c.fillText(String(k + 1), x0 + k * cw + cw / 2, 58);
-      c.fillText('R', xr + 30, 58);
-      const row = (team: string, l: string[], r: number, y: number, us: boolean) => {
-        c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = cond(700, 56); c.fillText(abbr(team), 52, y);
-        if (us) { c.fillStyle = '#cc3433'; c.fillRect(36, y - 26, 6, 52); }
-        c.textAlign = 'center'; c.font = cond(700, 50); c.fillStyle = '#ffffff';
-        for (let k = 0; k < inn; k++) c.fillText(l[k] ?? '', x0 + k * cw + cw / 2, y);
-        c.fillStyle = '#ffd34a'; c.font = cond(800, 58); c.fillText(String(r), xr + 30, y);
-      };
-      row(line.vis, vt, line.vs, 108, false); row(line.home, ht, line.hs, 166, true);
+      // line score: team, innings, runs, hits; the half inning under way in gold
+      const inn = Math.max(9, now.line[0].length, now.line[1].length), x0 = 200, cw = Math.min(62, (w - x0 - 190) / inn), xr = x0 + inn * cw + 46;
+      c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(30, 30, w - 60, 172); c.fillStyle = '#9cc3ff'; c.font = cond(700, 30); c.textAlign = 'center';
+      for (let k = 0; k < inn; k++) c.fillText(String(k + 1), x0 + k * cw + cw / 2, 58); c.fillText('R', xr, 58); c.fillText('H', xr + 74, 58);
+      for (const r of [0, 1] as const) { const y = r ? 166 : 108; c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = cond(700, 56); c.fillText(teamAbbr(r ? now.home : now.vis), 52, y); if (r) { c.fillStyle = '#cc3433'; c.fillRect(36, y - 26, 6, 52); }
+        c.textAlign = 'center'; c.font = cond(700, 50); now.line[r].forEach((n, k) => { c.fillStyle = now.phase === 'game' && !now.between && r === now.half && k === now.inning - 1 ? '#ffd34a' : '#ffffff'; c.fillText(String(n), x0 + k * cw + cw / 2, y); });
+        c.fillStyle = '#ffd34a'; c.font = cond(800, 58); c.fillText(String(now.score[r]), xr, y); c.fillStyle = '#ffffff'; c.font = cond(700, 50); c.fillText(String(now.hits[r]), xr + 74, y); }
       c.fillStyle = '#cc3433'; c.fillRect(30, 214, w - 60, 5);
-      // the Cubs' order: two columns
-      const lu = (line.hlu ?? []).filter(x => x[0]).slice(0, 9), POS = ['', 'P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
-      c.textAlign = 'left'; c.font = cond(600, 30);
-      lu.forEach(([nm, ps], k) => { const col = k < 5 ? 0 : 1, r = k < 5 ? k : k - 5, x = 52 + col * 480, y = 252 + r * 40;
-        c.fillStyle = '#9cc3ff'; c.fillText(`${k + 1}`, x, y); c.fillStyle = '#ffffff'; c.fillText(nm.toUpperCase(), x + 34, y, 340); c.fillStyle = '#9cc3ff'; c.textAlign = 'right'; c.fillText(POS[ps] ?? '', x + 430, y); c.textAlign = 'left'; });
+      const side = now.phase === 'game' && now.between ? 1 - now.half : now.half; c.font = cond(600, 30);
+      (now.order[side] ?? []).forEach(([nm, ps, on], k) => { const col = k < 5 ? 0 : 1, x = 52 + col * 480, y = 252 + (k < 5 ? k : k - 5) * 40; if (on) { c.fillStyle = 'rgba(204,52,51,0.9)'; c.fillRect(x - 12, y - 19, 454, 38); }
+        c.textAlign = 'left'; c.fillStyle = on ? '#ffffff' : '#9cc3ff'; c.fillText(String(k + 1), x, y); c.fillStyle = '#ffffff'; c.fillText(nm.toUpperCase(), x + 34, y, 330); c.fillStyle = on ? '#ffffff' : '#9cc3ff'; c.textAlign = 'right'; c.fillText(POS[ps] ?? '', x + 430, y); });
+      if (now.phase === 'game' && !now.between) { c.textAlign = 'right'; c.fillStyle = '#ffd34a'; c.font = cond(700, 32); c.fillText(`${now.balls}-${now.strikes}   ${now.outs} OUT`, 1000, 414); }
       return;
     }
-    // right board: the batter card
-    if (!hitter) { cubsRoundel(c, w / 2, h / 2 - 30, 110); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = cond(700, 52); c.fillText('WRIGLEY FIELD', w / 2, h - 60); return; }
+    const b = now.bat;
+    if (!b) { // between innings and after the game: the score
+      c.textAlign = 'center'; c.fillStyle = '#9cc3ff'; c.font = cond(700, 44); c.fillText(now.phase === 'post' ? 'FINAL' : `${now.half ? 'END' : 'MIDDLE'} OF THE ${inningWords(now)}`, w / 2, 70);
+      for (const r of [0, 1]) { const x = w * (r ? 0.72 : 0.28); c.fillStyle = '#ffffff'; c.font = cond(700, 72); c.fillText(teamAbbr(r ? now.home : now.vis), x, 160); c.font = cond(800, 200); c.fillText(String(now.score[r]), x, 305); } return;
+    }
     // the number in a roundel where the headshot goes
-    c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(0, 0, 330, h);
-    c.beginPath(); c.arc(165, 190, 128, 0, 7); c.fillStyle = '#f6f5ef'; c.fill(); c.beginPath(); c.arc(165, 190, 116, 0, 7); c.fillStyle = '#0e3386'; c.fill();
-    c.textAlign = 'center'; c.lineJoin = 'round';
-    if (hitter.num != null) { c.font = `900 ${String(hitter.num).length > 1 ? 130 : 150}px "Arial Black", Arial, sans-serif`; c.lineWidth = 10; c.strokeStyle = '#cc3433'; c.strokeText(String(hitter.num), 165, 198); c.fillStyle = '#ffffff'; c.fillText(String(hitter.num), 165, 198); }
-    else cubsRoundel(c, 165, 190, 100);
-    if (hitter.pos) { c.fillStyle = '#cc3433'; c.beginPath(); c.roundRect(115, 340, 100, 50, 12); c.fill(); c.fillStyle = '#ffffff'; c.font = cond(800, 36); c.fillText(hitter.pos, 165, 366); }
-    // name and the season line
-    c.textAlign = 'left';
-    c.fillStyle = '#9cc3ff'; c.font = cond(700, 28); c.fillText(`${year} SEASON`, 370, 62);
-    c.fillStyle = '#ffffff'; c.font = cond(800, 74); c.fillText(hitter.name.toUpperCase(), 366, 128, 620);
-    c.fillStyle = '#cc3433'; c.fillRect(370, 172, 620, 6);
-    const stats = ([['AVG', hitter.avg], ['HR', hitter.hr], ['RBI', hitter.rbi], ['OPS', hitter.ops]] as [string, string | number | null | undefined][]).filter(x => x[1] != null && x[1] !== '');
-    const cw = 620 / Math.max(1, stats.length);
-    stats.forEach(([lab, v], k) => { const x = 370 + k * cw + cw / 2; c.textAlign = 'center'; c.fillStyle = '#9cc3ff'; c.font = cond(700, 30); c.fillText(lab, x, 218); c.fillStyle = '#ffffff'; c.font = cond(800, 76); c.fillText(String(v), x, 288); });
-    const more = ([['OBP', hitter.obp], ['SLG', hitter.slg], ['SB', hitter.sb]] as [string, string | number | null | undefined][]).filter(x => x[1] != null && x[1] !== '');
-    if (more.length) { c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(330, 352, w - 330, 64); c.textAlign = 'center'; c.font = cond(700, 34); c.fillStyle = '#e8eefc'; c.fillText(more.map(([l, v]) => `${l} ${v}`).join('     '), 330 + (w - 330) / 2, 385); }
-  }, false, keep);
+    const cubs = b.team === 1; c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(0, 0, 330, h);
+    c.beginPath(); c.arc(165, 190, 128, 0, 7); c.fillStyle = '#f6f5ef'; c.fill(); c.beginPath(); c.arc(165, 190, 116, 0, 7); c.fillStyle = cubs ? '#0e3386' : '#39424f'; c.fill(); c.textAlign = 'center'; c.lineJoin = 'round';
+    if (b.num !== null) { c.font = `900 ${b.num > 9 ? 130 : 150}px "Arial Black", Arial, sans-serif`; c.lineWidth = 10; c.strokeStyle = cubs ? '#cc3433' : '#20262e'; c.strokeText(String(b.num), 165, 198); c.fillStyle = '#ffffff'; c.fillText(String(b.num), 165, 198); }
+    else if (cubs) cubsRoundel(c, 165, 190, 100); else { c.fillStyle = '#ffffff'; c.font = cond(800, 96); c.fillText(teamAbbr(now.vis), 165, 194, 190); }
+    if (POS[b.pos]) { c.fillStyle = cubs ? '#cc3433' : '#5b6675'; c.beginPath(); c.roundRect(115, 340, 100, 50, 12); c.fill(); c.fillStyle = '#ffffff'; c.font = cond(800, 36); c.fillText(POS[b.pos], 165, 366); }
+    c.textAlign = 'left'; c.fillStyle = '#9cc3ff'; c.font = cond(700, 28); c.fillText(`NOW BATTING   ·   ${year} SEASON`, 370, 62); c.fillStyle = '#ffffff'; c.font = cond(800, 74); c.fillText(b.name.toUpperCase(), 366, 128, 620); c.fillStyle = '#cc3433'; c.fillRect(370, 172, 620, 6);
+    const s = b.season; if (s) ([['AVG', rate(s[1], s[0])], ['HR', s[2]], ['RBI', s[3]], ['OPS', ops(s)]] as [string, string | number][]).forEach(([lab, v], k) => { const x = 370 + k * 155 + 77; c.textAlign = 'center'; c.fillStyle = '#9cc3ff'; c.font = cond(700, 30); c.fillText(lab, x, 218); c.fillStyle = '#ffffff'; c.font = cond(800, 76); c.fillText(String(v), x, 288); });
+    c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(330, 352, w - 330, 64); c.textAlign = 'center'; c.font = cond(700, 34); c.fillStyle = '#e8eefc'; c.fillText(`TODAY  ${b.h}-${b.ab}      COUNT  ${now.balls}-${now.strikes}      ${now.outs} OUT`, 330 + (w - 330) / 2, 385);
+  });
 }
 
 export function lampTexture(): THREE.CanvasTexture {
@@ -1243,16 +1238,14 @@ export function pressFrontTexture(state: 'none' | 'wgn97' | 'csn11' | 'csn15' | 
 /** The auxiliary scoreboard hung under the upper deck for the back rows of the lower deck (2011 photograph,
  *  research/img/p2/interior/2011_aux-scoreboard_20110807-08.jpg): black, white headings, amber digits. */
 export function auxScoreTexture(): THREE.CanvasTexture {
-  return canvasTex('auxScore', 256, 128, (c, w, h) => {
+  return liveTexture(256, 128, (c, w, h, now) => {
     c.fillStyle = '#0c0c0d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#3a3b3d'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
-    c.textBaseline = 'middle'; c.textAlign = 'center';
-    c.fillStyle = '#e9e9e4'; c.font = '700 15px Arial, sans-serif';
-    ['AT BAT', 'BALL', 'STRIKE', 'OUT'].forEach((t, i) => c.fillText(t, w * (0.15 + i * 0.235), 20, w * 0.22));
-    c.fillStyle = '#ffae2a'; c.font = '700 34px "Courier New", monospace';
-    ['13', '0', '0', '0'].forEach((t, i) => c.fillText(t, w * (0.15 + i * 0.235), 50, w * 0.22));
-    c.font = '700 17px Arial, sans-serif'; c.fillStyle = '#ffae2a'; c.fillText('VISITORS', w * 0.3, 84); c.fillStyle = '#e9e9e4'; c.fillText('CUBS', w * 0.3, 108); c.fillText('INNING', w * 0.82, 84);
-    c.fillStyle = '#ffae2a'; c.font = '700 22px "Courier New", monospace'; c.fillText('0', w * 0.6, 84); c.fillText('0', w * 0.6, 108); c.fillText('1', w * 0.82, 108);
-  }, false);
+    c.textBaseline = 'middle'; c.textAlign = 'center'; const amber = '#ffae2a', live = !!now && now.phase !== 'pre';
+    c.fillStyle = '#e9e9e4'; c.font = '700 15px Arial, sans-serif'; ['AT BAT', 'BALL', 'STRIKE', 'OUT'].forEach((t, i) => c.fillText(t, w * (0.15 + i * 0.235), 20, w * 0.22));
+    c.fillStyle = amber; c.font = '700 34px "Courier New", monospace'; if (now) [now.bat?.num ?? '', now.balls, now.strikes, now.outs].forEach((t, i) => c.fillText(String(t), w * (0.15 + i * 0.235), 50, w * 0.22));
+    c.font = '700 17px Arial, sans-serif'; c.fillStyle = live && !now!.half ? amber : '#e9e9e4'; c.fillText('VISITORS', w * 0.3, 84); c.fillStyle = live && now!.half ? amber : '#e9e9e4'; c.fillText('CUBS', w * 0.3, 108); c.fillStyle = '#e9e9e4'; c.fillText('INNING', w * 0.82, 84);
+    if (live) { c.fillStyle = amber; c.font = '700 22px "Courier New", monospace'; c.fillText(String(now!.score[0]), w * 0.6, 84); c.fillText(String(now!.score[1]), w * 0.6, 108); c.fillText(String(now!.inning), w * 0.82, 108); }
+  });
 }
 
 /** A retired-number flag: white with blue pinstripes, the number in Cubs blue edged in red. */

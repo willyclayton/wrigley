@@ -100,11 +100,26 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
   await check('leaving the demo goes back to where it began', async o => {
     const p = await o('#y=1937&v=bleachers'); await p.press('#demo-launch'); await p.waitForSelector('#demo:not([aria-busy])'); await p.waitForTimeout(500); await p.press('#demo-exit'); await p.built(1937); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'bleachers'); assert.match(p.url(), /y=1937&v=bleachers/);
   });
-  await check('history jumps and the before-and-after button show what they name', async o => {
-    const p = await o('#y=1945'), lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view), chip = async v => { if (v) await p.press(`#views [data-view=${v}]`); return p.evaluate(() => { const c = document.querySelector('#rewind'); return c.getClientRects().length ? c.querySelector('span').firstChild.textContent : ''; }); };
+  await check('history jumps show the view they name', async o => {
+    const p = await o('#y=1945'), lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view);
     await p.press('#q-info'); for (const [y, v] of [[1934, 'marquee'], [1960, 'marquee'], [1988, 'bleachers'], [1989, 'infield']]) { await p.press(`.ev[data-year="${y}"]`); await p.built(y); assert.equal(await lit(), v, String(y)); }
-    await p.press('#panel-x'); await p.waitForTimeout(500); assert.equal(await chip('infield'), 'See 1988'); assert.equal(await chip('bleachers'), 'See 1988'); assert.equal(await chip('concourse'), ''); assert.equal(await chip('plate'), 'See 1937'); await p.still();
-    await p.keyboard.down('w'); await p.waitForTimeout(400); await p.keyboard.up('w'); assert.equal(await chip(), '');
+  });
+  await check('what changed here: every year of the view, one step at a time, and the way back', async o => {
+    const p = await o('#y=1945&v=marquee'), at = () => p.evaluate(() => [engine.viewYear, document.querySelector('#mem-year').textContent, document.querySelector('#alternate').textContent, [...document.querySelectorAll('#mem-years button')].map(b => (b.getAttribute('aria-pressed') === 'true' ? '*' : '') + b.textContent).join(' ')].join(' | '));
+    await p.press('#rewind'); assert.ok(await p.has('#memory')); assert.ok(await p.has('#views')); assert.equal(await at(), '1945 | 1934 | Go to: 1934 | 1914 *1934 1960');
+    await p.press('#mem-next'); await p.built(1960); assert.equal(await at(), '1960 | 1960 | Before: 1959 | 1914 1934 *1960'); assert.ok(await p.evaluate(() => document.querySelector('#mem-next').disabled));
+    await p.press('#alternate'); await p.built(1959); assert.equal(await at(), '1959 | 1960 | After: 1960 | 1914 1934 *1960'); await p.press('#mem-years button'); await p.built(1914); assert.ok(await p.evaluate(() => document.querySelector('#mem-prev').disabled));
+    await p.press('#views [data-view=plate]'); await p.waitForTimeout(300); assert.match(await at(), /1937/); assert.ok(await p.has('#memory')); await p.press('#return-year'); await p.built(1945); await p.press('#mem-x'); assert.equal(await p.has('#memory'), false); assert.ok(await p.has('#dock'));
+  });
+  await check('photographs stand in order of year, with a mark where the year on screen falls', async o => {
+    const p = await o('#y=1984'), look = () => p.evaluate(() => { const l = [...document.querySelectorAll('#panel-body .ph, #panel-body .ph-now')].map(e => [+/\d{4}/.exec(e.querySelector('b').textContent)[0], e.id === 'ph-now']), i = l.findIndex(x => x[1]), n = document.querySelector('#ph-now').getBoundingClientRect(), b = document.querySelector('#panel-body').getBoundingClientRect(); return { n: l.length, sorted: l.every((x, k) => !k || x[0] >= l[k - 1][0] || l[k - 1][1]), here: l[i][0], seen: n.top >= b.top && n.bottom <= b.bottom }; });
+    await p.press('#q-info'); await p.press('[data-tab=photos]'); await p.waitForTimeout(300); assert.deepEqual(await look(), { n: 37, sorted: true, here: 1984, seen: true });
+    await p.press('#dock [data-y="1937"]'); await p.built(1937); await p.waitForTimeout(300); assert.deepEqual(await look(), { n: 37, sorted: true, here: 1937, seen: true });
+    await p.press('.ph.near'); const yr = () => p.evaluate(() => +/\d{4}/.exec(document.querySelector('#lightbox .yr').textContent)[0]), y0 = await yr(); await p.press('#lightbox [data-go="1"]'); assert.ok(await yr() >= y0); assert.equal(await p.evaluate(() => document.activeElement.dataset.go), '1');
+  });
+  await check('the scoreboards show the man at bat, the count and the score of the game on the field', async o => {
+    for (const y of [1914, 1988, 2025]) { const p = await o('#y=' + y + '&v=seat'); await p.waitForFunction(y => engine.worlds.get(y)?.game, y);
+      for (const k of [0.1, 0.5, 0.9]) { const r = await p.evaluate(async ([y, k]) => { const w = engine.worlds.get(y), g = w.game, a = g.pas[Math.floor(g.pas.length * k)]; engine.gameFreeze = a.t0 + 1; await new Promise(r => setTimeout(r, 500)); const f = g.frame(a.t0 + 1).hud, n = w.now; return [[n.bat.name, n.balls, n.strikes, n.outs, ...n.score, n.line.map(l => l.reduce((s, x) => s + x, 0)).join('-')], [f.batter, f.balls, f.strikes, f.outs, ...f.score, f.score.join('-')], n.pairs.length, w.stale.length]; }, [y, k]); assert.deepEqual(r[0], r[1], String(y)); assert.ok(r[2] > 0); assert.equal(r[3], 0); } }
   });
   await check('nothing hangs out of the window or lies on something else', async o => {
     const p = await o('#y=1945'); // one page, turned and resized: that finds what a turned phone leaves behind as well
@@ -118,6 +133,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
       faults.push(...await boxes('explorer', all));
       await p.press('#more'); await p.press('#q-time'); await p.waitForTimeout(250); faults.push(...await boxes('light', all)); await p.press('#more'); await p.press('#more');
       await p.evaluate(() => engine.onPick({ feature: 'lowerDeck', year: 1945, point: engine.camera.position.clone() })); await p.waitForTimeout(300); faults.push(...await boxes('card', ['#card', '#top', '#year'])); assert.ok(await p.has('#card .x')); await p.press('#card .x');
+      await p.press('#rewind'); await p.waitForTimeout(400); faults.push(...await boxes('what changed', [...all.filter(s => s !== '#gamebar'), '#memory'])); await p.press('#mem-x');
       await p.press('#q-compare'); await p.waitForFunction(() => engine.worlds.has(2025)); await p.waitForTimeout(400); faults.push(...await boxes('compare', all)); await p.press('#comparebar [data-close]');
       await p.press('#walk-in'); await p.press('#walk-toggle'); await p.waitForTimeout(400); faults.push(...await boxes('walk', ['#walk .tour-head span', '#walk .tour-head .year-launch', '#walk .tour-head .sound', '#walk-exit', '#walk-title', '#walk-progress', '#walk-toggle', '#walk-skip', '#views'])); await p.press('#walk-exit');
       assert.deepEqual(faults, [], size.join('x'));

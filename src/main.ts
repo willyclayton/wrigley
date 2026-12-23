@@ -128,6 +128,7 @@ const VIEWPOINTS: Record<string, { pos: [number, number, number]; look: [number,
   'marquee-exterior': { pos: [-255, -255, 7], look: [-161, -161, 26] }, waveland: { pos: [130, 440, 8], look: [140, 300, 30] },
   sheffield: { pos: [440, 160, 8], look: [330, 180, 30] }, 'west-exterior': { pos: [-330, 60, 8], look: [-200, 60, 30] }, aerial: { pos: [-260, -260, 520], look: [140, 140, 0] },
 };
+const inOrder = (): Photo[] => [...photos].sort((a, b) => a.year - b.year || a.id.localeCompare(b.id));
 function photosNear(y: number): Photo[] { return photos.filter(p => Math.abs(p.year - y) <= (y >= 2006 ? 12 : 14)); }
 function pinsFor(y: number): PinSpec[] {
   const seen = new Map<string, number>();
@@ -356,11 +357,17 @@ function renderPanel() {
       }).join('') + `</details>`);
     wireKitRows(body);
   } else if (state.tab === 'photos') {
-    const near = photosNear(y), rest = photos.filter(p => !near.includes(p)).sort((a, b) => a.year - b.year);
-    const tile = (p: Photo) => `<button class="ph" data-photo="${p.id}"><img loading="lazy" src="${p.thumb}" alt="${esc(p.title)}"><span>${p.yearApprox ? 'c. ' : ''}${p.year} · ${esc(p.title)}</span></button>`;
-    body.innerHTML = `<h2>Photographs</h2><p class="lede">${photos.length ? 'Public-domain and Creative Commons photographs. Turn on <b>Photo locations</b> in the ⋯ menu to see roughly where each was taken.' : 'No photographs have been added yet.'}</p>` +
-      (near.length ? `<h3>Around ${y}</h3><div class="grid">${near.sort((a, b) => a.year - b.year).map(tile).join('')}</div>` : photos.length ? `<h3>Around ${y}</h3><p>None within a dozen years of ${y} yet.</p>` : '') +
-      (rest.length ? `<h3>Other years</h3><div class="grid">${rest.map(tile).join('')}</div>` : '');
+    // one line from 1914 to today, by decade, with a marker where the year on screen falls
+    const all = inOrder(), gap = Math.min(...all.map(p => Math.abs(p.year - y))), at = all.filter(p => p.year <= y).length; let decade = -1, html = '';
+    const here = `<div class="ph-now" id="ph-now"><b>${y}</b><span>You are here</span></div>`;
+    all.forEach((p, i) => {
+      const d = Math.floor(p.year / 10) * 10, open = d !== decade; if (i === at) html += (i ? '</div>' : '') + here + (open ? '' : '<div class="grid">');
+      if (open) { if (i && i !== at) html += '</div>'; decade = d; html += `<h3>${d}s</h3><div class="grid">`; }
+      html += `<button class="ph${Math.abs(p.year - y) === gap ? ' near' : ''}" data-photo="${p.id}"><img loading="lazy" src="${p.thumb}" alt=""><span><b>${p.yearApprox ? 'c. ' : ''}${p.year}</b>${esc(p.title)}</span></button>`;
+    });
+    html += '</div>' + (at === all.length ? here : '');
+    body.innerHTML = `<h2>Photographs</h2><p class="lede">${all.length ? `${all.length} pictures in order, from ${all[0].year} to ${all[all.length - 1].year}. Tap one to see it large, or to stand where it was taken.` : 'No photographs have been added yet.'}</p>` + (all.length ? html : '');
+    if (panelOpen) scrollToPhotos();
   } else {
     body.innerHTML = `<h2>How it’s built</h2><ul class="howto">
       <li>Built in code, not scanned: the plan comes from map outlines and published dimensions, and every part of the park changes with the year.</li>
@@ -410,22 +417,25 @@ $('#card').addEventListener('click', e => {
 
 // ---- photos ---------------------------------------------------------------------------------
 function openPhoto(id: string) {
-  const p = photos.find(x => x.id === id); if (!p) return;
-  const lb = $('#lightbox'); lb.hidden = false;
-  const vp = VIEWPOINTS[p.viewpoint];
+  const all = inOrder(), i = all.findIndex(x => x.id === id), p = all[i]; if (!p) return;
+  const lb = $('#lightbox'), vp = VIEWPOINTS[p.viewpoint], y = state.year, held = (document.activeElement as HTMLElement | null)?.dataset.go; lb.hidden = false;
+  const step = (d: -1 | 1) => { const q = all[i + d]; return `<button data-go="${d}" data-id="${q?.id ?? ''}"${q ? '' : ' disabled'} aria-label="${d < 0 ? 'Earlier' : 'Later'} photograph${q ? `, ${q.year}` : ''}">${d < 0 ? '‹ ' : ''}${q ? `${q.yearApprox ? 'c. ' : ''}${q.year}` : d < 0 ? 'First' : 'Last'}${d > 0 ? ' ›' : ''}</button>`; };
   lb.innerHTML = `<a class="full" href="${esc(p.file)}" target="_blank" rel="noopener" title="Open the picture at full size"><img src="${esc(p.file)}" alt="${esc(p.title)}"></a><div><button class="x" aria-label="Close">×</button>
+    <div class="lb-step">${step(-1)}<span>${i + 1} of ${all.length}</span>${step(1)}</div>
     <div class="yr">${p.yearApprox ? 'c. ' : ''}${p.year}</div><h4>${esc(p.title)}</h4><p>${esc(p.description)}</p>
     <p>Looking at: ${esc(p.lookingAt)}</p>
     <p class="credit">${esc(p.credit)} · ${p.licenseUrl ? `<a href="${esc(p.licenseUrl)}" target="_blank" rel="noopener">${esc(p.license)}</a>` : esc(p.license)} · <a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">source</a></p>
-    ${vp ? `<button class="act" data-id="${p.id}">Stand where this was taken</button>` : ''}</div>`;
+    <p class="lb-acts">${vp ? `<button class="act" data-id="${p.id}">Stand here in ${p.year}</button>` : ''}${p.year !== y ? `<button class="act quiet" data-year="${p.year}">See the park in ${p.year}</button>` : ''}</p></div>`;
+  if (held) (lb.querySelector<HTMLElement>(`[data-go="${held}"]:not([disabled])`) ?? lb.querySelector<HTMLElement>('.x'))!.focus();
 }
 $('#lightbox').addEventListener('click', e => {
-  const t = e.target as HTMLElement;
-  if (t.classList.contains('act')) {
-    const p = photos.find(x => x.id === t.dataset.id)!; const vp = VIEWPOINTS[p.viewpoint];
-    if (Math.abs(p.year - state.year) > 12) setYear(p.year);
-    engine.flyTo(V(...vp.pos), V(...vp.look), REDUCED(), p.viewpoint !== 'aerial'); setView(''); $('#lightbox').hidden = true; if (PHONE()) setPanel(false);
-  } else if (t.id === 'lightbox' || t.classList.contains('x')) $('#lightbox').hidden = true;
+  const t = e.target as HTMLElement, close = () => { $('#lightbox').hidden = true; };
+  if (t.dataset.go) { if (t.dataset.id) openPhoto(t.dataset.id); }
+  else if (t.dataset.year) { setYear(+t.dataset.year); close(); if (PHONE()) setPanel(false); }
+  else if (t.classList.contains('act')) {
+    const p = photos.find(x => x.id === t.dataset.id)!, vp = VIEWPOINTS[p.viewpoint]; setYear(p.year);
+    engine.flyTo(V(...vp.pos), V(...vp.look), REDUCED(), p.viewpoint !== 'aerial'); setView(''); close(); if (PHONE()) setPanel(false);
+  } else if (t.id === 'lightbox' || t.classList.contains('x')) close();
 });
 
 // ---- compare --------------------------------------------------------------------------------
@@ -528,7 +538,6 @@ $('#fade').addEventListener('transitionend', () => { const f = $('#fade'); if (f
 let modelTimer = 0, pendingModel: (() => void) | null = null;
 function setYear(y: number, wait = 140) {
   y = clampYear(y); if (y === state.year) return;
-  if (memory && y !== memory.year && y !== memory.year - 1) clearMemory();
   state.year = y; renderHead(); renderTimeline(); showCard(null); applyFilm(); writeHash();
   clearTimeout(modelTimer);
   pendingModel = () => { void loadModel(y); };
@@ -570,11 +579,11 @@ const VIEW_IDS = VIEW_ROW.flatMap(([, ids]) => ids);
 const VIEW_KEY = (id: string) => { const i = VIEW_IDS.indexOf(id); return i < 9 ? String(i + 1) : i === 9 ? '0' : ''; };
 {
   $('#views').innerHTML = VIEW_ROW.map(([name, ids], i) => (i ? `<i class="sep" aria-hidden="true"></i>` : '') +
-    `<div class="vgroup" role="group"${name ? ` aria-label="${name}"` : ''}>` + ids.map(id => `<button data-view="${id}" title="${esc(VIEWS[id].label)}${VIEW_KEY(id) ? ` (${VIEW_KEY(id)})` : ''}">${SHORT[id] ?? VIEWS[id].label}</button>`).join('') + `</div>`).join('') + '<button id="rewind"><span></span></button>';
+    `<div class="vgroup" role="group"${name ? ` aria-label="${name}"` : ''}>` + ids.map(id => `<button data-view="${id}" title="${esc(VIEWS[id].label)}${VIEW_KEY(id) ? ` (${VIEW_KEY(id)})` : ''}">${SHORT[id] ?? VIEWS[id].label}</button>`).join('') + `</div>`).join('') + '<button id="rewind" aria-expanded="false" aria-controls="memory" title="The years this view changed, one by one">What changed</button>';
 }
 /** Views of things that were not built yet (the concourse under the 1923 stand, the 1927 upper deck) are hidden in earlier years. */
 function renderViews() { const y = standYear(); document.querySelectorAll<HTMLElement>('#views button[data-view]').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); if (b.dataset.view === 'marquee') { b.textContent = y < MARQUEE ? 'Main entrance' : 'Marquee'; b.title = `${b.textContent} (Clark & Addison)${VIEW_KEY('marquee') ? `, ${VIEW_KEY('marquee')}` : ''}`; } }); rowEnds(); }
-function setView(id: string) { if (id !== state.view) clearMemory(); state.view = id; markView(id); updateDock(); writeHash(); }
+function setView(id: string) { state.view = id; markView(id); updateDock(); writeHash(); }
 /** Light the view in the row, and bring it into sight. */
 function markView(id: string) {
   document.querySelectorAll<HTMLElement>('#views button[data-view]').forEach(b => { const on = b.dataset.view === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
@@ -841,6 +850,8 @@ $('#panel-x').addEventListener('click', () => setPanel(false));
 $('#q-info').addEventListener('click', () => { closeMenu(); closeTime(); setPanel(!panelOpen); });
 /** Bring the event for the slider's year to the middle of the History list (once the panel is laid out). */
 function scrollToNow() { requestAnimationFrame(() => { const n = document.querySelector('#panel-body .ev.now') as HTMLElement | null; if (n && n.offsetParent) n.scrollIntoView({ block: 'center' }); }); }
+/** Bring the place of the year on screen to the top third of the Photos list. */
+function scrollToPhotos() { requestAnimationFrame(() => { const n = $('#ph-now'), b = $('#panel-body'); if (n?.offsetParent) b.scrollTop += n.getBoundingClientRect().top - b.getBoundingClientRect().top - b.clientHeight * 0.3; }); }
 /** The History / Season / Photos / Sources panel starts closed; the History button in the top bar opens it. */
 let panelOpen = false, panelTimer = 0;
 /** The panel slides in from the side (from the bottom on phones) and out again before it is hidden; the park slides over
@@ -849,7 +860,7 @@ function setPanel(open: boolean) {
   if (open) { clearMemory(); openYearPick(false); }
   if (open !== panelOpen && !PHONE() && state.compare !== null) moveSplit(open ? engine.split * freeShare() : engine.split / freeShare());
   panelOpen = open; const p = $('#panel'); clearTimeout(panelTimer);
-  if (open) { p.hidden = false; void p.offsetWidth; p.classList.add('open'); if (state.tab === 'history') scrollToNow(); hideToast(); }
+  if (open) { p.hidden = false; void p.offsetWidth; p.classList.add('open'); if (state.tab === 'history') scrollToNow(); else if (state.tab === 'photos') scrollToPhotos(); hideToast(); }
   else { p.classList.remove('open'); panelTimer = window.setTimeout(() => { if (!panelOpen) p.hidden = true; }, REDUCED() ? 0 : 320); }
   document.body.classList.toggle('panel-open', open); $('#q-info').classList.toggle('on', open); $('#q-info').setAttribute('aria-expanded', String(open));
   fit(!REDUCED()); placeGameBar();
@@ -1108,52 +1119,49 @@ $('#walk-in').onclick = () => startWalk(true);
 
 $('#t-tour').onclick = () => startTour();
 
-// Each location pairs a dated change with the preceding season. Preserve the
-// visitor's camera across both years, substituting the era station if needed.
-// The change has to be in the picture from there: a spot of the visitor's own, and the concourse, have none to offer.
-const milestones: Record<string, number> = {
-  upper: 1937, marquee: 1934, plate: 1937, seat: 1937, infield: 1989, bleachers: 1988, wavelandSt: 2006, sheffieldSt: 2006, waveland: 2015,
-  wrigleyville: 2018, aerial: 1923,
+// What changed here: every dated change that shows from the spot the visitor stands at, one button a year, with the year before each
+// to compare. The row of views stays in reach, and the list goes with the view.
+const CHANGES: Record<string, number[]> = {
+  aerial: [1914, 1923, 1927, 1937, 1988, 2006, 2015, 2017, 2018], wrigleyville: [1914, 1923, 1927, 1937, 1988, 2006, 2015, 2017, 2018],
+  seat: [1914, 1923, 1937, 1944, 1952, 1970, 2006, 2015], plate: [1914, 1923, 1937, 1944, 1952, 1970, 2006, 2015], upper: [1927, 1937, 1944, 1952, 1970, 2006, 2015],
+  infield: [1914, 1923, 1927, 1988, 1989], bleachers: [1937, 1952, 1988, 1989], marquee: [1914, 1934, 1960],
+  wavelandSt: [1914, 1923, 1937, 2006, 2015], sheffieldSt: [1914, 1923, 1937, 2006, 2015], waveland: [1937, 1944, 1970, 1988, 2006, 2015],
 };
-let memory: { year: number; origin: number } | null = null;
-function landmark() {
-  const year = milestones[state.view];
-  return EVENTS.find(e => e.year === year && e.kind === 'build');
-}
+/** The visitor's own spot, inside the park or out, has no list made for it: the changes anyone would see. */
+const ANYWHERE = [1914, 1923, 1927, 1937, 1988, 2006, 2015];
+let memory: { origin: number; year: number } | null = null;
+const changesHere = () => (state.view === 'concourse' ? [] : CHANGES[state.view] ?? ANYWHERE).filter(y => !state.view || viewAt(state.view, y));
+const changeText = (y: number) => EVENTS.find(e => e.year === y && e.kind === 'build')!;
+/** The change the year on screen comes after: the last one up to it, or the first of all. The year before a change belongs to that change while it is being compared. */
+function changeNow(list: number[]) { const y = state.year; if (memory && list.includes(memory.year) && (y === memory.year || y === memory.year - 1)) return memory.year; return [...list].reverse().find(c => c <= y) ?? list[0]; }
 function updateDock() {
-  const mark = landmark(), chip = $('#rewind'); chip.hidden = !mark; rowEnds(); if (!mark) return;
-  const { year, title } = mark, here = state.year === year;
-  chip.querySelector('span')!.innerHTML = here ? `See ${year - 1}<em> · the year before</em>` : `See ${year}<em> · ${esc(title)}</em>`; chip.title = here ? `The year before: ${title}` : title; rowEnds();
-  if (!memory) return;
-  const before = state.year < year;
-  $('#memory h2').textContent = title;
-  $('#memory p').textContent = mark.text;
-  $('#alternate').textContent = before ? `After · ${year}` : `Before · ${year - 1}`;
-  $('#return-year').textContent = memory.origin === year || memory.origin === year - 1 ? 'Done' : 'Back to ' + memory.origin;
+  const list = changesHere(), chip = $('#rewind'); chip.hidden = !list.length; rowEnds();
+  if (!memory) return; if (!list.length) { clearMemory(); return; }
+  const now = changeNow(list), i = list.indexOf(now), e = changeText(now), before = state.year === now - 1, first = now === FIRST_YEAR; memory.year = now;
+  $('#mem-year').textContent = String(now); $('#memory h2').textContent = e.title; $('#memory p').textContent = e.text;
+  ($('#mem-prev') as HTMLButtonElement).disabled = i === 0; ($('#mem-next') as HTMLButtonElement).disabled = i === list.length - 1;
+  const years = list.map(y => `<button data-change="${y}" title="${esc(changeText(y).title)}" aria-pressed="${y === now}">${y}</button>`).join(''), row = $('#mem-years');
+  if (row.dataset.list !== list.join()) { row.dataset.list = list.join(); row.innerHTML = years; } else row.querySelectorAll<HTMLElement>('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.change! === now)));
+  const on = row.querySelector<HTMLElement>('[aria-pressed=true]'); if (on) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 });
+  $('#alternate').hidden = first; $('#alternate').textContent = state.year === now ? `Before: ${now - 1}` : `${before ? 'After' : 'Go to'}: ${now}`;
+  const back = $('#return-year'); back.hidden = memory.origin === state.year; back.textContent = `Back to ${memory.origin}`;
+  document.body.style.setProperty('--mem-h', `${$('#memory').offsetHeight}px`);
 }
-function clearMemory() {
-  memory = null;
-  $('#memory').hidden = true;
-}
-function leaveMemory() {
-  if (!memory) return;
-  const origin = memory.origin;
-  clearMemory();
-  setYear(origin, 0);
-  $('#walk-in').focus({preventScroll: true});
-}
+function clearMemory() { if (!memory) return; memory = null; $('#memory').hidden = true; $('#rewind').setAttribute('aria-expanded', 'false'); centreView(false); rowEnds(); }
+/** Put the list away and go back to the year it was opened in. */
+function leaveMemory() { if (!memory) return; const origin = memory.origin; clearMemory(); if (state.year !== origin) setYear(origin, 0); $('#rewind').focus({ preventScroll: true }); }
 $('#rewind').onclick = () => {
-  const year = landmark()?.year; if (!year) return;
- 
-  memory = { year, origin: state.year };
-  $('#memory').hidden = false;
-  setYear(state.year === year ? year - 1 : year, 0);
-  $('#alternate').focus({preventScroll: true});
+  if (memory) { clearMemory(); $('#rewind').focus({ preventScroll: true }); return; }
+  showCard(null); memory = { origin: state.year, year: 0 }; $('#memory').hidden = false; $('#rewind').setAttribute('aria-expanded', 'true'); updateDock();
+  $('#mem-years [aria-pressed=true]').focus({ preventScroll: true });
 };
-$('#alternate').onclick = () => {
-  if (memory) setYear(state.year === memory.year ? memory.year - 1 : memory.year, 0);
-};
+const goChange = (y: number) => { if (!memory) return; memory.year = y; if (state.year === y) updateDock(); else setYear(y, 0); };
+$('#mem-years').onclick = e => { const y = (e.target as HTMLElement).dataset.change; if (y) goChange(+y); };
+for (const [id, d] of [['#mem-prev', -1], ['#mem-next', 1]] as const) $(id).onclick = () => { const list = changesHere(), y = list[list.indexOf(changeNow(list)) + d]; if (y) goChange(y); };
+$('#alternate').onclick = () => { if (memory) { const y = memory.year; setYear(state.year === y ? y - 1 : y, 0); } };
 $('#return-year').onclick = leaveMemory;
+$('#mem-x').onclick = () => { clearMemory(); $('#rewind').focus({ preventScroll: true }); };
+new ResizeObserver(() => { if (memory) document.body.style.setProperty('--mem-h', `${$('#memory').offsetHeight}px`); }).observe($('#memory'));
 
 // The demo drives the same camera, clock and split renderer as the explorer.
 // The route excerpts are in feet. Let a loading chapter finish before timing it.
