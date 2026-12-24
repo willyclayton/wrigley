@@ -65,7 +65,7 @@ function cracks(c: Ctx, w: number, h: number, n: number, color: string, r: () =>
 // ---------------------------------------------------------------- ground and paving
 
 /** Street surfaces. One tile is 64 ft. */
-export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'new' | 'cinder' | 'alleyDirt' | 'alleyConc' | 'gravel'): THREE.CanvasTexture {
+export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'new' | 'cinder' | 'alleyDirt' | 'alleyConc' | 'gravel' | 'screenings'): THREE.CanvasTexture {
   return tex('pave' + kind, 512, 512, (c, w, h) => {
     const r = rng(kind.length * 77 + kind.charCodeAt(0));
     if (kind === 'setts') {
@@ -85,12 +85,13 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
       grain(c, w, h, 5000, 0.08, r);
       return;
     }
-    const base = { macadam: '#8f8676', old: '#77746e', mid: '#5c5d5e', new: '#47494b', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
+    const base = { macadam: '#8f8676', old: '#77746e', mid: '#5c5d5e', new: '#47494b', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad', screenings: '#a79f8e' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
     c.fillStyle = base; c.fillRect(0, 0, w, h);
-    blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' ? 0.05 : 0.16, r);
+    blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' || kind === 'screenings' ? 0.05 : 0.16, r);
     blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : 0.09, r);
     grain(c, w, h, 16000, kind === 'macadam' || kind === 'cinder' || kind === 'alleyDirt' ? 0.10 : 0.045, r, 1);
-    if (kind === 'macadam' || kind === 'alleyDirt' || kind === 'cinder' || kind === 'gravel') {
+    if (kind === 'screenings') { grain(c, w, h, 14000, 0.09, r, 1); blotch(c, w, h, 16, 8, 26, '70,64,54', 0.05, r); } // stone screenings, rolled: a fine, even grain
+    else if (kind === 'macadam' || kind === 'alleyDirt' || kind === 'cinder' || kind === 'gravel') {
       // wheel ruts and puddled low spots
       blotch(c, w, h, 14, 12, 40, '58,48,38', kind === 'gravel' ? 0.07 : 0.3, r);
       c.strokeStyle = kind === 'gravel' ? 'rgba(120,105,85,0.18)' : 'rgba(60,50,40,0.18)'; c.lineWidth = 3;

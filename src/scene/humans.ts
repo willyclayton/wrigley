@@ -139,7 +139,7 @@ void human(inout vec3 p, inout vec3 n) {
   float hw = 0.0; for (int i = 0; i < 3; i++) { float b = aBone[i]; hw += b > 3.5 && b < 4.5 ? aWgt[i] : b > 2.5 && b < 3.5 ? aWgt[i] * 0.4 : 0.0; }
   ${mode === 'seat' ? `
   float cW = 0.62831853, watch = smoothstep(3.2, 4.6, uP) * (1.0 - smoothstep(5.0, 6.8, uP));
-  float yaw = (0.55 * (s2 - 0.5) + 0.42 * sin(cW * (1.0 + floor(s3 * 2.0)) * uT + sd * 6.2831853) * step(0.35, s2)) * (1.0 - 0.8 * watch), nod = 0.06 * sin(cW * 2.0 * uT + s3 * 6.2831853) + 0.10 * (s3 - 0.35);` : `
+  float yaw = (0.55 * (s2 - 0.5) + 0.42 * sin(cW * (1.0 + floor(s3 * 2.0)) * uT + sd * 6.2831853) * step(0.35, s2) + (sd < 0.5 ? 0.85 : -0.85) * step(0.7, s3) * smoothstep(0.25, 0.75, sin(cW * uT + s2 * 6.2831853))) * (1.0 - 0.8 * watch), nod = 0.06 * sin(cW * 2.0 * uT + s3 * 6.2831853) + 0.10 * (s3 - 0.35);` : `
   float yaw = 0.34 * (s2 - 0.5) + 0.22 * sin(uWalk * (0.23 + 0.2 * s2) + sd * 6.2831853), nod = 0.05 + 0.10 * (s3 - 0.3);`}
   if (hw > 0.0) {
     float a = yaw * hw, c = cos(a), s = sin(a), b = nod * hw, cb = cos(b), sb = sin(b); vec3 q = p - vec3(0.0, J.x, J.y);
@@ -170,7 +170,12 @@ void human(inout vec3 p, inout vec3 n) {
   ${mode === 'seat' ? `
   // breathing and shifting in the seat, on whole-number multiples of the loop's 0.1 Hz; everyone leans in as the pitch comes
   float cK = clamp(p.y / 2.7, 0.0, 1.0); p.x += cK * 0.05 * sin(cW * (1.0 + floor(sd * 3.0)) * uT + sd * 6.2831853); p.z += cK * (0.03 * sin(cW * (2.0 + floor(s2 * 3.0)) * uT + s2 * 6.2831853) + (seated ? 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP)) : 0.0));
-  p.x += song * 0.34 * smoothstep(-1.4, 4.4, p.y) * sin(bt); p.y += song * 0.09 * abs(sin(bt));` : ''}
+  // on their feet, the weight goes over onto one leg, stays there a while, and goes back
+  if (!seated) { float sh = sin(cW * (1.0 + step(0.5, s2)) * uT + s3 * 6.2831853); sh = clamp(1.8 * sh, -1.0, 1.0); sh *= 1.5 - 0.5 * sh * sh; float leg = clamp((p.y + 2.9) / 3.0, 0.0, 1.0); p.x += (0.13 * leg - 0.07 * cK) * sh * rest; p.y -= 0.03 * leg * abs(sh) * rest; }
+  p.x += song * 0.34 * smoothstep(-1.4, 4.4, p.y) * sin(bt); p.y += song * 0.09 * abs(sin(bt));` : `
+  // standing about on the street: breath, and the weight going from one leg to the other
+  { float st = 1.0 - w, sh = clamp(1.8 * sin(uWalk * (0.24 + 0.2 * s2) + sd * 6.2831853), -1.0, 1.0); sh *= 1.5 - 0.5 * sh * sh; float leg = clamp((p.y + 2.9) / 3.0, 0.0, 1.0), top = clamp(p.y / 2.7, 0.0, 1.0);
+    p.x += st * ((0.14 * leg - 0.08 * top) * sh + 0.02 * top * sin(uWalk * 0.9 + s3 * 6.2831853)); p.y -= st * 0.03 * leg * abs(sh); p.z += st * top * 0.03 * sin(uWalk * 1.4 + s2 * 6.2831853); }`}
 }
 `;
 }
@@ -217,10 +222,10 @@ function materials(mode: Mode, c: Clocks) {
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = mix(clamp(vHu.x * 1.12, 0.0, 1.0), 0.6, bald); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-7'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-8'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
-  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-4';
+  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-5';
   const m = { look, depth }; mats.set(mode, m); return m;
 }
 

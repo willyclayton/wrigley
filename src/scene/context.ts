@@ -7,6 +7,7 @@ import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import { Crowd } from './seating';
 import { viewSpots } from './park';
+import { walkFor } from './arrival';
 import { Path, clipLine, joinLines, joinTracks, trains } from './city';
 import { StreetIn, Traffic, TransitSpec, buildTraffic } from './traffic';
 import { cubsRoundel } from './textures';
@@ -403,7 +404,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // red clay pavers inside the property line from 2008: the Clark plaza and Gate D by 2008-10, the corner by 2010-14
     // (research/catalog/facade-old.md; the corner is paved with the rest from 2008, an assumption)
     if (year >= 2008) B('streets', 'apronBrick', CT.groundMat('apronBrick', CT.brickPavers, 0, 0.5), false).poly(PARK_BLOCK, -0.45, WHITE, flatUV(64));
-    else B('streets', 'apron', CT.groundMat('apron2' + (year < 1930), () => CT.paving(year < 1930 ? 'alleyDirt' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xd8d0c0 : 0xd0cec8), flatUV(64));
+    // to 1929: light, even stone screenings, rolled. No photograph shows this ground, so the surface is an assumption; what is
+    // documented is that it was open space, kept for shops never built and used for automobiles (research/catalog/early-outside.md)
+    else B('streets', 'apron', CT.groundMat('apron3' + (year < 1930), () => CT.paving(year < 1930 ? 'screenings' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xf2eee4 : 0xd0cec8), flatUV(64));
+    if (year < 1923) B('streets', 'flatstrip1', CT.groundMat('cinder', () => CT.paving('cinder'), 3, 0.6), false).poly([[-225.5, 364.5], [-225.5, -108], [-172, -108], [-172, 364.5]].map(q => fromGrid(q[0], q[1])), Y_FLAT + 0.04, K(0xd6d0c4), flatUV(64));
     // the model stops at the edge of the surrounding blocks and stands on a plain base, like a site model
     const base = B('streets', 'plain', undefined, false), bk = K(0x23272c), c4 = gridBox(NEAR.e0 + 0.75, NEAR.n0 + 0.75, NEAR.e1 - 0.75, NEAR.n1 - 0.75); // just inside the cut, so the cut never grazes these faces
     for (let w = 0; w < 4; w++) { const a = c4[w], b = c4[(w + 1) % 4]; base.wall(b, a, -22, Y_BASE, 0, 1, 0, 1, bk); }
@@ -444,6 +448,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pavers, d3, 0, d3 + 13, Y_BASE, WHITE);
         else band(r.green ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green ? green : conc);
       }
+    }
+    // the park's own corner at Clark and Addison, where the two sidewalks end short of each other: paved with them
+    {
+      const kite = [[-178, -219], [-185.9, -222.1], [-181.4, -230], [-178.6, -232.2], [-175, -232.2]].map(q => fromGrid(q[0], q[1])), gb = year >= 2015 ? pavers : walk, k = year >= 2015 ? WHITE : conc;
+      gb.poly(kite, -0.015, k, flatUV(20)); for (let i = 1; i < 4; i++) gb.wall(kite[i], kite[i + 1], Y_ROAD, -0.015, 0, dist(kite[i], kite[i + 1]) / 20, 0, 0.03, curbK);
     }
     // paint: centre lines, parking and bicycle lanes, crosswalks
     const white = K(0xe6e4dc), yellow = K(0xd9a521), py = Y_ROAD + 0.03;
@@ -1733,6 +1742,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       for (let i = 0; i < shed.length; i++) { const a = shed[i], b = shed[(i + 1) % shed.length]; wood.wall(a, b, Y_BASE, h, 0, dist(a, b) / 14, 0, h / 14, k); wood.wall(b, a, Y_BASE, h, 0, dist(a, b) / 14, 0, h / 14, k); }
       sh.poly(shed, h, K(0x4d443b), flatUV(8));
       for (const [e, n, r] of [[-330, 250, 13], [-370, 300, 15], [-335, 320, 12], [-420, 335, 13]]) piles.push([...fromGrid(e, n), r]);
+      // dark capitals "COAL" on a light board above this roof, seen over the last row of the stand on the third-base side (1915
+      // panorama, research/catalog/early-outside.md 1.1); its size, its place on the shed and the other years are assumptions
+      plate('coalYard', fromGrid(-308.4, 122), GE, 15.4, 24, 6.4, canvasMat('coalBoard', 512, 136, (c, w, h) => { c.fillStyle = '#d6d0bf'; c.fillRect(0, 0, w, h); c.fillStyle = '#25231f'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 112px Arial, sans-serif'; c.fillText('COAL', w / 2, h * 0.54, w * 0.86); }));
       put(instances(wagonGeo(), CT.mat('props'), [[-345, 275, 1.9], [-395, 318, -0.6], [-325, 345, 1.5]].map(([e, n, ang]) => { const q = fromGrid(e, n); return { u: q[0], v: q[1], ang }; }), 'coalYard'));
     } else {
       const silo = B('coalYard', 'silo'), corr = B('coalYard', 'corr'), st = B('coalYard', 'steel'), ck = K(0xf2eee4);
@@ -1981,6 +1993,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         car(c[0], c[1], ANG_N + (flip ? Math.PI : 0), seed);
       }
     }
+    // 1914-22: automobiles stand in the strip of nearly 60 ft kept free along Clark and Seminary ("an enormous space also has been
+    // set aside for automobiles", 1914 press quoted by SABR); how many, and in what rows, is an assumption
+    if (year < 1923) for (const [e, turn] of [[-214, 0], [-186, Math.PI]]) for (let n = -96; n < 340; n += 10.5) { seed++; if (hash(seed * 5.7) < 0.24 + 0.045 * (year - 1914) + (n < 120 ? 0.16 : 0)) { const c = fromGrid(e + 2 * hash(seed), n); car(c[0], c[1], ANG_E + turn + (hash(seed * 3.1) - 0.5) * 0.12, seed); } }
     const near = (q: Place) => dist([q.u, q.v], PARK);
     for (const [style, places] of cars) {
       const all = places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), n = LITE ? 24 : 90; // the whole detail only on the cars nearest the park
@@ -2066,6 +2081,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       else transitSpecs.push({ street: /Clark/, stopsAt: /Addison|Waveland|Cornelia/, offset: 0, headway: 420, first: 40, len: 40, wid: 8.6, dwell: 15, make: vehMake(bus, 40), tram: false });
       if (year >= 1930) transitSpecs.push({ street: /Addison/, stopsAt: /Clark|Sheffield/, offset: 0, headway: 420, first: 200, len: year < 1958 ? 33 : 40, wid: 8.6, dwell: 15, make: vehMake(year < 1958 ? 'busGreen' : bus, year < 1958 ? 33 : 40), tram: false });
       const fl = fleet(year), game0 = game.start ?? 800, dur = game.dur ?? gameLength(year);
+      // the ways in: the place on the sidewalk, then the path from there through the gate (arrival.ts)
+      const e2 = (x: number, y: number) => fromGrid(x + 66.1, y + 1.57), mainIn = walkFor(year).gateway;
+      const ways: P2[][] = year < 1923 ? [[fromGrid(-205, -180), ...mainIn], [e2(312, -152), e2(299, -152.6), e2(284, -166)], ...(year === 1914 ? [[e2(312, 162), e2(299.4, 162)]] : [])] : [[fromGrid(-205, -180), ...mainIn], [fromGrid(362, 365)]];
       const traffic = buildTraffic(g, {
         year, lite: LITE, seed: year * 7 + 3, streets: streetsIn,
         rate: st => /Waveland/.test(st.name) ? (year >= 2008 ? 0 : 0.02 * era) : st.main ? 0.05 * era : 0.006 * era,
@@ -2080,7 +2098,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         speed: st => (st.main ? 40 : 30) * (year < 1930 ? 0.75 : 1),
         cars: fl.map(([style, w]) => ({ geo: carGeo(style), mat: carMaterial(), len: CAR_LEN[style], wid: 6.4, weight: w })), colors: carColors(year),
         transit: transitSpecs,
-        gates: [fromGrid(-205, -180), fromGrid(362, 365)], station: fromGrid(596, -226),
+        gates: ways.map(q => q[0]), inside: ways.map(q => q.slice(1)), station: fromGrid(596, -226),
         flow: min => ({ k: walkShare(min, game0, dur), arriving: min < game0 + 20 }),
         share: game.share ?? 0.7, trainsIn: (a, b) => trainArrivals(a, b), people: LITE ? 450 : 1400,
       });

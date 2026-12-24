@@ -7,6 +7,7 @@ import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamo
 import { staff } from './staff';
 import { Crowd, buildSeating } from './seating';
 import { walkFor } from './arrival';
+import { buildEarlyOutside } from './earlyOutside';
 import * as TE from './texturesEarly';
 import { brickBond, brickBondNormal, leafDoorTex, signTex } from './texturesExt';
 
@@ -287,6 +288,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     // field face from 1919-20: the Wilson sign painted along the wall (Pathy); bare brick before that
     if (year >= 1919) { const a = new QuadList(); a.quad(p3(SHEFF - 0.06, 0, 0), p3(SHEFF - 0.06, 318, 0), p3(SHEFF - 0.06, 318, hS), p3(SHEFF - 0.06, 0, hS), 0, 8, 0, 1); add('streetWall', a.build()!, sharedMat('adWallEarly', () => mat({ map: TE.adWallTexture(), side: THREE.DoubleSide })), { cast: false }); }
   }
+  buildEarlyOutside(add, park, st, year, brickE, sharedMat('capEarly', () => mat({ color: 0xd8d4c8, roughness: 0.9 })));
   if (year >= 1916) add('streetWall', ribbon(line(y => [SHEFF, y], 0, 318).map((a, i, arr) => ({ a, b: [a[0] + 1, a[1]] as P2, t: i / (arr.length - 1) })), () => [[0.3, hS], [0.3, hS + 10]], [2, 2]),
     alphaMat('screen-early', T.meshTexture('scr', '#8b958c', 6, 2, 0.9), { roughness: 0.7 }), { cast: false });
 

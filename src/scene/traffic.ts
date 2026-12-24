@@ -31,6 +31,8 @@ export interface TrafficOpts {
   cars: VehicleKind[]; colors: number[];
   transit: TransitSpec[];
   gates: P2[]; station: P2 | null;
+  /** For each gate, the path from its place on the sidewalk through it; nothing where people are let go at the wall. */
+  inside?: P2[][];
   /** The share of the crowd on the move at a time of day (context.ts walkShare), and whether it is arriving. */
   flow: (minute: number) => { k: number; arriving: boolean };
   share: number;
@@ -47,7 +49,7 @@ interface Edge { id: number; a: Node; b: Node; len: number; cross: { ix: Ix; str
 interface Approach { ix: Ix; sStop: number; near: Edge[]; far: Edge[]; farLo: number; boxEnd: number; stopSign: boolean; cross: Street }
 interface Lane { street: Street; dir: 1 | -1; path: Path; off: number; tram: boolean; veh: Veh[]; app: Approach[]; rate: number; v0: number; stops: { s: number; ix: Ix }[]; spec?: TransitSpec; hold: number; holdAt: number; cw: Map<number, [number, number]> }
 interface Veh { stuck: number; lane: Lane; s: number; v: number; len: number; wid: number; kind: number; slot: number; color: number; stopped: number; cleared: number; dwell: number; served: number; transit: boolean; obj?: THREE.Object3D; door?: number; rel?: number }
-interface Walker { slot: number; on: boolean; node: Node; edge: Edge | null; u: number; lat: number; speed: number; dest: number; p: P2; wait: number; free: P2[] | null; freeLane: Lane | null; head: number; gait: number }
+interface Walker { slot: number; on: boolean; node: Node; edge: Edge | null; u: number; lat: number; speed: number; dest: number; p: P2; wait: number; free: P2[] | null; freeLane: Lane | null; /** on his way between the sidewalk and a gate, off the streets */ yard?: 'in' | 'out'; head: number; gait: number }
 
 const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const sub = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]];
@@ -305,10 +307,10 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
   let real: Humans | null = null; const whos: (Person | undefined)[] = [], EYE = new THREE.Vector3(), GAIT = [0, 0, 0];
   const scale = walkers.map((_, i) => { const d = crowd.dress(o.seed * 0.37 + i * 1.618); return [d.s, d.sy]; });
 
-  const startWalker = (at: Node, dest: Node, free: P2[] | null = null, freeLane: Lane | null = null) => {
+  const startWalker = (at: Node, dest: Node, free: P2[] | null = null, freeLane: Lane | null = null, yard?: 'in' | 'out') => {
     const w = walkers.find(x => !x.on); if (!w || !next.has(dest.id)) return;
     if (at === dest) return;
-    w.on = true; w.node = at; w.edge = null; w.u = 0; w.dest = dest.id; w.lat = (R() * 2 - 1); w.speed = 3.9 + R() * 1.1; w.wait = 0; w.free = free; w.freeLane = freeLane;
+    w.on = true; w.node = at; w.edge = null; w.u = 0; w.dest = dest.id; w.lat = (R() * 2 - 1); w.speed = 3.9 + R() * 1.1; w.wait = 0; w.free = free; w.freeLane = freeLane; w.yard = free ? yard : undefined;
     w.p = free ? free[0] : [at.p[0], at.p[1]];
   };
   const randomEnd = () => ends.filter(e => e.out.length)[Math.floor(R() * ends.filter(e => e.out.length).length)];
@@ -404,19 +406,22 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
       if (l.hold > 0) l.hold -= dt;
     }
     // walkers
-    for (const e of edges) e.on = 0;
+    const f0 = o.flow(minute); for (const e of edges) e.on = 0;
     for (const w of walkers) if (w.on && w.edge && w.edge.cross) { w.edge.on++; edges[w.edge.b.out.find(x => x.b === w.edge!.a)!.id].on++; }
     for (const w of walkers) if (w.on && w.free && w.freeLane) w.freeLane.hold = Math.max(w.freeLane.hold, 0.5);
     for (const w of walkers) {
       if (!w.on) continue;
-      if (w.free) { // off a streetcar, straight to the kerb and the corner
+      if (w.free) { // off a streetcar, straight to the kerb and the corner; or between the sidewalk and the inside of a gate
         const tgt = w.free[1], d = sub(tgt, w.p), L = Math.hypot(...d);
-        if (L < 0.6) { w.free.shift(); if (w.free.length < 2) { w.free = null; w.freeLane = null; } }
+        if (L < 0.6) { w.free.shift(); if (w.free.length < 2) { w.free = null; w.freeLane = null; if (w.yard === 'in') w.on = false; w.yard = undefined; } }
         else w.p = add(w.p, d, Math.min(1, (w.speed * dt) / L));
         continue;
       }
       if (!w.edge) {
-        if (w.node.id === w.dest) { w.on = false; continue; }
+        if (w.node.id === w.dest) {
+          const into = f0.arriving ? o.inside?.[gateN.indexOf(w.node)] : undefined; if (!into?.length) { w.on = false; continue; }
+          w.yard = 'in'; w.free = [w.p, ...into.map((q): P2 => [q[0] + w.lat * 1.6, q[1] - w.lat * 1.6])]; continue;
+        }
         const e = edges[next.get(w.dest)![w.node.id]]; if (!e) { w.on = false; continue; }
         if (e.cross) {
           const need = e.len / w.speed;
@@ -444,7 +449,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
         if (minute >= 420 && minute <= 1410 && R() < 0.35 * h) startWalker(randomEnd(), randomEnd());
         if (busy > 0.01 && gateN.length) {
           if (f.arriving) { const n = rateCount(3.2 * busy * h); for (let i = 0; i < n; i++) startWalker(randomEnd(), gateN[Math.floor(R() * gateN.length)]); }
-          else { const n = rateCount(5 * busy * h); for (let i = 0; i < n; i++) { const r = R(); startWalker(gateN[Math.floor(R() * gateN.length)], r < 0.35 && stationN ? stationN : randomEnd()); } }
+          else { const n = rateCount(5 * busy * h); for (let i = 0; i < n; i++) { const r = R(), gi = Math.floor(R() * gateN.length), from = o.inside?.[gi]; startWalker(gateN[gi], r < 0.35 && stationN ? stationN : randomEnd(), from?.length ? [...from].reverse().concat([gateN[gi].p]) : null, null, 'out'); } }
         }
         // off a train at Addison: a crowd for the game
         const tr = o.trainsIn(lastTrainT, t); lastTrainT = t;
@@ -490,7 +495,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
 
   // ---- drawing --------------------------------------------------------------------------------
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
-  const lastP: P2[] = walkers.map(() => [0, 0]);
+  const lastP: P2[] = walkers.map(() => [0, 0]), steps: { a: number; g: number; ph: number }[] = []; let drawnAt = 0;
   const draw = () => {
     for (const l of lanes) for (const v of l.veh) {
       const c = l.path.at(v.s - v.len / 2); if (v.s - v.len > l.path.len || v.s < 0) { if (v.obj) v.obj.visible = false; else carMeshes[v.kind].setMatrixAt(v.slot, hidden); continue; }
@@ -507,17 +512,20 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
       const m = wMeshes[w.head]; if (!m) return;
       if (!w.on) { m.setMatrixAt(w.slot, hidden); return; }
       const lp = lastP[i], d = sub(w.p, lp), moving = Math.hypot(...d) > 0.01;
-      const ang = moving ? Math.atan2(d[0], -d[1]) : (m.userData['a' + w.slot] as number | undefined) ?? 0; if (moving) m.userData['a' + w.slot] = ang;
+      const way = moving ? Math.atan2(d[0], -d[1]) : undefined, far0 = Math.hypot(...d);
+      // he turns into a new way over a step or so, gets going and stops over one, and his feet go by the ground he covers
+      const s = steps[i] ??= { a: way ?? 0, g: 0, ph: w.gait }, dt = Math.min(0.5, Math.max(0, simT - drawnAt)); if (far0 > 12 || !dt) { if (way !== undefined && far0 > 12) s.a = way; } else { if (way !== undefined) s.a += (((way - s.a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * (1 - Math.exp(-dt / 0.22)); s.g += ((moving ? 0.42 : 0) - s.g) * (1 - Math.exp(-dt / 0.2)); s.ph += far0 * 1.53 / scale[i][1]; }
+      const ang = s.a;
       const e = w.edge, kf = e?.cross ? Math.max(0.02, (e.len / 2 - e.cross.street.hw) / e.len) : 0, kk = e ? w.u / e.len : 0;
-      const inRoad = w.free !== null || (!!e?.cross && kk > kf && kk < 1 - kf);
+      const inRoad = (w.free !== null && !w.yard) || (!!e?.cross && kk > kf && kk < 1 - kf);
       Q.setFromAxisAngle(UP, ang); M.compose(P.set(w.p[0], (inRoad ? -0.5 : 0) + 2.93 * scale[i][1], -w.p[1]), Q, S.set(scale[i][0], scale[i][1], scale[i][0]));
       const away = real ? P.distanceTo(eye) : 1e9;
-      if (real && away < far) { const h = o.seed * 0.37 + i * 1.618; GAIT[0] = w.gait; GAIT[1] = 2 * Math.PI * 0.95 * w.speed / 3.9; GAIT[2] = moving ? 0.42 : 0; real.add(whos[i] ??= person({ year: o.year, ...crowd.dress(h), h }), M.elements, 0, away < fine ? 0 : 1, i % 3 ? 'stand' : 'pockets', undefined, GAIT); m.setMatrixAt(w.slot, hidden); }
+      if (real && away < far) { const h = o.seed * 0.37 + i * 1.618; GAIT[0] = s.ph; GAIT[1] = 0; GAIT[2] = s.g; real.add(whos[i] ??= person({ year: o.year, ...crowd.dress(h), h }), M.elements, 0, away < fine ? 0 : 1, i % 3 ? 'stand' : 'pockets', undefined, GAIT); m.setMatrixAt(w.slot, hidden); }
       else m.setMatrixAt(w.slot, M);
       const ga = gaitArr[w.head]; if (ga) ga.setZ(w.slot, moving ? 0.42 : 0);
       lastP[i] = [w.p[0], w.p[1]];
     });
-    real?.end();
+    drawnAt = simT; real?.end();
     wMeshes.forEach((m, hi) => { if (m) { m.instanceMatrix.needsUpdate = true; const ga = gaitArr[hi]; if (ga) ga.needsUpdate = true; } });
   };
 

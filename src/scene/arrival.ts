@@ -17,6 +17,8 @@ export interface Walk {
   pose(fraction: number, position: Vector3, direction: Vector3): void;
   /** The part of the route inside the park, in the frame the park is built in, for keeping seats and people off it. */
   clear: Vector3[];
+  /** The same way in for the people on the street (traffic.ts), from the corner to a few steps past the gate, today's field feet. */
+  gateway: [number, number][];
 }
 
 /** The seat and what it looks at. From 1923, in today's field feet. */
@@ -60,7 +62,7 @@ const made = new Map<string, Walk>();
 /** The walk as it goes in a year. */
 export function walkFor(year: number): Walk {
   const key = routeOf(year), hit = made.get(key); if (hit) return hit;
-  const early = key === 'early', { gate: at, pts } = ROUTES[key], curve = new CatmullRomCurve3(pts.map(p => V(...p))), length = curve.getLength();
+  const early = key === 'early', { gate: at, pts } = ROUTES[key], nGate = pts.findIndex(q => q[0] === at[0] && q[1] === at[1]), curve = new CatmullRomCurve3(pts.map(p => V(...p))), length = curve.getLength();
   const local = (f: number, into?: Vector3) => curve.getPointAt(MathUtils.clamp(f, 0, 1), into);
   const point = (f: number, into?: Vector3) => early ? fromEarly(local(f, into)) : local(f, into);
   // where the floor starts to rise, where it is highest, and where the street wall is passed
@@ -86,6 +88,7 @@ export function walkFor(year: number): Walk {
       direction.normalize();
     },
     clear: Array.from({ length: 41 }, (_, i) => local((gate + (length - gate) * i / 40) / length)),
+    gateway: pts.slice(early ? 0 : 1, nGate + 2).map(q => { const v = early ? fromEarly(V(...q)) : V(...q); return [v.x, -v.z]; }),
   };
   made.set(key, walk); return walk;
 }
