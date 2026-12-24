@@ -176,7 +176,7 @@ function stalls(year: number, curb: Curb, grid: (e: number, n: number) => P2): S
   if (year >= 2007 && year <= 2009) for (const [e, i] of [[-172, 0], [-142, 1]]) { const q = curb(W, e, 440, 20); out.push({ at: q.p, to: neg(q.out), parts: bigStand(i * 5), men: [{ x: -3, z: 0, look: [0.1, 1], rest: 'stand', act: 'sell', cloth: BLUE, hat: BLUE }, { x: 5, z: -0.2, look: [-0.2, 1], rest: 'foldarms', cloth: '#3a3d44' }, buyer(-4, 3.4), buyer(-1.6, 3.8, 1), buyer(3.4, 3.5, 2), buyer(8, 4, 3)] }); }
   if (year >= 2012 && year <= 2015) { const q = curb(A, 349, -290, 15.5); out.push({ at: q.p, to: neg(q.out), lot: true, ...shirtTruck() }); for (const [e, i] of [[372, 0], [360, 1]]) { const r = curb(A, e, -290, 2.6); out.push({ at: r.p, to: r.out, parts: cooler(0, 0, '#3a6fb0', '#eef1f3', i === 0), men: [{ x: 1.7, z: 0, look: [-0.2, 1], rest: 'stand', act: 'sell', hand: i === 0 ? 'peanuts' : undefined, cloth: '#eceae4', hat: BLUE }] }); } }
   if (year === 2010) { const q = curb(C, -110, -364, 16); out.push({ at: q.p, to: neg(q.out), ...ticketTrailer() }); }
-  if (year >= 2024) out.push({ at: grid(-283, 78), to: mix(neg(grid(1, 0)), grid(0, 1), 0.35), y: 0, ...cart() });
+  if (year >= 2024) out.push({ at: grid(-283, 78), to: mix(neg(grid(1, 0)), grid(0, 1), 0.35), y: -0.46, ...cart() }); // on the plaza's pavers, which lie at -0.46 (context.ts Y_FLAT)
   if (year >= 2019) for (const e of [-262, -276]) { const q = curb(A, e, -225, -4.4); out.push({ at: q.p, to: q.t[0] > 0 ? q.t : neg(q.t), y: -0.5, ...pedicab() }); }
   return out;
 }

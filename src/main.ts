@@ -214,6 +214,8 @@ function renderHead() {
   document.querySelectorAll<HTMLElement>('.jumps button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.y! === y)));
   $('#parkname').innerHTML = `${parkName(y)}<small>${esc(era.name)} era, ${era.from}–${era.to === LAST_YEAR ? 'today' : era.to}</small>`;
   $('#year').setAttribute('aria-label', `Choose a year, currently ${y}`);
+  ($('#year-prev') as HTMLButtonElement).disabled = y <= FIRST_YEAR; ($('#year-next') as HTMLButtonElement).disabled = y >= LAST_YEAR;
+  document.title = `${y} · Wrigley Field Through Time`; // the tab, the history and a bookmark say which year
   document.querySelectorAll('#walk .year-launch, #tour .year-launch').forEach(b => { b.textContent = String(y); });
   $('#walk .year-launch').setAttribute('aria-label', `Choose a year, currently ${y}`);
   $('#walk-in').title = `Walk in from ${y < MARQUEE ? 'Clark & Addison' : 'the marquee'} to a seat behind home plate in ${y} (G)`;
@@ -289,7 +291,8 @@ function buildTimeline() {
   const bubble = (y: number, peek: boolean) => { bub.hidden = false; bub.classList.toggle('peek', peek); bub.innerHTML = `${y}<small>${esc(eraOf(y).name)}</small>`; bub.style.left = pct(y) + '%'; };
   // dragging moves the year at once but builds the model only when the finger rests (or lets go): building blocks the page
   const drag = (e: PointerEvent) => { const y = yearAt(e); setYear(y, 450); bubble(y, false); };
-  tl.addEventListener('pointerdown', e => { scrub = e.pointerId; document.body.classList.add('scrubbing'); tl.setPointerCapture(e.pointerId); drag(e); e.preventDefault(); tl.focus({ preventScroll: true }); });
+  tl.addEventListener('pointerdown', e => { scrub = e.pointerId; document.body.classList.add('scrubbing'); if (PHONE()) document.body.classList.add('tl-only'); // on a telephone the picker then stays away: it came back over the park and hid the year just chosen
+    tl.setPointerCapture(e.pointerId); drag(e); e.preventDefault(); tl.focus({ preventScroll: true }); });
   tl.addEventListener('pointermove', e => { if (e.pointerId === scrub) drag(e); else if (e.pointerType === 'mouse' && scrub < 0) bubble(yearAt(e), true); });
   for (const n of ['pointerup', 'pointercancel']) tl.addEventListener(n, e => { if ((e as PointerEvent).pointerId !== scrub) return; scrub = -1; document.body.classList.remove('scrubbing'); bub.hidden = true; flushYear(); });
   tl.addEventListener('pointerleave', () => { if (scrub < 0) bub.hidden = true; });
@@ -564,10 +567,40 @@ async function loadModel(y: number) {
 let hashLive = false;
 function writeHash() {
   if (!hashLive || demoActive() || touring()) return;
-  if (walkingIn()) { try { history.replaceState(null, '', `#y=${state.year}&walk=0`); } catch { /* sandboxed frame */ } return; }
-  const v = state.view && state.view !== 'aerial' && VIEWS[state.view] ? state.view : '';
-  const h = !v && state.compare === null ? String(state.year) : new URLSearchParams({ y: String(state.year), ...(v ? { v } : {}), ...(state.compare !== null ? { c: String(state.compare) } : {}) }).toString();
-  try { history.replaceState(null, '', '#' + h); } catch { /* sandboxed frame */ }
+  if (walkingIn()) { try { history.replaceState(history.state, '', `#y=${state.year}&walk=0`); } catch { /* sandboxed frame */ } lastHref = location.href; return; }
+  const v = state.view && state.view !== 'aerial' && VIEWS[state.view] ? state.view : '', at = v ? '' : spotInLink();
+  // what the visitor set by hand goes into the link too: the hour, the sky, the tab that is open, and the spot stood on where no
+  // view is lit (before, a copied link opened on the overview by day whatever was on screen)
+  const more: Record<string, string> = { ...(ownClock ? { t: String(Math.round(engine.time)) } : {}), ...(ownSky ? { w: skyNow() } : {}), ...(panelOpen ? { tab: state.tab } : {}), ...(at ? { at } : {}) };
+  const h = !v && state.compare === null && !Object.keys(more).length ? String(state.year) : new URLSearchParams({ y: String(state.year), ...(v ? { v } : {}), ...(state.compare !== null ? { c: String(state.compare) } : {}), ...more }).toString();
+  try { history.replaceState(history.state, '', '#' + h); } catch { /* sandboxed frame, or too many changes in a short time */ }
+  lastHref = location.href;
+}
+/** Where the visitor stands and looks, for the link: six numbers (feet, then a direction). Nothing while a view is lit or on the way. */
+function spotInLink(): string {
+  if (!engine.walking || engine.moving || state.view) return '';
+  const { pos, look } = engine.viewpoint(), d = look.sub(pos).normalize(); return [pos.x, pos.y, pos.z].map(n => n.toFixed(1)).concat([d.x, d.y, d.z].map(n => n.toFixed(2))).join('_');
+}
+const spotFrom = (s: string | null) => { const n = (s ?? '').split('_').map(Number); return n.length === 6 && n.every(Number.isFinite) ? n : null; };
+function standAt(n: number[]) { const p = new THREE.Vector3(n[0], n[1], n[2]); engine.flyTo(p, new THREE.Vector3(n[3], n[4], n[5]).multiplyScalar(80).add(p), true, true); setView(''); }
+/** The link follows a slider or a walk a moment after it rests: browsers allow only so many changes of the address in a short time. */
+let hashTimer = 0, lastHref = location.href;
+const hashSoon = () => { clearTimeout(hashTimer); hashTimer = window.setTimeout(writeHash, 400); };
+const TABS = ['history', 'season', 'photos', 'about']; // as the tabs are named in app.html ("about" is the one labelled Sources)
+// ---- the Back button ---------------------------------------------------------------------------
+// While something lies over the park (a photograph, a collage, the list of controls, the year picker, the sheet on a telephone)
+// one entry of the browser's history is held for it, so that Back, the button on an Android telephone or a swipe from the edge,
+// puts it away instead of leaving the site. Years and views do not make entries: Back never walks through them.
+const COVERS = ['#help', '#erapic', '#lightbox', '#yearpick'];
+let backHeld = false, backLeaving = false, backSkip = false;
+const covered = () => COVERS.some(s => !$(s).hidden) || (PHONE() && panelOpen);
+function holdBack() {
+  if (backLeaving) return; // a step back of our own is on its way: settled when it lands (popstate)
+  const c = covered(); if (c === backHeld) return;
+  try {
+    if (c) { history.pushState({ cover: true }, '', location.href); backHeld = true; lastHref = location.href; }
+    else { backHeld = false; if (history.state?.cover) { backLeaving = true; history.back(); } }
+  } catch { /* sandboxed frame */ }
 }
 
 /** Where to look when a construction event is chosen in the history list. */
@@ -624,7 +657,7 @@ const spotKey = new THREE.Vector3(1e9, 0, 0); let spotYear = 0, spotLine = '';
 function whereAmI(): string { const f = engine.walking && !engine.moving ? engine.under() : null, s = f && spotAt(f.point, f.feature, engine.viewYear); return s ? spotWords(s) : ''; }
 setInterval(() => {
   const c = engine.camera.position; if (engine.moving || engine.circling || (!engine.walking && !spotLine) || (engine.walking && spotYear === engine.viewYear && spotKey.distanceTo(c) < 2.5) || document.hidden) return;
-  spotKey.copy(c); spotYear = engine.viewYear; const w = whereAmI(); if (w !== spotLine) { spotLine = w; const e = $('#spot'); if (w) e.textContent = w; e.classList.toggle('on', !!w); }
+  spotKey.copy(c); spotYear = engine.viewYear; if (engine.walking && !state.view) hashSoon(); const w = whereAmI(); if (w !== spotLine) { spotLine = w; const e = $('#spot'); if (w) e.textContent = w; e.classList.toggle('on', !!w); }
 }, 500);
 function setWalk(on: boolean) { if (!on && standing()) goView('aerial'); }
 const standing = () => engine.walking || state.view !== 'aerial'; // at a view, or on the way to one
@@ -669,11 +702,18 @@ $('#gl').addEventListener('pointerdown', () => { closeMenu(); closeTime(); if (P
 // ends the press must not land on them.
 let pressedOn: HTMLElement | null = null;
 document.addEventListener('click', e => { const p = pressedOn, t = e.target as Node; pressedOn = null; if (e.detail && p && p !== t && !p.contains(t) && !t.contains(p)) { e.preventDefault(); e.stopPropagation(); } }, true);
+/** A finger that comes down on the picture just beside a control was meant for the control: in the gap between the row of views
+ *  and the dock, under or beside the dock, in the strip of the top bar, on the score's caption. Such a tap sent the visitor 10 to
+ *  20 ft off and put out the view that was lit, with no way back (seen on a telephone, 24 Dec 2026). A drag there still turns the view. */
+const besideControl = (e: PointerEvent) => {
+  const box = (s: string) => { const el = $(s); return el.getClientRects().length ? el.getBoundingClientRect() : null; }, foot = box('#views') ?? box('#dock'), top = box('#top'), g = box('#gamebar');
+  return (!!foot && e.clientY > foot.top - 12) || (!!top && e.clientY < top.bottom + 12) || (!!g && e.clientX > g.left - 8 && e.clientX < g.right + 8 && e.clientY > g.top - 8 && e.clientY < g.bottom + 8);
+};
 // a press anywhere outside an open menu closes it
 document.addEventListener('pointerdown', e => {
   const t = e.target as HTMLElement;
   // the press that puts something away must not also send the camera somewhere (engine.ts reads this when the press ends)
-  engine.tapToMove = !demoActive() && ['#menu', '#timebox', '#yearpick'].every(s => $(s).hidden) && !(PHONE() && panelOpen);
+  engine.tapToMove = !demoActive() && ['#menu', '#timebox', '#yearpick'].every(s => $(s).hidden) && !(PHONE() && panelOpen) && !(e.pointerType !== 'mouse' && t === $('#gl') && besideControl(e));
   pressedOn = engine.tapToMove || demoActive() ? null : t;
   if (!$('#menu').hidden && !t.closest('#menu, #more')) closeMenu();
   if (!$('#timebox').hidden && !t.closest('#timebox, #q-time')) closeTime();
@@ -754,7 +794,7 @@ function renderYearPick() {
 function openYearPick(open: boolean, right = false) {
   pickingRight = open && right;
   document.body.classList.toggle('choose-right',pickingRight);
-  const p = $('#yearpick'); p.hidden = !open;
+  const p = $('#yearpick'); p.hidden = !open; document.body.classList.remove('tl-only');
   document.querySelectorAll('.year-launch').forEach(b => b.setAttribute('aria-expanded',String(open)));
   $('#year').setAttribute('aria-expanded', String(open));
   if (!open) return;
@@ -769,6 +809,8 @@ function dismissYearPick() {
   if (walkingIn() && resumeWalk) { resumeWalk = false; walkButton.click(); }
 }
 $('#year').addEventListener('click', () => { if ($('#yearpick').hidden) openYearPick(true); else dismissYearPick(); });
+// one year back or on, beside the year: what the arrow keys do from the overview, for a mouse or a thumb
+$('#year-prev').onclick = () => setYear(state.year - 1); $('#year-next').onclick = () => setYear(state.year + 1);
 $('#yp-x').addEventListener('click', dismissYearPick);
 $('#yearpick form').onsubmit = e => { e.preventDefault(); jumpYear($<HTMLInputElement>('#yp-in').valueAsNumber); };
 $('#yp-in').addEventListener('input', e => { const v = +(e.target as HTMLInputElement).value; const b = $('#yp-grid').querySelector(`[data-y="${v}"]`) as HTMLElement | null; $('#yp-grid').querySelectorAll('.yp-row button.on').forEach(x => x.classList.remove('on')); if (b) { b.classList.add('on'); b.scrollIntoView({ block: 'nearest' }); } });
@@ -813,15 +855,22 @@ window.addEventListener('keydown', e => {
   }
   // Escape closes the topmost thing open, and last of all brings a standing camera back to the overview
   if (e.key === 'Escape') {
-    if (win.on && $('#lightbox').hidden && $('#help').hidden) { win.stop(); return; }
-    if (!$('#memory').hidden) { leaveMemory(); return; }
-    if (!$('#help').hidden) openHelp(false); else if (!$('#yearpick').hidden) openYearPick(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true;
-    else if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (!$('#menu').hidden) closeMenu(); else if (!$('#timebox').hidden) closeTime();
-    else if (!$('#card').hidden) showCard(null); else if (panelOpen) setPanel(false); else if (standing()) setWalk(false); else if (state.compare !== null) closeCompare(); else if (state.overlay) $('#t-accuracy').click();
+    // what lies over everything first (the dialogs), then the small things that open from the bar, then the celebration and the
+    // card of changes, then the sheet, the view, the comparison. (Before, the celebration and "What changed" went first even from
+    // behind a dialog or an open menu, and Escape in "What changed" also went back to the year it began in, which its own x does not.)
+    if (!$('#help').hidden) openHelp(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true;
+    else if (!$('#yearpick').hidden) dismissYearPick(); else if (!$('#menu').hidden) closeMenu(); else if (!$('#timebox').hidden) closeTime(); else if (!$('#card').hidden) showCard(null);
+    else if (win.on) win.stop(); else if (!$('#memory').hidden) $('#mem-x').click();
+    else if (panelOpen) setPanel(false); else if (standing()) setWalk(false); else if (state.compare !== null) closeCompare(); else if (state.overlay) $('#t-accuracy').click();
     return;
   }
+  const arrow = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+  if (arrow && !$('#lightbox').hidden) { $('#lightbox').querySelector<HTMLElement>(`[data-go="${arrow}"]:not([disabled])`)?.click(); e.preventDefault(); return; } // the earlier or later photograph
   if (!$('#help').hidden || !$('#lightbox').hidden || !$('#erapic').hidden) return;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const d = e.key === 'ArrowLeft' ? -1 : 1; setYear(e.shiftKey ? eventStep(d) : state.year + d); e.preventDefault(); return; }
+  // standing somewhere, the up and down arrows walk (engine.ts), so left and right turn, as Q and E do: they used to change the
+  // year under a visitor who was only steering. With Shift they still go to the history's next event, and from the overview the year.
+  if (arrow && engine.walking && !e.shiftKey && !(e.target as HTMLElement).closest('#timeline, #panel')) { e.preventDefault(); return; }
+  if (arrow) { setYear(e.shiftKey ? eventStep(arrow as 1 | -1) : state.year + arrow); e.preventDefault(); return; }
   const k = e.key.toLowerCase();
   if (k === '?' || (k === '/' && e.shiftKey)) openHelp(true);
   else if (k === 'h') { closeMenu(); closeTime(); setPanel(!panelOpen); }
@@ -840,8 +889,8 @@ function openHelp(open: boolean) {
   $('#help-body').innerHTML = TOUCH
     ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Walk in', 'From the street to a seat, in any year')}${row('The row of views', 'Fly straight to any of them')}${row('The W', 'The Cubs win: flag, song and lights')}${row('The speaker', 'Ballpark sound on or off')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row('Tap the year', 'Pick any season, or slide along the timeline')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
-    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('M'), 'Ballpark sound on or off')}${row(kb('Esc'), 'Back to the overview')}</dl></section>` +
-      `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('Shift') + ' ' + kb('F'), 'Frame rate and drawing quality')}${row(kb('?'), 'This list')}</dl></section>`;
+    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('M'), 'Ballpark sound on or off')}${row(kb('←') + ' ' + kb('→'), 'Turn, while standing')}${row(kb('Space'), 'Pause the walk in, or the demo')}${row(kb('Esc'), 'Close what is open, then back to the overview')}</dl></section>` +
+      `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after, from the overview; the arrows beside the year do it anywhere')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('Shift') + ' ' + kb('F'), 'Frame rate and drawing quality')}${row(kb('?'), 'This list')}</dl></section>`;
   ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
 }
 $('#help').addEventListener('click', e => { const t = e.target as HTMLElement; if (t.id === 'help' || t.closest('.x')) openHelp(false); });
@@ -855,7 +904,7 @@ function toast(html: string, ms = 5000) {
 }
 function hideToast() { const t = $('#toast'); if (t.hidden) return; clearTimeout(toastTimer); t.classList.add('out'); toastTimer = window.setTimeout(() => { t.hidden = true; t.classList.remove('out'); }, 220); }
 $('#toast').addEventListener('click', e => { if ((e.target as HTMLElement).tagName !== 'INPUT') hideToast(); });
-document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; state.tab = t; setPanel(true); renderPanel(); });
+document.querySelector('.tabs')!.addEventListener('click', e => { const t = (e.target as HTMLElement).dataset.tab; if (!t) return; state.tab = t; setPanel(true); renderPanel(); writeHash(); });
 $('#panel-toggle').addEventListener('click', () => setPanel(false));
 $('#panel-x').addEventListener('click', () => setPanel(false));
 $('#q-info').addEventListener('click', () => { closeMenu(); closeTime(); setPanel(!panelOpen); });
@@ -874,7 +923,7 @@ function setPanel(open: boolean) {
   if (open) { p.hidden = false; void p.offsetWidth; p.classList.add('open'); if (state.tab === 'history') scrollToNow(); else if (state.tab === 'photos') scrollToPhotos(); hideToast(); }
   else { p.classList.remove('open'); panelTimer = window.setTimeout(() => { if (!panelOpen) p.hidden = true; }, REDUCED() ? 0 : 320); }
   document.body.classList.toggle('panel-open', open); $('#q-info').classList.toggle('on', open); $('#q-info').setAttribute('aria-expanded', String(open));
-  fit(!REDUCED()); placeGameBar();
+  fit(!REDUCED()); placeGameBar(); writeHash(); holdBack();
 }
 $('#top').addEventListener('transitionend', e => { if (e.target === $('#top')) placeGameBar(); });
 
@@ -892,13 +941,17 @@ function renderTime() {
   document.querySelectorAll<HTMLElement>('#timebox [data-w]').forEach(b => press(b, b.dataset.w === (ownSky ? sky : 'game')));
   document.querySelectorAll<HTMLElement>('#timebox [data-t]').forEach(b => press(b, b.dataset.t === (ownClock ? String(m) : 'game')));
 }
-function setSkyBy(w: Sky) { ownSky = true; engine.setSky(w); renderTime(); }
+function setSkyBy(w: Sky) { ownSky = true; engine.setSky(w); renderTime(); hashSoon(); }
 // the W: the park after a win (ui/win.ts); it leaves the hour as it found it
 let before: { id: string; year: number; pos: THREE.Vector3; look: THREE.Vector3; stand: boolean } | null = null, circled = new THREE.Vector3();
 const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y), reduced: REDUCED, clock: renderTime,
   rest: was => (ownClock ? was : gameClock(engine.yearA)), clear: () => { closeMenu(); closeTime(); showCard(null); if (state.compare !== null) closeCompare(); },
   tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); }, // where it is going: standing still, the camera has not moved yet
   moved: () => { circled = engine.viewpoint().pos.clone(); },
+  // a seat among the fans while they celebrate (the ticket's own behind the plate, then the bleachers and the upper deck); the show again from it; whether the show still has the camera
+  sit: n => { const y = standYear(), ids = ['seat', 'bleachers', 'upper'].filter(id => viewAt(id, y)); if (!ids.length) return false; goView(ids[n % ids.length]); return true; },
+  show: () => { engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); },
+  ours: () => !state.view && (engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1)),
   // back to where they were, unless they have since gone somewhere else of their own accord
   back: () => {
     const b = before; before = null; if (!b || state.view || !(engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1))) return;
@@ -906,17 +959,17 @@ const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y)
   } });
 // the ballpark sound and its switch, on every screen that has a row at the top (ui/sound.ts); it listens to the game on the field
 const sound = setupSound({ engine, year: () => engine.yearA, share: y => { const g = featured(y); return (g && crowdShare(y, g.att)) ?? 0.7; }, toast });
-(window as any).sound = sound; // for the checks
+(window as any).sound = sound; (window as any).win = win; // for the checks
 { const caption = engine.onGame; engine.onGame = (f, g) => { caption(f, g); sound.game(engine.animOn ? f : null); }; }
-function setTime(m: number) { ownClock = true; engine.setTime(m); renderTime(); }
+function setTime(m: number) { ownClock = true; engine.setTime(m); renderTime(); hashSoon(); }
 const closeTime = () => { $('#timebox').hidden = true; $('#q-time').classList.remove('on'); $('#q-time').setAttribute('aria-expanded', 'false'); };
-$('#q-time').addEventListener('click', () => { const b = $('#timebox'); closeMenu(); b.hidden = !b.hidden; $('#q-time').classList.toggle('on', !b.hidden); $('#q-time').setAttribute('aria-expanded', String(!b.hidden)); });
+$('#q-time').addEventListener('click', () => { const b = $('#timebox'); closeMenu(); b.hidden = !b.hidden; $('#q-time').classList.toggle('on', !b.hidden); $('#q-time').setAttribute('aria-expanded', String(!b.hidden)); if (!b.hidden && !TOUCH) $('#tb-range').focus({ preventScroll: true }); }); // its slider was 27 presses of Tab away
 $('#tb-range').addEventListener('input', e => setTime(+(e.target as HTMLInputElement).value));
 $('#timebox').addEventListener('click', e => {
   const w = (e.target as HTMLElement).dataset.w;
-  if (w) { if (w === 'game') { ownSky = false; engine.setSky(gameSky(modelYear(state.year))); renderTime(); } else setSkyBy(w as Sky); return; }
+  if (w) { if (w === 'game') { ownSky = false; engine.setSky(gameSky(modelYear(state.year))); renderTime(); hashSoon(); } else setSkyBy(w as Sky); return; }
   const t = (e.target as HTMLElement).dataset.t; if (!t) return;
-  if (t === 'game') { ownClock = false; engine.setTime(gameClock(modelYear(state.year))); renderTime(); } else setTime(+t);
+  if (t === 'game') { ownClock = false; engine.setTime(gameClock(modelYear(state.year))); renderTime(); hashSoon(); } else setTime(+t);
 });
 $('#panel-body').addEventListener('click', e => {
   if ((e.target as HTMLElement).dataset.retry) { const y = state.year; void season(y).then(() => { if (state.year === y) renderPanel(); }); return; }
@@ -1120,7 +1173,7 @@ function startWalk(go = false) { win.stop();
 /** Said once in a browser, the first time the visitor is free to move. */
 function firstLook() {
   try { if (localStorage.getItem('wrigley-looked')) return; localStorage.setItem('wrigley-looked', '1'); } catch { return; }
-  toast(`Drag to look around · ${TOUCH ? 'tap' : 'click'} a spot to stand there`, 7000);
+  toast(`Drag to look around · ${TOUCH ? 'tap' : 'click'} a spot to stand there${TOUCH ? '' : ' · Esc for the overview'}`, 8000);
 }
 function finishWalk(keep = true) {
   setPlaying(false);
@@ -1335,7 +1388,7 @@ function startDemo() { win.stop();
   $('#gl').classList.remove('film-a','film-b','film-c','film-d');
   pauseDemo(REDUCED());
   fit();
-  $('#demo-exit').focus({preventScroll:true});
+  $('#demo-pause').focus({preventScroll:true}); // not on Exit: Space presses the button that has the focus, and ended the demo
   void demoStop(0);
 }
 async function demoStop(index:number) {
@@ -1493,9 +1546,14 @@ engine.setPins(state.pins); for (const [id, on] of [['#t-pins', state.pins], ['#
 setView('aerial');
 if (!rawHash) startWalk();
 if (hash.has('walk')) { startWalk(); const at = +hash.get('walk')! / 100; if (at > 0) seekWalk(at * way.length); } // walk=<percent of the way in>
+// a link that asks for what cannot be shown (a year out of range, a view not built yet, a tab that does not exist) opens on the
+// nearest thing that can, says so, and has its address put right once the page is up
+let mended = !!hash.get('y') && +hash.get('y')! !== state.year;
 if (hash.get('v') && engine.setView(hash.get('v')!, true)) { setView(hash.get('v')!); station = viewAt(hash.get('v')!, engine.viewYear)!.key; }
+else if (hash.get('v')) { mended = true; const v = VIEWS[hash.get('v')!]; if (v) toast(`No ${esc(v.label.toLowerCase())} view in ${state.year}. Showing the whole park.`, 6000); }
+else if (spotFrom(hash.get('at'))) standAt(spotFrom(hash.get('at'))!);
 if (+hash.get('c')! > 0) setCompare(+hash.get('c')!);
-if (hash.get('tab')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); }
+if (TABS.includes(hash.get('tab') ?? '')) { state.tab = hash.get('tab')!; renderPanel(); setPanel(true); } else if (hash.get('tab')) mended = true;
 if (hash.get('t') && Number.isFinite(+hash.get('t')!)) { ownClock = true; engine.setTime(+hash.get('t')!); }
 if (['sunny', 'cloudy', 'overcast'].includes(hash.get('w') ?? '')) { ownSky = true; engine.setSky(hash.get('w') as Sky); }
 if (hash.get('k') !== null) engine.cityFreeze = Math.max(0, +hash.get('k')!); // hold the city (trains, traffic, people) at one moment
@@ -1506,6 +1564,7 @@ if (hash.get('acc')) $('#t-accuracy').click();
 if (hash.get('film')) $('#t-film').click();
 void THREE;
 window.addEventListener('hashchange', () => {
+  if (backSkip) { backSkip = false; return; } // a step back of our own (below), not a link
   const h = location.hash.slice(1), q = new URLSearchParams(/^\d{4}$/.test(h) ? 'y=' + h : h), v = q.get('v');
   if (demoActive()) endDemo();
   if (h === 'demo') { startDemo(); return; }
@@ -1514,10 +1573,27 @@ window.addEventListener('hashchange', () => {
   if (q.get('y')) setYear(+q.get('y')!);
   if (q.has('walk')) { const at = +q.get('walk')! / 100; if (!walkingIn()) startWalk(); if (at > 0) seekWalk(at * way.length); return; }
   if (!q.get('y')) return;
-  const c = +q.get('c')! || null, id = v && VIEWS[v] ? v : 'aerial';
-  if (id !== state.view) goView(id);
+  const c = +q.get('c')! || null, id = v && VIEWS[v] ? v : 'aerial', spot = v ? null : spotFrom(q.get('at'));
+  if (spot) standAt(spot); else if (id !== state.view) goView(id);
   if (c !== state.compare) { comparedFrom = null; void setCompare(c); }
+  if (q.get('t') && Number.isFinite(+q.get('t')!)) setTime(+q.get('t')!);
+  if (['sunny', 'cloudy', 'overcast'].includes(q.get('w') ?? '')) setSkyBy(q.get('w') as Sky);
+  if (TABS.includes(q.get('tab') ?? '')) { state.tab = q.get('tab')!; renderPanel(); setPanel(true); }
 });
+// ---- the Back button: what it does when it is pressed (holdBack, by the link's own code above, says when an entry is held) ----
+window.addEventListener('popstate', () => {
+  const ours = backLeaving; if (!ours && !backHeld) return; // a real step between two links: hashchange obeys it
+  backLeaving = false;
+  if (!ours) { // Back was pressed with something open: put the topmost away
+    backHeld = false;
+    if (!$('#help').hidden) openHelp(false); else if (!$('#erapic').hidden) $('#erapic').hidden = true; else if (!$('#lightbox').hidden) $('#lightbox').hidden = true;
+    else if (!$('#yearpick').hidden) dismissYearPick(); else if (panelOpen) setPanel(false);
+  }
+  // the entry underneath may name an older year or view: it is made to say what is on screen, and is not obeyed as a link
+  if (location.href !== lastHref) { backSkip = true; writeHash(); }
+  holdBack();
+});
+for (const s of COVERS) new MutationObserver(holdBack).observe($(s), { attributeFilter: ['hidden'] });
 { // where the focus goes when something closes; what lies behind a full-screen dialog is out of reach meanwhile
   const homes: Record<string, string> = { '#yearpick': '#walk:not([hidden]) .year-launch, #tour:not([hidden]) .year-launch, #year', '#menu': '#more', '#timebox': '#more', '#panel': '#q-info', '#help': '#more', '#lightbox': '#q-info', '#erapic': '#more' };
   const modal: Record<string, string> = { '#help': '.help-card', '#lightbox': '.x', '#erapic': '#ep-x' }, from: Record<string, HTMLElement | undefined> = {};
@@ -1531,6 +1607,11 @@ window.addEventListener('hashchange', () => {
   }).observe($(s), { attributeFilter: ['hidden'] });
 }
 $('#gl').addEventListener('webglcontextlost', () => toast('The picture was lost for a moment and is being redrawn.', 6000));
-requestAnimationFrame(() => $('#loading').classList.add('done'));
+requestAnimationFrame(() => {
+  $('#loading').classList.add('done');
+  // someone who came by a link never leaves the walk, where the first hint is given: they get it once the park is in sight
+  if (!mended && rawHash && rawHash !== 'demo' && !hash.has('walk')) setTimeout(() => { if (!walkingIn() && !demoActive() && !touring() && $('#toast').hidden) firstLook(); }, 1200);
+});
 hashLive = true;
+if (mended) writeHash();
 if (rawHash === 'demo') startDemo();

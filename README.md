@@ -36,7 +36,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/player*.ts` | One man: the body and his movement (`playerRig`, `playerAct`, `playerPoses`), and his uniform and gear by year (`playerFigure`, `playerCut`, `playerTextures`, `playerBodies`) |
 | `src/scene/plays.ts` | The featured game, play by play: parses Retrosheet events and times every pitch, run and throw |
 | `src/scene/boards.ts` | What the scoreboards show: the batter, count and score of the game on the field, and the other games of its date |
-| `src/scene/win.ts`, `src/ui/win.ts`, `src/scene/shots.ts` | The W button: what the park does after a Cubs win, by year, the circle round the park, the sweep along the stands, and the crowd's noise |
+| `src/scene/win.ts`, `src/ui/win.ts`, `src/scene/shots.ts` | The W button: what the park does after a Cubs win, by year, the circle round the park, the sweep along the stands, a seat among the fans, and the crowd's noise |
 | `src/data/tickets.ts`, `src/scene/ticket.ts` | The ticket in the hand on the way in: price and look by year |
 | `src/scene/sections.ts` | Which section, aisle or side of the stands a spot is, in the numbers of its year |
 | `src/scene/earlyOutside.ts`, `streetVendors.ts` | Outside Weeghman Park: gates, booths and forecourt; the sellers on the streets, by year |
@@ -47,7 +47,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `public/data/schedule/` | Home games by season, one file per decade, with each game's sky, temperature and first pitch where Retrosheet has them (generated: `build-schedules.mjs`, then `build-weather.mjs`) |
 | `public/data/plays/` | Each year's featured game, play by play (generated: `build-plays.mjs`, then `build-boards.mjs` for the other games of the day and `build-numbers.py` for the uniform numbers) |
 | `public/data/context.json` | Block geometry in field coordinates (generated) |
-| `public/data/people/` | The people seen close: shapes, poses and pictures (generated: `scripts/people/build.py`), the players' body and recorded movements (`player.py`, `moves.py`), and the hand with the ticket (`hand.py`) |
+| `public/data/people/` | The people seen close: shapes, poses and pictures (generated: `scripts/people/build.py`), the players' body and recorded movements (`player.py`, `moves.py`), and the hand with the ticket or the telephone (`hand.py`: `hand.bin`, `hand-phone.bin`) |
 | `public/data/sound/crowd.mp3` | A stadium crowd cheering, for the W button (generated: `scripts/crowd-sound.py`) |
 | `public/data/sound/` (the rest) | The crowd's murmur, the talk nearby, players calling, the street, things going by, bat and glove, and the organ (generated: `scripts/ballpark-sound.py`) |
 | `public/data/sound/said/` | The announcer: a sentence for each batter of each year's game (generated: `scripts/announcer.py`; how names are read: `scripts/announcer-names.txt`) |

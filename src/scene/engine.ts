@@ -127,23 +127,24 @@ export class Engine {
   private ring: { t: number; a: number; p0: THREE.Vector3; q0: THREE.Quaternion; bump: THREE.Vector3 } | null = null; private showOff = 0;
   get circling() { return !!this.ring || !!this.show; }
   /** The sweep along the stands (shots.ts), stretch by stretch, in place of the circle. `still` (less motion wanted): no sweep, a new section every few seconds. */
-  private show: { list: Shot[]; i: number; t: number; root: THREE.Object3D; still: boolean } | null = null;
+  private show: { list: Shot[]; i: number; t: number; root: THREE.Object3D; still: boolean; /** times it has been along every stand */ laps: number } | null = null;
   get showing() { return !!this.show; }
+  get showLaps() { return this.show?.laps ?? 0; }
   /** On the way to another spot. */ get moving() { return !!this.tween; }
   crowdShow(still = false) {
     const w = this.worlds.get(this.yearA); if (!w) return; const list = crowdShots(w.root, this.camera.aspect < 0.9); if (!list.length) return;
-    this.ring = this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false); this.show = { list, i: 0, t: 0, root: w.root, still }; this.quality.scene(performance.now()); this.shotFrame(0);
+    this.ring = this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false); this.show = { list, i: 0, t: 0, root: w.root, still, laps: 0 }; this.quality.scene(performance.now()); this.shotFrame(0);
   }
   /** The brightness of the hour, opened up along the stands, and more under a deck. */
   private exposure = 0.62;
   private expose() { const s = this.show, q = s?.list[s.i], o = q ? 1.35 * THREE.MathUtils.lerp(q.open[0], q.open[1], THREE.MathUtils.smoothstep(s!.t / q.s, 0.8, 1)) : 1; filmCrowd(!!this.show); this.renderer.toneMappingExposure = EXPOSURE.value = this.exposure * (1 + (o - 1) * (0.18 + 0.82 * this.flood)); }
   /** Cut to the next stand. */
-  nextShot() { const s = this.show; if (!s) return; s.i = (s.i + 1) % s.list.length; s.t = 0; this.shotFrame(0); }
+  nextShot() { const s = this.show; if (!s) return; s.i = (s.i + 1) % s.list.length; if (!s.i) s.laps++; s.t = 0; this.shotFrame(0); }
   private shotFrame(dt: number) {
     const s = this.show!, w = this.worlds.get(this.yearA); if (w && w.root !== s.root) { const l = crowdShots(w.root, this.camera.aspect < 0.9); if (!l.length) { this.show = null; this.expose(); this.circle(s.still); return; } const k = s.t / s.list[s.i].s; s.list = l; s.root = w.root; s.i %= l.length; s.t = k * l[s.i].s; } // as far along the stand in the new year as in the old
     // standing still (less motion wanted) a stretch is shown as so many views of five seconds each, none cut short
     const len = (q: Shot) => (s.still ? Math.max(1, Math.round(q.s / 5)) * 5 : q.s);
-    s.t += dt; while (s.t >= len(s.list[s.i])) { s.t -= len(s.list[s.i]); s.i = (s.i + 1) % s.list.length; } // on into the next stretch without a stop
+    s.t += dt; while (s.t >= len(s.list[s.i])) { s.t -= len(s.list[s.i]); s.i = (s.i + 1) % s.list.length; if (!s.i) s.laps++; } // on into the next stretch without a stop
     const q = s.list[s.i], n = q.look.length - 1, at = (s.still ? (Math.floor(s.t / 5) + 0.5) * 5 / len(q) : s.t / q.s) * n, j = Math.min(n - 1, Math.max(0, Math.floor(at))), k = Math.min(1, at - j), c = this.camera;
     const look = new THREE.Vector3().lerpVectors(q.look[j], q.look[j + 1], k), go = q.look[Math.min(n, j + 3)].clone().sub(q.look[Math.max(0, j - 3)]).setY(0).normalize(); if (s.still) go.set(0, 0, 0); crowdWave.value.set(look.x, look.z, go.x, go.z);
     c.position.lerpVectors(q.eye[j], q.eye[j + 1], k); c.up.set(0, 1, 0); c.lookAt(look);
@@ -197,7 +198,8 @@ export class Engine {
     if (this.ring && this.winFreeze === null) { const d = W_AT + SHOW * (this.ring.a - Math.PI / 4) / (2 * Math.PI) - beat - this.showOff; if (Math.abs(d - SHOW * Math.round(d / SHOW)) > 1.5) this.showOff = Math.round(d + this.showOff); }
     const show = y >= WIN.lights ? lightShow(t, beat + (this.winFreeze === null ? this.showOff : -9), p.calm) : { bank: [] as number[], w: 0 };
     // along the stands the banks sink by a third at most: at the full show faces and flags are lost in the dark for the ten seconds of the W
-    if (this.show) show.bank = show.bank.map(k => 0.62 + 0.38 * k);
+    // (and the same for a visitor sitting among the fans: the people round the seat were silhouettes)
+    if (this.show || this.walking) show.bank = show.bank.map(k => 0.62 + 0.38 * k);
     bankLevels(show.bank); this.winLevels = show.bank.map(k => k + 0.3 * show.w);
     if (this.post) this.post.hold = y >= WIN.lights && t > 5; // the eye does not chase the flashes
     p.parts.forEach(q => q({ t, beat, w: show.w }));
@@ -662,7 +664,7 @@ export class Engine {
     } else if (this.walking) {
       const f = (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0) - (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0);
       const s = (this.keys.has('d') ? 1 : 0) - (this.keys.has('a') ? 1 : 0);
-      const turn = (this.keys.has('q') ? 1 : 0) - (this.keys.has('e') ? 1 : 0);
+      const arrows = !this.keys.has('shift'), turn = (this.keys.has('q') || (arrows && this.keys.has('arrowleft')) ? 1 : 0) - (this.keys.has('e') || (arrows && this.keys.has('arrowright')) ? 1 : 0); // main.ts keeps the plain arrows off the year while standing
       if (turn) { this.yaw += turn * dt * 1.2; this.dirty = true; }
       if (f || s) {
         if (!this.strolled) { this.strolled = true; this.onGo(); } // no longer at the view that is lit

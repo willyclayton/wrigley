@@ -294,6 +294,8 @@ node --experimental-strip-types scripts/quality.mts            # the drawing-qua
 node scripts/ui.cjs outdir desk 1440x900 2025 shot:a click:#q-info wait:1500 shot:b   # the whole page, interface included
 python3 -I scripts/buildings.py public/data/context.json --box 440 560 -100 330   # OSM buildings by grid box
 BASE=http://127.0.0.1:5181/app.html node scripts/ui-check.cjs 'year|compare'   # the controls in awkward moments, by name pattern
+npx vite build --ssr scripts/field-check.ts --outDir node_modules/.check --logLevel error && node node_modules/.check/assets/app.js 1939 2025   # fielders: through the wall, to a base, two on a spot
+LAYOUT_ONLY=1 BASE=http://127.0.0.1:5181/app.html node scripts/demo-playback.cjs   # the demo's gestures; with real drawing on software WebGL (5 frames a second) its grab of the divider misses the one-second lead-in
 npx tsc --noEmit
 npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages), stamps the bundle's address
 ```
@@ -488,7 +490,9 @@ What the owner asked for after a week of use, and what was learned. Evidence is 
 - **A photograph of a stall is also evidence for the lot behind it.** The truck of August 14, 2012 stands in an open corner lot at Addison and Sheffield, where the model had a shop. The lot is there from 1980 to 2015 now; where on it the 7-Eleven stood is an assumption.
 - Before 1990 no picture or account of a street seller was found: the one peanut seller is an assumption.
 
-**Through the crowd** (`shots.ts`, the button under the W's caption)
+**Through the crowd** (`shots.ts`; part of the one celebration, see "One button" below)
+- **One button.** The W runs the whole show by itself: once round the park (45 s, which brings the W in lights round), then along every stand, then the park again, for as long as it lasts (`direct` in `ui/win.ts`). The sweep had a button of its own under the caption until 24 Dec 2026; the owner saw no reason for two ("Make it one"). Whoever takes the camera, by a drag or a view, keeps it: no sweep starts over them.
+- **Sit with the fans** is the one button in the caption. It puts the visitor in a seat among the crowd while they sing (behind the plate; "Another seat" goes on to the bleachers and the upper deck, where the year has them), free to look round, and "Back to the show" takes the camera up again. Nothing moves a visitor out of a seat. Stop from a seat leaves them in it. Around a seated visitor the banks of lights sink by a third at most, as in the sweep: at the full show the people in the next row were silhouettes.
 - One wide sweep along the stands, a section (32 ft) a second, from 150 ft out over the field with about four sections across the picture: the bleachers from left field to right, a cut, the lower deck from the right-field line round to the left, a cut, then the upper deck back the other way (about 75 s a lap in 2025). Asked for on 24 Dec 2026 in place of the first version, eight close shots that crept along the rows, which felt too tight and too slow. The path is worked out from where the people sit (their mean place in 3-degree wedges round the middle of the field), so it holds in every year; in 2020 there is no button.
 - Nearly everybody is on their feet already (the cheer holds through the celebration). Just ahead of the picture the W flags are still down and the song's sway has not begun: they come as the camera reaches each section (`crowdWave`, `SONG_UP` in humans.ts). The rest of the park has them up.
 - Where nobody sits for 90 ft or more it cuts instead of panning the gap: in 1915-22 that was 13 s of bare right-field wall.
@@ -506,11 +510,34 @@ What the owner asked for after a week of use, and what was learned. Evidence is 
 **The ticket** (`tickets.ts` in `src/data/`, `ticket.ts`; `tickets.md`, `tickets.json`)
 - Prices are from the club's guides, scorecards and stubs for that class of seat to 2014; after that only averages or "from" prices were found, and the words say so. A year without a price holds the last one found.
 - Looks: the 1927 stub, held to 1982; the tall ticket of 1984 and 1992-95, held 1983-2018; a phone from 2019. No ticket of 1914-26 was found, so that one carries the year, the class and the price only. The row and the seat are made up. The president's signature that some carry is left out. The 2016-18 ticket prints no price: only the park's average is known, and an average is not a field box's price (it printed $49.75 as one until 24 Dec 2026).
+- The marquee and the ticket can name different games, and that is left: the marquee's words are read off a dated photograph (2016: the Angels night game of August; 2024: the Phillies on 4 July), the ticket is for the year's featured game (2016: Texas, 15 July). Changing the sign to match would be inventing its wording.
 - It hangs in front of the camera, in a hand of its own (`scripts/people/hand.py`), from 7 ft into the walk until 14 ft before the gate, and the walk slows while it is up.
+- **The hand** was a fist round the ticket's corner and read as a claw (owner, 24 Dec 2026). It is an open hand now: four fingers a little curled lie behind the paper, the thumb is solved onto its face, the fingers lean to the left as a right hand held up does, and the wrist is bent back 0.62 rad so that the forearm leaves the picture downward and not toward the eye (without the bend the palm faced the camera edge-on and looked twice its size). Two meshes: `hand.bin` for paper 0.006 ft thick, `hand-phone.bin` for a telephone 0.088 ft thick. `ticket.ts` sizes the hand to each look (`SCALE`) and places the ticket lower on a wide screen. Judge it in the page (`#y=2016&walk=0`, the walk slider a little way in), at a phone's and a laptop's size: a preview of the hand alone says nothing about how it sits in the picture.
 
 **What changed here, and the photographs** (`main.ts`)
 - "See 1937" used to open a card and lead nowhere. It is a stepper now: every year the view changed, one step at a time, with before and after, and the way back.
 - Photographs stand in order of year, opened at the year on screen, with a mark where that year falls.
+
+### Getting around, and what six testers found · 24 Dec 2026
+Six testers (words, code, the sweep, the field, the walk, the street) and three reviewers of the navigation (keyboard, telephone, first visit). `scripts/ui-check.cjs` has a check for each fault worth keeping fixed.
+
+**Getting around** (`main.ts`, `engine.ts`, `style.css` "Getting around")
+- **The link says what is on screen.** Besides the year, the view and the comparison it now carries the hour (`t`) and the sky (`w`) when the visitor set them, the open tab (`tab`), and the spot stood on when no view is lit (`at`: three numbers for the place, three for the direction). Before, a copied link opened on the overview by day whatever was on screen. A link that asks for what does not exist (a year out of range, a view the year has not got, a tab that is not one) is opened as near as can be, says so, and is rewritten. The tabs are named as in `app.html`: the one labelled Sources is `about`.
+- **Back closes what is open.** A photograph, the year picker, the help, the collage and, on a telephone, the sheet each hold one entry of the history while open (`holdBack`). Back puts the thing away; closed by its own button, the entry is given up again. Before, Back from a photograph left the site.
+- **Escape** goes from the top down: help, collage, photograph, picker, menu, time box, card, celebration, "What changed", panel, view, comparison, colors.
+- **Arrows.** Standing, ← and → turn the head (as Q and E do); from the overview they change the year. The two arrows beside the year change it from anywhere, and are the only way on a telephone that does not need the timeline. In a photograph the arrows go to the next one.
+- **A thumb that just misses a button** (within 12 px above the view row or the dock, or below the top bar) no longer sends the visitor walking to the spot under it (`besideControl`).
+- "What changed" is pinned at the end of the view row: on a telephone it used to be scrolled out of sight. The dots in the year picker have a line that says what they mean. A visitor who arrives by a link gets the one-line hint that the walk gives. The tab title names the year.
+- With the celebration on, in a window under 1180 px the park's name gives way to the caption, and the view row goes.
+- **Left as it is:** the score caption stays off until asked for (two reviewers wanted it on; it covers the picture); on a telephone the menu and the time box open at the top, a thumb's reach away; the tabs and the picker's grid take Tab, not arrows.
+
+**People on the street** (`traffic.ts`, `context.ts`)
+- The yard by the gate falls away from the sidewalk (0.45 ft lower at the apron), and the walkers were drawn at the sidewalk's height, 5 in above the paving. They take their height from the ground now (`yardY`), and so does the hot-dog cart on Gallagher Way.
+- Walkers passed through each other and through people standing. They step aside to pass, to the right when head-on, and the standing keep 1.6 to 1.7 ft apart (`part`; drawn position only, the flow is untouched).
+
+**Small things**
+- Switching the sound off left "Sound on…" standing for four seconds; it says "Sound off" briefly.
+- Pressing W asks Spotify for its player script at once (the celebration needs it to offer the song). Where Spotify cannot be reached the link takes its place after 7 s.
 
 ### Navigation and live demo · showcase
 

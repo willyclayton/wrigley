@@ -321,7 +321,7 @@ details.sched[open] > summary::after { content: '\25B4'; }
 details.sched > summary small { margin-left: auto; font-weight: 500; color: var(--dim); }
 /* sources tab */
 ul.howto { padding-left: 18px; margin: 10px 0 14px; } ul.howto li { margin-bottom: 8px; }
-p.credits { font-size: 11.5px; color: var(--faint); } p.credits a { color: var(--dim); }
+p.credits { font-size: 11.5px; color: var(--faint); } p.credits a, ul.howto a { color: var(--dim); }   /* links in the list had the browser's dark blue on the dark panel */
 
 /* the season's uniforms: a strip beside the logo, cards in the Season tab */
 svg.kit { display: block; overflow: visible; }
@@ -649,6 +649,9 @@ body.showcase > :not(#demo,#stage,#loading,#building,#fade) { display:none!impor
   #demo .walk-footer { max-width:48vw }
   #demo .tour-actions button { min-height:40px; font-size:12px; padding:0 11px }
   #demo-count { display:none }
+}
+/* On a low window the picker takes the height the timeline under it had: at 540 px four decades of twelve showed, and 1914 was out of sight. */
+@media(max-height:620px) {
   #yearpick { overflow-y:auto; max-height:calc(100dvh - var(--crown) - 62px) }
   #yp-grid { overflow:visible }
   body:has(#yearpick:not([hidden])) #timeline { display:none }
@@ -826,7 +829,7 @@ body.scrubbing #yearpick { opacity:0; pointer-events:none }
   #walk .walk-footer { bottom:var(--base) }
   body:has(#timebox:not([hidden])) :is(#dock,#views) { display:none }
 }
-@media(max-height:525px) { .yp-heading { position:sticky; top:-5px; z-index:1; background:#0a2624 } }
+@media(max-height:620px) { .yp-heading { position:sticky; top:-5px; z-index:1; background:#0a2624 } }
 .ev.future { opacity:.62 }
 .record b { white-space:nowrap }
 #walk-title { font-size:clamp(29px,4.4vw,56px) }
@@ -878,7 +881,7 @@ body.scrubbing #yearpick { opacity:0; pointer-events:none }
 #win-song { margin-top:9px; min-height:80px; border-radius:12px; overflow:hidden }
 #win-song a { display:grid; place-items:center; min-height:44px; border-radius:22px; background:#ffffff1a; color:inherit; font-weight:600; text-decoration:none }
 #win-song:has(a) { min-height:0 }
-#win .win-cam { display:flex; gap:7px; margin-top:9px } #win .win-cam button { flex:1 } #win #win-crowd[aria-pressed=false] { background:#ffe6b4; color:#092d24 }
+#win .win-cam { display:flex; gap:7px; margin-top:9px } #win .win-cam button { flex:1 } #win #win-sit[aria-pressed=false] { background:#ffe6b4; color:#092d24 }
 #win #win-now { margin-top:9px; width:100%; background:#ffe6b4; color:#092d24 }
 body.winning #gamebar { display:none }
 /* among the crowd: the picture is the thing, so everything else goes and the caption folds into one bar at the foot */
@@ -925,3 +928,36 @@ body:is(.arriving,.touring,.winning,.cmp,.demoing) #spot, body:has(#timebox:not(
 @media(max-width:480px) { #spot { top:73px; left:5px; font-size:11.5px } }
 @media(max-height:480px) { #spot { display:none } }
 #card p.spot { margin:6px 0 0; color:var(--ink); font-weight:600 }
+
+/* ---- Getting around (three reviews of the navigation, 24 Dec 2026) ---- */
+/* One year back or on, either side of the year: what the arrow keys do, for a mouse or a thumb. */
+#head .yearrow { display:flex; align-items:center; gap:3px }
+#head .ystep { width:32px; height:44px; padding:0 0 3px; border-radius:16px; background:var(--glass); border:1px solid var(--line); color:#fff3d6; font:500 24px/1 var(--display); display:grid; place-items:center; text-shadow:none }
+#head .ystep:hover:not(:disabled) { color:var(--gold); border-color:#ffd98a66 }
+#head .ystep:disabled { opacity:.35; cursor:default }
+@media(max-width:480px) { #head .ystep { width:40px } #head #year::before { content:none } #head #year { padding:0 10px } }
+/* "What changed" stays at the end of the row of views however far the row is scrolled: at 960 px, and on any telephone, it lay beyond
+   the edge. The row fades under it there, so its own fade at that end is not needed. */
+#views #rewind { position:sticky; right:0; z-index:1; background:#123a33; margin-left:8px }
+#views #rewind::before { content:''; position:absolute; right:calc(100% + 1px); top:-4px; bottom:-4px; width:26px; background:linear-gradient(to right,transparent,#0a2a26); pointer-events:none }
+body:not(.cmp,.arriving) #views.more-r:has(#rewind:not([hidden])) { mask-image:none }
+body:not(.cmp,.arriving) #views.more-l.more-r:has(#rewind:not([hidden])) { mask-image:linear-gradient(to right,transparent 4px,#000 56px) }
+/* The park's name gives way where the bar or the caption needs the room: under the Sound switch beside the open sheet, and under the
+   celebration's caption, which also clears the row of views (it left 180 px of picture at 960 x 540). */
+@media(max-width:1180px) { body.panel-open #head #parkname, body.winning #head #parkname { display:none } }
+body.winning #views { display:none }
+@media(max-height:480px) { #win-note { display:none } }
+/* A dot in the picker, in words: on a touch screen its hover title is never seen. */
+.yp-key { display:flex; align-items:center; gap:7px; margin:0; padding:2px 14px 6px; font-size:12px; color:var(--dim) }
+.yp-key i { width:5px; height:5px; border-radius:50%; background:var(--gold); flex:none }
+/* The menu is longer than a low window: its foot fades while there is more to scroll to. */
+#menu::after { content:''; position:sticky; bottom:-5px; flex:none; height:22px; margin-top:-22px; background:linear-gradient(transparent,rgba(8,31,28,.96)); pointer-events:none; border-radius:0 0 14px 14px }
+#menu { padding-bottom:12px }
+/* A photograph on a telephone: the buttons that take you there stay in reach, and the small ones are a thumb wide. */
+@media(max-width:820px) {
+  .lb-acts { position:sticky; bottom:-24px; margin:0 -14px; padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px)); background:linear-gradient(transparent,#05080b 12px) }
+  #lightbox .act, .lb-step button { min-height:44px } #lightbox .x { width:44px; height:44px }
+  #win button { min-height:44px } .tb-presets button { min-height:44px }
+}
+/* A thumb on the timeline of a telephone: the picker stays away, the bar stands alone at the foot, and a tap on the picture ends it. */
+body.tl-only #yearpick { display:none }

@@ -226,6 +226,7 @@ export function setupSound(d: SoundDeps) {
     if (on === to) return; on = to; show(); keep(); waiting = false;
     if (on) { void begin(); if (say) d.toast(d.year() === EMPTY ? 'Sound on. No fans were let in during 2020, so the stands are silent' : 'Sound on. It changes with where you stand', 4000); }
     else if (ctx) { clearInterval(timer); ease(bus.master.gain, 0, 0.12); setTimeout(() => { if (!on) { stop(); void ctx?.suspend(); } }, 700); }
+    if (!on && say) d.toast('Sound off', 1500); // not the "Sound on" message left standing for four seconds after it was switched off again
   }
   /** Everything that is sounding ends with the switch; the next time starts afresh. */
   function stop() { void ctx?.close(); ctx = null; beds.clear(); horn = null; roar = null; cheer = 0; nextOrgan = nextCall = nextPop = 0; }

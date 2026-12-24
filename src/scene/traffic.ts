@@ -35,6 +35,8 @@ export interface TrafficOpts {
   also?: (to: Humans, eye: THREE.Vector3, t: number) => void;
   /** For each gate, the path from its place on the sidewalk through it; nothing where people are let go at the wall. */
   inside?: P2[][];
+  /** How high the ground stands under someone on such a path, where it leaves the sidewalk (context.ts yardY). */
+  ground?: (p: P2) => number;
   /** The share of the crowd on the move at a time of day (context.ts walkShare), and whether it is arriving. */
   flow: (minute: number) => { k: number; arriving: boolean };
   share: number;
@@ -498,6 +500,31 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
   // ---- drawing --------------------------------------------------------------------------------
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
   const lastP: P2[] = walkers.map(() => [0, 0]), steps: { a: number; g: number; ph: number }[] = []; let drawnAt = 0;
+  // Nobody walks or stands through anybody: someone coming up on another steps to the side to pass (to the right when they meet
+  // head on), and those waiting at a kerb stand apart. It moves only where they are drawn; the flow above goes by `p` as before.
+  // (Before this about 16 pairs in 330 stood nearer than 0.9 ft at any moment in 2025: tester's count, 24 Dec 2026.)
+  const shove: P2[] = walkers.map(() => [0, 0]), heading: P2[] = walkers.map(() => [0, 0]), wasAt: P2[] = walkers.map(() => [0, 0]), cells = new Map<number, number[]>(), CELL = 6, APART = 1.7;
+  const part = (dt: number) => {
+    if (!dt) return; cells.clear();
+    walkers.forEach((w, i) => {
+      if (!w.on) { shove[i][0] = shove[i][1] = 0; return; }
+      const dx = w.p[0] - wasAt[i][0], dy = w.p[1] - wasAt[i][1], L = Math.hypot(dx, dy), h = heading[i]; if (L > 0.01 && L < 12) { h[0] = dx / L; h[1] = dy / L; } else h[0] = h[1] = 0;
+      if (L >= 12) shove[i][0] = shove[i][1] = 0; wasAt[i][0] = w.p[0]; wasAt[i][1] = w.p[1];
+      const k = Math.floor(w.p[0] / CELL) * 8192 + Math.floor(w.p[1] / CELL); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i);
+    });
+    walkers.forEach((w, i) => {
+      if (!w.on) return; const s = shove[i], h = heading[i], moving = h[0] !== 0 || h[1] !== 0, px = w.p[0] + s[0], py = w.p[1] + s[1], cx = Math.floor(w.p[0] / CELL), cy = Math.floor(w.p[1] / CELL); let wx = 0, wy = 0;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of cells.get((cx + a) * 8192 + cy + b) ?? []) {
+        if (j === i) continue; const o2 = walkers[j], rx = o2.p[0] + shove[j][0] - px, ry = o2.p[1] + shove[j][1] - py, d = Math.hypot(rx, ry); if (d > 5.6) continue;
+        if (moving) {
+          const ahead = rx * h[0] + ry * h[1], side = ry * h[0] - rx * h[1]; if (ahead < -0.4 || ahead > 5 || Math.abs(side) > APART) continue; // side > 0: he is on my left
+          const sg = side > 0.05 ? 1 : side < -0.05 ? -1 : 1, k = (APART - Math.abs(side)) * (1 - Math.max(0, ahead) / 5.6); wx += h[1] * sg * k; wy -= h[0] * sg * k;
+        } else if (d < APART) { const k = APART - d; if (d > 0.05) { wx -= rx / d * k; wy -= ry / d * k; } else { wx += Math.cos(i * 2.4) * k; wy += Math.sin(i * 2.4) * k; } }
+      }
+      const W = Math.hypot(wx, wy), lim = W > 1.5 ? 1.5 / W : 1, fade = Math.exp(-dt / 1.5);
+      s[0] = s[0] * fade + wx * lim * 2.2 * dt; s[1] = s[1] * fade + wy * lim * 2.2 * dt; const S = Math.hypot(s[0], s[1]); if (S > 2) { s[0] *= 2 / S; s[1] *= 2 / S; }
+    });
+  };
   const draw = () => {
     for (const l of lanes) for (const v of l.veh) {
       const c = l.path.at(v.s - v.len / 2); if (v.s - v.len > l.path.len || v.s < 0) { if (v.obj) v.obj.visible = false; else carMeshes[v.kind].setMatrixAt(v.slot, hidden); continue; }
@@ -510,22 +537,23 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
     if (!real && humansReady()) real = new Humans(parent, 'streets', 'walkers', 'walk', CLOCKS);
     const [fine, far] = walkerDetail(), eye = real ? parent.worldToLocal(EYE.copy(viewer)) : EYE; real?.begin();
     const gaitArr = wMeshes.map(m => m?.geometry.getAttribute('iGait') as THREE.InstancedBufferAttribute | undefined);
+    part(Math.min(0.5, Math.max(0, simT - drawnAt)));
     walkers.forEach((w, i) => {
       const m = wMeshes[w.head]; if (!m) return;
       if (!w.on) { m.setMatrixAt(w.slot, hidden); return; }
-      const lp = lastP[i], d = sub(w.p, lp), moving = Math.hypot(...d) > 0.01;
+      const at: P2 = [w.p[0] + shove[i][0], w.p[1] + shove[i][1]], lp = lastP[i], d = sub(at, lp), moving = Math.hypot(...d) > 0.01;
       const way = moving ? Math.atan2(d[0], -d[1]) : undefined, far0 = Math.hypot(...d);
       // he turns into a new way over a step or so, gets going and stops over one, and his feet go by the ground he covers
       const s = steps[i] ??= { a: way ?? 0, g: 0, ph: w.gait }, dt = Math.min(0.5, Math.max(0, simT - drawnAt)); if (far0 > 12 || !dt) { if (way !== undefined && far0 > 12) s.a = way; } else { if (way !== undefined) s.a += (((way - s.a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * (1 - Math.exp(-dt / 0.22)); s.g += ((moving ? 0.42 : 0) - s.g) * (1 - Math.exp(-dt / 0.2)); s.ph += far0 * 1.53 / scale[i][1]; }
       const ang = s.a;
       const e = w.edge, kf = e?.cross ? Math.max(0.02, (e.len / 2 - e.cross.street.hw) / e.len) : 0, kk = e ? w.u / e.len : 0;
       const inRoad = (w.free !== null && !w.yard) || (!!e?.cross && kk > kf && kk < 1 - kf);
-      Q.setFromAxisAngle(UP, ang); M.compose(P.set(w.p[0], (inRoad ? -0.5 : 0) + 2.93 * scale[i][1], -w.p[1]), Q, S.set(scale[i][0], scale[i][1], scale[i][0]));
+      Q.setFromAxisAngle(UP, ang); M.compose(P.set(at[0], (inRoad ? -0.5 : w.yard && o.ground ? o.ground(at) : 0) + 2.93 * scale[i][1], -at[1]), Q, S.set(scale[i][0], scale[i][1], scale[i][0]));
       const away = real ? P.distanceTo(eye) : 1e9;
       if (real && away < far) { const h = o.seed * 0.37 + i * 1.618; GAIT[0] = s.ph; GAIT[1] = 0; GAIT[2] = s.g; real.add(whos[i] ??= person({ year: o.year, ...crowd.dress(h), h }), M.elements, 0, away < fine ? 0 : 1, i % 3 ? 'stand' : 'pockets', undefined, GAIT); m.setMatrixAt(w.slot, hidden); }
       else m.setMatrixAt(w.slot, M);
       const ga = gaitArr[w.head]; if (ga) ga.setZ(w.slot, moving ? 0.42 : 0);
-      lastP[i] = [w.p[0], w.p[1]];
+      lastP[i] = at;
     });
     drawnAt = simT; if (real) o.also?.(real, eye, simT); real?.end();
     wMeshes.forEach((m, hi) => { if (m) { m.instanceMatrix.needsUpdate = true; const ga = gaitArr[hi]; if (ga) ga.needsUpdate = true; } });

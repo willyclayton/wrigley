@@ -76,22 +76,30 @@ function paper(s: Stub): HTMLCanvasElement {
 }
 
 const HAND = 'public/data/people/hand';
+/** Where the thumb comes down on each kind of ticket: how far right of its middle (in), and how far up from its foot (a share of its height).
+ *  The ticket lies on the first two fingers with its foot in the palm. `SCALE`: how large the hand is drawn beside each: life size with the telephone, smaller with paper, which would be lost in it
+ *  (and at the size the ticket is shown, to be read, a hand of full size filled the corner of the picture). */
+const ASIDE: Record<Fare['look'], number> = { plain: 0.25, stub: 0.25, tall: 0.45, phone: 0.55 }, BELOW: Record<Fare['look'], number> = { plain: 0.2, stub: 0.2, tall: 0.2, phone: 0.3 }, SCALE: Record<Fare['look'], number> = { plain: 0.7, stub: 0.7, tall: 0.85, phone: 1 };
 const rest = new THREE.Vector3(), low = new THREE.Vector3();
 export class TicketHand {
   readonly group = new THREE.Group(); /** Held up, or on its way down out of the picture. */ up = false;
-  private k = 0; private sheet: THREE.Mesh | null = null; private phone: THREE.Mesh | null = null; private look: Fare['look'] = 'stub'; private size: [number, number] = [1.25, 3.25]; private t = 0; private hand: THREE.Mesh | null = null; private paperMat: THREE.MeshStandardMaterial;
+  private k = 0; private sheet: THREE.Mesh | null = null; private phone: THREE.Mesh | null = null; private look: Fare['look'] = 'stub'; private size: [number, number] = [1.25, 3.25]; private t = 0; private hand: THREE.Mesh | null = null; private grips: Partial<Record<'paper' | 'phone', THREE.BufferGeometry>> = {}; private paperMat: THREE.MeshStandardMaterial;
   constructor() {
     this.paperMat = new THREE.MeshStandardMaterial({ roughness: 0.82, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.2, fog: false }); this.group.visible = false; this.group.name = 'ticket';
     void this.load();
   }
+  /** Two hands of the same build (scripts/people/hand.py): one with the thumb down on paper, one with it a telephone's thickness higher. */
   private async load() {
     try {
-      const [bytes, map] = await Promise.all([fetch(HAND + '.bin').then(r => { if (!r.ok) throw new Error(String(r.status)); return new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }), new THREE.TextureLoader().loadAsync(HAND + '.webp')]);
-      const [n, m] = new Uint32Array(bytes, 0, 2); let o = 8; const part = (len: number) => bytes.slice(o, o += len), g = new THREE.BufferGeometry(); // scripts/people/hand.py
-      g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(part(n * 6)), v => v / 2000), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(part(n * 3)), 3, true));
-      g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(part(n * 4)), 2, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(part(m * 2)), 1));
-      map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-      const h = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, color: 0xe9d3c2, roughness: 0.62, side: THREE.DoubleSide, fog: false })); h.frustumCulled = false; this.hand = h; this.group.add(h);
+      const shape = async (file: string) => {
+        const bytes = await fetch(file).then(r => { if (!r.ok) throw new Error(String(r.status)); return new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); });
+        const [n, m] = new Uint32Array(bytes, 0, 2); let o = 8; const part = (len: number) => bytes.slice(o, o += len), g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(part(n * 6)), v => v / 2000), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(part(n * 3)), 3, true));
+        g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(part(n * 4)), 2, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(part(m * 2)), 1)); return g;
+      };
+      const [paper, phone, map] = await Promise.all([shape(HAND + '.bin'), shape(HAND + '-phone.bin'), new THREE.TextureLoader().loadAsync(HAND + '.webp')]);
+      map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; this.grips = { paper, phone };
+      const h = new THREE.Mesh(this.look === 'phone' ? phone : paper, new THREE.MeshStandardMaterial({ map, color: 0xe9d3c2, roughness: 0.62, side: THREE.DoubleSide, fog: false })); h.frustumCulled = false; this.hand = h; this.group.add(h);
     } catch { /* without the hand the ticket alone comes up */ }
   }
   set(s: Stub) {
@@ -99,12 +107,14 @@ export class TicketHand {
     this.paperMat.map?.dispose(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.paperMat.map = this.paperMat.emissiveMap = t; this.paperMat.needsUpdate = true;
     const lit = this.look === 'phone'; this.paperMat.roughness = lit ? 0.25 : 0.82; this.paperMat.emissiveIntensity = lit ? 0.9 : 0.2; this.paperMat.alphaTest = this.look === 'tall' ? 0.5 : 0;
     if (this.sheet) { this.sheet.geometry.dispose(); this.sheet.removeFromParent(); } if (this.phone) { this.phone.geometry.dispose(); this.phone.removeFromParent(); this.phone = null; }
-    const g = new THREE.PlaneGeometry(w, h, 6, 28), p = g.attributes.position, below = lit ? h * 0.3 : h * 0.13; // how far below the thumb it reaches
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i) + h / 2 - below, u = p.getX(i); p.setY(i, y); if (!lit) p.setZ(i, -0.022 * Math.max(0, y) ** 2 / h - 0.05 * u * u); else p.setZ(i, 0.012); } // paper leans away from the thumb and cups a little
-    g.computeVertexNormals(); this.sheet = new THREE.Mesh(g, this.paperMat); this.sheet.position.x = lit ? -0.55 : -0.12; this.sheet.frustumCulled = false; this.group.add(this.sheet);
+    const grip = lit ? this.grips.phone : this.grips.paper; if (this.hand && grip) this.hand.geometry = grip;
+    const g = new THREE.PlaneGeometry(w, h, 6, 28), p = g.attributes.position, below = h * BELOW[this.look], reach = 2.9 * SCALE[this.look]; // how far below the thumb it reaches; where the fingers under it end
+    // paper lies on the fingers, so it cups toward the eye at its edges (behind, the fingers would show through it) and leans away only past the fingertips
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) + h / 2 - below, u = p.getX(i); p.setY(i, y); p.setZ(i, lit ? 0.012 : 0.02 + 0.035 * u * u - 0.035 * Math.max(0, y - reach) ** 2); }
+    g.computeVertexNormals(); this.sheet = new THREE.Mesh(g, this.paperMat); this.sheet.position.x = -ASIDE[this.look]; this.sheet.frustumCulled = false; this.group.add(this.sheet);
     if (lit) {
       const r = 0.42, a = w / 2 + 0.09, b = h / 2 + 0.09, sh = new THREE.Shape(); sh.moveTo(-a + r, -b); sh.lineTo(a - r, -b); sh.quadraticCurveTo(a, -b, a, -b + r); sh.lineTo(a, b - r); sh.quadraticCurveTo(a, b, a - r, b); sh.lineTo(-a + r, b); sh.quadraticCurveTo(-a, b, -a, b - r); sh.lineTo(-a, -b + r); sh.quadraticCurveTo(-a, -b, -a + r, -b);
-      const e = new THREE.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 6 }); e.translate(-0.55, h / 2 - below, -0.3);
+      const e = new THREE.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 6 }); e.translate(-ASIDE.phone, h / 2 - below, -0.3);
       this.phone = new THREE.Mesh(e, new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.4, metalness: 0.3, fog: false })); this.phone.frustumCulled = false; this.group.add(this.phone);
     }
   }
@@ -117,10 +127,10 @@ export class TicketHand {
     const [w, h] = this.size, share = this.look === 'phone' ? 0.6 : this.look === 'tall' ? 0.6 : 0.52, s = Math.min(share * tall * (portrait ? 0.78 : 1) / h, (portrait ? 0.62 : 0.3) * wide / w);
     // where the middle of the ticket stands in the picture, then where the thumb must be for that; the lens may be off centre (engine.ts setPad)
     const at = (x: number, y: number, into: THREE.Vector3) => into.set((x + P[8]) / P[0] * D, (y + P[9]) / P[5] * D, -D);
-    at(portrait ? 0.02 : 0.42, portrait ? 0.12 : 0.16, rest); rest.x += s * (this.look === 'phone' ? 0.55 : 0.12); rest.y -= s * h * (this.look === 'phone' ? 0.2 : 0.37); low.copy(rest); low.y -= tall * 1.25; low.x += 0.5; low.z += 0.25;
+    at(portrait ? 0.02 : 0.42, portrait ? 0.12 : 0.1, rest); rest.x += s * ASIDE[this.look]; rest.y -= s * h * (0.5 - BELOW[this.look]); low.copy(rest); low.y -= tall * 1.25; low.x += 0.5; low.z += 0.25;
     const step = walked * Math.PI / 2.7, sway = Math.sin(this.t * 1.1) * 0.006;
     this.group.position.lerpVectors(low, rest, e); this.group.position.y += (Math.abs(Math.sin(step)) * 0.012 + sway) * tall * 0.5; this.group.position.x += Math.sin(step) * 0.006 * wide * 0.5;
-    this.group.rotation.set(-0.16 - (1 - e) * 0.9, -0.1 + (1 - e) * 0.35 + sway, -0.035 + (1 - e) * -0.3 + Math.sin(step) * 0.008, 'YXZ'); this.group.scale.setScalar(s); this.hand?.scale.setScalar(this.look === 'stub' || this.look === 'plain' ? 0.74 : 1); // a stub this small would be lost in the hand
+    this.group.rotation.set(-0.16 - (1 - e) * 0.9, -0.1 + (1 - e) * 0.35 + sway, -0.035 + (1 - e) * -0.3 + Math.sin(step) * 0.008, 'YXZ'); this.group.scale.setScalar(s); this.hand?.scale.setScalar(SCALE[this.look]);
     return was !== this.k || this.up;
   }
   /** After dark the paper is lit by the lamps at the gate. */

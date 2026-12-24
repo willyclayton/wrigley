@@ -1961,6 +1961,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   {
     const parkGap = (q: P2) => pointInPoly(q, PARK_BLOCK) ? 0 : nearestEdge(q, PARK_BLOCK);
     const inLots = (q: P2) => pointInPoly(q, TRI) || pointInPoly(q, DEE), inPark = (q: P2, pad = 0) => { const e = toGrid(q); return e[0] > -330 - pad && e[0] < SHEFFIELD_E + pad && e[1] > ADDISON_N - pad && e[1] < 405 + pad; };
+    // Between the sidewalk and a gate the ground falls: the run-off laid behind every sidewalk drops 0.62 ft in 13, and the park's
+    // apron lies under it at -0.45 (both above). People crossing it stood on the sidewalk's level, 5 in over the paving
+    // (seen from near the ground at the marquee, 24 Dec 2026).
+    const kerbs = net.pieces.filter(pc => !pc.r.service && pc.inNear && inNear(pc.m, 60) && parkGap(pc.m) < 140);
+    const yardY = (q: P2) => { if (!pointInPoly(q, PARK_BLOCK)) return 0; let t = 1e9; for (const pc of kerbs) t = Math.min(t, segDist(q, pc.a, pc.b)[0] - pc.r.hw - pc.r.walk); return t <= 0 ? 0 : Math.max(-0.45, Y_BASE * t / 13); };
     // sellers on the corners (streetVendors.ts), each at the curb of the street it is asked for
     const sellers = streetVendors(g, year, (street, e, n, inland) => {
       const q = fromGrid(e, n); let best: Piece | null = null, bd = 1e9; for (const pc of net.pieces) { if (!street.test(pc.r.name) || pc.r.service) continue; const d = segDist(q, pc.a, pc.b)[0]; if (d < bd) { bd = d; best = pc; } }
@@ -2044,13 +2049,21 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const gates = [fromGrid(-205, -180), fromGrid(362, 365)]; // Clark & Addison (the marquee corner), Waveland & Sheffield
       let ph = year * 0.0173;
       const face = (t: P2, j: number) => Math.atan2(t[0], -t[1]) + (hash(j * 3.7) < 0.5 ? Math.PI : 0) + (hash(j * 5.3) - 0.5) * (hash(j * 7.1) < 0.15 ? 3 : 0.35);
+      // nobody stands in anybody: 1.6 ft between centres, a little under a shoulder's width (two men in hats stood in one
+      // another by a 1945 stall, and shoulders through shoulders at the 1920 wall: tester's pictures, 24 Dec 2026)
+      const taken = new Map<number, P2[]>(), cellOf = (q: P2) => Math.floor(q[0] / 2) * 8192 + Math.floor(q[1] / 2);
+      const room = (q: P2) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const s of taken.get(cellOf([q[0] + a * 2, q[1] + b * 2])) ?? []) if (dist(s, q) < 1.6) return false; return true; };
+      const stood = (q: P2) => { const k = cellOf(q); let l = taken.get(k); if (!l) taken.set(k, l = []); l.push(q); };
       const drop = (pc: Piece, sg: number, n: number, o0: number, o1: number, y: number, tierOf: (j: number) => number) => {
         const r = pc.r, cnt = Math.floor(n) + (hash(ph * 1.37 + n) < n % 1 ? 1 : 0);
         for (let i = 0; i < cnt; i++) {
-          ph += 0.7311; const a = (hash(ph * 1.11) - 0.5) * pc.L, o = o1 > o0 ? o0 + hash(ph * 2.33) * (o1 - o0) : (o0 + o1) / 2;
-          const q: P2 = [pc.m[0] + pc.t[0] * a + pc.n[0] * sg * o, pc.m[1] + pc.t[1] * a + pc.n[1] * sg * o];
-          if (inOther(net, q, r.name, 1) || pointInPoly(q, PARK_BLOCK) || inLots(q) || hawkers.some(s => dist(s, q) < 9)) continue;
-          tiers[tierOf(ph)].add(q[0], y + 2.95, -q[1], face(pc.t, ph), ph, true, 0.05);
+          ph += 0.7311; let q: P2 | null = null;
+          for (let k = 0; k < 4 && !q; k++) { // a place nobody stands in: up to four tries
+            const a = (hash(ph * 1.11 + k * 0.417) - 0.5) * pc.L, o = o1 > o0 ? o0 + hash(ph * 2.33 + k * 0.731) * (o1 - o0) : (o0 + o1) / 2;
+            const c: P2 = [pc.m[0] + pc.t[0] * a + pc.n[0] * sg * o, pc.m[1] + pc.t[1] * a + pc.n[1] * sg * o]; if (room(c)) q = c;
+          }
+          if (!q || inOther(net, q, r.name, 1) || pointInPoly(q, PARK_BLOCK) || inLots(q) || hawkers.some(s => dist(s, q) < 9)) continue;
+          stood(q); tiers[tierOf(ph)].add(q[0], y + 2.95, -q[1], face(pc.t, ph), ph, true, 0.05);
         }
       };
       for (const pc of net.pieces) {
@@ -2073,7 +2086,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       // 1914-22: the crowd waiting in the open ground between those cars and Addison, thickest toward Sheffield (the same
       // photograph); it comes and thins with the rest. How many: about one person to 17 sq ft at a full park, a reading of it
       if (year < 1923) for (let i = 0, n = 270 * kB; i < n; i++) {
-        ph += 0.7311; const x = -70 + 345 * Math.pow(hash(ph * 1.7), 0.75), q = fromGrid(x + 66.1, -218 + 13 * hash(ph * 2.9) + 1.57); if (year === 1916 && Math.abs(x - 60) < 14 || hawkers.some(s => dist(s, q) < 7)) continue;
+        ph += 0.7311; const x = -70 + 345 * Math.pow(hash(ph * 1.7), 0.75), q = fromGrid(x + 66.1, -218 + 13 * hash(ph * 2.9) + 1.57); if (year === 1916 && Math.abs(x - 60) < 14 || hawkers.some(s => dist(s, q) < 7) || !room(q)) continue;
+        stood(q);
         const to = fromGrid(x + 66.1 - 10, -160); tiers[1 + Math.floor(hash(ph * 9.9) * 5)].add(q[0], 2.93, -q[1], hash(ph * 5.1) < 0.6 ? Math.atan2(to[0] - q[0], to[1] - q[1]) + (hash(ph * 7.7) - 0.5) : hash(ph * 3.3) * 6.28, ph, true, 0.05);
       }
       const walkers: THREE.Object3D[] = [];
@@ -2125,7 +2139,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         speed: st => (st.main ? 40 : 30) * (year < 1930 ? 0.75 : 1),
         cars: fl.map(([style, w]) => ({ geo: carGeo(style), mat: carMaterial(), len: CAR_LEN[style], wid: 6.4, weight: w })), colors: carColors(year),
         transit: transitSpecs,
-        gates: ways.map(q => q[0]), inside: ways.map(q => q.slice(1)), station: fromGrid(596, -226),
+        gates: ways.map(q => q[0]), inside: ways.map(q => q.slice(1)), ground: yardY, station: fromGrid(596, -226),
         also: sellers.also,
         flow: min => ({ k: walkShare(min, game0, dur), arriving: min < game0 + 20 }),
         share: game.share ?? 0.7, trainsIn: (a, b) => trainArrivals(a, b), people: LITE ? 450 : 1400,

@@ -162,28 +162,50 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
     await p.press('#q-win'); await p.press('#views [data-view="plate"]'); assert.equal(await ring(), false); assert.equal(await p.evaluate(() => engine.celebrating), true); assert.equal(await lit(), 'plate'); await p.keyboard.press('Escape'); assert.equal(await lit(), 'plate');
   });
   // No part of the picture may flash more than three times in a second (WCAG 2.3.1); with less motion asked for it may not flash.
-  await check('through the crowd: a button once the song is on, a wide sweep at a section a second, and the way back', async o => {
-    const p = await o('#y=2025&v=seat'); await p.still(); const seat = await p.cam(), lens = () => p.evaluate(() => [engine.renderer.toneMappingExposure, engine.camera.fov].map(x => +x.toFixed(3))), lens0 = await lens(); assert.equal(await p.has('#win-crowd'), false); await p.press('#q-win'); assert.equal(await p.has('#win-crowd'), true); assert.equal(await p.has('#win-next'), false);
-    await p.press('#win-crowd'); await p.waitForFunction(() => engine.showing); await p.waitForFunction(() => document.querySelector('#win-next').getClientRects().length); const eye = () => p.evaluate(() => engine.camera.position.toArray()), far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+  await check('one button for the whole celebration: round the park, then along the stands at a section a second, then the park again', async o => {
+    const p = await o('#y=2025&v=seat'); await p.still(); const seat = await p.cam(), lens = () => p.evaluate(() => [engine.renderer.toneMappingExposure, engine.camera.fov].map(x => +x.toFixed(3))), lens0 = await lens(), hour = await p.evaluate(() => engine.time); assert.equal(await p.has('#win-sit'), false); await p.press('#q-win');
+    assert.equal(await p.evaluate(() => !!document.querySelector('#win-crowd')), false, 'no second button for the crowd'); assert.equal(await p.has('#win-sit'), true); assert.equal(await p.has('#win-next'), false); assert.equal(await p.evaluate(() => engine.showing), false, 'it begins round the park');
+    // the park has had its turn: the camera goes to the stands by itself
+    await p.evaluate(() => win.skip(60)); await p.waitForFunction(() => engine.showing); await p.waitForFunction(() => document.querySelector('#win-next').getClientRects().length); const eye = () => p.evaluate(() => engine.camera.position.toArray()), far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
     await p.waitForTimeout(1200); const a = await eye(); await p.waitForTimeout(600); const b = await eye(); assert.ok(far(a, b) > 0.5, 'it moves: ' + far(a, b).toFixed(2));
     // each stretch goes along the stand at a section (32 ft) a second, from well back, with three sections or more across the picture
     const sw = await p.evaluate(() => engine.show.list.map(s => { let L = 0, back = 1e9, side = 0; const mid = v => Math.hypot(v.x - 120, v.z + 120); for (let i = 1; i < s.look.length; i++) L += s.look[i].distanceTo(s.look[i - 1]); s.look.forEach((q, i) => { back = Math.min(back, q.distanceTo(s.eye[i])); side += (mid(q) - mid(s.eye[i])) / s.look.length; }); return [L / s.s, back, side, s.s]; }));
     assert.ok(sw.length >= 4); for (const [v, back, side, secs] of sw) { assert.ok(v > 27 && v < 37, 'ft/s along the stand: ' + v.toFixed(1)); assert.ok(back > 105, 'ft back from the stand: ' + back.toFixed(0)); assert.ok(side > 60, 'the camera on the field side of the stand: ' + side.toFixed(0)); assert.ok(secs >= 3, 'no stretch under three seconds: ' + secs.toFixed(1)); }
     const across = await p.evaluate(() => 2 * 150 * Math.tan(engine.camera.fov * Math.PI / 360) * engine.camera.aspect); assert.ok(across > 95, 'ft of stand across the picture: ' + across.toFixed(0));
-    const at = () => p.evaluate(() => engine.show.i), i0 = await at(); await p.press('#win-next'); assert.equal(await at(), (i0 + 1) % sw.length, 'Next stand goes on one stretch'); assert.equal(await p.textContent('#win-crowd'), 'Park view');
+    const at = () => p.evaluate(() => engine.show.i), i0 = await at(); await p.press('#win-next'); assert.equal(await at(), (i0 + 1) % sw.length, 'Next stand goes on one stretch'); assert.equal(await p.textContent('#win-sit'), 'Sit with the fans');
     // a tap on the picture goes on too, and does not end the sweep (it used to pick the seat under the finger and fly there)
     await p.evaluate(() => { const c = engine.renderer.domElement, r = c.getBoundingClientRect(), o = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, button: 0, isPrimary: true, bubbles: true, pointerType: 'mouse' }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); c.dispatchEvent(new MouseEvent('click', o)); });
     assert.equal(await p.evaluate(() => engine.showing), true, 'a tap keeps the sweep'); assert.equal(await at(), (i0 + 2) % sw.length, 'and goes on one stand'); assert.notDeepEqual(await lens(), lens0, 'the sweep has its own lens');
-    await p.press('#win-crowd'); await p.waitForFunction(() => !engine.showing && engine.circling); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.still(); assert.deepEqual(await p.cam(), seat); assert.equal(await p.has('#win-crowd'), false); assert.deepEqual(await lens(), lens0, 'exposure and lens put back');
-    const q = await o('#y=2020&v=seat'); await q.press('#q-win'); await q.waitForTimeout(400); assert.equal(await q.has('#win-crowd'), false); // no fans were let in
+    // every stand has been along: back round the park without being asked, and Stop puts the visitor back in the seat
+    await p.evaluate(() => { for (let k = 0; k < 4000 && engine.showLaps < 1; k++) engine.shotFrame(0.25); }); await p.waitForFunction(() => !engine.showing && engine.circling); assert.equal(await p.has('#win-next'), false);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.still(); assert.deepEqual(await p.cam(), seat); assert.equal(await p.has('#win-sit'), false); await p.waitForFunction(h => engine.time === h, hour); assert.deepEqual(await lens(), lens0, 'exposure and lens put back, once the evening has lifted again');
+    // whoever takes the camera keeps it: no sweep starts over a visitor who has dragged the park round
+    await p.press('#q-win'); await p.waitForFunction(() => engine.ring && engine.ring.t > 3.7); await p.mouse.move(640, 420); await p.mouse.down(); await p.mouse.move(700, 430, { steps: 4 }); await p.mouse.up(); await p.evaluate(() => win.skip(90)); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => engine.showing), false, 'the visitor has the camera'); await p.keyboard.press('Escape');
+    const q = await o('#y=2020&v=seat'); await q.press('#q-win'); await q.waitForTimeout(400); assert.equal(await q.has('#win-sit'), false); await q.evaluate(() => win.skip(90)); await q.waitForTimeout(400); assert.equal(await q.evaluate(() => engine.showing), false, 'no fans were let in: nothing to go along');
   });
-  await check('through the crowd with less motion: it stands still, each view for its five seconds, and Stop goes back to the seat', async o => {
-    const p = await o('#y=2025&v=seat'); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.still(); const seat = await p.cam(); await p.press('#q-win'); await p.press('#win-crowd'); await p.waitForFunction(() => engine.showing);
+  await check('the celebration with less motion: the park stands still, then each view of the stands for its five seconds, and Stop goes back to the seat', async o => {
+    const p = await o('#y=2025&v=seat'); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.still(); const seat = await p.cam(); await p.press('#q-win'); await p.evaluate(() => win.skip(20)); await p.waitForFunction(() => engine.showing);
     const eye = () => p.evaluate(() => engine.camera.position.toArray()), a = await eye(); await p.waitForTimeout(700); const b = await eye(); assert.ok(Math.hypot(...a.map((x, i) => x - b[i])) < 0.01, 'it stands still');
     // the sweep's own clock stepped through more than a lap: how long each view stays (one cut short used to flash by)
     const views = await p.evaluate(() => { const seen = []; let last = null, n = 0; for (let k = 0; k < 1600; k++) { engine.shotFrame(0.25); const key = engine.camera.position.toArray().map(x => x.toFixed(1)).join(); if (key === last) n++; else { if (last !== null) seen.push(n * 0.25); last = key; n = 1; } } return seen.slice(1); });
     assert.ok(views.length > 8, 'views: ' + views.length); assert.ok(views.every(v => Math.abs(v - 5) < 0.3), 'each for five seconds: ' + views.map(v => v.toFixed(1)).join(' '));
-    await p.press('#win-crowd'); await p.waitForFunction(() => !engine.showing); await p.still(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.still(); assert.deepEqual(await p.cam(), seat, 'back at the seat');
+    await p.waitForFunction(() => !engine.showing); await p.still(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.still(); assert.deepEqual(await p.cam(), seat, 'back at the seat');
+  });
+  await check('sit with the fans: a seat among them while they sing, another seat, and back to the show', async o => {
+    const p = await o('#y=2025'); await p.still(); await p.press('#q-win'); await p.waitForFunction(() => engine.circling); await p.press('#win-sit'); await p.still(); await p.waitForFunction(() => engine.walking);
+    const lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view ?? ''), spot = () => p.evaluate(() => engine.camera.position.toArray().map(x => Math.round(x)));
+    assert.equal(await lit(), 'seat'); assert.equal(await p.evaluate(() => engine.celebrating), true, 'the fans go on celebrating'); assert.equal(await p.textContent('#win-sit'), 'Back to the show'); assert.equal(await p.getAttribute('#win-sit', 'aria-pressed'), 'true');
+    // nothing takes the camera away from someone sitting down, however long they stay
+    const a = await spot(); await p.evaluate(() => win.skip(120)); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => engine.showing || engine.circling), false, 'left in the seat'); assert.deepEqual(await spot(), a);
+    // they can look about from it
+    const dir = () => p.evaluate(() => { const d = engine.camera.getWorldDirection(engine.camera.position.clone()); return [d.x, d.z]; }), d0 = await dir(); await p.mouse.move(640, 300); await p.mouse.down(); await p.mouse.move(420, 300, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(300); const d1 = await dir();
+    assert.ok(Math.hypot(d0[0] - d1[0], d0[1] - d1[1]) > 0.1, 'a drag looks round'); assert.deepEqual(await spot(), a, 'without leaving the seat');
+    assert.match(await p.textContent('#win-next'), /^Another seat/); await p.press('#win-next'); await p.still(); assert.equal(await lit(), 'bleachers'); await p.press('#win-next'); await p.still(); assert.equal(await lit(), 'upper'); await p.press('#win-next'); await p.still(); assert.equal(await lit(), 'seat');
+    await p.press('#win-sit'); await p.waitForFunction(() => engine.circling); assert.equal(await lit(), ''); assert.equal(await p.textContent('#win-sit'), 'Sit with the fans'); assert.equal(await p.has('#win-next'), false);
+    // Stop from the seat leaves the visitor in it
+    await p.press('#win-sit'); await p.still(); await p.keyboard.press('Escape'); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => engine.celebrating), false); assert.equal(await lit(), 'seat'); assert.equal(await p.evaluate(() => document.body.classList.contains('filming')), false);
+    // 1914 has a seat and bleachers but no upper deck
+    const q = await o('#y=1914'); await q.still(); await q.press('#q-win'); await q.press('#win-sit'); await q.still(); await q.press('#win-next'); await q.still(); assert.equal(await q.evaluate(() => document.querySelector('#views .on')?.dataset.view ?? ''), 'bleachers'); await q.press('#win-next'); await q.still(); assert.equal(await q.evaluate(() => document.querySelector('#views .on')?.dataset.view ?? ''), 'seat');
   });
   await check('a ticket comes up in the hand on the way to the gate, with the price of its year', async o => {
     for (const [y, words, off] of [[1914, /^Box seat: \$1$/], [1984, /^Field box: \$8$/], [2025, /^Tickets from about \$\d+$/], [2020, /^No tickets/, true]]) {
@@ -260,6 +282,34 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
   });
   await check('sounds that fail to load say so and switch off', async o => {
     const p = await o('#y=1984&v=seat', [390, 844], async p => { await p.route('**/data/sound/**', r => r.abort()); }); await flick(p); await p.waitForFunction(() => /did not load/.test(document.querySelector('#toast').textContent)); assert.equal(await p.locator('.sound:visible').first().getAttribute('aria-checked'), 'false');
+  });
+  // Getting around: three reviews of the navigation (keyboard, telephone, first visit), 24 December 2026.
+  await check('Back puts away what is open, and does not leave the site', async o => {
+    const p = await o('#y=1984&v=seat'); await p.still(); await p.press('#year'); await p.waitForFunction(() => !document.querySelector('#yearpick').hidden); await p.waitForTimeout(200); await p.goBack(); await p.waitForFunction(() => document.querySelector('#yearpick').hidden); assert.match(p.url(), /#y=1984&v=seat$/, 'still on the page, same view');
+    // put away by its own means, the entry kept for Back is given up again: nothing piles up
+    const n0 = await p.evaluate(() => history.length); for (let k = 0; k < 3; k++) { await p.press('#year'); await p.waitForTimeout(150); await p.keyboard.press('Escape'); await p.waitForTimeout(350); } assert.equal(await p.has('#yearpick'), false); assert.ok(await p.evaluate(() => history.length) <= n0 + 1, 'entries: ' + await p.evaluate(() => history.length) + ' from ' + n0); assert.match(p.url(), /#y=1984&v=seat$/);
+    // on a telephone the sheet is the thing in the way
+    const q = await o('#y=1984', [390, 844]); await q.press('#q-info'); await q.waitForFunction(() => document.body.classList.contains('panel-open')); await q.goBack(); await q.waitForFunction(() => !document.body.classList.contains('panel-open')); assert.match(q.url(), /#(y=)?1984/);
+  });
+  await check('a link keeps the hour, the open tab and the spot stood on, and a broken one is mended', async o => {
+    const p = await o('#y=2025&v=seat&t=1290'); await p.still(); assert.equal(await p.evaluate(() => Math.round(engine.time)), 1290);
+    await p.press('#views [data-view="plate"]'); await p.still(); await p.waitForFunction(() => /v=plate/.test(location.hash)); assert.match(await p.evaluate(() => location.hash), /t=1290/, 'the hour stays in the link');
+    // a spot of the visitor's own choosing
+    await p.mouse.click(640, 430); await p.waitForFunction(() => /at=/.test(location.hash), null, { timeout: 20000 }); await p.still(); await p.waitForTimeout(900); const link = await p.evaluate(() => location.hash), here = await p.evaluate(() => engine.camera.position.toArray());
+    const q = await o(link); await q.still(); const there = await q.evaluate(() => engine.camera.position.toArray()); assert.ok(Math.hypot(...here.map((x, i) => x - there[i])) < 1, 'the same spot from ' + link + ': ' + there.map(x => x.toFixed(1))); assert.equal(await q.evaluate(() => Math.round(engine.time)), 1290, 'and the same hour');
+    const r = await o('#y=1800&v=nonsense&tab=foo'); await r.waitForFunction(() => !/nonsense|foo|1800/.test(location.hash)); assert.match(await r.evaluate(() => location.hash), /^#(y=)?1914$/);
+    const s = await o('#y=1950&tab=about'); assert.equal(await s.evaluate(() => document.body.classList.contains('panel-open')), true); assert.equal(await s.evaluate(() => document.querySelector('.tabs .on')?.dataset.tab), 'about'); assert.match(await s.evaluate(() => location.hash), /tab=about/);
+  });
+  await check('the arrows beside the year step it from anywhere; the arrow keys turn the head while standing', async o => {
+    const p = await o('#y=2024&v=seat'); await p.still(); assert.equal(await p.has('#year-prev'), true); await p.press('#year-next'); await p.waitForFunction(() => document.querySelector('#year').textContent.includes('2025'));
+    assert.equal(await p.evaluate(() => document.querySelector('#year-next').disabled), true, 'no year after the last'); assert.match(await p.title(), /^2025 · /); assert.equal(await p.evaluate(() => document.querySelector('#views .on')?.dataset.view), 'seat', 'still in the seat');
+    const dir = () => p.evaluate(() => { const d = engine.camera.getWorldDirection(engine.camera.position.clone()); return Math.atan2(d.x, d.z); }); await p.evaluate(() => document.activeElement?.blur()); await p.still(); const a = await dir();
+    await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(600); await p.keyboard.up('ArrowLeft'); const b = await dir(); assert.ok(Math.abs(a - b) > 0.05, 'the head turns: ' + (a - b).toFixed(3)); assert.ok((await p.textContent('#year')).includes('2025'), 'and the year stays');
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => !engine.walking); await p.keyboard.press('ArrowLeft'); await p.waitForFunction(() => document.querySelector('#year').textContent.includes('2024'));
+  });
+  await check('a thumb that just misses a button does not send the visitor walking', async o => {
+    const p = await o('#y=2025&v=seat', [390, 844]); await p.still(); const at = await p.cam(), top = await p.evaluate(() => Math.min(document.querySelector('#views').getBoundingClientRect().top, document.querySelector('#dock').getBoundingClientRect().top));
+    await p.touchscreen.tap(200, top - 6); await p.waitForTimeout(700); await p.still(); assert.deepEqual(await p.cam(), at, 'stayed in the seat'); assert.equal(await p.evaluate(() => document.querySelector('#views .on')?.dataset.view), 'seat');
   });
   await browser.close(); process.exitCode = bad ? 1 : 0; if (bad) console.log(`${bad} failed`);
 })().catch(e => { console.error(e); process.exitCode = 1; });
