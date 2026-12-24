@@ -75,7 +75,9 @@ export class Governor {
   /** The screen's beat, ms, once read (0 before); and a pace found by stepping down. */
   beat = 0; private pace = 0; private rests: number[] = [];
   /** The pace taken as due, ms. */
-  get due() { return Math.max(FRAME, this.beat, this.pace); }
+  get due() { return Math.max(FRAME, this.beat, this.pace, this.slow); }
+  /** A pace that will do, ms, where the camera goes round slowly by itself: a sharp picture is then worth more than 60 frames a second. */
+  slow = 0;
   // the frame before this one; the drawn frame not yet measured, with the undrawn frames since; undrawn frames in a row
   // and view-drawn frames in a row
   private last = 0; private open: { t: number; k: number; view: boolean } | null = null; private still = 0; private run = 0;

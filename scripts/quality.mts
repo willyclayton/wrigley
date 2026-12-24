@@ -81,6 +81,9 @@ const cases: Case[] = [
   { name: 'the same on a plain device', cost: fill(4, 22), moving: turns, seconds: 240, end: [3], maxChanges: 30, late: 0.08 },
   { name: '120 Hz, card behind: slow, view moving', cost: fill(6, 26), piped: true, refresh: 1000 / 120, end: [3], maxChanges: 14, due: [16, 17.5] },
   { name: '120 Hz, card behind: at rest', cost: fill(6, 26), piped: true, refresh: 1000 / 120, moving: () => false, end: [0], maxChanges: 0, due: [16, 17.5] },
+  // the celebration on a telephone (slow): 30 frames a second will do, so the picture keeps its sharpness; without it this one ends at Low
+  { name: 'a slow turn: 30 a second will do', cost: fill(6, 24), piped: true, end: [0], maxChanges: 2, late: null, setup: g => { g.slow = 1000 / 30; } },
+  { name: 'a slow turn, on a device too slow for that', cost: fill(12, 75), piped: true, end: [3, 4], maxChanges: 14, late: null, setup: g => { g.slow = 1000 / 30; } },
   { name: 'held at Low from the link', cost: () => 6, end: [3], maxChanges: 1, setup: g => g.fix(3, 0) },
   { name: 'not choosing (an automated browser)', cost: fill(8, 30), end: [0], maxChanges: 0, late: null, setup: g => { g.auto = false; } },
 ];

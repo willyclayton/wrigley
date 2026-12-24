@@ -944,12 +944,12 @@ function renderTime() {
 function setSkyBy(w: Sky) { ownSky = true; engine.setSky(w); renderTime(); hashSoon(); }
 // the W: the park after a win (ui/win.ts); it leaves the hour as it found it
 let before: { id: string; year: number; pos: THREE.Vector3; look: THREE.Vector3; stand: boolean } | null = null, circled = new THREE.Vector3();
-const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y), reduced: REDUCED, clock: renderTime,
+const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y), reduced: REDUCED, clock: renderTime, fit: () => fit(true),
   rest: was => (ownClock ? was : gameClock(engine.yearA)), clear: () => { closeMenu(); closeTime(); showCard(null); if (state.compare !== null) closeCompare(); },
   tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); }, // where it is going: standing still, the camera has not moved yet
   moved: () => { circled = engine.viewpoint().pos.clone(); },
   // a seat among the fans while they celebrate (the ticket's own behind the plate, then the bleachers and the upper deck); the show again from it; whether the show still has the camera
-  sit: n => { const y = standYear(), ids = ['seat', 'bleachers', 'upper'].filter(id => viewAt(id, y)); if (!ids.length) return false; goView(ids[n % ids.length]); return true; },
+  sit: n => { const y = standYear(), ids = ['seat', 'bleachers', 'upper'].filter(id => viewAt(id, y)); if (!ids.length) return false; const id = ids[n % ids.length]; goView(id); if (engine.camera.aspect < 1 && id !== 'upper') engine.lookDown(0.2); return true; }, // on a tall screen half the picture was sky, and the fans were under the bar
   show: () => { engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); },
   ours: () => !state.view && (engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1)),
   // back to where they were, unless they have since gone somewhere else of their own accord
@@ -1537,7 +1537,10 @@ $('#demo-take').onclick = () => {
 };
 
 // ---- go -------------------------------------------------------------------------------------
-function fit(ease = false) { if (demoActive()) return engine.setPad(0,94); if (walkingIn()) return engine.setPad(0, 58); if (touring()) return engine.setPad(0, 104); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 42 : 24, ease); }
+function fit(ease = false) {
+  // during the celebration: in the middle of what the year at the top and the bar at the foot leave free
+  if (document.body.classList.contains('winning')) { const bar = $('#win-bar').getBoundingClientRect(), top = $('#year').getBoundingClientRect(); return engine.setPad(0, Math.max(0, innerHeight - bar.top - (top.height ? top.bottom : 0)), ease); }
+  if (demoActive()) return engine.setPad(0,94); if (walkingIn()) return engine.setPad(0, 58); if (touring()) return engine.setPad(0, 104); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 42 : 24, ease); }
 fit(); window.addEventListener('resize', () => { fit(); placeGameBar(); centreView(false); });
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
 $('#load-msg').textContent = `Building the park as it stood in ${modelYear(state.year)}`; await paint();

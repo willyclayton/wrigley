@@ -10,6 +10,8 @@ const LENGTH = 175;
 /** Seconds round the park before the camera goes along the stands: one turn of the circle, which brings the W in lights round
  *  (scene/win.ts SHOW: 75 beats at 99.7 a minute). Standing still, for a visitor who asked for less motion, a shorter look. */
 const ROUND = 45, STILL = 15;
+/** Seconds the words over the bar stay, time to read the longest of them twice; they come back with another year. */
+const READ = 12;
 interface SpotifyPlayer { play(): void; pause(): void; destroy(): void; addListener(e: string, f: (x: { data: { isPaused: boolean; isBuffering?: boolean; position: number } }) => void): void }
 interface SpotifyApi { createController(el: HTMLElement, o: { uri: string; width: string; height: number }, cb: (c: SpotifyPlayer) => void): void }
 let api: Promise<SpotifyApi> | null = null;
@@ -37,10 +39,11 @@ let recording: Promise<ArrayBuffer> | null = null;
 const crowdFile = () => recording ??= fetch(CROWD.url, { signal: AbortSignal.timeout?.(60000) }).then(r => { if (!r.ok) throw new Error('crowd: ' + r.status); return r.arrayBuffer(); }).catch(e => { recording = null; throw e; });
 
 export interface WinDeps { engine: Engine; year: () => number; goYear: (y: number) => void | Promise<unknown>; reduced: () => boolean; clock: () => void; /** the hour to go back to, given the one it found */ rest: (was: number) => number; clear: () => void; /** take the camera round the park, and afterwards back to where the visitor was */ tour: () => void; back: () => void; /** the camera has been moved from here */ moved: () => void;
+  /** the bar at the foot has come, gone or changed */ fit: () => void;
   /** to a seat among the fans, the `n`th of those the year has (false where there is none); round the park again from it; whether the show still has the camera */ sit: (n: number) => boolean; show: () => void; ours: () => boolean }
 export function setupWin(d: WinDeps) {
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, box = $('#win'), btn = $('#q-win'), { engine } = d;
-  let ctx: AudioContext | null = null, tape: AudioBuffer | null = null, playing: { src: AudioBufferSourceNode; gain: GainNode } | null = null, timer = 0, quiet = false, on = false, began = 0, wasTime: number | null = null, player: SpotifyPlayer | null = null, song: { at: number; pos: number } | null = null, shown = 0, turn = 0, seated = false, seatN = 0, parkSince = 0;
+  let ctx: AudioContext | null = null, tape: AudioBuffer | null = null, playing: { src: AudioBufferSourceNode; gain: GainNode } | null = null, timer = 0, quiet = false, on = false, began = 0, wasTime: number | null = null, player: SpotifyPlayer | null = null, song: { at: number; pos: number } | null = null, shown = 0, turn = 0, seated = false, seatN = 0, parkSince = 0, read = 0;
   // under the song the crowd is a bed; on its own it carries the moment
   const level = () => { if (ctx && playing) playing.gain.gain.setTargetAtTime(!on || quiet || d.year() === EMPTY ? 0 : song ? 0.42 : 0.9, ctx.currentTime, on ? 0.35 : 0.3); };
   const crowd = async () => {
@@ -50,12 +53,12 @@ export function setupWin(d: WinDeps) {
     } catch (e) { console.info('no crowd sound', e); }
   };
   const hush = () => { const p = playing; if (!p || !ctx) return; level(); playing = null; p.src.stop(ctx.currentTime + 1.8); };
-  const say = () => { const y = d.year(); if (y === shown) return; shown = y; const [h, p] = winWords(y); $('#win-title').textContent = h; $('#win-note').textContent = p; $('#win-now').hidden = y >= WIN.lights; shots(); if (on) { music(y >= WIN.sing); night(y >= WIN.lights); level(); } };
+  const say = () => { const y = d.year(); if (y === shown) return; shown = y; const [h, p] = winWords(y); $('#win-title').textContent = h; $('#win-note').textContent = p; $('#win-now').hidden = y >= WIN.lights; const cap = $('#win-cap'); cap.classList.remove('gone'); clearTimeout(read); read = window.setTimeout(() => cap.classList.add('gone'), READ * 1000); shots(); if (on) { music(y >= WIN.sing); night(y >= WIN.lights); level(); } };
   /** The light show needs the dark: the evening comes down in a couple of seconds, and the hour goes back afterwards. */
   const night = (dark: boolean) => {
     const my = ++turn, to = dark ? 1290 : wasTime === null ? null : d.rest(wasTime); if (to === null) return; if (dark && engine.darkness() > 0.98) return; if (dark) wasTime ??= engine.time; else wasTime = null;
     const from = engine.time, t0 = performance.now(), ms = d.reduced() ? 0 : 2400;
-    const step = () => { if (my !== turn) return; const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1; engine.setTime(Math.round(from + (to - from) * k * k * (3 - 2 * k))); d.clock(); if (k < 1) setTimeout(step, 90); };
+    const step = () => { if (my !== turn) return; engine.lightMoves(); const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1; engine.setTime(Math.round(from + (to - from) * k * k * (3 - 2 * k))); d.clock(); if (k < 1) setTimeout(step, 90); };
     step();
   };
   const link = () => { $('#win-song').innerHTML = `<a href="https://open.spotify.com/track/${TRACK}" target="_blank" rel="noopener">Play the song on Spotify</a>`; };
@@ -70,7 +73,7 @@ export function setupWin(d: WinDeps) {
   engine.songAt = () => (song ? song.pos + (performance.now() - song.at) / 1000 : null);
   function start() {
     if (on) return; d.clear(); on = true; began = parkSince = performance.now(); seated = false; shown = 0; engine.celebrate(true, d.reduced()); d.tour();
-    box.hidden = false; btn.setAttribute('aria-pressed', 'true'); document.body.classList.add('winning'); say();
+    box.hidden = false; if (document.activeElement === btn) $('#win-stop').focus({ preventScroll: true }); /* the W goes with the dock */ btn.setAttribute('aria-pressed', 'true'); document.body.classList.add('winning'); say();
     void crowd();
     clearInterval(timer); timer = window.setInterval(() => { say(); direct(); if (next.hidden === (engine.showing || seated)) shots(); if (performance.now() - began > LENGTH * 1000) stop(); }, 120);
   }
@@ -83,7 +86,7 @@ export function setupWin(d: WinDeps) {
   // celebration were one too many for the owner ("Make it one", 24 Dec 2026). Whoever takes the camera, by a drag or a view, keeps it.
   const sitBtn = $('#win-sit'), next = $('#win-next');
   const film = (go: boolean) => { if (go) engine.crowdShow(d.reduced()); else { engine.circle(d.reduced()); parkSince = performance.now(); } d.moved(); shots(); };
-  const shots = () => { const s = engine.showing, none = d.year() === EMPTY; $('#win-sound').hidden = none; next.hidden = !(s || seated); next.textContent = seated ? 'Another seat \u203a' : 'Next stand \u203a'; sitBtn.hidden = none; sitBtn.textContent = seated ? 'Back to the show' : 'Sit with the fans'; sitBtn.setAttribute('aria-pressed', String(seated)); document.body.classList.toggle('filming', on && (s || seated)); };
+  const shots = () => { const s = engine.showing, none = d.year() === EMPTY; $('#win-sound').hidden = none; next.hidden = !(s || seated); next.textContent = seated ? 'Another seat \u203a' : 'Next stand \u203a'; sitBtn.hidden = none; sitBtn.textContent = seated ? 'Back to show' : 'Sit with the fans'; sitBtn.setAttribute('aria-pressed', String(seated)); const f = on && (s || seated); if (f !== document.body.classList.contains('filming')) { document.body.classList.toggle('filming', f); d.fit(); } };
   /** With the caption's clock: from the park to the stands after one turn, and back when every stand has been along. */
   const direct = () => {
     if (seated || d.year() === EMPTY) return;
@@ -94,8 +97,9 @@ export function setupWin(d: WinDeps) {
   // (behind the plate first; "Another seat" goes on to the bleachers and the upper deck, where the year has them)
   sitBtn.addEventListener('click', () => { if (seated) { seated = false; d.show(); parkSince = performance.now(); } else if (d.sit(seatN = 0)) seated = true; shots(); });
   next.addEventListener('click', () => { if (seated) d.sit(++seatN); else engine.nextShot(); });
+  new ResizeObserver(() => d.fit()).observe($('#win-bar')); // the player arrives late, and the bar comes and goes with the show
   btn.addEventListener('click', () => (on ? stop() : start())); $('#win-stop').addEventListener('click', stop);
   $('#win-now').addEventListener('click', () => void d.goYear(2025));
   $('#win-sound').addEventListener('click', e => { quiet = !quiet; const b = e.currentTarget as HTMLElement; b.textContent = quiet ? 'Crowd off' : 'Crowd on'; b.setAttribute('aria-pressed', String(!quiet)); level(); });
-  return { start, stop, get on() { return on; }, /** for the checks: go to the stands or the park now; let so many seconds of the park's turn pass */ film, skip: (s: number) => { parkSince -= s * 1000; } };
+  return { start, stop, get on() { return on; }, /** for the renders: bring the bar up to date */ look: shots, /** for the checks: go to the stands or the park now; let so many seconds of the park's turn pass */ film, skip: (s: number) => { parkSince -= s * 1000; } };
 }

@@ -105,11 +105,13 @@
   <button id="q-win" aria-pressed="false" aria-label="Cubs win: the crowd celebrates, with flashing lights from 2023" title="Cubs win! How the park celebrated in this year (flashing lights from 2023)"><b aria-hidden="true">W</b></button>
 </div>
 <section id="win" hidden aria-label="Cubs win">
-  <div class="win-row"><strong id="win-title"></strong><button id="win-sound" aria-pressed="true">Crowd on</button><button id="win-stop">Stop</button></div>
-  <p id="win-note" aria-live="polite"></p>
-  <div id="win-song" hidden></div>
-  <div class="win-cam"><button id="win-sit" aria-pressed="false">Sit with the fans</button><button id="win-next" hidden>Next stand &rsaquo;</button></div>
-  <button id="win-now" hidden>See it in 2025, with the lights</button>
+  <div id="win-cap"><strong id="win-title"></strong><p id="win-note" aria-live="polite"></p></div>
+  <div id="win-bar">
+    <div id="win-song" hidden></div>
+    <button id="win-now" hidden>See it in 2025, with the lights</button>
+    <div class="win-cam"><button id="win-sit" aria-pressed="false">Sit with the fans</button><button id="win-next" hidden>Next stand &rsaquo;</button></div>
+    <div class="win-row"><button id="win-sound" aria-pressed="true">Crowd on</button><button id="win-stop">Stop</button></div>
+  </div>
 </section>
 <nav id="views" aria-label="Viewpoints"></nav>
 <aside id="memory" hidden aria-label="What changed here">

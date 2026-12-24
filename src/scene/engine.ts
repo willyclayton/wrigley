@@ -151,10 +151,12 @@ export class Engine {
     this.dirty = true; this.expose(); this.lens(); this.onCamera();
   }
   /** Where the camera is at a turn `a` of the circle (radians from the right-field line toward left), and what it looks at. Further
-   *  off on a tall screen and in a low window, where the caption above and the bars below (some 330 px) leave the park less room. */
+   *  off in a low window, where the year above and the bar below (some 230 px) leave the park less room. On a tall screen nearer and
+   *  higher: from the wide screen's place the park was a strip a quarter of the picture high, and the rest dark roofs. */
   private ringAt(a: number): [THREE.Vector3, THREE.Vector3] {
-    const out = 0.5 + 0.5 * Math.cos(a - Math.PI / 4), k = this.camera.aspect < 1 ? 1.32 : THREE.MathUtils.clamp(0.63 / Math.max(0.1, 1 - 330 / this.vh), 1, 1.3), R = (590 + 40 * out) * k;
-    return [V(140 + R * Math.cos(a), 140 + R * Math.sin(a), (390 - 150 * out) * k), V(140, 140, 0)];
+    const out = 0.5 + 0.5 * Math.cos(a - Math.PI / 4), at = (R: number, h: number): [THREE.Vector3, THREE.Vector3] => [V(140 + R * Math.cos(a), 140 + R * Math.sin(a), h), V(140, 140, 0)];
+    if (this.camera.aspect < 1) return at(440 + 40 * out, 430 - 110 * out);
+    const k = THREE.MathUtils.clamp(0.63 / Math.max(0.1, 1 - 230 / this.vh), 1, 1.3); return at((590 + 40 * out) * k, (390 - 150 * out) * k);
   }
   /** Start circling; `still` (less motion wanted): stand at once where the circle would show the W. Any drag, pinch or scroll takes over. */
   circle(still = false) {
@@ -180,8 +182,9 @@ export class Engine {
   /** Start or stop the celebration in the year on show. `calm`: no flashing. */
   celebrate(on: boolean, calm = false) {
     if (on === !!this.win) return;
+    this.quality.slow = on && this.coarse ? 1000 / 30 : 0; this.quality.scene(performance.now()); // on a telephone the slow turn round the park came down to the lowest step, a blur, to keep 60 frames a second
     if (on) this.win = { at: this.cityT, calm, root: null, year: 0, parts: [] };
-    else { this.win!.parts.forEach(p => p(null)); this.win = null; this.winLevels = []; bankLevels([]); crowdSong.value.set(0, 0); crowdWave.value.set(0, 0, 0, 0); if (this.post) this.post.hold = false; for (const w of this.worlds.values()) w.reelBase = this.cityT; }
+    else { this.win!.parts.forEach(p => p(null)); this.win = null; this.amongFans = 0; this.winLevels = []; bankLevels([]); crowdSong.value.set(0, 0); crowdWave.value.set(0, 0, 0, 0); if (this.post) this.post.hold = false; for (const w of this.worlds.values()) w.reelBase = this.cityT; }
     this.dirty = this.shadowDirty = true;
   }
   private winTick() {
@@ -200,8 +203,10 @@ export class Engine {
     // along the stands the banks sink by a third at most: at the full show faces and flags are lost in the dark for the ten seconds of the W
     // (and the same for a visitor sitting among the fans: the people round the seat were silhouettes)
     if (this.show || this.walking) show.bank = show.bank.map(k => 0.62 + 0.38 * k);
-    bankLevels(show.bank); this.winLevels = show.bank.map(k => k + 0.3 * show.w);
+    // round the park the lamps go fully dark, but the light on the field never much under a half: on a telephone nothing was left to see between the flashes
+    bankLevels(show.bank); this.winLevels = show.bank.map(k => Math.max(k + 0.3 * show.w, 0.44 + 0.56 * Math.min(1, k)));
     if (this.post) this.post.hold = y >= WIN.lights && t > 5; // the eye does not chase the flashes
+    const sat = this.walking || this.tween?.stand ? 1 : 0; this.amongFans = Math.abs(sat - this.amongFans) < 0.02 ? sat : this.amongFans + (sat - this.amongFans) * 0.15;
     p.parts.forEach(q => q({ t, beat, w: show.w }));
   }
   setHighlights(on: boolean) { this.highlights = on; for (const w of this.worlds.values()) w.reelBase = this.cityT; this.dirty = true; }
@@ -244,6 +249,10 @@ export class Engine {
   private nearSun: THREE.DirectionalLight | null = null; private nearAt = new THREE.Vector3(1e9, 0, 0); private nearOn = true;
   private sunLight!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private sky!: THREE.Mesh;
   /** Floodlights for the banks on the grandstand roof (1988 on); the same rig serves each year drawn, set before each draw. */
+  private hemiI = 1;
+  /** 0 to 1: a visitor sits among the fans while they celebrate. The lamps light the field and the faces turned to it; the backs in
+   *  the next rows, which are what a seat looks at, were black, so the light from all round is raised as the visitor sits down. */
+  private amongFans = 0;
   private rig: THREE.SpotLight[] = []; private flood = 0; private street = 0; private envTimer = 0;
   /** At a night game the seats are lit too: the banks spill across onto the far stands, and lamps under the upper deck light
    *  the rows beneath it. Three wide, soft lamps high over the infield stand in for both, aimed at the lower deck behind the
@@ -281,7 +290,7 @@ export class Engine {
     const sunUp = L.elev > -1.5;
     d.position.copy(sunUp ? L.sunDir : MOON).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150));
     d.intensity = sunUp ? L.sunI : L.moonI; d.color.copy(sunUp ? L.sunColor : new THREE.Color(0.62, 0.72, 1.0));
-    this.hemi.intensity = L.hemiI; this.hemi.color.copy(L.hemiSky); this.hemi.groundColor.copy(L.hemiGnd);
+    this.hemiI = L.hemiI; this.hemi.intensity = this.hemiI * (1 + 7 * this.amongFans * L.flood); this.hemi.color.copy(L.hemiSky); this.hemi.groundColor.copy(L.hemiGnd);
     this.exposure = L.exposure; this.expose(); this.flood = L.flood; this.street = L.street; if (this.post) this.post.night = L.night;
     this.nearAt.x = 1e9; this.dome.ask(now || navigator.webdriver);
     const fog = this.scene.fog as THREE.FogExp2; fog.color.copy(hazeLight(L.exposure, DAY.hazeL.value)); fog.density = DAY.fogD.value;
@@ -298,9 +307,12 @@ export class Engine {
   setSky(s: Sky) { setSky(s); this.setTime(this.time); }
   /** 0 in daylight, 1 once it is dark enough to need lights. */
   darkness() { return this.flood; }
+  /** The light is on the move (the evening coming down): its frames, each with new shadows, say nothing of what the picture costs. */
+  lightMoves() { this.quality.scene(performance.now()); }
   /** Point the rig at a year's light banks, or switch it off for years without them. Strengths set against
    *  night-from-rooftop-2004.jpg: a bright, even field and the seats readable under the decks. */
   private aimRig(w: World) {
+    this.hemi.intensity = this.hemiI * (1 + 7 * this.amongFans * this.flood);
     this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 2.1 * this.flood * (this.winLevels[b.bank] ?? 1); });
     const lit = w.banks.length > 0 && this.flood >= 0.01, l = this.winLevels, k = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 1; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 1.0 : 0.8) * this.flood * k : 0; });
   }
@@ -442,6 +454,11 @@ export class Engine {
       const d = look.clone().sub(this.camera.position).normalize();
       this.yaw = Math.atan2(-d.x, -d.z); this.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)); this.walking = true; this.controls.enabled = false;
     } else { this.walking = false; this.controls.enabled = true; this.controls.target.copy(look); this.controls.update(); }
+  }
+  /** Look down by `a` radians more, on the way to a standing spot or at it. */
+  lookDown(a: number) {
+    const tw = this.tween; this.dirty = true; if (!tw) { this.pitch -= a; return; }
+    tw.pitch1 -= a; const c = Math.cos(tw.pitch1); tw.q1 = new THREE.Vector3(-Math.sin(tw.yaw1) * c, Math.sin(tw.pitch1), -Math.cos(tw.yaw1) * c).multiplyScalar(80).add(tw.p1);
   }
   /** Eye position for standing on (or just in front of) whatever was tapped. */
   private standPos(h: THREE.Intersection, toward: THREE.Vector3): THREE.Vector3 | null {

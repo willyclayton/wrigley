@@ -22,8 +22,8 @@
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23082722'/%3E%3Cpath d='M16 4 28 16 16 28 4 16Z' fill='%23e54639' stroke='%23fff1ce' stroke-width='2'/%3E%3C/svg%3E" />
 <meta name="claude:search" content="An interactive 3D model of Wrigley Field in Chicago with a year slider from 1914 to 2025. Drag the timeline to see the ballpark in 1938 or today, walk around it, compare two years side by side, and read the history, home schedule and results for each season. Dark interface over a 3D ballpark scene; a historical stadium explorer or time machine." />
-  <script type="module" crossorigin src="./assets/app.js?v=e1d14ec2c1"></script>
-  <link rel="stylesheet" crossorigin href="./assets/app.css?v=a60f045865">
+  <script type="module" crossorigin src="./assets/app.js?v=d0b5755123"></script>
+  <link rel="stylesheet" crossorigin href="./assets/app.css?v=019a4889b8">
 </head>
 <body>
 <div id="stage"><canvas id="gl" aria-label="3D model of Wrigley Field"></canvas><div id="divider" role="slider" aria-label="Comparison split" aria-valuemin="5" aria-valuemax="95" tabindex="0" hidden><span></span></div></div>
@@ -107,11 +107,13 @@
   <button id="q-win" aria-pressed="false" aria-label="Cubs win: the crowd celebrates, with flashing lights from 2023" title="Cubs win! How the park celebrated in this year (flashing lights from 2023)"><b aria-hidden="true">W</b></button>
 </div>
 <section id="win" hidden aria-label="Cubs win">
-  <div class="win-row"><strong id="win-title"></strong><button id="win-sound" aria-pressed="true">Crowd on</button><button id="win-stop">Stop</button></div>
-  <p id="win-note" aria-live="polite"></p>
-  <div id="win-song" hidden></div>
-  <div class="win-cam"><button id="win-sit" aria-pressed="false">Sit with the fans</button><button id="win-next" hidden>Next stand &rsaquo;</button></div>
-  <button id="win-now" hidden>See it in 2025, with the lights</button>
+  <div id="win-cap"><strong id="win-title"></strong><p id="win-note" aria-live="polite"></p></div>
+  <div id="win-bar">
+    <div id="win-song" hidden></div>
+    <button id="win-now" hidden>See it in 2025, with the lights</button>
+    <div class="win-cam"><button id="win-sit" aria-pressed="false">Sit with the fans</button><button id="win-next" hidden>Next stand &rsaquo;</button></div>
+    <div class="win-row"><button id="win-sound" aria-pressed="true">Crowd on</button><button id="win-stop">Stop</button></div>
+  </div>
 </section>
 <nav id="views" aria-label="Viewpoints"></nav>
 <aside id="memory" hidden aria-label="What changed here">

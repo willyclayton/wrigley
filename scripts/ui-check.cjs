@@ -194,7 +194,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
   await check('sit with the fans: a seat among them while they sing, another seat, and back to the show', async o => {
     const p = await o('#y=2025'); await p.still(); await p.press('#q-win'); await p.waitForFunction(() => engine.circling); await p.press('#win-sit'); await p.still(); await p.waitForFunction(() => engine.walking);
     const lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view ?? ''), spot = () => p.evaluate(() => engine.camera.position.toArray().map(x => Math.round(x)));
-    assert.equal(await lit(), 'seat'); assert.equal(await p.evaluate(() => engine.celebrating), true, 'the fans go on celebrating'); assert.equal(await p.textContent('#win-sit'), 'Back to the show'); assert.equal(await p.getAttribute('#win-sit', 'aria-pressed'), 'true');
+    assert.equal(await lit(), 'seat'); assert.equal(await p.evaluate(() => engine.celebrating), true, 'the fans go on celebrating'); assert.equal(await p.textContent('#win-sit'), 'Back to show'); assert.equal(await p.getAttribute('#win-sit', 'aria-pressed'), 'true');
     // nothing takes the camera away from someone sitting down, however long they stay
     const a = await spot(); await p.evaluate(() => win.skip(120)); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => engine.showing || engine.circling), false, 'left in the seat'); assert.deepEqual(await spot(), a);
     // they can look about from it
@@ -239,9 +239,28 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
     const p = await o('#y=2016&v=seat', [1280, 800]); await p.press('#q-win');
     for (const size of [[1280, 800], [1024, 768], [768, 1024], [844, 390], [667, 375], [390, 844], [360, 740]]) {
       await p.setViewportSize({ width: size[0], height: size[1] }); await p.waitForTimeout(400);
-      const hit = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), w = r('#win'), out = []; if (w.left < 0 || w.right > innerWidth || w.bottom > innerHeight) out.push('off the screen'); for (const s of ['#year', '#top', '#views', '#dock']) { const q = r(s); if (q.width && !(q.right <= w.left || w.right <= q.left || q.bottom <= w.top || w.bottom <= q.top)) out.push(s); } return out; });
+      const hit = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), w = r('#win-bar'), out = []; if (w.left < 0 || w.right > innerWidth || w.bottom > innerHeight) out.push('off the screen'); for (const s of ['#year', '#top', '#views', '#dock']) { const q = r(s); if (q.width && !(q.right <= w.left || w.right <= q.left || q.bottom <= w.top || w.bottom <= q.top)) out.push(s); } return out; });
       assert.deepEqual(hit, [], size.join('x'));
     }
+  });
+  // On the owner's telephone the caption, with Spotify's player in it, covered the park (24 Dec 2026). The player cannot be reached
+  // from here, so a box of the height the page asks for stands in; with the short link in its place the fault did not show.
+  await check('the celebration leaves the park in sight on a telephone, with the player in the bar', async o => {
+    for (const [w, h] of [[390, 670], [360, 640]]) {
+      const p = await o('#y=2025', [w, h], async p => { await p.route(/open\.spotify\.com\/embed\/iframe-api/, r => r.fulfill({ contentType: 'text/javascript', body: `window.onSpotifyIframeApiReady({ createController(el, o, cb) { const d = document.createElement('div'); d.id = 'stand-in'; d.style.height = o.height + 'px'; el.replaceWith(d); cb({ play() {}, destroy() { d.remove(); }, addListener() {} }); } });` })); });
+      await p.press('#q-win'); await p.waitForSelector('#stand-in'); assert.equal(await p.focused(), 'win-stop'); assert.equal(await p.has('#dock'), false); assert.equal(await p.has('#win-note'), true);
+      const bar = () => p.evaluate(() => { const r = document.querySelector('#win-bar').getBoundingClientRect(); return { top: r.top / innerHeight, bottom: innerHeight - r.bottom, rows: new Set([...document.querySelectorAll('#win-bar button')].filter(b => b.getClientRects().length).map(b => Math.round(b.getBoundingClientRect().top))).size }; });
+      const ok = async s => { await p.waitForTimeout(150); const b = await bar(); assert.ok(b.top > 0.72, `${s} at ${w}: the bar starts ${(b.top * 100).toFixed(0)} % down`); assert.ok(b.bottom >= 0 && b.bottom < 30, s + ': at the foot'); assert.equal(b.rows, 1, `${s} at ${w}: buttons in one row`); };
+      await ok('park');
+      // the park fills the picture: the corners of the field reach across most of the width, all of it between the year and the bar
+      const seen = await p.evaluate(() => { engine.padNow = { ...engine.pad }; engine.lens(); engine.ring.a = Math.PI / 4; engine.ring.t = 9; engine.ringFrame(0); engine.camera.updateMatrixWorld(true); const V = engine.camera.position.constructor, at = (u, v) => { const q = new V(u, 0, -v).project(engine.camera); return [(q.x + 1) / 2, (1 - q.y) / 2]; }; return [[0, 0], [330, 0], [0, 330], [270, 270]].map(q => at(...q)); });
+      assert.ok(Math.abs(seen[1][0] - seen[2][0]) > 0.75, 'pole to pole across the picture: ' + seen); assert.ok(seen.every(q => q[1] > 0.12 && q[1] < 0.76), 'above the bar: ' + seen.map(q => q[1].toFixed(2)));
+      // the light on the field through a whole round of the show: never much under a half
+      const low = await p.evaluate(() => { let m = 9; for (let t = 6; t < 60; t += 0.15) { engine.winFreeze = t; engine.winTick(); m = Math.min(m, ...engine.winLevels); } engine.winFreeze = null; return m; }); assert.ok(low >= 0.44, 'light on the field at its lowest: ' + low.toFixed(2));
+      await p.evaluate(() => win.skip(60)); await p.waitForFunction(() => engine.showing); await ok('sweep'); await p.press('#win-sit'); await p.still(); await ok('seat'); await p.keyboard.press('Escape'); assert.equal(await p.has('#dock'), true);
+    }
+    const q = await o('#y=2025', [390, 670]); await q.press('#q-win'); await q.waitForFunction(() => getComputedStyle(document.querySelector('#win-cap')).visibility === 'hidden', null, { timeout: 25000 }); // the words go by themselves, and come back with another year
+    await q.press('#year-prev'); await q.waitForFunction(() => getComputedStyle(document.querySelector('#win-cap')).visibility === 'visible');
   });
   await check('from the gate, a tap on a year moves the walk there', async o => {
     const p = await o(''), text = q => p.textContent(q); assert.equal(await text('#walk-title'), 'Marquee (Clark & Addison)'); assert.equal(await text('#walk-toggle'), 'Walk into 2025'); assert.equal(await text('#views [data-view=marquee]'), 'Marquee');
