@@ -266,7 +266,7 @@ const CROWD_MOTION = `
   transformed.x += cK * 0.08 * sin(cW * (1.0 + floor(cPh * 4.0)) * uT + cPh * 6.2831853);
   transformed.z += cK * 0.06 * sin(cW * (2.0 + floor(cPh2 * 4.0)) * uT + cPh2 * 6.2831853);
   transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP));
-  transformed.y += step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uP) * (1.0 - smoothstep(6.4, 7.6, uP));
+  transformed.y += iSit * step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uP) * (1.0 - smoothstep(6.4, 7.6, uP));
   float cSong = step(cPh, 0.96) * smoothstep(cPh * 0.7, cPh * 0.7 + 0.3, uSong.x), cUp = max(step(1.0 - 0.85 * uCheer, cPh) * uCheer, cSong);
   // getting up: the hips rise 1.6 ft, the thighs come upright under them, the shins stay on the floor (iSit: 1 for a seated figure)
   cUp *= iSit; vec3 cOn = transformed + vec3(0.0, 1.6 + 0.12 * sin(uT * 8.0 + cPh * 40.0) * (1.0 - cSong), 0.0);
@@ -520,7 +520,8 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
       for (let k = 0; k < 16; k++) humanM[k] = a[o + k]; for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) humanM[k * 4 + r] = m3[k * 3 + r];
       const col = (k: string) => { const c = f.geometry.getAttribute(k).array; return [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]; }, h = personNumber(a, o);
       const who = person({ year: info.year, head: info.head, cloth: col('iCloth'), skin: col('iSkin'), hat: col('iHat'), pants: col('iPants'), hair: col('iHair'), h });
-      if (holdsFlag(h, info.pose, info.year)) { who.hold = true; st.hold.set(id, { sex: who.sex, seed: personSeed(h) }); }
+      if (f.userData.feature === 'streets' || f.userData.feature === 'gatesEarly') who.street = true;
+      else if (holdsFlag(h, info.pose, info.year)) { who.hold = true; st.hold.set(id, { sex: who.sex, seed: personSeed(h) }); }
       set.add(who, humanM, 0, d2 < fine * fine ? 0 : 1, ...posesFor(info.pose, h));
       continue;
     }

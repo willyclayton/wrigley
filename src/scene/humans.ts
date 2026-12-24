@@ -50,7 +50,7 @@ export function loadHumans(small = false): Promise<boolean> {
 // ---- poses with a load ------------------------------------------------------------------------
 /** A vendor's poses (vendors.ts), worked out from the ones in the file: standing with a tray held at the waist, holding something
  *  out to one side, holding it up; and the walk with the tray, whose legs are the walk's own. */
-const LADEN = ['carry', 'offer', 'call', ...Array.from({ length: 16 }, (_, i) => 'carry' + String(i).padStart(2, '0'))];
+const LADEN = ['carry', 'offer', 'call', 'sell', 'hail', ...Array.from({ length: 16 }, (_, i) => 'carry' + String(i).padStart(2, '0'))];
 type V3 = [number, number, number];
 /** An arm: where the wrist goes, which way the elbow points, the fingers, and the palm. As scripts/people/pose.py has them. */
 type Arm = [V3, V3, V3, V3];
@@ -65,7 +65,8 @@ function laden(head: Head, s: Sex, t: Float32Array, W: number): Float32Array {
   LADEN.forEach((name, n) => {
     const from = P.indexOf(name.length === 7 ? name.replace('carry', 'walk') : 'stand') * W, M = out.subarray(n * W, (n + 1) * W); M.set(t.subarray(from, from + W));
     for (const side of ['L', 'R'] as const) {
-      const arm: Arm = side === 'L' ? HOLD : name === 'offer' ? OUT : name === 'call' ? UP : flipX(HOLD), [wr, pole, fd, pn] = arm, a = J['uarm' + side], f = J['farm' + side], h = J['hand' + side], c = B.indexOf('clav' + side) * 12;
+      if (side === 'L' && (name === 'sell' || name === 'hail')) continue; // a seller on the street, no tray: his left arm hangs
+      const arm: Arm = side === 'L' ? HOLD : name === 'offer' || name === 'sell' ? OUT : name === 'call' || name === 'hail' ? UP : flipX(HOLD), [wr, pole, fd, pn] = arm, a = J['uarm' + side], f = J['farm' + side], h = J['hand' + side], c = B.indexOf('clav' + side) * 12;
       const S = [0, 1, 2].map(r => M[c + r * 4] * a[0] + M[c + r * 4 + 1] * a[1] + M[c + r * 4 + 2] * a[2] + M[c + r * 4 + 3]) as V3, l1 = len(sub(f, a)), l2 = len(sub(h, f));
       let d = sub(mul(wr, k), S); const D = Math.min(Math.max(len(d), Math.abs(l1 - l2) + 0.01), (l1 + l2) * 0.9985); d = u(d); const x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), q = u(sub(pole, mul(d, dot(pole, d))));
       const E = add(add(S, mul(d, x)), mul(q, Math.sqrt(Math.max(0, l1 * l1 - x * x)))), H = add(S, mul(d, D)), n0 = cross(sub(f, a), sub(h, f)), n1 = cross(sub(E, S), sub(H, E));
@@ -157,7 +158,7 @@ void human(inout vec3 p, inout vec3 n) {
   float up = seated ? smoothstep(0.0, 0.10, sd - (1.0 - 0.85 * uCheer)) * smoothstep(0.0, 0.3, uCheer) : 0.0;
   // singing after a win: nearly all on their feet, some with their arms up, all swaying to the beat; a few hold a W flag up by its corners (win.ts)
   bool hold = iPose.w > 1.5; float song = (hold ? 1.0 : step(sd, 0.96)) * smoothstep(sd * 0.7, sd * 0.7 + 0.3, uSong.x), bt = 3.14159265 * uSong.y + 0.9 * (s2 - 0.5); if (seated) up = max(up, song);
-  float clap = (cup ? 0.0 : step(0.62, s2) * smoothstep(5.0, 5.5, uP) * (1.0 - smoothstep(6.9, 7.7, uP))); clap = max(clap, cup ? 0.0 : step(0.4, s2) * smoothstep(0.1, 0.35, uCheer)) * (1.0 - up);
+  float clap = (cup ? 0.0 : step(0.62, s2) * smoothstep(5.0, 5.5, uP) * (1.0 - smoothstep(6.9, 7.7, uP))); clap = max(clap, cup ? 0.0 : step(0.4, s2) * smoothstep(0.1, 0.35, uCheer)) * (1.0 - up); if (iPose.w < 0.0) clap = 0.0;
   float beat = 0.5 + 0.5 * sin(uT * cW * (24.0 + floor(sd * 5.0) * 2.0) + sd * 40.0), rest = (1.0 - clap) * (1.0 - up);
   row(o + iPose.x, rest * (1.0 - kAB), 0.0, 0.0); row(o + iPose.y, rest * kAB, 0.0, 0.0);
   float c0 = seated ? ${id('clap')}.0 : ${id('applaud')}.0, c1 = seated ? ${id('clap2')}.0 : ${id('applaud')}.0;
@@ -222,10 +223,10 @@ function materials(mode: Mode, c: Clocks) {
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = mix(clamp(vHu.x * 1.12, 0.0, 1.0), 0.6, bald); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-8'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-9'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
-  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-5';
+  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-6';
   const m = { look, depth }; mats.set(mode, m); return m;
 }
 
@@ -233,7 +234,7 @@ function materials(mode: Mode, c: Clocks) {
 type RGB = ArrayLike<number>;
 /** A person as the plain crowd has them (seating.ts Crowd.dress): headwear, colours in linear light, a number of their own. */
 export interface Look { year: number; head: 'hair' | 'long' | 'cap' | 'brim'; cloth: RGB; skin: RGB; hat: RGB; pants: RGB; hair: RGB; h: number }
-export interface Person { sex: Sex; body: string; head: string; hat: string | null; early: boolean; cloth: RGB; skin: RGB; hatC: RGB; pants: RGB; hair: RGB; h: number; kit: boolean; /** holds up a W flag after a win */ hold?: boolean; /** the vendors' striped smock (vendors.ts); walkers only */ stripes?: boolean }
+export interface Person { sex: Sex; body: string; head: string; hat: string | null; early: boolean; cloth: RGB; skin: RGB; hatC: RGB; pants: RGB; hair: RGB; h: number; kit: boolean; /** holds up a W flag after a win */ hold?: boolean; /** out on the street: takes no part in what the stands do */ street?: boolean; /** the vendors' striped smock (vendors.ts); walkers only */ stripes?: boolean }
 const fr = (x: number) => x - Math.floor(x), rnd = (h: number, k: number) => fr(Math.sin(h * 127.1 + k * 311.7) * 43758.5453), lum = (c: RGB) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 /**
  * Dress a person of the plain crowd in the detailed clothes, by year, with nothing changed that the palettes decide:
@@ -290,7 +291,7 @@ export class Humans {
       if (!p) p = this.pool(key, piece, lod, 16); else if (p.n >= p.cap) p = this.pool(key, piece, lod, p.cap * 2, p);
       const j = p.n++, im = p.mesh.instanceMatrix.array as Float32Array; for (let k = 0; k < 16; k++) im[j * 16 + k] = m[o + k];
       for (let k = 0; k < 3; k++) { p.a[j * 3 + k] = A[k]; p.b[j * 3 + k] = B[k]; p.c[j * 3 + k] = C[k]; if (p.gait) p.gait[j * 3 + k] = gait ? gait[k] : 0; }
-      p.pose[j * 4] = pa; p.pose[j * 4 + 1] = pb; p.pose[j * 4 + 2] = flags; p.pose[j * 4 + 3] = sd + (w.hold ? 2 : 0) + (w.stripes ? 4 : 0); this.triangles += d.head.pieces[piece][lod].t;
+      p.pose[j * 4] = pa; p.pose[j * 4 + 1] = pb; p.pose[j * 4 + 2] = flags; p.pose[j * 4 + 3] = w.street ? sd - 1 : sd + (w.hold ? 2 : 0) + (w.stripes ? 4 : 0); this.triangles += d.head.pieces[piece][lod].t;
     };
     put('body.' + w.body, w.cloth, w.skin, w.pants); put('head.' + w.head, w.hair, w.skin, w.pants); if (w.hat) put(`hat.${w.sex}.${w.hat}`, w.hatC, w.skin, w.pants);
     this.people++;

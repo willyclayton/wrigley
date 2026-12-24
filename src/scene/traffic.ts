@@ -31,6 +31,8 @@ export interface TrafficOpts {
   cars: VehicleKind[]; colors: number[];
   transit: TransitSpec[];
   gates: P2[]; station: P2 | null;
+  /** People besides the walkers, drawn out of the same pools: called each time the streets are, with the eye and the city's time. */
+  also?: (to: Humans, eye: THREE.Vector3, t: number) => void;
   /** For each gate, the path from its place on the sidewalk through it; nothing where people are let go at the wall. */
   inside?: P2[][];
   /** The share of the crowd on the move at a time of day (context.ts walkShare), and whether it is arriving. */
@@ -525,7 +527,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
       const ga = gaitArr[w.head]; if (ga) ga.setZ(w.slot, moving ? 0.42 : 0);
       lastP[i] = [w.p[0], w.p[1]];
     });
-    drawnAt = simT; real?.end();
+    drawnAt = simT; if (real) o.also?.(real, eye, simT); real?.end();
     wMeshes.forEach((m, hi) => { if (m) { m.instanceMatrix.needsUpdate = true; const ga = gaitArr[hi]; if (ga) ga.needsUpdate = true; } });
   };
 

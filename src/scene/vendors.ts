@@ -16,7 +16,7 @@ import { Humans, humansReady, palmIn, person, type Person } from './humans';
 // What they carried is an assumption in every year but for the goods: hot dogs and lemonade in the 1920 photograph, Frosty Malts in the
 // 1970s book, beer after Prohibition ended in 1933. Nothing is lettered: no wording has been seen.
 interface Wear { cloth: string; hat: string; pants: string; apron?: boolean; stripes?: boolean; body: [string, string] }
-const wear = (y: number): Wear => y < 1969 ? { cloth: '#d9d6cb', hat: y < 1946 ? '#6b655a' : '#d8d5cc', pants: '#3a3936', apron: true, body: ['mShirt', 'fDay'] }
+export const wear = (y: number): Wear => y < 1969 ? { cloth: '#d9d6cb', hat: y < 1946 ? '#6b655a' : '#d8d5cc', pants: '#3a3936', apron: true, body: ['mShirt', 'fDay'] }
   : y < 1973 ? { cloth: '#9db7cc', hat: '#9db7cc', pants: '#8ba6bd', body: ['mShirt', 'fTee'] }
   : y < 1980 ? { cloth: '#e8e6e0', hat: '#1f3f8a', pants: '#33415c', stripes: true, body: ['mBig', 'fBig'] }
   : y === 1980 ? { cloth: '#b3242b', hat: '#b3242b', pants: '#2c2f3a', body: ['mBig', 'fBig'] }
@@ -27,16 +27,16 @@ const loads = (y: number): Load[] => y < 1934 ? ['peanuts', 'hotdogs', 'bottles'
 
 // ---- what they carry: in the figure's own frame, ft, the hips at 0, facing +z; the hands are at the sides of the tray (humans.ts HOLD) ----
 const tint = new THREE.Color();
-function part(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+export function part(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
   const p = g.index ? g.toNonIndexed() : g, n = p.getAttribute('position').count, c = new Float32Array(n * 3); tint.set(hex); for (let i = 0; i < n; i++) c.set([tint.r, tint.g, tint.b], i * 3);
   p.setAttribute('color', new THREE.BufferAttribute(c, 3)); p.deleteAttribute('uv'); return p;
 }
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, tilt = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (tilt) g.rotateZ(tilt); g.translate(x, y, z); return part(g, hex); };
-const can = (r: number, h: number, x: number, y: number, z: number, hex: string, r1 = r, n = 8) => { const g = new THREE.CylinderGeometry(r1, r, h, n); g.translate(x, y, z); return part(g, hex); };
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, tilt = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (tilt) g.rotateZ(tilt); g.translate(x, y, z); return part(g, hex); };
+export const can = (r: number, h: number, x: number, y: number, z: number, hex: string, r1 = r, n = 8) => { const g = new THREE.CylinderGeometry(r1, r, h, n); g.translate(x, y, z); return part(g, hex); };
 /** A paper bag of peanuts, its top folded over. */
-const bag = (x: number, y: number, z: number, hex: string, tilt = 0) => { const g = new THREE.BoxGeometry(0.21, 0.42, 0.16, 1, 3, 1), a = g.getAttribute('position'); for (let i = 0; i < a.count; i++) { const k = (a.getY(i) + 0.21) / 0.42; a.setZ(i, a.getZ(i) * (k > 0.9 ? 0.18 : k > 0.5 ? 0.85 : 1)); a.setX(i, a.getX(i) * (k > 0.9 ? 1.08 : 1)); } g.computeVertexNormals(); g.rotateZ(tilt); g.translate(x, y, z); return part(g, hex); };
+export const bag = (x: number, y: number, z: number, hex: string, tilt = 0) => { const g = new THREE.BoxGeometry(0.21, 0.42, 0.16, 1, 3, 1), a = g.getAttribute('position'); for (let i = 0; i < a.count; i++) { const k = (a.getY(i) + 0.21) / 0.42; a.setZ(i, a.getZ(i) * (k > 0.9 ? 0.18 : k > 0.5 ? 0.85 : 1)); a.setX(i, a.getX(i) * (k > 0.9 ? 1.08 : 1)); } g.computeVertexNormals(); g.rotateZ(tilt); g.translate(x, y, z); return part(g, hex); };
 /** A waist apron, hung from the hips to the knees, round the front (the sellers of 1920 wore them). */
-function apron(): THREE.BufferGeometry {
+export function apron(): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(1, 1, 10, 6), a = g.getAttribute('position');
   for (let i = 0; i < a.count; i++) { const x = a.getX(i) * 2, k = 0.5 - a.getY(i), w = 0.56 + 0.06 * k, t = x * 1.15; a.setXYZ(i, Math.sin(t) * w * 1.05, 0.02 - 1.72 * k, 0.06 + Math.cos(t) * (0.42 + 0.1 * k) + 0.018 * Math.sin(x * 9) * k); }
   g.translate(0, 0.42, 0); g.computeVertexNormals(); return part(g, '#cfccc0');
@@ -52,7 +52,7 @@ function strap(hex: string, w: number, y: number, z: number): THREE.BufferGeomet
 }
 const grid = (nx: number, nz: number, w: number, d: number, z: number, f: (x: number, z: number, i: number) => THREE.BufferGeometry[]) => Array.from({ length: nx * nz }, (_, i) => f(((i % nx) + 0.5) / nx * w - w / 2, z + (Math.floor(i / nx) + 0.5) / nz * d - d / 2, i)).flat();
 const Z = 1.0, W = 1.24, D = 0.86;
-function carried(l: Load, y: number): THREE.BufferGeometry {
+export function carried(l: Load, y: number): THREE.BufferGeometry {
   const old = y < 1950, mid = y < 1981, web = old ? '#5b4632' : '#d8d4c8', a: THREE.BufferGeometry[] = [];
   if (l === 'peanuts') { const paper = old ? '#b89a6c' : '#e9e4d6'; a.push(...tray(W, 0.42, D, 0.28, Z, old ? '#8a6a42' : mid ? '#c9c3b4' : '#3c6298'), ...grid(5, 3, W - 0.12, D - 0.12, Z, (x, z, i) => [bag(x, 0.58 + 0.05 * (i * 7 % 3), z, paper, 0.12 * ((i * 5 % 3) - 1))])); }
   else if (l === 'hotdogs') { const metal = old ? '#b9b7b0' : '#c9ccd0'; a.push(box(W, 0.74, D, 0, 0.56, Z, metal), box(W + 0.05, 0.07, D + 0.05, 0, 0.96, Z, old ? '#8f8d86' : '#a9adb3'), box(0.34, 0.06, 0.08, 0, 1.03, Z, '#2a2a2a'), box(W + 0.02, 0.05, D + 0.02, 0, 0.22, Z, '#7d7c78')); }
@@ -67,7 +67,7 @@ function carried(l: Load, y: number): THREE.BufferGeometry {
   a.push(strap(web, W, 0.7, Z - D / 2 + 0.06)); return mergeGeometries(a)!;
 }
 /** What is held out, standing on the palm. */
-function item(l: Load, y: number): THREE.BufferGeometry {
+export function item(l: Load, y: number): THREE.BufferGeometry {
   if (l === 'peanuts') return bag(0, 0.18, 0, y < 1950 ? '#b89a6c' : '#e9e4d6');
   if (l === 'hotdogs') { const bun = new THREE.CapsuleGeometry(0.08, 0.32, 3, 8); bun.rotateZ(Math.PI / 2); bun.translate(0, 0.08, 0); const dog = new THREE.CapsuleGeometry(0.045, 0.40, 3, 6); dog.rotateZ(Math.PI / 2); dog.translate(0, 0.15, 0); return mergeGeometries([part(bun, '#cf9c58'), part(dog, '#8f3a22'), box(0.4, 0.03, 0.22, 0, 0.0, 0, '#efece2')])!; }
   if (l === 'bottles') return mergeGeometries([can(0.09, 0.42, 0, 0.1, 0, '#5a3417'), can(0.075, 0.26, 0, 0.44, 0, '#5a3417', 0.035)])!;

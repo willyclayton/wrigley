@@ -8,6 +8,7 @@ import { statue } from './bleacherStreet';
 import { Crowd } from './seating';
 import { viewSpots } from './park';
 import { walkFor } from './arrival';
+import { streetVendors } from './streetVendors';
 import { Path, clipLine, joinLines, joinTracks, trains } from './city';
 import { StreetIn, Traffic, TransitSpec, buildTraffic } from './traffic';
 import { cubsRoundel } from './textures';
@@ -120,7 +121,11 @@ const LOST: Lost[] = [
   { feature: 'gasStation', from: 1930, to: 1975, p: G(215, -346, 288, -320), storeys: 1, color: 0x6a6660 }, // service building behind a pump island, seen 1951
   { feature: 'addisonRow', from: 1976, to: 2015, p: G(215, -336, 288, -290), storeys: 1.1, color: 0xa39480, style: 'shop', face: 'red' },
   { feature: 'addisonRow', from: 1914, to: 1929, p: G(215, -336, 288, -290), storeys: 2, color: 0x8f6b55, style: 'shop', face: 'red' },
-  { feature: 'addisonRow', from: 1914, to: 2015, p: G(300, -340, 362, -290), storeys: 1.1, color: 0xa39480, style: 'shop', face: 'brown' },
+  { feature: 'addisonRow', from: 1914, to: 1979, p: G(300, -340, 362, -290), storeys: 1.1, color: 0xa39480, style: 'shop', face: 'brown' },
+  // the 7-Eleven of 1980 to March 2016 (3554 N Sheffield, research/catalog/bars.md). In 2012 the corner itself is its open lot
+  // (research/img/p2/street-vendors/2012-08-14_addison-sheffield-stand-and-coolers_flickr8655500738.jpg), so the store is put at the
+  // west side, out of that picture: its place and size are assumptions
+  { feature: 'addisonRow', from: 1980, to: 2015, p: G(292, -340, 316, -292), storeys: 1.1, color: 0xa39480, style: 'shop', face: 'brown' },
   // the Cubs Park Storage Co. warehouse, set back mid-block behind the Addison and Clark fronts: five rows of windows, about 58 ft
   // to the parapet, its north face about 20 ft south of 1031-35 W Addison (1951 aerial research/img/neighborhood/
   // loc_1951_aerial_crop_addison_south.jpg; 1958 aerial research/img/p2/facade-old/1958_aerial_clark_addison_14892326362.jpg).
@@ -141,6 +146,7 @@ const LOTS: [string, number, number, P2[]][] = [
   ['parking', 1963, 2100, G(-431, 428, -250, 540)], // north-west of Seminary and Waveland (c.2002 orthophoto)
   ['parking', 1976, 2100, G(437, 428, 560, 500)], // the former filling station at Waveland and Sheffield
   ['parking', 1996, 2005, G(440, -76, 560, -13)],
+  ['parking', 1980, 2015, G(318, -342, 364, -289)], // the corner lot at Addison and Sheffield (14 August 2012 photograph)
   ['parking', 1965, 2100, G(-731, -564, -454, -439)], // surface lot south-west of Clark and Addison (mapped today as a parking lot) // 3617-3621 N Sheffield between demolition and rebuilding
 ];
 
@@ -1952,12 +1958,20 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   {
     const parkGap = (q: P2) => pointInPoly(q, PARK_BLOCK) ? 0 : nearestEdge(q, PARK_BLOCK);
     const inLots = (q: P2) => pointInPoly(q, TRI) || pointInPoly(q, DEE), inPark = (q: P2, pad = 0) => { const e = toGrid(q); return e[0] > -330 - pad && e[0] < SHEFFIELD_E + pad && e[1] > ADDISON_N - pad && e[1] < 405 + pad; };
+    // sellers on the corners (streetVendors.ts), each at the curb of the street it is asked for
+    const sellers = streetVendors(g, year, (street, e, n, inland) => {
+      const q = fromGrid(e, n); let best: Piece | null = null, bd = 1e9; for (const pc of net.pieces) { if (!street.test(pc.r.name) || pc.r.service) continue; const d = segDist(q, pc.a, pc.b)[0]; if (d < bd) { bd = d; best = pc; } }
+      const pc = best!, k = Math.max(0, Math.min(pc.L, (q[0] - pc.a[0]) * pc.t[0] + (q[1] - pc.a[1]) * pc.t[1])), sg = (q[0] - pc.a[0]) * pc.n[0] + (q[1] - pc.a[1]) * pc.n[1] > 0 ? 1 : -1, o = pc.r.hw + 0.6 + inland;
+      return { p: [pc.a[0] + pc.t[0] * k + pc.n[0] * sg * o, pc.a[1] + pc.t[1] * k + pc.n[1] * sg * o], out: [pc.n[0] * sg, pc.n[1] * sg], t: pc.t };
+    }, fromGrid, LITE);
+
     // cars: parked at the curb, a few moving, and in the lots
     const share = year < 1918 ? 0.02 : year < 1925 ? 0.07 : year < 1932 ? 0.16 : year < 1946 ? 0.32 : year < 1958 ? 0.5 : 0.72;
     const fl = fleet(year), cols = carColors(year), cars = new Map<string, Place[]>();
     const cams = viewSpots(year); // no car parked right in front of a street view's camera
     const car = (u: number, v: number, ang: number, seed: number) => {
       if (cams.some(q => q.y < 12 && Math.hypot(q.x - u, q.z + v) < 27)) return;
+      if (sellers.road.some(q => dist(q, [u, v]) < 17)) return; // the pedicabs' place at the curb
       let pick = hash(seed * 1.31 + 4), style = fl[0][0]; for (const [s, w] of fl) { if (pick < w) { style = s; break; } pick -= w; }
       if (!cars.has(style)) cars.set(style, []); cars.get(style)!.push({ u, v, ang, y: Y_ROAD, color: cols[Math.floor(hash(seed * 2.77 + 1) * cols.length)] });
     };
@@ -2017,7 +2031,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     //   The densities are read from the 2007-2009 photographs and held for every year (an assumption before 2007); the clothes
     //   are the stands' own (seating.ts palette). Ballhawks on Waveland are left out: no dated photograph of them has been found.
     {
-      const tiers = Array.from({ length: 6 }, () => new Crowd(year)), spots = viewSpots(year);
+      const tiers = Array.from({ length: 6 }, () => new Crowd(year)), spots = viewSpots(year), hawkers = sellers.at;
       for (const c of tiers) { c.avoid = spots; c.clear = 14; }
       const full = game.share ?? 0.7, kB = (0.2 + 0.8 * full) * (LITE ? 0.5 : 1), kA = (0.5 + 0.5 * full) * (LITE ? 0.5 : 1);
       const gates = [fromGrid(-205, -180), fromGrid(362, 365)]; // Clark & Addison (the marquee corner), Waveland & Sheffield
@@ -2028,7 +2042,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         for (let i = 0; i < cnt; i++) {
           ph += 0.7311; const a = (hash(ph * 1.11) - 0.5) * pc.L, o = o1 > o0 ? o0 + hash(ph * 2.33) * (o1 - o0) : (o0 + o1) / 2;
           const q: P2 = [pc.m[0] + pc.t[0] * a + pc.n[0] * sg * o, pc.m[1] + pc.t[1] * a + pc.n[1] * sg * o];
-          if (inOther(net, q, r.name, 1) || pointInPoly(q, PARK_BLOCK) || inLots(q)) continue;
+          if (inOther(net, q, r.name, 1) || pointInPoly(q, PARK_BLOCK) || inLots(q) || hawkers.some(s => dist(s, q) < 9)) continue;
           tiers[tierOf(ph)].add(q[0], y + 2.95, -q[1], face(pc.t, ph), ph, true, 0.05);
         }
       };
@@ -2099,6 +2113,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         cars: fl.map(([style, w]) => ({ geo: carGeo(style), mat: carMaterial(), len: CAR_LEN[style], wid: 6.4, weight: w })), colors: carColors(year),
         transit: transitSpecs,
         gates: ways.map(q => q[0]), inside: ways.map(q => q.slice(1)), station: fromGrid(596, -226),
+        also: sellers.also,
         flow: min => ({ k: walkShare(min, game0, dur), arriving: min < game0 + 20 }),
         share: game.share ?? 0.7, trainsIn: (a, b) => trainArrivals(a, b), people: LITE ? 450 : 1400,
       });
