@@ -108,10 +108,10 @@ export function setupSound(d: SoundDeps) {
     } else g.connect(to);
     s.start(t, clip[0], clip[1]);
   }
-  // ---- the announcer: "Now batting, the second baseman, Ryne Sandberg", put together from pieces, before the first pitch to him --
+  // ---- the announcer: "Now batting, the second baseman, Ryne Sandberg", before the first pitch to him -----------------------------
   type Said = { b: AudioBuffer; at: Record<string, Clip> };
   const spoken = new Map<string, Said | null>(); let horn: { year: number; to: AudioNode } | null = null, told = '', speaking = 0;
-  /** The words, or a year's batters: asked for when first wanted, and only one year kept. */
+  /** The words before the lineups, or a year's batters: asked for when first wanted, and only one year kept. */
   function said(name: string): Said | undefined {
     const s = spoken.get(name); if (s) return s; if (s === null) return; spoken.set(name, null);
     if (+name) for (const k of [...spoken.keys()]) if (+k && k !== name) { spoken.delete(k); files.delete('said/' + k); ready.delete('said/' + k); }
@@ -130,15 +130,12 @@ export function setupSound(d: SoundDeps) {
     horn = { year, to: hp }; return hp;
   }
   function announce(now: number, year: number) {
-    const words = said(year < AFTER_PIEPER ? 'a' : 'b'), who = said(String(year)), h = frame?.hud; if (!words || !who || !h || now < speaking || performance.now() - frameAt > 1500) return;
-    const say = (l: [Said, Clip][], gap: number, name: string) => { const to = pipe(year); let t = 0.02; for (const [s, c] of l) { play(s.b, c, to, { level: 1, delay: t }); t += c[1] + gap; } speaking = now + t + 0.3; heard(name); };
-    const line = h.phase === 'pre' && year >= 1916 && words.at.lineup; // his own words before the lineups, once
-    if (line) { if (told !== 'lineup') { told = 'lineup'; say([[words, line]], 0, 'pa:lineup'); } return; }
-    const b = h.turn, name = b && who.at[`${b.id}.${b.role}`]; if (!b || !name) return; const key = `${year}|${b.n}|${h.reel?.i ?? ''}`; if (key === told) return;
-    // "Now batting for the Cubs," a breath, "the second baseman, Ryne Sandberg." The man's own part was said in one go (announcer.py)
-    const left = b.next - (performance.now() - frameAt) / 1000; if (left === Infinity) return; const long = (l: [Said, Clip][], gap: number) => l.reduce((a, [, c]) => a + c[1] + gap, 0.1);
-    const start = (k: string): [Said, Clip][] => { const c = words.at[b.role === 11 ? 'pinch' : k]; return c ? [[words, c], [who, name]] : [[who, name]]; }, full = start(h.half ? (year < 1916 ? 'chicago' : 'cubs') : 'now'), short = start('now');
-    if (left > long(full, 0.26) + 1.2) say(full, 0.26, 'pa:' + b.id); else if (left > long(short, 0.14)) say(short, 0.14, 'pa:' + b.id); else if (left < 1.5) { told = key; return; } else return; // too late for this one
+    const words = year >= 1916 && year < AFTER_PIEPER ? said('a') : undefined, who = said(String(year)), h = frame?.hud; if (!who || !h || now < speaking || performance.now() - frameAt > 1500) return;
+    const say = (s: Said, c: Clip, name: string) => { play(s.b, c, pipe(year), { level: 1, delay: 0.02 }); speaking = now + c[1] + 0.32; heard(name); };
+    if (h.phase === 'pre' && words) { if (told !== 'lineup') { told = 'lineup'; say(words, words.at.lineup, 'pa:lineup'); } return; } // his own words before the lineups, once
+    // "Now batting, the second baseman, Ryne Sandberg.": said in one go, never put together from pieces (announcer.py)
+    const b = h.turn, line = b && who.at[`${b.id}.${b.role}`]; if (!b || !line) return; const key = `${year}|${b.n}|${h.reel?.i ?? ''}`; if (key === told) return;
+    const left = b.next - (performance.now() - frameAt) / 1000; if (left === Infinity) return; if (left > line[1] + 0.2) say(who, line, 'pa:' + b.id); else if (left >= 1.5) return; // else too late for this one
     told = key;
   }
   // ---- the street: something goes by every ten seconds or so, along the nearest side of the park; the 'L' when a train is due --

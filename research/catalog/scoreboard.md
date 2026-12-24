@@ -320,6 +320,25 @@ in every colour photo 1977-2025. No numerals. Dial sampled #363e49 in 2025.
 | 2015 | New gate: green "BLEACHERS" band, larger bowtie, GATE 10 pylons, PLATFORM 14 concourse, club level under the board; message strip under the face removed | `2016_back_gate_ws4.jpg`, `2025_front_sharp.jpg` |
 | 2015-16 | Back panel repainted warm light grey | `2016_...`, `2018_...` |
 
+## What the boards say about the game (24 December 2026)
+
+Every board follows the game on the field (`src/scene/boards.ts`). How each gives its news is read from photographs:
+
+| Read | Where |
+|---|---|
+| "BILL BUCKNER 1 FOR 2 .262" on the message board | `1983_front_buckner_msgboard.jpg` |
+| "RYNE SANDBERG .262 15 HR 53 RBI" on the message board | a 1988 photograph |
+| the amber board by itself; the layout of the line score, BATTER, BALL, STRIKE, OUT and the umpires' block | `1995_front_playball.jpg` and the 1997, 2007, 2009 and 2013 front views |
+| the finals of the other games on September 7, 2025, checked one by one against Retrosheet | `2025_front_sharp.jpg` |
+| runs of an inning still being played in yellow, changed to white when it is over | [mlb.com, "Wrigley Field Scoreboard"](https://www.mlb.com/cubs/guide/wrigley-field-scoreboard); [NPR, August 12, 2017](https://www.npr.org/2017/08/12/542585335/inside-wrigley-field-the-scorekeepers-stay-true-to-baseballs-beginnings) |
+
+The other games of each date, their runs by inning, first pitches and lengths are from Retrosheet's game logs, and a batter's season
+line before the game (from 1982, when a message board began to give it) from its event files (`scripts/build-boards.mjs`).
+
+**Assumptions:** a batter's number stays dark where it is not known; before 1932, when the Cubs first wore numbers, BATTER is his
+place in the order; other games run evenly from first pitch to last out, from 1:30 or 7:30 pm where no start is known; a second game
+starts 25 minutes after the first; the yellow figures are held for the years before 2017; the umpires' numbers are blank.
+
 ## Open questions
 
 1. **When was the CHICAGO CUBS pennant sign first installed on the back, and what did the back look like

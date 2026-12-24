@@ -596,8 +596,6 @@ const ABBR: Record<string, string> = { CHN: 'CHC', SDN: 'SD', SLN: 'STL', LAN: '
 const abbr = (code: string) => ABBR[code] ?? code.slice(0, 3);
 /** A club's three-letter abbreviation as the boards show it. */
 export const teamAbbr = abbr;
-type Hitter = { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null };
-type Line = { vis: string; home: string; vline: string; hline: string; vs: number; hs: number; hlu?: [string, number][] };
 
 /** The LED ribbon on the bleacher front over the outfield corners (2012 on). The August 2012 and 2023 photographs show it giving the
  *  batter's season line in lit blocks with a sponsor panel between: here whoever is up in the game on the field, with his real line for

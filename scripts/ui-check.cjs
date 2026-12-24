@@ -162,6 +162,34 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
     await p.press('#q-win'); await p.press('#views [data-view="plate"]'); assert.equal(await ring(), false); assert.equal(await p.evaluate(() => engine.celebrating), true); assert.equal(await lit(), 'plate'); await p.keyboard.press('Escape'); assert.equal(await lit(), 'plate');
   });
   // No part of the picture may flash more than three times in a second (WCAG 2.3.1); with less motion asked for it may not flash.
+  await check('through the crowd: a button once the song is on, slow shots with cuts, and the way back', async o => {
+    const p = await o('#y=2025&v=seat'); await p.still(); const seat = await p.cam(); assert.equal(await p.has('#win-crowd'), false); await p.press('#q-win'); assert.equal(await p.has('#win-crowd'), true); assert.equal(await p.has('#win-next'), false);
+    await p.press('#win-crowd'); await p.waitForFunction(() => engine.showing); await p.waitForFunction(() => document.querySelector('#win-next').getClientRects().length); const eye = () => p.evaluate(() => engine.camera.position.toArray()), far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+    await p.waitForTimeout(1200); const a = await eye(); await p.waitForTimeout(600); const b = await eye(); assert.ok(far(a, b) > 0.02 && far(a, b) < 6, 'a slow move: ' + far(a, b).toFixed(2));
+    await p.press('#win-next'); await p.waitForTimeout(500); assert.ok(far(b, await eye()) > 25, 'a cut to another stand'); assert.equal(await p.textContent('#win-crowd'), 'Park view');
+    await p.press('#win-crowd'); await p.waitForFunction(() => !engine.showing && engine.circling); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.still(); assert.deepEqual(await p.cam(), seat); assert.equal(await p.has('#win-crowd'), false);
+    const q = await o('#y=2020&v=seat'); await q.press('#q-win'); await q.waitForTimeout(400); assert.equal(await q.has('#win-crowd'), false); // no fans were let in
+  });
+  await check('a ticket comes up in the hand on the way to the gate, with the price of its year', async o => {
+    for (const [y, words, off] of [[1914, /^Box seat: \$1$/], [1984, /^Field box: \$8$/], [2025, /^Tickets from about \$\d+$/], [2020, /^No tickets/, true]]) {
+      const p = await o(`#y=${y}&walk=0`), at = f => p.evaluate(async f => { const r = document.querySelector('#walk-progress'), w = engine.walkFor(engine.viewYear); r.value = String(f < 0 ? w.gate + f : f); r.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(q => setTimeout(q, 200)); return engine.ticket.up; }, f);
+      const b = await p.evaluate(() => { const b = document.querySelector('#walk-ticket'); return [b.textContent, b.disabled]; }); assert.match(b[0], words); assert.equal(b[1], !!off);
+      assert.equal(await at(2), false); assert.equal(await at(20), !off); assert.equal(await at(-8), false); assert.equal(await at(100), false);
+      if (!off) { await p.press('#walk-ticket'); assert.equal(await p.evaluate(() => engine.ticket.up), true); await p.press('#walk-ticket'); assert.equal(await p.evaluate(() => engine.ticket.up), false); }
+    }
+  });
+  const seated = async (o, l) => { for (const [y, v, want] of l) { const p = await o(`#y=${y}&v=${v}`); await p.waitForFunction(() => document.querySelector('#spot').classList.contains('on')); assert.equal(await p.textContent('#spot'), want); await p.context().close(); } };
+  await check('a quiet line says which section you sit in, and goes when you leave the stands', async o => {
+    await seated(o, [[2025, 'bleachers', 'Left field bleachers']]);
+    const p = await o('#y=2025&v=seat'); await p.waitForFunction(() => document.querySelector('#spot').classList.contains('on')); assert.equal(await p.textContent('#spot'), 'Section 117 · Field box, behind home plate');
+    await p.press('#views [data-view="aerial"]'); await p.waitForFunction(() => !document.querySelector('#spot').classList.contains('on'));
+  });
+  await check('a seat before the sections had known numbers has a name but no number', async o => { await seated(o, [[1914, 'seat', 'Box seat, behind home plate'], [1945, 'bleachers', 'Left field bleachers']]); });
+  await check('sellers stand on the streets by year, across from the park since 2006, none in 2020', async o => {
+    const p = await o('#y=2025');
+    const r = await p.evaluate(() => { const l = []; engine.worlds.get(2025).ctx.traverse(m => { if (m.userData.feature === 'streetVendors') l.push(m.name || m.type); }); return l.length; }); assert.ok(r >= 3, 'goods, bags and the cart: ' + r);
+    const q = await o('#y=2020'); assert.equal(await q.evaluate(() => { let n = 0; engine.worlds.get(2020).ctx.traverse(m => { if (m.userData.feature === 'streetVendors') n++; }); return n; }), 0);
+  });
   await check('the light show keeps under three flashes a second', async o => {
     for (const [calm, round] of [[false, false], [false, true], [true, false]]) {
       const p = await o('#y=2025&v=seat', [1280, 800], calm ? p => p.emulateMedia({ reducedMotion: 'reduce' }) : undefined); await p.press('#q-win');

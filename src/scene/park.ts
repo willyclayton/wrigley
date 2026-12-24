@@ -25,11 +25,8 @@ import { registerCache } from './cache';
 /** The video boards give their own light: brighter than paper in the scene's light, so that they stay readable by day. */
 const BOARD_GAIN = new THREE.Color().setScalar(HDR ? 1.7 : 1);
 
-/** Board hitter: the season's best hitter, shown on the right-field video board (2015 on). */
-export interface BoardHitter { name: string; num?: number | null; pos?: string | null; avg?: string | null; hr?: number | null; rbi?: number | null; ops?: string | null; obp?: string | null; slg?: string | null; sb?: number | null }
 /** The featured game's final line score, shown on the left-field video board. */
-export interface BoardLine { vis: string; home: string; vline: string; hline: string; vs: number; hs: number; hlu?: [string, number][] }
-export interface ParkOpts { home: string; vis: string; year?: number; hitter?: BoardHitter | null; line?: BoardLine | null;
+export interface ParkOpts { home: string; vis: string; year?: number;
   /** Share of the seats taken, 0-1, from the featured game (main.ts crowdShare); left out, the park is about 70% full. */
   crowd?: number;
   /** The featured game's first pitch, minutes after midnight (main.ts gameStart): when the crowd walks in (context.ts walkShare). */

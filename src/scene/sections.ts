@@ -67,5 +67,5 @@ export function spotAt(p: THREE.Vector3, feature: string, year: number): Spot | 
   return { tier, kind, num, side: where };
 }
 const EARLY_BACK = (() => { const o = fromEarly(new THREE.Vector3()), x = fromEarly(new THREE.Vector3(1, 0, 0)).sub(o), z = fromEarly(new THREE.Vector3(0, 0, 1)).sub(o); return new THREE.Matrix4().makeBasis(x, new THREE.Vector3(0, 1, 0), z).setPosition(o).invert(); })();
-/** In a line: "Section 117 · Field box, behind home plate". */
-export const spotWords = (s: Spot) => [s.num, s.side ? `${s.kind}, ${s.side}` : s.kind].filter(Boolean).join(' · ');
+/** In a line: "Section 117 · Field box, behind home plate". The bleachers are named by field alone. */
+export const spotWords = (s: Spot) => [s.tier === 'bleachers' ? '' : s.num, s.side ? `${s.kind}, ${s.side}` : s.kind].filter(Boolean).join(' · ');

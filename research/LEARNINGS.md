@@ -444,18 +444,62 @@ Four testers used the site as a phone, a computer, a broken network and a first 
 - **By year.** No crowd in 2020. Organ from 1967 (Wikipedia, "Stadium organist"; wbez.org on Gary Pressy, organist 1987-2019; the first organ in a big-league park was here on April 26, 1941, but it was gone within weeks, so 1941 has none on the day shown). Whether it was played to the empty park in 2020 was not found: it is kept (assumption). Horses and the old car to 1929, newer cars after (assumption). The Clark Street car to 1957.
 - **None of the recordings is Wrigley.** They are public-domain field recordings from elsewhere; the README names each. Do not use the "public domain" effects records on archive.org: they are commercial libraries put up by others.
 - **No vendor is heard.** A computer voice crying "peanuts" and "beer" was tried on 23 December 2026 and taken out the same day: the words were clear to a recognizer and still sounded wrong to a listener. A speech model does not shout, and pitching, stretching and pushing its voice does not make it. They are seen instead (`vendors.ts`).
-- **The announcer** says who is batting: "Now batting, the second baseman, Ryne Sandberg." It is put together from pieces (`said/a` or `said/b`, the words; `said/<year>`, that game's batters) before the next pitch to him, in a long form when there is time and a short one in the highlights, whose clips begin 5.5 s before the pitch; too late, and it says nothing. The role is the last one the game's records give him (`Hud.turn`). No uniform numbers: Retrosheet's play files have none.
+- **The announcer** says who is batting: "Now batting, the second baseman, Ryne Sandberg." `said/<year>` holds one whole sentence for each batter of that game. It starts before the next pitch to him (the highlights' clips begin 5.5 s before it); too late, and it says nothing. The role is the last one the game's records give him (`Hud.turn`). No uniform numbers: Retrosheet's play files have none.
+  - **Never put a sentence together from pieces.** "Now batting," and a name said by themselves sounded pasted in (the owner: "a little bit unnatural to announce their name"). Saying the whole sentence and cutting it at the pause was worse: the voice makes no pause there, and the cut fell inside words ("…cond baseman, Ryne Sandberg") in about half of the clips. The recognizer hinted at it ("second" heard as "third"), and a spectrogram of ten clips showed it at once. Look at the spectrograms.
   - Pat Pieper did it from 1916 to 1974, with a 14-pound megaphone until loudspeakers came in 1932 (Wikipedia, "Pat Pieper"; Daily Herald). His words before the lineups are documented and are said before the full game in his years. Paul Friedman, 1995-2010; Jeremiah Paprocki since 2021 (NPR, May 29, 2021). Who it was in 1914-15 and from 1975 to 1994 was not found.
-  - The voice is left at its own pitch and close to its own pace; one for Pieper's years, one after. The megaphone and the loudspeakers are put on in the page (`speakers`): the change of 1932 is documented, how each sounded is an assumption.
+  - Two voices, one for Pieper's years and one after, each mixed from a deep voice of the model's and a clear one, then lowered by playing it 6% slower: 98 and 90 Hz in the middle, where the first try was 132 and 109. Lower than that and it stops sounding like a person. The megaphone and the loudspeakers are put on in the page (`speakers`): the change of 1932 is documented, how each sounded is an assumption.
   - A name the dictionaries lack stops the script: write how it is said in `scripts/announcer-names.txt`. The readings there are ours, from general knowledge; a player's family may say it another way.
   - What spoils words is echo: at 0.2 a speech recognizer lost most of them, at 0.07 to 0.1 it gets them.
-- **The organ is made from sine waves, a drawbar each, and plays only tunes out of copyright** ("Take Me Out to the Ball Game" 1908, "Daisy Bell" 1892, "The Entertainer" 1902) and two rallies of our own. The notes were checked against old recordings, one by one. "Yankee Doodle" was dropped because its second half did not match the one recording found. Leave out the "Charge" fanfare (1946).
+- **The organ is made from sine waves, a drawbar each, and plays only tunes out of copyright** ("Take Me Out to the Ball Game" 1908, "Daisy Bell" 1892, "The Entertainer" 1902, "Camptown Races" 1850, "For He's a Jolly Good Fellow", traditional), and between pitches short figures of our own, more of them when the Cubs are up and have men on. A figure starts only if it ends before the next pitch, and never while the announcer speaks. The notes were checked against old recordings, one by one. "Yankee Doodle" was dropped because its second half did not match the one recording found. Leave out the "Charge" fanfare (1946).
+- **Between pitches** there is the ball going back to the mound and round the infield (each catch heard from where it is made), players calling to each other, the talk of the seats around, a mitt popping in the bullpen from the sixth inning until 2015 (from 2016 the pens are under the bleachers, out of hearing), and a murmur that drops as the pitcher sets and lets go after. The players' calls are from an amateur game in Georgia, cut to single calls: the only recording here that needs a credit (CC BY 3.0).
 - Listen to what the page plays, not to the parts: record its own output (an AudioWorklet on `sound.state.out`) and look at it. A comment put in the middle of a long line once switched part of it off, and the code still looked right.
 
 **Vendors in the aisles** (`src/scene/vendors.ts`, placed by `staff.ts`; evidence in `research/catalog/vendors.md`)
 - `buildSeating` records every aisle on the `Crowd` as it lays the steps; the vendors climb those, so they stand on the treads in every year. Where each is comes from the city clock alone. They keep 9 ft from the walk in and 13 ft from the views, and one is always put near the front of the seat's own view.
 - Their arms are worked out in the page (`laden` in `humans.ts`): the figures' own standing and walking poses with the arms bent to a tray. `iPose.x != iPose.y` in the walkers' shader means such a pose, and `iGait.x` is then the step itself, tied to the ground covered.
 - `person()` turns three in ten people in caps into women: for a vendor ask for `brim` or `long` and put the cap on after.
+
+### The second list of wishes · 24 Dec 2026
+
+What the owner asked for after a week of use, and what was learned. Evidence is in the catalog files named.
+
+**Players between pitches** (`plays.ts` `wait`, `playerAct.ts`, `playerRig.ts`)
+- What read as "video game" was mostly the time between pitches: every man stood on his spot and started from rest. Now each walks a few steps off and back in his own time, tugs at his cap, pounds his glove, rocks on his feet; the pitcher works round the mound and leans in for the sign; the batter steps out and takes slow half swings; the third-base coach gives signs. **How far each goes, and the coach's signs, are made up.**
+- Momentum is three things. A change of movement carries on the speed each limb had (a quintic, no jerk at either end), the hips first and the hands last. The body leans into starting, stopping and turning. A runner takes a second to get up to speed and swings wide through a base.
+- `scripts/motion.mts` counts feet that slide and limbs that jump, in all 112 games. Run it after any change here.
+- The recorded movements are from the CMU motion capture database; subjects and trials are in `scripts/people/moves.py`.
+
+**People on foot and in the seats** (`traffic.ts`, `humans.ts`, `seating.ts`)
+- Walkers turn over 0.22 s and start and stop over 0.2 s, their feet moved by the ground they cover. Those standing shift their weight; those seated now and then turn to a neighbor. Before a game they go in at the gates and after it they come out (`yard`).
+- **People on the street must not react to the pitch.** They share the stands' shader, so they clapped and jumped with each play. `Who.street` keeps them out of it.
+
+**The scoreboards show the real game** (`boards.ts`, `scripts/build-boards.mjs`; evidence in `scoreboard.md`)
+- Every board shows the batter, count, outs, runs and hits of the game on the field at that moment, and the big board's out-of-town rows are the other games of that very date, from Retrosheet's game logs.
+- Assumed: a batter's number is left dark where it is not known (Retrosheet's play files have none); before the Cubs wore numbers (1932) BATTER is his place in the order; other games run evenly from their first pitch to their recorded length, 1:30 or 7:30 pm where no start is known; a second game starts 25 minutes after the first; the umpires' numbers are blank.
+
+**Weeghman Park's outside** (`earlyOutside.ts`; `early-outside.md`)
+- **The bare dirt was the model's, not a photograph's.** Fans went in at Clark and Addison (Shea). There was a second gate at the south end of the Sheffield wall, one to the right-field bleacher, and one at the north-west corner that looks made for vehicles (panoramas of 1914 and 1915). The strip along Clark and Seminary was kept open for shops that were never built, and automobiles used it.
+- No picture found shows the main entrance or the ground. The concrete, the cinders and the three booths' look are assumptions.
+
+**Street sellers** (`streetVendors.ts`; `street-vendors.md`)
+- Since 2006 nobody may sell on the ballpark's own sidewalks on a game day (Municipal Code 4-244-140), so the sellers stand across the street. Each stall names its photograph. The spots of 2025 are held from September 28, 2024, the latest photographs found.
+- **A photograph of a stall is also evidence for the lot behind it.** The truck of August 14, 2012 stands in an open corner lot at Addison and Sheffield, where the model had a shop. The lot is there from 1980 to 2015 now; where on it the 7-Eleven stood is an assumption.
+- Before 1990 no picture or account of a street seller was found: the one peanut seller is an assumption.
+
+**Through the crowd** (`shots.ts`, the button under the W's caption)
+- Eight slow shots with a cut every nine to eleven seconds, a wide one now and then. Where to point the lens is worked out from who sits where: near the front of a stand, where the W flags are closest together. At night the exposure is opened under the decks. Before the flags (1938) it finds people; in 2020 there is no button.
+
+**Which section** (`sections.ts`; `tickets.md`)
+- Sections from the 2025 map back to the renumbering of 2019; aisles from the 1983 and 1984 maps, held to 2018; before 1983 no map with numbers was found, so only the kind of seat and the side are named. The bleachers are named by field. Right to within about one section.
+
+**The ticket** (`tickets.ts` in `src/data/`, `ticket.ts`; `tickets.md`, `tickets.json`)
+- Prices are from the club's guides, scorecards and stubs for that class of seat to 2014; after that only averages or "from" prices were found, and the words say so. A year without a price holds the last one found.
+- Looks: the 1927 stub, held to 1982; the tall ticket of 1984 and 1992-95, held 1983-2018; a phone from 2019. No ticket of 1914-26 was found, so that one carries the year, the class and the price only. The row and the seat are made up. The president's signature that some carry is left out.
+- It hangs in front of the camera, in a hand of its own (`scripts/people/hand.py`), from 7 ft into the walk until 14 ft before the gate, and the walk slows while it is up.
+
+**What changed here, and the photographs** (`main.ts`)
+- "See 1937" used to open a card and lead nowhere. It is a stepper now: every year the view changed, one step at a time, with before and after, and the way back.
+- Photographs stand in order of year, opened at the year on screen, with a mark where that year falls.
 
 ### Navigation and live demo · showcase
 

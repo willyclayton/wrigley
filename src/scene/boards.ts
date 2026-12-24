@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { TEAM_NAMES } from '../data/history';
 import { credit } from '../data/credit';
-import { hash } from './geom';
 import type { Frame, Game, PlaysFile } from './plays';
 
 // The scoreboards, live: every board in the park shows the game on the field as it stands - who is up, the count, the outs, the
@@ -110,4 +109,3 @@ export function stripWords(now: Now): [string, string] {
   if (b && s) return [b.name.toUpperCase(), b.ab ? `${b.h} FOR ${b.ab}   ${rate(s[1], s[0])}` : `${rate(s[1], s[0])}  ${s[2]} HR  ${s[3]} RBI`];
   return [`${NICK[now.vis] ?? boardClub(now.vis, now.year)} ${now.score[0]}   ${inningWords(now)}   ${NICK[now.home] ?? 'CUBS'} ${now.score[1]}`, ''];
 }
-export const speck = (c: Ctx, w: number, h: number, n: number, a: number) => { for (let i = 0; i < n; i++) { const d = hash(i * 13 + 1); c.fillStyle = d > 0.5 ? `rgba(255,255,255,${a * d})` : `rgba(0,0,0,${a * (1 - d)})`; c.fillRect(hash(i * 3 + 1) * w, hash(i * 7 + 6) * h, 1 + d * 2, 1 + d * 2); } };

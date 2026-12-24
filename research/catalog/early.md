@@ -57,7 +57,7 @@ Photo measurements are ±15 % unless stated.
 ### 1.3 Clark & Addison (main entrance)
 - **UNKNOWN from photographs.** No 1914–22 street-level photo of the corner was obtained.
 - The January 1923 photo, taken as the stand was being cut, shows what the street side had been: a bare steel
-  frame with **no masonry facade**, two tiers of horizontal girts, and a white two-storey office block with
+  frame with **no masonry facade**, two tiers of horizontal girts, and a white one-storey office block (corrected 24 Dec 2026: one storey hung between the girt lines, early-outside.md) with
   8 small windows set under the stand. Open-letter roof sign, partly legible: "… NATIONAL LEAGUE BALL …"
   between two small gabled roof dormers. [P] `img/exterior/1923_relocation_clark_addison.jpg`
 - Whether a "WEEGHMAN PARK", "FEDERALS" or "CUBS PARK" sign existed at the corner: **UNKNOWN.**
