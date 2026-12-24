@@ -25,11 +25,11 @@ function loopFrame(t: number, pseed: number, bseed: number, year: number): Frame
   const actors: ActorState[] = [
     at('h1', 1, 'pitch', ...SPOTS[1], faceDir(throwFace([-1, -1], pl)), pl, { pos: 1, rel: rel < -3 ? rel + 10 : rel, how: 'wind' }),
     rel > 1.75 && rel < 3.3 ? at('h2', 1, 'throw', ...SPOTS[2], faceDir(throwFace([1, 1], false)), false, { pos: 2, rel: rel - THROWN }) : at('h2', 1, rel > -3 && rel < 1.2 || rel > 4 ? 'catcher' : 'stand', ...SPOTS[2], faceAt(-3.3, -3.3, 60, 60), false, { pos: 2 }),
-    ...[3, 4, 5, 6, 7, 8, 9].map(p => at('h' + p, 1, set ? 'readySet' : p >= 7 ? 'outfield' : 'ready', ...SPOTS[p], faceAt(...SPOTS[p], 0.6, 0.6), false, { pos: p })),
+    ...[3, 4, 5, 6, 7, 8, 9].map(p => at('h' + p, 1, set ? 'readySet' : p >= 7 ? 'outfield' : 'ready', ...SPOTS[p], faceAt(...SPOTS[p], 0.6, 0.6), false, { pos: p, how: 'wait' })),
     at('v1', 0, 'bat', 0.7 - BOX * s, 0.7 + BOX * s, faceAt(0.7 - BOX * s, 0.7 + BOX * s, 0.7, 0.7), bl, { rel, how: 'take' }),
     at('v2', 0, 'ondeck', 37, -22, faceAt(37, -22, 0, 0)),
   ];
-  const res = { actors, ball: null, cheer: 0, line: [[], []], rel, hud: { inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, score: [0, 0], bases: [null, null, null, null], batter: '', pitcher: '', text: '', reconstructed: false, phase: 'pre' }, strike: rel > 0.62 && rel < 1.7 } as unknown as Frame;
+  const res = { actors, ball: null, cheer: 0, line: [[], []], rel, hud: { inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, score: [0, 0], bases: [null, null, null, null], batter: '', pitcher: '', text: '', reconstructed: false, phase: 'pre' }, strike: rel > 0.62 && rel < 1.7, wait: { since: rel < 0 ? rel + 10 : rel, next: rel < 0 ? -rel : 10 - rel, n: 1 } } as unknown as Frame;
   pitchTo(res, 'h1', 'h2', 'C', rel, year); return res;
 }
 
@@ -119,7 +119,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   const named = new Map<string, string>(); let turn = 0;
   /** Everyone at `t`; `show`: the picture will be drawn from this (else it is a step on the way there, after a jump of the clock). */
   const moment = (fr: Frame, t: number, batting: number, show: boolean) => {
-    const near = new Map<string, [Acting, ActorState]>(), s: Scene = { t, year, gear, rel: fr.rel, ball: fr.ball ? w3(fr.ball) : null, to: fr.to ? { at: w3(fr.to.at), left: fr.to.left, by: fr.by?.id } : null, strike: !!fr.strike, ground: hill };
+    const near = new Map<string, [Acting, ActorState]>(), s: Scene = { t, year, gear, rel: fr.rel, ball: fr.ball ? w3(fr.ball) : null, to: fr.to ? { at: w3(fr.to.at), left: fr.to.left, by: fr.by?.id } : null, strike: !!fr.strike, wait: fr.wait, ground: hill };
     // the ball leaves from the hand that threw it, and comes round to the line the script has for it
     if (fr.by && s.ball) { const T = thrown; if (!T || T.id !== fr.by.id || t - T.t > fr.by.of + 0.2 || t < T.t) { const x = [...lit].find(q => q.id === fr.by!.id && q.fig.look.role !== 'bat'), st = states.get(fr.by.id), p = x && st ? x.release(st) : null, at = w3(fr.by.at); thrown = p ? { id: fr.by.id, t: t - fr.by.t, d: [p[0] - at[0], p[1] - at[1], p[2] - at[2]] } : null; } if (thrown) { const k = (1 - Math.min(1, fr.by.t / fr.by.of)) ** 2; s.ball = [s.ball[0] + thrown.d[0] * k, s.ball[1] + thrown.d[1] * k, s.ball[2] + thrown.d[2] * k]; } } else thrown = null;
     const now = new Set<Acting>();
@@ -136,7 +136,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
     const put = (x: Extra, on: boolean, pose?: string, ground = flat, rel?: number, how?: string) => {
       if (!on) { if (x.act) x.act.fig.group.visible = false; return; }
       x.act ??= make(x.a.id, x.a.team as 0 | 1, x.seed, x.role, x.a.lefty, x.player); x.act.fig.group.visible = true; const a = { ...x.a, pose: pose ?? x.a.pose, rel, how }, last = seen.get(x.act); if (last === undefined || t - last > 0.4 || t < last) x.act.reset(); seen.set(x.act, t);
-      x.act.step(a, { ...s, ground: ground === flat ? () => x.y : ground, ...(rel !== undefined ? { rel, ball: null, to: null } : {}) });
+      x.act.step(a, { ...s, ground: ground === flat ? () => x.y : ground, ...(rel !== undefined ? { rel, ball: null, to: null, wait: undefined } : {}) });
     };
     const r = fr.rel; for (const x of extras.plate) put(x, true, r > -1.4 && r < 0.7 || r < 1.5 && !fr.strike && r > -1.4 || year < 1921 && !fr.strike ? 'umpire' : fr.strike ? 'umpStrike' : 'umpStand');
     for (const x of extras.coaches) put(x, batting === 0); for (const x of extras.homeCoaches) put(x, batting === 1);

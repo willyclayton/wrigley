@@ -216,7 +216,11 @@ ACTS = {   # recording, first and last frame, which way it is turned (None: the 
     'easy1': dict(n='40_11', a=170, b=555, face=None, at=300, fps=12),
     'easy2': dict(n='124_12', a=828, b=1226, face=None, at=900, fps=12),
     'hips0': dict(n='40_10', a=2150, b=2470, face=None, at=2300, fps=12),
-    'hips1': dict(n='40_10', a=2600, b=2980, face=None, at=2640, fps=12),
+    'easy3': dict(n='40_11', a=1340, b=1570, face=None, at=1420, fps=12),
+    'easy4': dict(n='40_10', a=3440, b=3690, face=None, at=3560, fps=12),
+    'easy5': dict(n='40_10', a=5390, b=5780, face=None, at=5600, fps=12),
+    'cap0': dict(n='40_10', a=2200, b=2620, face=None, at=2400, fps=15),      # a hand up to the head, and down
+    'cap1': dict(n='40_11', a=3190, b=3560, face=None, at=3300, fps=15),
 }
 GAITS = {'sprint': '78_12', 'run': '09_01', 'jog': '35_17', 'walk': '35_01', 'stroll': '07_01'}
 def pack(q):

@@ -43,7 +43,7 @@ export interface Clip { g0: number; g1: number; r0: number; text: string; swing:
 /** `rel`: seconds since the current pitch left the hand (NaN between pitches), for the plate umpire and the crowd. */
 /** `by`: whose hand the ball in the air came from, where the script has it leave (u, v, height), and how long ago; players.ts
  *  starts it from the hand itself. `strike`: the plate umpire calls one. */
-export interface Frame { actors: ActorState[]; ball: [number, number, number] | null; hud: Hud; cheer: number; line: [number[], number[]]; rel: number; /** where the ball in the air is going (u, v, height), and in how many seconds */ to?: { at: [number, number, number]; left: number }; /** in the hand, or in the glove, of */ held?: { id: string; glove: boolean }; by?: { id: string; at: [number, number, number]; t: number; of: number }; strike?: boolean }
+export interface Frame { actors: ActorState[]; ball: [number, number, number] | null; hud: Hud; cheer: number; line: [number[], number[]]; rel: number; /** where the ball in the air is going (u, v, height), and in how many seconds */ to?: { at: [number, number, number]; left: number }; /** in the hand, or in the glove, of */ held?: { id: string; glove: boolean }; /** nothing going on: seconds since the last pitch and to the next, and a number of its own for each such stretch */ wait?: { since: number; next: number; n: number }; by?: { id: string; at: [number, number, number]; t: number; of: number }; strike?: boolean }
 
 const sub = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]];
 const len = (a: P2) => Math.hypot(a[0], a[1]);
@@ -71,10 +71,10 @@ const holdAt = (rel: number): P2 => {
   const k = rel < 0.1 ? 0 : rel < 2 ? (rel - 0.1) / 1.9 : rel < 3.5 ? 1 : rel < 5.5 ? 1 - (rel - 3.5) / 2 : 0;
   return lerp(HOLD[0], HOLD[1], ease(k));
 };
-/** How far along a run is at k of its time: into it and out of it over a moment, not at full speed from the first step; a
+/** How far along a run is at k of its time: a second to get up to speed and half of one to pull up, as a body has to; a
  *  run of `far` feet that has to be quick gets there sooner, so that nobody tops 30 ft/s. */
 const ramp = (k: number, secs: number, into = true, out = true, far = 0) => {
-  const f = Math.min(0.2, 0.45 / Math.max(0.01, secs), Math.max(0.01, 1 - far / (30 * Math.max(0.01, secs)))), a = into ? f : 0, b = out ? f : 0, v = 1 / (1 - a / 2 - b / 2);
+  const T = Math.max(0.01, secs), g = Math.max(0.01, 1 - far / (30 * T)), a = into ? Math.min(0.34, 1 / T, g) : 0, b = out ? Math.min(0.22, 0.6 / T, g) : 0, v = 1 / (1 - a / 2 - b / 2);
   return k <= 0 ? 0 : k >= 1 ? 1 : k < a ? v * k * k / (2 * a) : k > 1 - b ? 1 - v * (1 - k) * (1 - k) / (2 * b) : v * (k - a / 2);
 };
 /** How far each way from the middle of the plate a batter's place is. */
@@ -207,8 +207,16 @@ function winHome(inning: number, half: 0 | 1, s: State): number {
 function onTrack(l: Seg[], i: number, t: number): [P2, P2] {
   const moving = (s?: Seg) => !!s && s.mode !== 'stand', joined = (a?: Seg, b?: Seg) => moving(a) && moving(b) && b!.t0 - a!.t1 < 0.05;
   const at = (t: number): P2 => { let j = i; while (j > 0 && t < l[j].t0) j--; while (j < l.length - 1 && t > l[j].t1 && t >= l[j + 1].t0) j++; const s = l[j]; return moving(s) ? lerp(s.a, s.b, ramp((t - s.t0) / Math.max(0.01, s.t1 - s.t0), s.t1 - s.t0, !joined(l[j - 1], s), !joined(s, l[j + 1]), dist(s.a, s.b))) : t < s.t0 ? s.a : s.b; };
-  const s = l[i], W = 0.22, w = Math.min(W, Math.max(joined(l[i - 1], s) ? W - (t - s.t0) : 0, joined(s, l[i + 1]) ? W - (s.t1 - t) : 0));
-  const round = (t: number): P2 => { if (w <= 0) return at(t); const q: P2 = [0, 0]; [1, 2, 3, 2, 1].forEach((k, n) => { const p = at(t + (n - 2) * W / 2); q[0] += p[0] * k / 9; q[1] += p[1] * k / 9; }); return q; };
+  // A corner is rounded: at a base over most of a second and a half, the runner swinging wide before the bag to touch it on the
+  // curve; anywhere else more tightly. (He cannot turn square at 25 ft/s.)
+  const s = l[i]; let near: { t: number; p: P2; W: number } | null = null;
+  for (const [x, y] of [[l[i - 1], s], [s, l[i + 1]]] as [Seg?, Seg?][]) if (joined(x, y)) {
+    const d1 = sub(x!.b, x!.a), d2 = sub(y!.b, y!.a), n = (len(d1) || 1) * (len(d2) || 1), bag = [1, 2, 3].some(b => dist(BASES[b], x!.b) < 2.5) && (d1[0] * d2[0] + d1[1] * d2[1]) / n < 0.8;
+    const W = Math.min(bag ? 1.5 : 0.3, 0.9 * (x!.t1 - x!.t0), 0.9 * (y!.t1 - y!.t0)), T = x!.t1; if (Math.abs(t - T) < W && (!near || Math.abs(t - T) < Math.abs(t - near.t))) near = { t: T, p: x!.b, W };
+  }
+  const K = near ? (near.W > 0.5 ? 6 : 2) : 0, soft = (t: number): P2 => { const q: P2 = [0, 0]; let n = 0; for (let k = -K; k <= K; k++) { const p = at(t + k / (K + 1) * near!.W / 2), m = K + 1 - Math.abs(k); q[0] += p[0] * m; q[1] += p[1] * m; n += m; } return [q[0] / n, q[1] / n]; };
+  const cut = near && near.W > 0.5 ? sub(soft(near.t), near.p) : null;
+  const round = (t: number): P2 => { if (!near) return at(t); const q = soft(t); if (cut) { const x = Math.min(1, Math.abs(t - near.t) / near.W), k = (1 - x * x) ** 2; q[0] -= cut[0] * k; q[1] -= cut[1] * k; } return q; };
   const a = round(t - 0.04), b = round(t + 0.04); return [round(t), [(b[0] - a[0]) / 0.08, (b[1] - a[1]) / 0.08]];
 }
 
@@ -753,11 +761,12 @@ export class Game {
       push({ id, team, pos, pose, u: p[0], v: p[1], face: face ?? faceTo(p, pos === 2 ? [60, 60] : [0.6, 0.6]), lefty: this.throwsLeft(id), y: mound(p), ...more });
     };
     // the battery at work: the pitcher by the seconds to his release, the catcher up after the ball is in to throw it back
+    let nextIn = Infinity;   // seconds to the next pitch
     const battery = (team: 0 | 1, pos: 1 | 2, rel: number, how: string, back: boolean) => {
       const id = this.fielder(team, pos, Math.max(0, t)), left = this.throwsLeft(id);
       if (pos === 1) return fieldAt(team, 1, 'pitch', SPOTS[1], faceDir(throwFace([-1, -1], left)), { rel, how });
       if (back && rel > 1.2 && rel < 3.3) return rel < 1.75 ? fieldAt(team, 2, 'stand') : fieldAt(team, 2, 'throw', SPOTS[2], faceDir(throwFace([1, 1], left)), { rel: rel - THROWN });
-      fieldAt(team, 2, rel > -3 && rel < 4.5 ? 'catcher' : 'stand');
+      fieldAt(team, 2, rel > -5.9 && rel < (back ? 1.2 : 3.8) || nextIn < 5.9 ? 'catcher' : 'stand', undefined, undefined, { how: 'wait' });   // down when the pitcher leans in for his sign
     };
     // ---- before the game: the home side takes the field two and a half minutes ahead and the pitcher throws his warm-ups
     if (t < first.t0) {
@@ -856,9 +865,9 @@ export class Game {
         const s0 = SPOTS[pos], { from, run, go } = outs[pos]; if (t < go) continue;
         const kk = (t - go) / run;
         if (kk < 1) { const p = lerp(from, s0, ramp(kk, run)); fieldAt(brk.field, pos, 'run', p, faceTo(from, s0)); }
-        else if (pos < 3) battery(brk.field, pos as 1 | 2, rel, 'wind', true); else fieldAt(brk.field, pos, pos >= 7 ? 'outfield' : 'stand');
+        else if (pos < 3) battery(brk.field, pos as 1 | 2, rel, 'wind', true); else fieldAt(brk.field, pos, pos >= 7 ? 'outfield' : 'stand', SPOTS[pos], undefined, { how: 'wait' });
       }
-      if (!isNaN(rel)) this.pitched(res, brk.field, 'C', rel, Math.floor((t - tw) / 12), t);
+      if (!isNaN(rel)) { this.pitched(res, brk.field, 'C', rel, Math.floor((t - tw) / 12), t); res.wait = { since: rel < 0 ? rel + 12 : rel, next: rel < 0 ? -rel : 12 - rel, n: Math.floor((t - tw - 7) / 12) }; }
       return res;
     }
     // ---- the turn at bat
@@ -877,6 +886,7 @@ export class Game {
     let lastT = prevPa?.pitches[prevPa.pitches.length - 1]?.t ?? pa.t0 - 3.8; for (const p of pa.pitches) if (p.t <= t) lastT = p.t;
     const nextT = pa.pitches.find(p => p.t > t)?.t ?? nextPa?.pitches[0]?.t ?? Infinity;
     const quiet = Math.min(t - lastT - 3.8, nextT - t - 7), idle = quiet > 0, off = ease(quiet / 0.8);
+    nextIn = nextT - t; if (!play) res.wait = { since: t - lastT, next: nextT - t, n: Math.round(lastT) };
     // Figures' tracks still running: this turn's plays and trails, and the last turn's (the same side batting). A track is
     // followed to its end, past its play and its turn at bat: the fielder jogging back, the runner trotting off.
     const recent: { tr: Tracks; on: boolean; mine: boolean }[] = [];
@@ -931,7 +941,7 @@ export class Game {
         const k = (t - pa.t0) / (d / Math.max(12, d / Math.max(2, (pa.pitches[0]?.t ?? pa.t1) - 4 - pa.t0)));
         if (k < 1) { const q = lerp(from, p, ramp(k, d / 12)); fieldAt(field, pos, 'run', q, faceTo(from, p)); continue; }
       }
-      fieldAt(field, pos, pose, p, face);
+      fieldAt(field, pos, pose, p, face, play ? undefined : { how: 'wait' });
     }
     // ... and the man he replaced walks off to the dugout, unless he has only moved to another place
     for (const c of pa.changes ?? []) {
@@ -955,7 +965,7 @@ export class Game {
       if (k < 1) { const p = lerp(od, stand, ramp(k, 6)); push({ id: bat, team: half, pose: 'walk', u: p[0], v: p[1], face: faceTo(od, stand), lefty: false }); }
       else {
         const how = !pitch || pitch.pickoff ? 'wait' : /[SFTXLM]/.test(pitch.c) ? 'swing' : 'take', away = off > 0.5;
-        push({ id: bat, team: half, pose: away ? 'ondeck' : 'bat', u: stand[0], v: stand[1], face: faceTo(box, [0.7, 0.7]), lefty: bl, rel, how });
+        push({ id: bat, team: half, pose: away ? 'ondeck' : 'bat', u: stand[0], v: stand[1], face: faceTo(box, [0.7, 0.7]), lefty: bl, rel, how: away ? 'out' : how });
       }
     }
     // runners: on their bases leading off, or on the move in a play
@@ -1033,6 +1043,7 @@ export function pitchTo(res: Frame, p: string, k: string, c: string, rel: number
   if (rel > -0.7 && rel < 0) res.held = { id: p, glove: false };
   else if (rel >= 0 && rel < 0.45) { res.by = { id: p, at: FROM, t: rel, of: 0.45 }; res.to = { at: pitchSpot(c, seed), left: 0.45 - rel }; }
   else if (rel >= 0.45 && rel < THROWN && c !== 'F' && c !== 'X') res.held = { id: k, glove: rel < 1.95 };
+  else if (c !== 'F' && c !== 'X' && (rel >= 3.65 && rel < 6 || rel > -3 && rel <= -0.7)) res.held = { id: p, glove: true };
   else if (rel >= THROWN && res.ball) { res.by = { id: k, at: [-3, -3, 5], t: rel - THROWN, of: 3.65 - THROWN }; res.to = { at: BACK, left: 3.65 - rel }; }
 }
 function pickBall(base: number, rel: number): [number, number, number] | null {

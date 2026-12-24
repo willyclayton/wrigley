@@ -49,7 +49,7 @@ export function stillPose(name: string, year: number, seed: number, gear: GearEr
       };
     }
     case 'readySet': case 'ready': {
-      if (name === 'readySet' || a < 0.45) return {   // set for the pitch: wide base, glove low and open
+      if (name === 'readySet') return {   // set for the pitch: wide base, glove low and open
         pel: [j(11, 0.05), 2.5 + j(12, 0.08), -0.5], pelRot: [36 * D, j(13, 5) * D, 0], spine: [20 * D, 0, 0], head: [-46 * D, 0, 0],
         fL: [0.98, 0.12, 22 * D], fR: [-0.94, -0.06, -24 * D], kL: [0.35, 0, 1], kR: [-0.35, 0, 1],
         hL: [0.36, 1.85 + b * 0.3, 1.3], hR: [-0.34, 2.0 + b * 0.3, 1.22], eL: [1, -0.3, -0.2], eR: [-1, -0.3, -0.2],
@@ -62,12 +62,12 @@ export function stillPose(name: string, year: number, seed: number, gear: GearEr
       };
     }
     case 'outfield': {
-      if (a < 0.4) return {   // hands on knees
+      if (a < 0.6) return {   // hands on knees
         pel: [0, 2.74 + j(12, 0.06), -0.5], pelRot: [28 * D, 0, 0], spine: [18 * D, 0, 0], head: [-36 * D, j(14, 8) * D, 0],
         fL: [0.74, 0.06, 18 * D], fR: [-0.72, -0.04, -18 * D], kL: [0.25, 0, 1], kR: [-0.25, 0, 1],
         hL: 'knee', hR: 'knee', eL: [1, 0.2, -0.2], eR: [-1, 0.2, -0.2], glove: 'glove', gloveDir: [0.15, -0.8, 0.6], gloveFace: [0, 0.5, 1],
       };
-      if (a < 0.75) return {  // easy athletic stance, glove in front of the belt
+      if (a < 0.9) return {  // easy athletic stance, glove in front of the belt
         pel: [0.03, 2.9, -0.2], pelRot: [14 * D, 0, 0], spine: [10 * D, 0, 0], head: [-18 * D, 0, 0],
         fL: [0.66, 0.14, 16 * D], fR: [-0.62, -0.1, -18 * D], kL: [0.2, 0, 1], kR: [-0.2, 0, 1],
         hL: [0.34, 2.95, 0.95], hR: [-0.5, 2.9, 0.75], eL: [1, -0.4, -0.5], eR: [-1, -0.3, -0.6], glove: 'glove', gloveDir: [-0.3, -0.6, 0.7], gloveFace: [0, 0.6, 1],
@@ -78,6 +78,26 @@ export function stillPose(name: string, year: number, seed: number, gear: GearEr
         hL: [0.74, 3.42, 0.12], eL: [1, 0, -0.6], hR: [-0.82, 2.96, 0.14], glove: 'glove', gloveDir: [0.3, -0.9, 0.2], gloveFace: [1, 0, 0.3],
       };
     }
+    case 'readyDeep': return {   // an outfielder as the pitch comes: knees bent, hands off them, not down as low as an infielder
+      pel: [0, 2.78, -0.36], pelRot: [22 * D, 0, 0], spine: [14 * D, 0, 0], head: [-30 * D, 0, 0],
+      fL: [0.74, 0.12, 18 * D], fR: [-0.7, -0.1, -20 * D], kL: [0.25, 0, 1], kR: [-0.25, 0, 1],
+      hL: [0.42, 2.5, 1.05], hR: [-0.46, 2.55, 0.98], eL: [1, -0.3, -0.3], eR: [-1, -0.3, -0.3], glove: 'glove', gloveDir: [0, -0.8, 0.55], gloveFace: [0, 0.4, 1],
+    };
+    case 'sign': return {   // a pitcher leaning in for the catcher's sign, the glove on his front knee, the ball behind his hip
+      pel: [0.02, 2.96, -0.42], pelRot: [34 * D, 0, 0], spine: [22 * D, 0, 0], head: [-50 * D, 0, 0],
+      fL: [0.3, 0.5, 6 * D], fR: [-0.32, -0.2, -26 * D], kL: [0.1, 0, 1], kR: [-0.2, 0, 1],
+      hL: [0.36, 2.5, 0.92], hR: year < 1920 || b < 0.4 ? [-0.36, 3.1, -0.72] : [-0.72, 2.6, 0.02], eL: [1, 0, -0.4], eR: [-1, 0, -0.5], glove: 'glove', gloveDir: [0.1, -0.8, 0.6], gloveFace: [-0.6, 0.2, 0.5],
+    };
+    // a coach's signs, one touch of the hand each: cap, chest, left arm, belt, ear
+    case 'sign1': case 'sign2': case 'sign3': case 'sign4': case 'sign5': {
+      const k = +name[4] - 1, H: V3[] = [[-0.12, 5.86, 0.5], [0.12, 4.5, 0.62], [0.52, 3.9, 0.5], [-0.1, 3.4, 0.6], [-0.42, 5.5, 0.22]], low = k === 2;
+      return { pel: [0.05, 3.03, 0], pelRot: [0, 0, -3 * D], spine: [4 * D, 0, 2 * D], head: [0, 0, 0], fL: [0.46, 0.05, 18 * D], fR: [-0.4, -0.03, -14 * D],
+        hL: low ? [0.6, 3.5, 0.62] : [0.72, 3.0, 0.2], eL: [1, -0.2, -0.6], hR: H[k], eR: [-1, -0.5, 0.1], palmR: [0.4, 0, -1] };
+    }
+    case 'umpSet': return {   // an umpire on the bases, hands on knees for the pitch
+      pel: [0, 2.78, -0.48], pelRot: [26 * D, 0, 0], spine: [18 * D, 0, 0], head: [-36 * D, 0, 0],
+      fL: [0.72, 0.04, 18 * D], fR: [-0.72, -0.04, -18 * D], kL: [0.25, 0, 1], kR: [-0.25, 0, 1], hL: 'knee', hR: 'knee', eL: [1, 0.2, -0.2], eR: [-1, 0.2, -0.2],
+    };
     case 'await': return {   // waiting for a throw: up on his toes, the glove shown at the chest
       pel: [0.03, 2.84, -0.2], pelRot: [12 * D, 0, 0], spine: [8 * D, 0, 0], head: [-14 * D, 0, 0],
       fL: [0.7, 0.22, 16 * D], fR: [-0.66, -0.14, -18 * D, 0.08], kL: [0.2, 0, 1], kR: [-0.2, 0, 1],
