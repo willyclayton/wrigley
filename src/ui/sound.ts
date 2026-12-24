@@ -12,7 +12,7 @@ import { V, fromEarly, type P2, type Station } from '../scene/geom';
 // announcer, a computer voice that says who is batting.
 const DIR = 'public/data/sound/';
 type Clip = [number, number];
-interface Cues { murmur: Clip; street: Clip; passes: Record<string, Clip>; organ: Record<string, Clip>; bat: Record<string, Clip> }
+interface Cues { murmur: Clip; near: Clip; calls: Record<string, Clip>; street: Clip; passes: Record<string, Clip>; organ: Record<string, Clip>; bat: Record<string, Clip> }
 
 // ---- by year (research/LEARNINGS.md, "The sound of the park") -----------------------------------------------------------
 const EMPTY = 2020;       // no fans were admitted (features.ts, CROWD)
@@ -26,7 +26,7 @@ export const passing = (y: number): string[] => [...(y < MOTOR ? ['oldcar', 'hoo
  *  imitated: two computer voices stand for his years and the ones after. How the loudspeakers of each time sounded is an assumption. */
 const HORNS = 1932, AFTER_PIEPER = 1975;
 interface Speakers { /** what gets through, Hz */ low: number; high: number; /** the boom of a horn, dB at 1100 Hz */ horn: number; /** how hard it is pushed */ drive: number; /** the park's echo */ echo: number; level: number }
-export const speakers = (y: number): Speakers => y < HORNS ? { low: 330, high: 2700, horn: 7, drive: 1, echo: 0.05, level: 0.55 } : y < 1950 ? { low: 320, high: 3500, horn: 6, drive: 2.4, echo: 0.1, level: 0.42 } : y < 1982 ? { low: 230, high: 5000, horn: 4, drive: 1.8, echo: 0.09, level: 0.48 } : y < 2015 ? { low: 150, high: 7500, horn: 2, drive: 1.3, echo: 0.08, level: 0.62 } : { low: 100, high: 11000, horn: 0, drive: 1, echo: 0.06, level: 0.8 };
+export const speakers = (y: number): Speakers => y < HORNS ? { low: 285, high: 2700, horn: 7, drive: 1, echo: 0.05, level: 0.55 } : y < 1950 ? { low: 255, high: 3500, horn: 6, drive: 2.4, echo: 0.1, level: 0.42 } : y < 1982 ? { low: 175, high: 5000, horn: 4, drive: 1.8, echo: 0.09, level: 0.48 } : y < 2015 ? { low: 110, high: 7500, horn: 2, drive: 1.3, echo: 0.08, level: 0.62 } : { low: 75, high: 11000, horn: 0, drive: 1, echo: 0.06, level: 0.8 };
 
 // ---- by place -----------------------------------------------------------------------------------------------------------
 const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -67,12 +67,12 @@ export function mixAt(u: number, v: number, y: number, year: number): Mix {
 }
 
 export interface SoundDeps { engine: Engine; year: () => number; /** how full the park was at the featured game, 0 to 1 */ share: (y: number) => number; toast: (s: string, ms?: number) => void }
-const LEVEL = { murmur: 0.4, roar: 0.9, organ: 0.33, street: 0.42, said: 1, pass: 0.5, train: 0.5, bat: 0.9, glove: 0.4 };
+const LEVEL = { murmur: 0.4, near: 0.17, call: 0.3, roar: 0.9, organ: 0.36, street: 0.42, said: 1, pass: 0.5, train: 0.5, bat: 0.9, glove: 0.4, mitt: 0.26 };
 const STORE = 'wrigley-sound';
 
 export function setupSound(d: SoundDeps) {
   const { engine } = d, buttons = [...document.querySelectorAll<HTMLElement>('.sound')];
-  let on = false, ctx: AudioContext | null = null, timer = 0, bus: Record<'master' | 'bowl' | 'murmur' | 'roar' | 'organ' | 'street' | 'outside' | 'field' | 'said', GainNode>, wall: BiquadFilterNode, road: BiquadFilterNode, out: AudioNode | null = null, cues: Cues | null = null, mix: Mix = mixAt(0, 0, 0, 2025);
+  let on = false, ctx: AudioContext | null = null, timer = 0, bus: Record<'master' | 'bowl' | 'murmur' | 'near' | 'roar' | 'organ' | 'street' | 'outside' | 'field' | 'said', GainNode>, wall: BiquadFilterNode, road: BiquadFilterNode, out: AudioNode | null = null, cues: Cues | null = null, mix: Mix = mixAt(0, 0, 0, 2025);
   const files = new Map<string, Promise<AudioBuffer>>(), ready = new Map<string, AudioBuffer>(), beds = new Map<string, AudioBufferSourceNode>();
   // ---- files: asked for when they are first needed, and kept at half the usual rate, which halves the memory -------------
   const file = (name: string, rate = 24000) => {
@@ -91,12 +91,13 @@ export function setupSound(d: SoundDeps) {
   function build() {
     ctx = new AudioContext(); const c = ctx, gain = (to: AudioNode, v = 0) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; }, limit = out = c.createDynamicsCompressor();
     limit.threshold.value = -12; limit.ratio.value = 6; limit.connect(c.destination); const master = gain(limit); wall = c.createBiquadFilter(); wall.type = 'lowpass'; wall.Q.value = 0.4; wall.connect(master); road = c.createBiquadFilter(); road.type = 'lowpass'; road.Q.value = 0.4;
-    const bowl = gain(wall), street = gain(road); road.connect(master); bus = { master, bowl, murmur: gain(bowl), roar: gain(bowl), organ: gain(bowl), field: gain(bowl, 1), street, outside: gain(master), said: gain(bowl, 1) };
+    const bowl = gain(wall), street = gain(road); road.connect(master); bus = { master, bowl, murmur: gain(bowl), near: gain(bowl), roar: gain(bowl), organ: gain(bowl), field: gain(bowl, 1), street, outside: gain(master), said: gain(bowl, 1) };
   }
-  const bed = (name: 'murmur' | 'street', to: AudioNode) => {
+  const bed = (name: 'murmur' | 'near' | 'street', to: AudioNode) => {
     if (beds.has(name) || !cues) return; const b = have(name); if (!b || !ctx) return;
     const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; [s.loopStart, s.loopEnd] = cues[name]; s.connect(to); s.start(0, s.loopStart + Math.random() * 20); beds.set(name, s);
   };
+  const shift = () => 0.96 + 0.08 * Math.random();
   /** One sound out of a file, from a place in the park or on the street, moving to another if given. `near` ft: full loudness. */
   function play(b: AudioBuffer, clip: Clip, to: AudioNode, o: { level: number; at?: [number, number, number]; end?: [number, number, number]; near?: number; rate?: number; delay?: number; dull?: number }) {
     const c = ctx!, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + (o.delay ?? 0), rate = o.rate ?? 1, len = clip[1] / rate; s.buffer = b; s.playbackRate.value = rate; g.gain.value = o.level; let end: AudioNode = s;
@@ -133,10 +134,11 @@ export function setupSound(d: SoundDeps) {
     const say = (l: [Said, Clip][], gap: number, name: string) => { const to = pipe(year); let t = 0.02; for (const [s, c] of l) { play(s.b, c, to, { level: 1, delay: t }); t += c[1] + gap; } speaking = now + t + 0.3; heard(name); };
     const line = h.phase === 'pre' && year >= 1916 && words.at.lineup; // his own words before the lineups, once
     if (line) { if (told !== 'lineup') { told = 'lineup'; say([[words, line]], 0, 'pa:lineup'); } return; }
-    const b = h.turn, name = b && who.at[b.id]; if (!b || !name) return; const key = `${year}|${b.n}|${h.reel?.i ?? ''}`; if (key === told) return;
-    const left = b.next - (performance.now() - frameAt) / 1000; if (left === Infinity) return; const part = (k: string): [Said, Clip][] => words.at[k] ? [[words, words.at[k]]] : [], long = (l: [Said, Clip][], gap: number) => l.reduce((a, [, c]) => a + c[1] + gap, 0.1);
-    const role = b.role === 11 || b.role === 12 ? [] : part('p' + b.role), start = (k: string) => [...part(b.role === 11 ? 'pinch' : k), ...role, [who, name] as [Said, Clip]], full = start(h.half ? (year < 1916 ? 'chicago' : 'cubs') : 'now'), short = start('now');
-    if (left > long(full, 0.16) + 1.2) say(full, 0.16, 'pa:' + b.id); else if (left > long(short, 0.05)) say(short, 0.05, 'pa:' + b.id); else if (left < 1.5) { told = key; return; } else return; // too late for this one
+    const b = h.turn, name = b && who.at[`${b.id}.${b.role}`]; if (!b || !name) return; const key = `${year}|${b.n}|${h.reel?.i ?? ''}`; if (key === told) return;
+    // "Now batting for the Cubs," a breath, "the second baseman, Ryne Sandberg." The man's own part was said in one go (announcer.py)
+    const left = b.next - (performance.now() - frameAt) / 1000; if (left === Infinity) return; const long = (l: [Said, Clip][], gap: number) => l.reduce((a, [, c]) => a + c[1] + gap, 0.1);
+    const start = (k: string): [Said, Clip][] => { const c = words.at[b.role === 11 ? 'pinch' : k]; return c ? [[words, c], [who, name]] : [[who, name]]; }, full = start(h.half ? (year < 1916 ? 'chicago' : 'cubs') : 'now'), short = start('now');
+    if (left > long(full, 0.26) + 1.2) say(full, 0.26, 'pa:' + b.id); else if (left > long(short, 0.14)) say(short, 0.14, 'pa:' + b.id); else if (left < 1.5) { told = key; return; } else return; // too late for this one
     told = key;
   }
   // ---- the street: something goes by every ten seconds or so, along the nearest side of the park; the 'L' when a train is due --
@@ -149,15 +151,30 @@ export function setupSound(d: SoundDeps) {
     const mid: P2 = [w.at[0] + out[0] * 45, w.at[1] + out[1] * 45], run = name === 'hooves' ? 60 : 150, end = (k: number): [number, number, number] => [mid[0] + w.along[0] * run * k, mid[1] + w.along[1] * run * k, 3];
     play(b, clip, bus.outside, { level: LEVEL.pass, at: end(-s), end: end(s), near: 60, rate: 0.94 + 0.12 * Math.random() }); heard(name); nextPass = now + 5 + 8 * Math.random();
   }
-  // ---- the organ, in the years that had one: a tune before the game and between innings, a few bars to stir up a Cubs rally ---
-  let nextOrgan = 0, tune = 0, frame: Frame | null = null, frameAt = 0;
+  // ---- the organ, in the years that had one: tunes before the game and between innings, and between pitches a few bars that
+  //      end before the next one, more of them when the Cubs are up ------------------------------------------------------------
+  let nextOrgan = 0, tune = 0, frame: Frame | null = null, frameAt = 0, lastRiff = '';
+  const TUNES = ['ballgame', 'camptown', 'daisy', 'fellow', 'rag'], pickOne = (l: string[]) => { const k = l.filter(x => x !== lastRiff), n = k[Math.floor(Math.random() * k.length)]; return lastRiff = n; };
   function organ(now: number, year: number) {
-    if (year < ORGAN || now < nextOrgan) return; const b = have('organ'); if (!b || !cues) return; const h = frame?.hud, idle = !h || h.phase !== 'game' || /^(Middle|End) of/.test(h.text), busy = !!frame && frame.rel >= 0 && frame.rel < 4;
-    if (busy || (frame && frame.cheer > 0.3)) return;
-    // the highlights leave the breaks between innings out, so there a tune comes in between plays
-    const stretch = !!h && /Middle of the 7th/.test(h.text), rally = !idle && h!.half === 1 && tune > 0 && (!h!.reel || Math.random() < 0.5); if (!idle && !rally && !h!.reel && tune > 0) { nextOrgan = now + 4; return; }
-    const name = rally ? (Math.random() < 0.5 ? 'rally1' : 'rally2') : stretch ? 'ballgame' : ['ballgame', 'daisy', 'rag'][tune++ % 3];
-    play(b, cues.organ[name], bus.organ, { level: 1 }); heard(name); nextOrgan = now + cues.organ[name][1] + 22 + 30 * Math.random();
+    if (year < ORGAN || now < nextOrgan) return; const b = have('organ'); if (!b || !cues) return; const h = frame?.hud, idle = !h || h.phase !== 'game' || /^(Middle|End) of/.test(h.text), start = (name: string, rest: number) => { const c = cues!.organ[name]; if (!c) return; play(b, c, bus.organ, { level: 1 }); heard(name); nextOrgan = now + c[1] + rest; };
+    if ((frame && frame.rel >= 0 && frame.rel < 3) || (frame && frame.cheer > 0.3)) return;
+    if (idle) { start(h && /Middle of the 7th/.test(h.text) ? 'ballgame' : TUNES[tune++ % TUNES.length], 5 + 6 * Math.random()); return; }
+    if (now < speaking) return; const cubs = h!.half === 1, left = (h!.turn?.next ?? Infinity) - (performance.now() - frameAt) / 1000, fits = (l: string[]) => l.filter(k => cues!.organ[k] && cues!.organ[k][1] - 1.4 < left); // the last second and more is only the park ringing
+    // the highlights leave the breaks between innings out, so there a tune comes in under the plays now and then
+    if (h!.reel && (tune === 0 || Math.random() < 0.2)) { start(TUNES[tune++ % TUNES.length], 7 + 7 * Math.random()); return; }
+    if (Math.random() > (cubs ? 0.85 : 0.4)) { nextOrgan = now + 4; return; }
+    const full = h!.balls === 3 && h!.strikes === 2, men = cubs && (h!.bases[2] || h!.bases[3]), l = fits(full ? ['riff3'] : men ? ['rally1', 'rally2', 'riff2', 'riff1'] : ['riff1', 'riff2', 'riff4', 'riff5']); if (!l.length) return; start(pickOne(l), 5 + 9 * Math.random());
+  }
+  // ---- between pitches: the ball thrown back and round the infield, the players calling to each other, a mitt popping in the pen --
+  let nextCall = 0, nextPop = 0, lastIn = 9;
+  function chatter(now: number, year: number) {
+    const f = frame, h = f?.hud; if (!f || !h || h.phase === 'post' || performance.now() - frameAt > 1500 || mix.place === 'street') return; const quiet = !(f.rel > -1.2 && f.rel < 1.5) && f.cheer < 0.3;
+    if (quiet && now > nextCall) {
+      nextCall = now + 3.5 + 7 * Math.random(); const b = have('calls'), who = f.actors.filter(a => a.pos !== undefined && a.pos >= 2 && a.pos <= 9), a = who[Math.floor(Math.random() * who.length)], names = cues?.calls && Object.keys(cues.calls);
+      if (b && a && names?.length) { play(b, cues!.calls[names[Math.floor(Math.random() * names.length)]], bus.field, { level: LEVEL.call * (0.6 + 0.4 * Math.random()), at: [a.u, a.v, 5.5], near: 110, rate: 0.9 + 0.12 * Math.random() }); heard('call'); }
+    }
+    // someone throws in the bullpen from the sixth on: down the lines until 2016, since then under the bleachers, where it is not heard
+    if (now > nextPop) { nextPop = now + 6 + 5 * Math.random(); const b = h.inning >= 6 && year < 2016 && quiet && have('bat', 44100); if (b && cues) { play(b, cues.bat.glove, bus.field, { level: LEVEL.mitt, at: Math.random() < 0.5 ? [-24, 235, 2] : [235, -24, 2], near: 70, rate: shift() }); heard('pen'); } }
   }
   // ---- the game: bat on ball, ball in glove, and the crowd -----------------------------------------------------------------
   let lastRel = NaN, struck = true, cheer = 0, roar: AudioBufferSourceNode | null = null;
@@ -170,15 +187,20 @@ export function setupSound(d: SoundDeps) {
         if (b && cues && (hit || ft < 260)) { play(b, cues.bat[hit ? 'bat' : 'glove'], bus.field, { level: hit ? LEVEL.bat : LEVEL.glove, at: [0, 0, 3], near: 90, delay: Math.max(0, ft / 1125 - 0.08) }); heard(hit ? 'bat' : 'glove'); }
       }
     }
+    // the ball into any other glove: back to the mound after each pitch, round the infield, across to first
+    const go = f.to?.left ?? 9; if (go < 0.3 && lastIn >= 0.3 && !(f.rel < 1) && f.to) { const b = !engine.celebrating && have('bat', 44100), [x, y, z] = f.to.at, c = engine.camera.position, ft = Math.hypot(c.x - x, c.z + y, c.y - z); if (b && cues && ft < 330) { play(b, cues.bat.glove, bus.field, { level: LEVEL.mitt * (f.by && f.by.of < 0.9 ? 1 : 0.7), at: [x, y, z], near: 80, delay: go + ft / 1125, rate: 1.02 * shift() }); heard('mitt'); } } lastIn = go;
     lastRel = f.rel;
   }
   function crowd(now: number, year: number) {
     const live = frame && performance.now() - frameAt < 1500 && year !== EMPTY ? frame.cheer : 0, up = live > cheer + 0.06 && live > 0.15; cheer = live;
     if (up && !roar) { const b = have('crowd', 32000); if (b) { roar = ctx!.createBufferSource(); roar.buffer = b; roar.loop = true; roar.loopStart = 14; roar.loopEnd = 40; roar.connect(bus.roar); roar.start(0, 0.2); const r = roar; r.onended = () => { if (roar === r) roar = null; }; heard('roar'); } }
     ease(bus.roar.gain, LEVEL.roar * (live > 0.05 ? live : 0), up ? 0.4 : 0.6); if (roar && live < 0.03) { roar.stop(ctx!.currentTime + 2.5); roar.onended = null; roar = null; }
-    // a full house is louder than a thin one, and a tight count hushes nobody: the murmur lifts a little with two strikes or men on
-    const h = frame?.hud, tense = h && h.phase === 'game' ? 0.1 * +(h.strikes === 2) + 0.12 * +!!(h.bases[2] || h.bases[3]) : 0;
-    ease(bus.murmur.gain, year === EMPTY ? 0 : LEVEL.murmur * (0.55 + 0.45 * d.share(year)) * (1 + tense + 0.35 * live) * (now < speaking ? 0.7 : 1), now < speaking ? 0.25 : 1);
+    // a full house is louder than a thin one. The murmur is never level: it comes and goes, drops as the pitcher sets, lets go after the pitch,
+    // and lifts a little with two strikes or men on. Nearer by, the talk of the seats around
+    const h = frame?.hud, tense = h && h.phase === 'game' ? 0.1 * +(h.strikes === 2) + 0.12 * +!!(h.bases[2] || h.bases[3]) : 0, rel = frame?.rel ?? NaN;
+    const swell = 0.1 * Math.sin(now * 0.31) + 0.07 * Math.sin(now * 0.83 + 1.7) + (rel > -1.4 && rel < 0.45 ? -0.18 : rel >= 0.45 && rel < 3 ? 0.26 * Math.exp(-(rel - 0.45) / 1.1) : 0);
+    ease(bus.murmur.gain, year === EMPTY ? 0 : LEVEL.murmur * (0.55 + 0.45 * d.share(year)) * (1 + tense + swell + 0.35 * live) * (now < speaking ? 0.7 : 1), now < speaking ? 0.25 : 0.6);
+    ease(bus.near.gain, year === EMPTY || mix.place !== 'seats' ? 0 : LEVEL.near * Math.min(1, 0.35 + d.share(year)) * (1 + 1.6 * swell) * (now < speaking ? 0.6 : 1), 0.7);
   }
   const ease = (p: AudioParam, v: number, s = 0.35) => p.setTargetAtTime(v, ctx!.currentTime, s);
   const heardLog: [string, number][] = [], heard = (n: string) => { heardLog.push([n, ctx!.currentTime]); if (heardLog.length > 60) heardLog.shift(); };
@@ -190,8 +212,8 @@ export function setupSound(d: SoundDeps) {
       L = ctx.listener; c.getWorldDirection(face);
     if (L.positionX) { ease(L.positionX, p.x, 0.12); ease(L.positionY, p.y, 0.12); ease(L.positionZ, p.z, 0.12); ease(L.forwardX, face.x, 0.12); ease(L.forwardY, face.y, 0.12); ease(L.forwardZ, face.z, 0.12); } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(face.x, face.y, face.z, 0, 1, 0); }
     ease(bus.master.gain, quiet ? 0 : 1, 0.4); ease(bus.bowl.gain, mix.bowl); ease(wall.frequency, mix.tone); ease(road.frequency, old ? 1300 : 9000); ease(bus.street.gain, LEVEL.street * city * (old ? 0.65 : 1)); ease(bus.outside.gain, mix.outside);
-    if (!cues || quiet) return; bed('murmur', bus.murmur); if (mix.street > 0.06 || year === EMPTY) bed('street', bus.street);
-    ease(bus.organ.gain, LEVEL.organ * (now < speaking ? 0.25 : frame && frame.cheer > 0.3 ? 0.4 : 1) * (year >= ORGAN ? 1 : 0), 0.5); crowd(now, year); announce(now, year); traffic(now, u, v, year); organ(now, year);
+    if (!cues || quiet) return; bed('murmur', bus.murmur); if (year !== EMPTY && mix.place === 'seats') bed('near', bus.near); if (mix.street > 0.06 || year === EMPTY) bed('street', bus.street);
+    ease(bus.organ.gain, LEVEL.organ * (now < speaking ? 0.25 : frame && frame.cheer > 0.3 ? 0.4 : frame && frame.rel > -0.6 && frame.rel < 1.5 ? 0.55 : 1) * (year >= ORGAN ? 1 : 0), 0.5); crowd(now, year); announce(now, year); traffic(now, u, v, year); organ(now, year); chatter(now, year);
     if (year !== EMPTY) have('crowd', 32000); have('bat', 44100); // so that they are there when something happens
   }
   // ---- the switch ----------------------------------------------------------------------------------------------------------
@@ -199,7 +221,7 @@ export function setupSound(d: SoundDeps) {
   const keep = () => { try { localStorage.setItem(STORE, on ? '1' : '0'); } catch { /* private window */ } };
   async function begin() {
     try {
-      if (!ctx) build(); await Promise.race([ctx!.resume(), new Promise(r => setTimeout(r, 1500))]); if (!on) return; const t = ctx!.currentTime; told = ''; speaking = t + 0.8; nextPass = t + 1.5; nextOrgan = Math.max(nextOrgan, t + 6); trainsTo = -1;
+      if (!ctx) build(); await Promise.race([ctx!.resume(), new Promise(r => setTimeout(r, 1500))]); if (!on) return; const t = ctx!.currentTime; told = ''; speaking = t + 0.8; nextPass = t + 1.5; nextOrgan = Math.max(nextOrgan, t + 3); trainsTo = -1;
       await list(); clearInterval(timer); if (!on) return; timer = window.setInterval(step, 250); step(); await file(d.year() === EMPTY ? 'street' : 'murmur');
     } catch (e) { if (!on) return; console.info('no sound', e); set(false); d.toast('The sounds did not load. Try the switch again.'); }
   }
@@ -209,7 +231,7 @@ export function setupSound(d: SoundDeps) {
     else if (ctx) { clearInterval(timer); ease(bus.master.gain, 0, 0.12); setTimeout(() => { if (!on) { stop(); void ctx?.suspend(); } }, 700); }
   }
   /** Everything that is sounding ends with the switch; the next time starts afresh. */
-  function stop() { void ctx?.close(); ctx = null; beds.clear(); horn = null; roar = null; cheer = 0; nextOrgan = 0; }
+  function stop() { void ctx?.close(); ctx = null; beds.clear(); horn = null; roar = null; cheer = 0; nextOrgan = nextCall = nextPop = 0; }
   // the choice is remembered, but a browser only lets a page make a sound once it has been touched
   let waiting = false; try { waiting = localStorage.getItem(STORE) === '1'; } catch { /* private window */ }
   if (waiting) { on = true; show(); const go = (e: Event) => { if (!waiting || (e.target as Element | null)?.closest?.('.sound')) return; waiting = false; void begin(); }; for (const e of ['pointerup', 'keydown']) document.addEventListener(e, go, true); }

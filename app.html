@@ -29,7 +29,8 @@
 <section id="walk" hidden aria-label="Walk to your seat">
   <div class="tour-head"><span><i></i> <strong id="walk-park">Wrigley Field</strong></span><button class="year-launch" aria-label="Choose a year, currently 2025">2025</button><button class="sound" role="switch" aria-checked="false" aria-label="Ballpark sound" title="Ballpark sound: the crowd, the announcer, the organ, the street (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="s-on" d="M15.8 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/><path class="s-off" d="M16.2 9.6l4.8 4.8m0-4.8-4.8 4.8"/></svg><em>Sound</em><u aria-hidden="true"></u></button><button id="walk-exit">Explore</button></div>
   <div class="walk-footer">
-    <div aria-live="polite"><small id="walk-game"></small><h1 id="walk-title"></h1><p id="walk-note"></p></div>
+    <div class="walk-day"><small id="walk-game"></small><button id="walk-ticket" aria-pressed="false"></button></div>
+    <div aria-live="polite"><h1 id="walk-title"></h1><p id="walk-note"></p></div>
     <div id="walk-years" role="group" aria-labelledby="walk-any-note"><span id="walk-any-note">Walk in any year</span><div class="jumps"></div></div>
     <input id="walk-progress" type="range" min="0" step="any" aria-label="Position along walk to home plate" />
     <div class="tour-actions"><button id="walk-toggle"></button><button id="walk-demo" class="play-demo">Watch demo</button><button id="walk-skip">Skip to seat</button></div>
@@ -71,6 +72,7 @@
 <header id="head">
   <div class="yearrow"><button id="year" aria-label="Choose a year" aria-haspopup="dialog" aria-expanded="false" title="Choose a year">2025</button></div>
   <h1 id="parkname"></h1>
+  <p id="spot"></p>
 </header>
 
 <nav id="top">
@@ -106,6 +108,7 @@
   <div class="win-row"><strong id="win-title"></strong><button id="win-sound" aria-pressed="true">Crowd on</button><button id="win-stop">Stop</button></div>
   <p id="win-note" aria-live="polite"></p>
   <div id="win-song" hidden></div>
+  <div class="win-cam"><button id="win-crowd" aria-pressed="false">Through the crowd</button><button id="win-next" hidden>Next shot &rsaquo;</button></div>
   <button id="win-now" hidden>See it in 2025, with the lights</button>
 </section>
 <nav id="views" aria-label="Viewpoints"></nav>

@@ -1,6 +1,9 @@
 import { setupWin } from './ui/win';
+import { spotAt, spotWords } from './scene/sections';
 import { setupSound } from './ui/sound';
-import { Walk, walkFor } from './scene/arrival';
+import { seat, seatEarly, Walk, walkFor } from './scene/arrival';
+import { fareFor, fareNote, fareWords } from './data/tickets';
+import { boardClub } from './scene/boards';
 import '@fontsource/fraunces/latin-500.css';
 import '@fontsource/fraunces/latin-600.css';
 import '@fontsource-variable/inter/wght.css';
@@ -9,7 +12,7 @@ import * as THREE from 'three';
 import { Engine, Pick, PinSpec } from './scene/engine';
 import { LEVELS } from './scene/quality';
 import { VIEWS, viewAt } from './scene/park';
-import { V } from './scene/geom';
+import { fromEarly, V } from './scene/geom';
 import { skyNow, sunsetMinute, type Sky } from './scene/daylight';
 import type { Lineup } from './scene/players';
 import type { Frame, Game as Plays, PlaysFile } from './scene/plays';
@@ -405,6 +408,7 @@ function showCard(p: Pick | null) {
     extra = `<p><b style="color:var(--ink)">${esc(p.player.role)}</b>${p.player.who ? `, ${esc(teamName(p.player.team))}` : ''}${g && p.player.who ? `, starting line-up of ${fmtDate(g.date)}, ${p.year}` : ''}</p>`;
   }
   const cut = leadEnd(f.note);
+  const s = p.player ? null : spotAt(p.point, p.feature, p.year); if (s) extra = `<p class="spot">${esc(spotWords(s))}</p>`;
   card.hidden = false; card.scrollTop = 0;
   card.innerHTML = `<button class="x" aria-label="Close">×</button><h4>${esc(title)}</h4>
     <span class="badge"><i style="background:${tier.color}"></i>${tier.label}</span> <span class="badge">${f.from}–${f.to ?? 'today'}</span>${extra}
@@ -615,6 +619,13 @@ $('#views').addEventListener('scroll', rowEnds, { passive: true }); new ResizeOb
 // a mouse wheel over the row moves it sideways
 $('#views').addEventListener('wheel', e => { const row = $('#views'); if (e.deltaX || row.scrollWidth <= row.clientWidth) return; e.preventDefault(); row.scrollLeft += e.deltaY; }, { passive: false });
 engine.onGo = () => setView('');
+// where the visitor sits, said very quietly under the park's name: the section, aisle or kind of seat of that year (scene/sections.ts)
+const spotKey = new THREE.Vector3(1e9, 0, 0); let spotYear = 0, spotLine = '';
+function whereAmI(): string { const f = engine.walking && !engine.moving ? engine.under() : null, s = f && spotAt(f.point, f.feature, engine.viewYear); return s ? spotWords(s) : ''; }
+setInterval(() => {
+  const c = engine.camera.position; if (engine.moving || engine.circling || (!engine.walking && !spotLine) || (engine.walking && spotYear === engine.viewYear && spotKey.distanceTo(c) < 2.5) || document.hidden) return;
+  spotKey.copy(c); spotYear = engine.viewYear; const w = whereAmI(); if (w !== spotLine) { spotLine = w; const e = $('#spot'); if (w) e.textContent = w; e.classList.toggle('on', !!w); }
+}, 500);
 function setWalk(on: boolean) { if (!on && standing()) goView('aerial'); }
 const standing = () => engine.walking || state.view !== 'aerial'; // at a view, or on the way to one
 function legend() { const h = $('#hint'); h.hidden = false; h.innerHTML = `<div class="legend">${(Object.keys(TIERS) as (keyof typeof TIERS)[]).filter(k => Object.keys(FEATURES).some(f => tierOf(f, state.year) === k)).map(k => TIERS[k]).map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')}</div>`; }
@@ -887,6 +898,7 @@ let before: { id: string; year: number; pos: THREE.Vector3; look: THREE.Vector3;
 const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y), reduced: REDUCED, clock: renderTime,
   rest: was => (ownClock ? was : gameClock(engine.yearA)), clear: () => { closeMenu(); closeTime(); showCard(null); if (state.compare !== null) closeCompare(); },
   tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.camera.position.clone(); },
+  moved: () => { circled = engine.camera.position.clone(); },
   // back to where they were, unless they have since gone somewhere else of their own accord
   back: () => {
     const b = before; before = null; if (!b || state.view || !(engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1))) return;
@@ -1012,6 +1024,24 @@ function walkText(stage: number, y: number): [string, string] {
       : 'The video boards arrived in 2015. The hand-operated scoreboard has been here since 1937.'];
   }
 }
+/** The ticket for the featured game, for the seat the walk ends in: it comes up in the visitor's hand on the way to the gate, and goes down
+ *  before they pass under the stand. `peek`: they have asked to see it. */
+let peek = false, stubYear = 0;
+function readyTicket() {
+  const y = engine.viewYear, g = featured(y), fare = fareFor(y), button = $('#walk-ticket');
+  button.textContent = fareWords(y); button.title = fareNote(y) || 'Look at your ticket'; $<HTMLButtonElement>('#walk-ticket').disabled = !fare || !g;
+  if (!fare || !g || stubYear === y) return; stubYear = y;
+  const at = y < 1923 ? fromEarly(V(...seatEarly)) : V(...seat), lg = logoFor(y), logo = lg && fare.look !== 'stub' && fare.look !== 'plain' ? new Image() : null;
+  const make = () => { if (stubYear !== y) return; engine.ticket.set({ fare, year: y, date: g.date, dow: g.dow, start: firstPitch(g), visitor: boardClub(g.vis, y), game: seasons.get(y)!.games.indexOf(g) + 1, num: spotAt(at, 'lowerDeck', y)?.num ?? '', logo: logo?.naturalWidth ? logo : null, park: parkName(y) }); engine.requestRender(); };
+  if (logo && lg) { logo.onload = logo.onerror = make; logo.src = BASE + lg.file; } else make();
+}
+/** Feet from the start between which the ticket is up. */
+const ticketFrom = 7, ticketTo = () => way.gate - 14;
+function syncTicket() {
+  const up = stubYear === engine.viewYear && !!fareFor(engine.viewYear) && (peek || (distance > ticketFrom && distance < ticketTo()));
+  if (stubYear) engine.ticket.up = up; document.body.classList.toggle('ticket-up', up); $('#walk-ticket').setAttribute('aria-pressed', String(peek));
+}
+$('#walk-ticket').onclick = () => { peek = !peek; if (peek) readyTicket(); syncTicket(); engine.requestRender(); };
 function syncWalk(fresh = false) {
   const left = way.length - distance;
   const next = left < 0.01 ? 4 : left < way.top - 3 ? 3 : left < way.foot + 2.5 ? 2 : distance > way.gate + 4 ? 1 : 0;
@@ -1020,8 +1050,11 @@ function syncWalk(fresh = false) {
     chapter = next;
     const [title, note] = walkText(chapter, state.year); $('#walk-title').innerHTML = esc(title).replace(/\(.*\)$/, '<span>$&</span>'); $('#walk-note').textContent = note;
     const g = featured(state.year); // the game on the field, from Retrosheet
+    readyTicket();
     $('#walk-game').textContent = g ? `${fmtDate(g.date)}, ${state.year} · ${teamName(g.vis)} at ${teamName(g.home)}` : '';
   }
+  if (playing && peek && distance > ticketTo()) peek = false;
+  syncTicket();
   progress.value = String(distance);
   progress.style.setProperty("--progress", (distance / way.length * 100) + "%");
   if (!changed && playing && walkButton.textContent === 'Pause') return;
@@ -1036,6 +1069,7 @@ function syncWalk(fresh = false) {
 /** Feet per second at a distance from the seat: a brisk walk in, slower on the stairs, along the aisle and sitting down. */
 function paceAt(left: number) {
   const k: [number, number][] = [[0, 1.5], [3, 2.6], [9, 4.3], [way.top, 5.2], [way.foot, 6], [way.foot + 16, 9.2]];
+  const past = way.length - left; if (past > ticketFrom && past < ticketTo() && fareFor(engine.viewYear)) return 6.2; // slower while reading the ticket
   for (let i = 1; i < k.length; i++) if (left < k[i][0]) return THREE.MathUtils.mapLinear(left, k[i - 1][0], k[i][0], k[i - 1][1], k[i][1]);
   return k[k.length - 1][1];
 }
@@ -1090,6 +1124,7 @@ function firstLook() {
 }
 function finishWalk(keep = true) {
   setPlaying(false);
+  peek = false; document.body.classList.remove('ticket-up');
   engine.guideWalk(null);
   document.body.classList.remove('arriving', 'in-motion');
   $('#walk').hidden = true;

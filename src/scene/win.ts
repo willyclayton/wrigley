@@ -107,13 +107,13 @@ vec3 heldCloth(float u, float d, vec3 h, float ph) {
         vec3 hh = mix(iH0.xyz, iH1.xyz, 0.5 + 0.5 * sin(hbt)); hh = mix(vec3(0.5, 0.9, 0.9), hh, hk);
         vec3 hp = heldCloth(position.x, -position.y, hh, ph), hu = heldCloth(position.x + 0.05, -position.y, hh, ph) - hp, hd = heldCloth(position.x, 0.04 - position.y, hh, ph) - hp;
         vec3 objectNormal = normalize(cross(hd, hu));
-        if (aArm.y > 0.5) { vec3 s0 = vec3(aArm.x * 0.60, 2.85, 0.05), s1 = vec3(aArm.x * hh.x, hh.y, hh.z); hp = mix(s0, s1, position.y) + vec3(position.x, 0.0, position.z) * mix(0.17, 0.10, position.y); objectNormal = normalize(vec3(position.x, 0.2, position.z)); hp *= 1.0 - isNear; }
+        if (aArm.y > 0.5) { vec3 s0 = vec3(aArm.x * 0.60, 3.30, 0.05), s1 = vec3(aArm.x * hh.x, hh.y, hh.z); hp = mix(s0, s1, position.y) + vec3(position.x, 0.0, position.z) * mix(0.17, 0.10, position.y); objectNormal = normalize(vec3(position.x, 0.2, position.z)); hp *= 1.0 - isNear; }
         vArm = vec4(iSkin, aArm.y);`)
       .replace('#include <begin_vertex>', `vec3 transformed = hp; transformed.x += hk * mix(0.50, 0.34 * smoothstep(-1.4, 4.4, hh.y), isNear) * sin(hbt); transformed.y += hk * mix(0.13, 0.09, isNear) * abs(sin(hbt)); transformed *= step(0.02, hk);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vArm;')
       .replace('#include <map_fragment>', 'vec2 wUv = vMapUv; if (!gl_FrontFacing) wUv.x = 1.0 - wUv.x; diffuseColor *= vArm.a > 0.5 ? vec4(vArm.rgb, 1.0) : texture2D(map, wUv);');
   };
-  mt.customProgramCacheKey = () => 'handFlags2';
+  mt.customProgramCacheKey = () => 'handFlags3';
   const mesh = new THREE.InstancedMesh(all, mt, n); pick.forEach((p, i) => mesh.setMatrixAt(i, p.m));
   let rev = -1, hands: [number, number, number][][] | null = null; // the detailed figures may arrive after the flags do
   mesh.userData.follow = () => {
@@ -121,7 +121,7 @@ vec3 heldCloth(float u, float d, vec3 h, float ph) {
     pick.forEach((p, i) => {
       const o = st?.hold.get(p.id), r = Math.abs(Math.sin(p.id * 12.9898 + 4.1) * 43758.5453) % 1;
       if (o && hands) { const [a, b] = hands[o.sex === 'm' ? 0 : 1], s2 = (o.seed * 7.31 + 0.27) % 1; H0.setXYZW(i, a[0], a[1] + 1.645, a[2] + 0.62, 2 + s2); H1.setXYZW(i, b[0], b[1] + 1.645, b[2] + 0.62, o.seed * 0.7); }
-      else { H0.setXYZW(i, 1.42, 4.30, 0.55, r); H1.setXYZW(i, 1.50, 4.02, 0.68, r * 0.7); }
+      else { H0.setXYZW(i, 1.42, 4.78, 0.55, r); H1.setXYZW(i, 1.50, 4.50, 0.68, r * 0.7); }
     });
     H0.needsUpdate = H1.needsUpdate = true;
   };

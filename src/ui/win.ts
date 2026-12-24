@@ -33,7 +33,7 @@ const CROWD = { url: 'public/data/sound/crowd.mp3', from: 14, to: 40 };
 let recording: Promise<ArrayBuffer> | null = null;
 const crowdFile = () => recording ??= fetch(CROWD.url, { signal: AbortSignal.timeout?.(60000) }).then(r => { if (!r.ok) throw new Error('crowd: ' + r.status); return r.arrayBuffer(); }).catch(e => { recording = null; throw e; });
 
-export interface WinDeps { engine: Engine; year: () => number; goYear: (y: number) => void | Promise<unknown>; reduced: () => boolean; clock: () => void; /** the hour to go back to, given the one it found */ rest: (was: number) => number; clear: () => void; /** take the camera round the park, and afterwards back to where the visitor was */ tour: () => void; back: () => void }
+export interface WinDeps { engine: Engine; year: () => number; goYear: (y: number) => void | Promise<unknown>; reduced: () => boolean; clock: () => void; /** the hour to go back to, given the one it found */ rest: (was: number) => number; clear: () => void; /** take the camera round the park, and afterwards back to where the visitor was */ tour: () => void; back: () => void; /** the camera has been moved from here */ moved: () => void }
 export function setupWin(d: WinDeps) {
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, box = $('#win'), btn = $('#q-win'), { engine } = d;
   let ctx: AudioContext | null = null, tape: AudioBuffer | null = null, playing: { src: AudioBufferSourceNode; gain: GainNode } | null = null, timer = 0, quiet = false, on = false, began = 0, wasTime: number | null = null, player: SpotifyPlayer | null = null, song: { at: number; pos: number } | null = null, shown = 0, turn = 0;
@@ -46,7 +46,7 @@ export function setupWin(d: WinDeps) {
     } catch (e) { console.info('no crowd sound', e); }
   };
   const hush = () => { const p = playing; if (!p || !ctx) return; level(); playing = null; p.src.stop(ctx.currentTime + 1.8); };
-  const say = () => { const y = d.year(); if (y === shown) return; shown = y; const [h, p] = winWords(y); $('#win-title').textContent = h; $('#win-note').textContent = p; $('#win-now').hidden = y >= WIN.lights; if (on) { music(y >= WIN.sing); night(y >= WIN.lights); level(); } };
+  const say = () => { const y = d.year(); if (y === shown) return; shown = y; const [h, p] = winWords(y); $('#win-title').textContent = h; $('#win-note').textContent = p; $('#win-now').hidden = y >= WIN.lights; shots(); if (on) { music(y >= WIN.sing); night(y >= WIN.lights); level(); } };
   /** The light show needs the dark: the evening comes down in a couple of seconds, and the hour goes back afterwards. */
   const night = (dark: boolean) => {
     const my = ++turn, to = dark ? 1290 : wasTime === null ? null : d.rest(wasTime); if (to === null) return; if (dark && engine.darkness() > 0.98) return; if (dark) wasTime ??= engine.time; else wasTime = null;
@@ -68,12 +68,16 @@ export function setupWin(d: WinDeps) {
     if (on) return; d.clear(); on = true; began = performance.now(); shown = 0; engine.celebrate(true, d.reduced()); d.tour();
     box.hidden = false; btn.setAttribute('aria-pressed', 'true'); document.body.classList.add('winning'); say();
     void crowd();
-    clearInterval(timer); timer = window.setInterval(() => { say(); if (performance.now() - began > LENGTH * 1000) stop(); }, 120);
+    clearInterval(timer); timer = window.setInterval(() => { say(); if (next.hidden === engine.showing) shots(); if (performance.now() - began > LENGTH * 1000) stop(); }, 120);
   }
   function stop() {
     if (!on) return; const had = box.contains(document.activeElement); on = false; clearInterval(timer); engine.celebrate(false); d.back(); music(false); night(false); hush(); setTimeout(() => { if (!on) void ctx?.suspend(); }, 2000);
-    box.hidden = true; btn.setAttribute('aria-pressed', 'false'); document.body.classList.remove('winning'); if (had) btn.focus({ preventScroll: true });
+    box.hidden = true; btn.setAttribute('aria-pressed', 'false'); document.body.classList.remove('winning', 'filming'); if (had) btn.focus({ preventScroll: true });
   }
+  // the camera: round the park, or among the crowd as television shows it, slow shots with a cut between; a tap on the picture cuts to the next
+  const crowdBtn = $('#win-crowd'), next = $('#win-next'), film = (go: boolean) => { if (go) engine.crowdShow(d.reduced()); else if (engine.showing) engine.circle(d.reduced()); d.moved(); shots(); };
+  const shots = () => { const s = engine.showing; crowdBtn.textContent = s ? 'Park view' : 'Through the crowd'; crowdBtn.setAttribute('aria-pressed', String(s)); crowdBtn.hidden = d.year() === EMPTY; next.hidden = !s; document.body.classList.toggle('filming', s); };
+  crowdBtn.addEventListener('click', () => film(!engine.showing)); next.addEventListener('click', () => engine.nextShot()); engine.renderer.domElement.addEventListener('click', () => { if (on && engine.showing) engine.nextShot(); });
   btn.addEventListener('click', () => (on ? stop() : start())); $('#win-stop').addEventListener('click', stop);
   $('#win-now').addEventListener('click', () => void d.goYear(2025));
   $('#win-sound').addEventListener('click', e => { quiet = !quiet; const b = e.currentTarget as HTMLElement; b.textContent = quiet ? 'Crowd off' : 'Crowd on'; b.setAttribute('aria-pressed', String(!quiet)); level(); });

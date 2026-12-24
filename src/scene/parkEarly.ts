@@ -29,6 +29,8 @@ export function placeEarly(g: THREE.Object3D) { g.position.set(EARLY_FRAME.o[0],
 
 export const SHEFF = 298, WAVE = 364;
 const FRONT = 58, DEPTH = 100;
+/** The boxes end and the cross-aisle begins this far back from the front, ft. */
+export const CROSS = 32;
 
 // Plan of the stand front: wings 58 ft outside the foul lines, joined behind the plate by a quarter-circle whose centre is
 // 12 ft up the diagonal, which puts the screen about 53 ft behind the plate (Selter estimates 62; the May 1914 negative was
@@ -83,7 +85,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   const RAKE = 0.25, top = 4 + (DEPTH - 2) * RAKE;
   // Section (April 1914 construction photograph, opening-day postcard): a low uncovered tier of boxes in front, a wide
   // cross-aisle, then the roofed grandstand rows; the roof starts over the aisle, not over the front wall.
-  const BOX = 32, AISLE = 38, BOXY = 4 + BOX * 0.18;
+  const BOX = CROSS, AISLE = 38, BOXY = 4 + BOX * 0.18;
   const at2 = (s: Station, d: number): P2 => lerp2(s.a, s.b, d / dist(s.a, s.b));
   const deckY = (d: number) => (d <= BOX ? 4 + d * 0.18 : d <= AISLE ? BOXY : BOXY + (d - AISLE) * (top - BOXY) / (DEPTH - 2 - AISLE));
   // front: dark boards with wire mesh and a pipe rail above (1914 photograph)

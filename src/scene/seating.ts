@@ -268,7 +268,10 @@ const CROWD_MOTION = `
   transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP));
   transformed.y += step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uP) * (1.0 - smoothstep(6.4, 7.6, uP));
   float cSong = step(cPh, 0.96) * smoothstep(cPh * 0.7, cPh * 0.7 + 0.3, uSong.x), cUp = max(step(1.0 - 0.85 * uCheer, cPh) * uCheer, cSong);
-  transformed.y += cUp * 1.1 * smoothstep(-0.3, 0.4, transformed.y) * (0.88 + 0.12 * sin(uT * 8.0 + cPh * 40.0) * (1.0 - cSong));
+  // getting up: the hips rise 1.6 ft, the thighs come upright under them, the shins stay on the floor (iSit: 1 for a seated figure)
+  cUp *= iSit; vec3 cOn = transformed + vec3(0.0, 1.6 + 0.12 * sin(uT * 8.0 + cPh * 40.0) * (1.0 - cSong), 0.0);
+  if (cw.w > 0.5 && position.z > 0.05) { cOn = position.y < 0.0 ? vec3(transformed.x, transformed.y, position.z - 1.42) : vec3(transformed.x, 1.75 - 1.058 * (position.z - 0.05), position.y - 0.26); }
+  transformed = mix(transformed, cOn, cUp);
   // singing: everyone sways together, a step to each beat
   transformed.x += cSong * (0.16 + 0.34 * cK) * sin(3.14159265 * uSong.y + 0.9 * (cPh2 - 0.5)); transformed.y += cSong * 0.13 * abs(sin(3.14159265 * uSong.y + 0.9 * (cPh2 - 0.5)));
 `;
@@ -321,12 +324,12 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
   m.onBeforeCompile = sh => {
     sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nuniform vec2 uSong;\nattribute vec4 cw;\nattribute float cw2;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nuniform vec2 uSong;\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
       .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
     if (close) dressFans(sh, kind === 'fans');
   };
-  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v2' : close ? 'close-v2' : 'crowd-v5';
+  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v3' : close ? 'close-v3' : 'crowd-v6';
   fanMaterials.set(kind, m); return m;
 }
 
@@ -442,7 +445,9 @@ export interface CrowdInfo { pose: Pose; head: Head; sleeves: boolean; year: num
  *  camera has moved NEAR_STEP ft. A phone gets less. */
 const NEAR_R = LITE ? 30 : 46, NEAR_N = LITE ? 70 : 200, NEAR_STEP = 4;
 /** The same for the real figures (humans.ts), and how near the finer cut of them is used: [reach, most, fine]. */
-const nearHuman = () => LITE ? [30, 48, 0] : liteStep ? [40, 110, 0] : [62, 300, 15];
+const nearHuman = () => LITE ? [30, 48, 0] : liteStep ? [40, 110, 0] : filming ? [84, 480, 24] : [62, 300, 15];
+/** The camera is among the crowd (shots.ts): the rest of the park is out of the picture, so more of them are drawn in detail. */
+let filming = false; export const filmCrowd = (on: boolean) => { filming = on; };
 /** A number of a spectator's own, from where they sit (their matrix, from `o`). */
 export const personNumber = (a: ArrayLike<number>, o: number) => hash(a[o + 12] * 0.713 + a[o + 14] * 1.171 + a[o + 13] * 0.37) * 97;
 export interface Near {

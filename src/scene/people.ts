@@ -175,6 +175,6 @@ export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: b
     });
   }
   if (walk) for (const p of parts) if (!p.attributes.limb) limb(p, 0, 0);
-  const g = mergeGeometries(parts, false)!;
+  const g = mergeGeometries(parts, false)!; if (!standing) g.setAttribute('iSit', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(1), 1)); // seated: gets up at a cheer (seating.ts CROWD_MOTION)
   cache.set(key, g); return g;
 }

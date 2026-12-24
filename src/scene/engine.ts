@@ -1,5 +1,6 @@
 import { EXPOSURE, HDR } from './light'; // first: it changes three.js's shader chunks before any material is made
 import { walkFor } from './arrival';
+import { TicketHand } from './ticket';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, ParkOpts, viewAt } from './park';
@@ -10,10 +11,11 @@ import { bankLevels, DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, hazeL
 import { buildPlayers, Lineup, PenSpot } from './players';
 import { loadHumans } from './humans';
 import { BPM, handFlags, lightShow, SHOW, W_AT, WIN, winExtra, winParts, type WinPart } from './win';
-import { crowdCheer, crowdClock, crowdDetail, crowdPitch, crowdSong, Figure, nearCrowd, Strollers, walkClock } from './seating';
+import { crowdCheer, crowdClock, crowdDetail, filmCrowd, crowdPitch, crowdSong, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Vendors } from './vendors';
 import type { Frame, Game, PlaysFile } from './plays';
 import { boardNow, type Now, type Paint } from './boards';
+import { crowdShots, type Shot } from './shots';
 import { V, fromEarly } from './geom';
 import { forget } from './cache';
 import { Governor, LEVELS } from './quality';
@@ -123,7 +125,26 @@ export class Engine {
   // ---- once round the park: from wherever the visitor is, up over the field and then round and round it, one turn to each round of
   // the light show, lower over the outfield, where the racks face the camera, and higher behind the plate, to see over the roof
   private ring: { t: number; a: number; p0: THREE.Vector3; q0: THREE.Quaternion; bump: THREE.Vector3 } | null = null; private showOff = 0;
-  get circling() { return !!this.ring; }
+  get circling() { return !!this.ring || !!this.show; }
+  /** Close shots of the crowd, one after another (shots.ts), in place of the circle. */
+  private show: { list: Shot[]; i: number; t: number; root: THREE.Object3D } | null = null;
+  get showing() { return !!this.show; }
+  /** On the way to another spot. */ get moving() { return !!this.tween; }
+  crowdShow(still = false) {
+    const w = this.worlds.get(this.yearA); if (!w) return; const list = crowdShots(w.root, this.camera.aspect < 0.9); if (!list.length) return;
+    this.ring = this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false); this.show = { list: still ? list.map(s => ({ ...s, p0: s.p1, l0: s.l1 })) : list, i: 0, t: 0, root: w.root }; this.quality.scene(performance.now()); this.shotFrame(0);
+  }
+  /** The brightness of the hour, opened up for a shot under a deck. */
+  private exposure = 0.62;
+  private expose() { const o = this.show ? this.show.list[this.show.i].open : 1; filmCrowd(!!this.show); this.renderer.toneMappingExposure = EXPOSURE.value = this.exposure * (1 + (o - 1) * (0.18 + 0.82 * this.flood)); }
+  /** Cut to the next shot. */
+  nextShot() { const s = this.show; if (!s) return; s.i = (s.i + 1) % s.list.length; s.t = 0; this.shotFrame(0); }
+  private shotFrame(dt: number) {
+    const s = this.show!, w = this.worlds.get(this.yearA); if (w && w.root !== s.root) { const l = crowdShots(w.root, this.camera.aspect < 0.9); if (!l.length) { this.show = null; this.circle(); return; } s.list = l; s.root = w.root; s.i %= l.length; s.t = 0; }
+    s.t += dt; if (s.t >= s.list[s.i].s) { s.i = (s.i + 1) % s.list.length; s.t = 0; } const q = s.list[s.i], k = s.t / q.s, e = k + Math.sin(2 * Math.PI * k) * -0.05, c = this.camera, g = q.close ? 0.05 : 0.2; // almost even, easing off at both ends; the hand on the camera is never quite still
+    c.position.lerpVectors(q.p0, q.p1, e); c.up.set(0, 1, 0); c.lookAt(new THREE.Vector3().lerpVectors(q.l0, q.l1, e).add(new THREE.Vector3(g * Math.sin(this.cityT * 1.3), g * Math.sin(this.cityT * 1.9 + 1), g * Math.sin(this.cityT * 1.1 + 2))));
+    this.dirty = true; this.expose(); this.lens(); this.onCamera();
+  }
   /** Where the camera is at a turn `a` of the circle (radians from the right-field line toward left), and what it looks at. Further
    *  off on a tall screen and in a low window, where the caption above and the bars below (some 330 px) leave the park less room. */
   private ringAt(a: number): [THREE.Vector3, THREE.Vector3] {
@@ -132,6 +153,7 @@ export class Engine {
   }
   /** Start circling; `still` (less motion wanted): stand at once where the circle would show the W. Any drag, pinch or scroll takes over. */
   circle(still = false) {
+    if (this.show) { this.show = null; this.expose(); }
     const A = Math.PI / 4; if (still) { const [p, l] = this.ringAt(A); this.flyTo(p, l, true); return; }
     const c = this.camera, u = c.position.x - 140, v = -c.position.z - 140, d = Math.hypot(u, v), inside = c.position.y < 160 && d < (c.position.y > 30 ? 400 : 330); // from a seat it goes out over the field first, clear of the deck and the roof above
     this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false);
@@ -164,7 +186,9 @@ export class Engine {
       if (y >= WIN.hands) p.parts.push(winExtra(w.root, () => handFlags(w.root, this.coarse ? 260 : 900) ?? new THREE.Group(), o => o.userData.follow?.()));
     }
     const t = this.winFreeze ?? this.cityT - p.at, song = this.songAt?.() ?? null, beat = (song ?? t) * BPM / 60, up = Math.min(1, Math.max(0, (t - 0.3) / 3.2));
-    crowdCheer.value = Math.min(1, t / 1.2); crowdSong.value.set(y >= WIN.sing ? up : 0, beat);
+    // in the close shots the people before the camera get up and raise their flags afresh at each cut (the rest of the park is out of the picture)
+    const shot = this.show?.list[this.show.i].close ? Math.min(up, 0.12 + this.show!.t / 3.6) : up;
+    crowdCheer.value = Math.min(1, t / 1.2); crowdSong.value.set(y >= WIN.sing ? shot : 0, beat);
     // the W comes round when the circle shows the racks from the outfield: the show is moved by whole beats, so it stays on the beat
     if (this.ring && this.winFreeze === null) { const d = W_AT + SHOW * (this.ring.a - Math.PI / 4) / (2 * Math.PI) - beat - this.showOff; if (Math.abs(d - SHOW * Math.round(d / SHOW)) > 1.5) this.showOff = Math.round(d + this.showOff); }
     const show = y >= WIN.lights ? lightShow(t, beat + (this.winFreeze === null ? this.showOff : -9), p.calm) : { bank: [], w: 0 }; bankLevels(show.bank); this.winLevels = show.bank.map(k => k + 0.3 * show.w);
@@ -249,7 +273,7 @@ export class Engine {
     d.position.copy(sunUp ? L.sunDir : MOON).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150));
     d.intensity = sunUp ? L.sunI : L.moonI; d.color.copy(sunUp ? L.sunColor : new THREE.Color(0.62, 0.72, 1.0));
     this.hemi.intensity = L.hemiI; this.hemi.color.copy(L.hemiSky); this.hemi.groundColor.copy(L.hemiGnd);
-    this.renderer.toneMappingExposure = EXPOSURE.value = L.exposure; this.flood = L.flood; this.street = L.street; if (this.post) this.post.night = L.night;
+    this.exposure = L.exposure; this.expose(); this.flood = L.flood; this.street = L.street; if (this.post) this.post.night = L.night;
     this.nearAt.x = 1e9; this.dome.ask(now || navigator.webdriver);
     const fog = this.scene.fog as THREE.FogExp2; fog.color.copy(hazeLight(L.exposure, DAY.hazeL.value)); fog.density = DAY.fogD.value;
     this.scene.environmentIntensity = L.envI;
@@ -388,7 +412,7 @@ export class Engine {
    *  two low points (one street to another, the plate to the bleachers) rises over whatever stands between them, tipping
    *  down to keep the ground in view, instead of passing through the grandstand. Longer moves and bigger turns take longer. */
   flyTo(pos: THREE.Vector3, look: THREE.Vector3, instant = false, stand = false) {
-    this.ring = null; const cam = this.camera, dir = new THREE.Vector3(); cam.getWorldDirection(dir);
+    this.ring = this.show = null; this.expose(); const cam = this.camera, dir = new THREE.Vector3(); cam.getWorldDirection(dir);
     const asin = (y: number) => Math.asin(THREE.MathUtils.clamp(y, -1, 1)), d1 = look.clone().sub(pos).normalize();
     const yaw0 = Math.atan2(-dir.x, -dir.z), pitch0 = asin(dir.y), pitch1 = asin(d1.y);
     let yaw1 = Math.atan2(-d1.x, -d1.z); yaw1 = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0));
@@ -438,19 +462,24 @@ export class Engine {
   /** Back to the orbiting overview from a standing viewpoint, without jumping. */
   setWalk(on: boolean) { if (!on && this.walking) this.setView('aerial'); }
   private groundAt(x: number, z: number, from = this.camera.position.y + 3): number { return this.groundHit(x, z, from) ?? 0; }
+  /** What a visitor standing or sitting here has under them. */
+  under(): { feature: string; point: THREE.Vector3 } | null { const c = this.camera.position, h = this.groundHits(c.x, c.z, c.y - 1.2)[0]; return h ? { feature: String(h.object.userData.feature ?? ''), point: h.point } : null; }
   /** Height of whatever lies under (x, z), or null past the edge of the modelled ground. */
-  private groundHit(x: number, z: number, from = this.camera.position.y + 3): number | null {
-    const w = this.worlds.get(this.yearA); if (!w) return null;
+  private groundHit(x: number, z: number, from = this.camera.position.y + 3): number | null { return this.groundHits(x, z, from)[0]?.point.y ?? null; }
+  private groundHits(x: number, z: number, from: number): THREE.Intersection[] {
+    const w = this.worlds.get(this.yearA); if (!w) return [];
     this.ray.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0)); this.ray.far = 400;
     const hits = this.ray.intersectObjects([w.root.children[0], w.root.children[1]], true).filter(h => h.object.userData.feature !== 'roof' && h.object.userData.feature !== 'basket');
-    this.ray.far = Infinity;
-    return hits.length ? hits[0].point.y : null;
+    this.ray.far = Infinity; return hits;
   }
 
   /** During a guided walk the visitor can turn their head without steering
    *  through walls. Release control at the current position, including on stairs. */
   private guide: ((seconds: number) => number) | null = null;
   private guideDir = new THREE.Vector3();
+  /** The ticket in the visitor's hand on the walk in (main.ts syncWalk). It is a child of the camera. */
+  private hand: TicketHand | null = null;
+  get ticket(): TicketHand { if (!this.hand) { this.hand = new TicketHand(); this.camera.add(this.hand.group); this.scene.add(this.camera); } return this.hand; }
   private guidePosition = -1;
   private headYaw = 0;
   private headPitch = 0;
@@ -466,7 +495,7 @@ export class Engine {
     this.quality.scene(performance.now());
     if (!keepHeading) this.headYaw = this.headPitch = 0;
     if (clock) {
-      this.ring = this.tween = null;
+      this.ring = this.show = this.tween = null; this.expose();
       this.controls.enabled = false;
       this.walking = true;
       if (!keepHeading) this.zoomK = this.zoomTo = 1;
@@ -546,7 +575,7 @@ export class Engine {
   /** Lock the camera to a photograph's calibrated camera. frameW gives the on-screen width of the photo frame, which spans hfov. */
   setMatch(m: { pos: number[]; look: number[]; hfov: number; roll?: number } | null, frameW: () => number = () => this.canvas.clientWidth) {
     if (!m) { if (this.matched) { this.matched = null; this.free = false; this.camera.up.set(0, 1, 0); this.resize(); } return; }
-    this.ring = this.tween = null; this.walking = false; this.controls.enabled = false; this.free = true; this.onMode(false);
+    this.ring = this.show = this.tween = null; this.expose(); this.walking = false; this.controls.enabled = false; this.free = true; this.onMode(false);
     this.matched = { pos: m.pos, look: m.look, hfov: m.hfov, roll: m.roll || 0, frameW }; this.resize();
   }
   private applyMatch() {
@@ -572,7 +601,7 @@ export class Engine {
     // a tall phone screen needs a wider lens to keep the whole park in the frame
     const base = w / h >= 1.2 ? (this.walking || tw?.stand ? 58 : 48) : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) / this.zoomK));
-    this.camera.fov = tw ? THREE.MathUtils.lerp(tw.fov0, fov, ease(tw.t)) : fov; // a move widens or narrows the lens as it goes
+    this.camera.fov = this.show ? this.show.list[this.show.i].fov : tw ? THREE.MathUtils.lerp(tw.fov0, fov, ease(tw.t)) : fov; // a move widens or narrows the lens as it goes
     // keep the park centred in the part of the window the panels leave free
     const pd = this.padNow;
     if (pd.right || pd.bottom) this.camera.setViewOffset(w, h, pd.right / 2, -pd.bottom / 2, w, h); else this.camera.clearViewOffset();
@@ -611,6 +640,8 @@ export class Engine {
     if (this.zoomK !== this.zoomTo) { this.zoomK += (this.zoomTo - this.zoomK) * (1 - Math.exp(-dt * 14)); if (Math.abs(this.zoomTo - this.zoomK) < 0.002) this.zoomK = this.zoomTo; this.lens(); }
     if (this.guide) {
       this.guideFrame(Math.min(0.25, (now - this.prev) / 1000));
+    } else if (this.show) {
+      this.shotFrame(Math.min(0.25, (now - this.prev) / 1000));
     } else if (this.ring) {
       this.ringFrame(Math.min(0.25, (now - this.prev) / 1000));
     } else if (this.tween) {
@@ -672,6 +703,7 @@ export class Engine {
       this.dirty = true;
       if (++this.shadowN >= this.shadowEvery) { this.shadowN = 0; this.shadowDirty = true; } // at lower quality, moving shadows follow less often
     }
+    if (this.hand) { if (!this.guide) this.hand.up = false; this.hand.light(this.flood); if (this.hand.tick(dt, this.camera, this.guidePosition * (this.guide ? walkFor(this.viewYear).length : 0), !!this.matched)) this.dirty = true; }
     this.background(dt);
     // with the scene standing still, draw on for a moment after the last move, until the eye (post.ts) has adjusted
     if (this.post && !navigator.webdriver) { if (this.dirty && !this.settling) this.settle = now + 1600; this.settling = !this.dirty && now < this.settle; if (this.settling) this.dirty = true; }
