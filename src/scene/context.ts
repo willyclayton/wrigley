@@ -422,7 +422,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   // ------------------------------------------------------------------ streets, sidewalks and markings
   const paint = B('streets', 'paint', undefined, false);
   {
-    const rd = (r: Road) => (r.service ? B('streets', 'alley', gAlley, false) : clarkCars && /Clark/.test(r.name) ? B('streets', 'clarkBrick', gBrick, false) : r.main ? B('streets', 'main', gMain, false) : B('streets', 'res', gRes, false));
+    // Addison is smooth, light and shining after rain in the 1914 game-day photograph (early-outside.md 1.1), so asphalt, not
+    // brick; held to 1929. The other main streets keep the brick (assumed).
+    const gAdd = year < 1930 ? CT.groundMat('rdold', () => CT.paving('old'), 2, 0.7) : gMain;
+    const rd = (r: Road) => (year < 1930 && /Addison/.test(r.name) ? B('streets', 'addisonOld', gAdd, false) : r.service ? B('streets', 'alley', gAlley, false) : clarkCars && /Clark/.test(r.name) ? B('streets', 'clarkBrick', gBrick, false) : r.main ? B('streets', 'main', gMain, false) : B('streets', 'res', gRes, false));
     for (const s of net.segs) {
       const m: P2 = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], clark = /Clark/.test(s.r.name);
       if (!clark && !inNear(s.a, 30) && !inNear(s.b, 30) && !inNear(m)) continue;
@@ -1986,7 +1989,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           // game day: from 1946 the kerbs round the park are parked solid (1951 aerial, both kerbs of Waveland and Sheffield,
           // research/img/neighborhood/loc_1951_aerial_crop_waveland.jpg and loc_1951_aerial_grogan_full.jpg; held to 2007, an
           // assumption); further out the usual share, half of it past about 300 ft
-          const want = d > 620 ? share * 0.5 : year >= 1946 ? Math.max(share, 0.95) : share;
+          // 1914-22: both kerbs of Addison by the park full, the cars facing with the traffic (1914 game-day photograph); cars and
+          // carriages at Waveland's kerb (1914 outfield photograph), how many is an assumption
+          const want = year < 1923 && d < 560 && /Addison|Waveland/.test(r.name) ? (/Addison/.test(r.name) ? 0.92 : 0.4) : d > 620 ? share * 0.5 : year >= 1946 ? Math.max(share, 0.95) : share;
           // from 2008 the park-side kerbs of Addison and Waveland are kept clear on game days: a TOW ZONE sign and buses at the
           // Addison kerb (2008, research/img/exterior/2008_addison_st_36298981171.jpg); Waveland beside the park with no car at
           // the park-side kerb and people across that half of the street (2009, research/img/1988-2025/Waveland_Avenue_2009.JPG)
@@ -2010,6 +2015,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // 1914-22: automobiles stand in the strip of nearly 60 ft kept free along Clark and Seminary ("an enormous space also has been
     // set aside for automobiles", 1914 press quoted by SABR); how many, and in what rows, is an assumption
     if (year < 1923) for (const [e, turn] of [[-214, 0], [-186, Math.PI]]) for (let n = -96; n < 340; n += 10.5) { seed++; if (hash(seed * 5.7) < 0.24 + 0.045 * (year - 1914) + (n < 120 ? 0.16 : 0)) { const c = fromGrid(e + 2 * hash(seed), n); car(c[0], c[1], ANG_E + turn + (hash(seed * 3.1) - 0.5) * 0.12, seed); } }
+    // and in the open ground on the Addison side, two rows close behind the stand (1914 game-day photograph, early-outside.md 1.1)
+    if (year < 1923) for (const [n, turn] of [[-179, 0], [-196, Math.PI]]) for (let x = -52; x < 262; x += 8.6) { seed++; if (year === 1916 && n < -190 && Math.abs(x - 60) < 17 || hash(seed * 4.3) > 0.9) continue; const c = fromGrid(x + 66.1 + hash(seed) * 1.2, n + 1.57 + 2 * hash(seed * 1.9)); car(c[0], c[1], ANG_N + turn + (hash(seed * 3.1) - 0.5) * 0.14, seed); }
     const near = (q: Place) => dist([q.u, q.v], PARK);
     for (const [style, places] of cars) {
       const all = places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), n = LITE ? 24 : 90; // the whole detail only on the cars nearest the park
@@ -2062,6 +2069,12 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           // 2008 on: the walk-in crowd spills off the walk into the park-side half of Waveland, its kerb kept clear (2009 photograph)
           if (year >= 2008 && side && /Waveland/.test(r.name)) drop(pc, sg, pc.L * kB / 5, 2, r.hw - 1.5, Y_ROAD, j => 1 + Math.floor(hash(j * 9.9) * 5));
         });
+      }
+      // 1914-22: the crowd waiting in the open ground between those cars and Addison, thickest toward Sheffield (the same
+      // photograph); it comes and thins with the rest. How many: about one person to 17 sq ft at a full park, a reading of it
+      if (year < 1923) for (let i = 0, n = 270 * kB; i < n; i++) {
+        ph += 0.7311; const x = -70 + 345 * Math.pow(hash(ph * 1.7), 0.75), q = fromGrid(x + 66.1, -218 + 13 * hash(ph * 2.9) + 1.57); if (year === 1916 && Math.abs(x - 60) < 14 || hawkers.some(s => dist(s, q) < 7)) continue;
+        const to = fromGrid(x + 66.1 - 10, -160); tiers[1 + Math.floor(hash(ph * 9.9) * 5)].add(q[0], 2.93, -q[1], hash(ph * 5.1) < 0.6 ? Math.atan2(to[0] - q[0], to[1] - q[1]) + (hash(ph * 7.7) - 0.5) : hash(ph * 3.3) * 6.28, ph, true, 0.05);
       }
       const walkers: THREE.Object3D[] = [];
       tiers.forEach((c, k) => { const grp = new THREE.Group(); grp.name = 'walkers'; grp.userData.walk = k - 1; c.flush(grp, 'streets'); g.add(grp); walkers.push(grp); });

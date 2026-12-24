@@ -152,13 +152,20 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   add('facade', ribbon(st, () => [[DEPTH - 1.4, top - 1.5], [DEPTH - 1.4, top]], [8, 2]), steel2, { cast: false });
   add('facade', ribbon(st, () => [[DEPTH - 1.4, top], [DEPTH - 1.4, top + 3.6]], [6, 3.6]), alphaMat('rail-early', T.railTexture('#3b4a44')), { cast: false });
   {
-    // The office fills the storey between the two girt lines (about 12.8-27 ft) over four bays, with eight small upright
-    // windows, two to a bay; the ground storey under it is open frame (January 1923 photograph, Clark and Addison, taken
-    // during the move: research/catalog/facade-old.md 3). The 1914-22 office is assumed to be the same block in the same place.
+    // The office fills the storey between the two girt lines (about 12.8-27 ft) over four bays. A 1914 game-day photograph of the
+    // Addison side (Chicago Daily News; research/catalog/early-outside.md 1.1) shows three upright windows to a bay, with small
+    // light awnings over their lower halves in the three bays toward Clark. The January 1923 photograph (facade-old.md 3) shows
+    // the same block with two to a bay and no awnings; when that changed is not known, so the 1914 look is held to 1922.
     // Its roof follows the underside of the seating bank back 24 ft.
     const off = st.filter(s => s.t >= 0.62 && s.t <= 0.8), O0 = 12.8, O1 = 27, soffit = under;
-    add('facade', ribbon(off, () => [[DEPTH + 0.4, O0], [DEPTH + 0.4, O1]], [124 / 8, O1 - O0]), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
+    add('facade', ribbon(off, () => [[DEPTH + 0.4, O0], [DEPTH + 0.4, O1]], [124 / 12, O1 - O0]), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
     add('facade', ribbon(off, () => [[DEPTH + 0.4, O1], [DEPTH - 24, soffit(DEPTH - 24) - 0.5], [DEPTH - 24, O0], [DEPTH + 0.4, O0]], [9, 13]), sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
+    {
+      const aw = new QuadList(), len = [0]; for (let k = 1; k < off.length; k++) len.push(len[k - 1] + dist(at2(off[k - 1], DEPTH), at2(off[k], DEPTH)));
+      const on = (l: number, d: number): P2 => { let k = 1; while (k < off.length - 1 && l > len[k]) k++; const u = (l - len[k - 1]) / (len[k] - len[k - 1]), a = at2(off[k - 1], d), b = at2(off[k], d); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; };
+      for (let k = 0; k < 9; k++) { const c = (k + 0.5) * 124 / 12; if (c > len[len.length - 1] - 2) break; const a = on(c - 1.6, DEPTH + 0.5), b = on(c + 1.6, DEPTH + 0.5), a1 = on(c - 1.6, DEPTH + 2.7), b1 = on(c + 1.6, DEPTH + 2.7), T0 = 18.1, T1 = 16.2; aw.quad(p3(...a1, T1), p3(...b1, T1), p3(...b, T0), p3(...a, T0), 0, 1, 0, 1); for (const [p, q] of [[a, a1], [b, b1]]) aw.quad(p3(...p, T1), p3(...q, T1), p3(...p, T0), p3(...p, T0), 0, 1, 0, 1); }
+      add('facade', aw.build()!, sharedMat('awningEarly', () => mat({ color: 0xe8e4d8, roughness: 0.95, side: THREE.DoubleSide })));
+    }
     // white one-storey building under the back of the stand at its Sheffield end, and the exit stair down the end (Rigot panorama)
     box('facade', 250, 285 + 8, -FRONT - DEPTH - 2, -FRONT - 66, 0, 11, sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
     // its 2-over-2 sash windows, about 3 x 5 ft (research/catalog/early.md 1.2): three on the Sheffield face, four on the south

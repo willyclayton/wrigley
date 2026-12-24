@@ -141,7 +141,7 @@ export function adWallTexture(): THREE.CanvasTexture {
 /** White office block in the storey between the girt lines of the 1914 stand (January 1923 photograph): small upright
  *  windows, two to a bay. Tile = one window, 15.5 ft along x 14.2 ft high (the block's full height). */
 export function officeTexture(): THREE.CanvasTexture {
-  return tex('early-office2', 124, 114, (c, w, h) => {
+  return tex('early-office3', 83, 114, (c, w, h) => {
     c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, w, h);
     // window about 2.6 x 6.2 ft, sill 1.8 ft above the floor line (14.6-20.8 ft above the street in the photograph)
     const ww = 21, wh = 50, x = w / 2 - ww / 2, y = h - 15 - wh;

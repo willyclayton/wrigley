@@ -319,7 +319,7 @@ export function oldBoardTexture(home: string, vis: string): THREE.CanvasTexture 
   return liveTexture(800, 560, (c, _w, _h, now) => {
     c.drawImage(face, 0, 0); c.textBaseline = 'middle'; const ink = '#e8e4d6';
     lineRows(c, now, home, vis, 4, { name: (t, r) => { c.fillStyle = ink; c.textAlign = 'left'; c.font = '700 22px Arial, sans-serif'; c.fillText(t, 300, 60 + r * 60, 150); }, run: (n, i, r) => { c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 24px Arial, sans-serif'; c.fillText(n, 476 + i * 35, 61 + r * 60, 26); } });
-    if (now) { c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 36px Arial, sans-serif'; [now.bat ? now.bat.num ?? now.bat.order : 0, now.balls, now.strikes, now.outs].forEach((n, i) => { if (n) c.fillText(String(n), 225, 71 + i * 96); }); }
+    if (now) { c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 36px Arial, sans-serif'; [now.bat ? now.year < 1932 ? now.bat.order : now.bat.num ?? 0 : 0, now.balls, now.strikes, now.outs].forEach((n, i) => { if (n) c.fillText(String(n), 225, 71 + i * 96); }); }
   });
 }
 /** The plain line-score rows of the early boards: the game here on the first two, then others of the same league, `pairs` in all. A half

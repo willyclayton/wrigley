@@ -9,8 +9,8 @@ where people went in. Companion to `early.md` (sections 1.2-1.4). Pictures are i
   either way. There *was* a wide open space there, for a reason: a strip of about 60 ft along Clark and Seminary was kept out of the park for shops
   that were never built, and was used for automobiles.
 - The sidewalks and grass parkways round the block are documented from about 1900, and captions put a 1914 crowd "along the sidewalk".
-- The main entrance was at Clark and Addison (Shea). Its look is still **unknown**: the photographs that would show it sit on hosts this
-  container may not reach (section 5).
+- The main entrance was at Clark and Addison (Shea). A 1914 game-day photograph, found on 24 December 2026 (row 1 of 1.1), shows a long white
+  signboard over it, cars and a crowd in the open ground on the Addison side, and the ground storey closed by a wall. **It settles much of section 5.**
 - Three other gates are visible in pictures we already had: one at the south end of the Sheffield wall, one with arched doors behind the
   right-field bleacher, and a gate with four capped piers at the north-west corner by the professors' houses.
 
@@ -25,6 +25,7 @@ Every photograph is monochrome (the two colour postcards are hand-tinted), so **
 
 | File | Where from | Date | What is actually seen outside the park |
 | --- | --- | --- | --- |
+| `img/rwf/1914-addison-weeghman-park-wrigley-field-450x450.jpg` (450 px, watermarked) | rememberwrigleyfield.com, "a splendid view down Addison Street in 1914"; the file's own caption: "View of cars parked outside of and pedestrians walking towards Weeghman Field, home of Chicago Federals", © Chicago Historical Society (very likely SDN-059405) | 1914, a game day, wet street, bare trees | Looking west along **Addison** from an upper floor east of Sheffield. **Ground behind the stand:** full of automobiles close to it, a dense crowd between them and the street, no fence. **Ground storey:** a mid-grey wall up to the lower girders, its upper half a row of openings about five to a bay; it runs from the curve to the Sheffield end, where rough masonry with light caps on its piers takes over, with a braced gate in it. **Office:** white, four bays, **three upright windows to a bay**, small light awnings over the lower halves in the three bays toward Clark. **At the curve:** a white board about 6.5 ft high over two to three bays, its foot on the lower girders, dark lettering **not legible**; a small white board under it; a white booth or window frame at the ground beside it. Light diagonals of the ramps show through the open frame. **Roof:** four gabled dormers with flags, **no sign**. **Addison:** smooth, light and reflecting (asphalt or similar, not brick), both kerbs full of cars facing with the traffic, a line of poles with crossarms on the north side; grass, saplings, a low rail and a concrete walk on the north side east of Sheffield. **Does not fit the model:** the lines of the stand meet 12 to 20 degrees to the left of the street's, while the model has the first-base wing parallel to Addison. Not resolved from this copy; the stand is left where the panoramas put it |
 | `1914_panorama-rigot_crop-sheffield-south-gate.jpg`, `..-detail.jpg` (from `1914_panorama-rigot_wppan14.jpg`, bottom left) | Commons, *Weeghman Park Panorama 1914* | opening week, Apr 1914 | The capped brick wall on Sheffield runs south past the end of the stand to a **taller, thicker pier beside the stuccoed building, and stops**. South of that pier, a light horizontal bar at about wall-top height with light diagonal braces under it (an inverted V), people's heads above and dark figures below. Reads as a **braced timber gate or gate frame**. Cut off by the picture edge: width and sign not visible. Behind it, under the back of the stand, the ground is a **smooth, very light, even surface** with two people on it: not rutted earth. |
 | `1915_panorama_wppan15.jpg`, bottom left | Commons, *Weeghman Park Panorama 1915* | 1915 | Same place: the same tall pier, then a bar and a diagonal brace south of it. Supports a permanent gate there. Halftone, low resolution. |
 | `1914_panorama-rigot_crop-sheffield-bleacher-gate.jpg` | same panorama, bottom right | Apr 1914 | Street face of the wall behind the right-field bleacher: brick, pilasters, segmental-arched openings, one tall **arched gate with braced plank doors**. **Several men stand at the gate and on the light ground outside it**; bare saplings stand between the wall and the street. |
@@ -116,20 +117,24 @@ Positions are in the early frame of `parkEarly.ts` (feet; origin at the old plat
 
 - **Open steel frame, no brick or stucco front, no ornamental iron** [doc 1922-23 photograph; the landmark report calls it an open steel frame].
   The permit's bricks fit this: the Sheffield wall alone (about 540 ft x 10 ft, a foot thick) needs roughly 110,000 of the 160,000 [der].
-- **White office block** between the girts over four bays on the Addison side of the curve: **one** storey with an open ground storey beneath, eight upright windows to the street and
-  one on its west end [doc 1922-23; the same in 1914 is an assumption]. `early.md` 1.3 calls it two-storey: that is wrong, and the model already has it right.
+- **White office block** between the girts over four bays on the Addison side of the curve: **one** storey, eight upright windows to the street and
+  one on its west end [doc 1922-23]; twelve with awnings, over a closed ground storey, in 1914 [doc]. `early.md` 1.3 calls it two-storey: that is wrong, and the model already has it right.
 - **Stuccoed one-storey building** under the Sheffield end, flat roof, small-paned windows, light `#d9d5c8` [doc 1914, 1915].
 - **Roof sign:** light open letters along the back of the roof, about 6 ft high, facing Clark and Addison. Best reading **"CHICAGO NATIONAL LEAGUE BALL ..."**: "NATIONAL LEAGUE" fits the
   measured spacing exactly, "CHICAGO" and "BALL" are partly read, and the word after "BALL" is **not legible** (CLUB or PARK would both fit). It names a National League club, so it can only be **1916-22**; the year it went up is
   unknown [der]. For 1914-15 show **no** roof sign [ass].
 - **Flags:** national flags and club pennants along the roof on opening day 1914 (field-side views) [doc].
-- **Awnings:** none seen.
+- **Awnings:** small light ones on nine of the office's twelve windows [doc 1914].
 - **1916 only:** a bear cage on the Addison side [doc text; size and exact place unknown].
 - **People and vehicles:** a line of people on the sidewalk, open cars and horse carriages at the curbs [doc].
 
 ---
 
 ## 5. Still unknown, and what would settle it
+
+*After the 1914 photograph (24 December 2026): 1 is partly answered (signboard, one booth; the words are not), 2 is not (cars and people hide the
+ground), 3 is answered for Addison and open for Clark and Seminary. rememberwrigleyfield.com can be reached now; images.chicagohistory.org refuses
+automated visits, so a person would have to open SDN-059405 there. The full-size print would give the words on the signboard and the angle of the stand.*
 
 1. The look of the main entrance, its ticket windows, turnstiles and any sign.
 2. The surface of the forecourt and of the strips along Addison and Clark; how much of the 125 ft was paved.

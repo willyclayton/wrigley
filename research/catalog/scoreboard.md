@@ -335,7 +335,17 @@ Every board follows the game on the field (`src/scene/boards.ts`). How each give
 The other games of each date, their runs by inning, first pitches and lengths are from Retrosheet's game logs, and a batter's season
 line before the game (from 1982, when a message board began to give it) from its event files (`scripts/build-boards.mjs`).
 
-**Assumptions:** a batter's number stays dark where it is not known; before 1932, when the Cubs first wore numbers, BATTER is his
+**Uniform numbers** (24 Dec 2026; `nums` in `public/data/plays/<year>.json`, written by `scripts/build-numbers.py`): 1,131 of the 2,469 men in the
+games of 1932-2025, and nearly all from 1998. The same number is on the man's back. In this order:
+1. The Cubs to 1997, `research/catalog/uniform-numbers.json`, 334 entries: the "Uniform Number Data" pages of the club's 2002 and 2025 media guides (the
+   last five users of each number, and the first), the season cards' own number for the year's hitter, and the numbered rosters printed in the guides of
+   1963 to 1987. A spring roster counts only where another document agrees within three years (a second guide or that season's program), because men
+   changed numbers after spring: the 1977 guide gives Bobby Murcer 30 and he wore 7. Sixteen entries for years with no guide are held between two guides that agree.
+   `null`: the documents disagree, or two men would share a number.
+2. MLB's public stats service: that game's box score, then the man's roster entry on that date, then the season's roster. Its box scores carry numbers
+   from about 1998. Where they disagree the box score wins.
+
+**Assumptions:** a batter's number stays dark where it is not known (most visitors and many Cubs before 1998); before 1932, when the Cubs first wore numbers, BATTER is his
 place in the order; other games run evenly from first pitch to last out, from 1:30 or 7:30 pm where no start is known; a second game
 starts 25 minutes after the first; the yellow figures are held for the years before 2017; the umpires' numbers are blank.
 

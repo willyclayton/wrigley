@@ -13,7 +13,12 @@ import { Crowd } from './seating';
 //   What is documented
 //   - Open space, not dirt: a strip of nearly 60 ft along Clark and Seminary kept out of the park for shops that were never
 //     built, and "an enormous space ... set aside for automobiles" (Selter, and The Building of Chicago's Wrigley Field, SABR).
-//   - The main entrance at Clark and Addison (Shea, Wrigley Field). No photograph of it has been found.
+//   - The main entrance at Clark and Addison (Shea, Wrigley Field).
+//   - The Addison side on a game day of 1914, in one photograph (Chicago Daily News, Chicago History Museum; the copy at
+//     rememberwrigleyfield.com, 450 px, research/img/rwf): rows of automobiles in the open ground behind the stand and a crowd
+//     between them and the street, nothing fencing it off (context.ts); the ground storey closed by a wall with a row of openings
+//     under the lower girders; at the curve a long white signboard on those girders, over two to three bays, a small white board
+//     and a white booth with a window below it; no sign on the roof yet. The lettering cannot be read in the copy: left blank.
 //   - A gate at the south end of the Sheffield wall: a taller pier beside the stuccoed building, then a braced timber frame
 //     (Rigot panorama, April 1914, and the 1915 panorama, bottom left of both).
 //   - A gate at the north-west corner: four square piers under light caps, three openings, braced leaves in two of them, a board
@@ -21,9 +26,10 @@ import { Crowd } from './seating';
 //   - Upright iron pickets closing the end of the stand (LoC 2007663728, April 1914).
 //   - Light, even ground behind the stand at its Sheffield end (Rigot panorama); a sidewalk outside (captions, May 1914).
 //   What is assumed
-//   - The surface: concrete at the corner and along the columns, rolled stone screenings elsewhere. No photograph shows it.
-//   - The main entrance's form: four open bays of the frame, pickets like those at the stand's end in the others, three plain
-//     wooden ticket booths. No lettering: none is known.
+//   - The surface: concrete at the corner and along the columns, rolled stone screenings elsewhere. In the 1914 photograph it is
+//     hidden by cars and people.
+//   - The main entrance's form: four open bays of the frame under the signboard, pickets like those at the stand's end on the
+//     Clark and Seminary side, three plain booths where the photograph shows one. All held to 1922.
 //   - The width of the north-west and Sheffield gates, within about 15 ft.
 const SHEFF = 298, FRONT = 58, DEPTH = 100;
 /** The bays of the frame that stand open as the main entrance: from column 10 to column 14, round the middle of the curve. */
@@ -40,6 +46,12 @@ const leafTex = () => T.canvasTex('leaf-early', 256, 218, (c, w, h) => {
   c.fillStyle = '#4c4a40'; c.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 16) { c.fillStyle = `rgba(0,0,0,${0.05 + 0.12 * ((x * 7) % 5) / 5})`; c.fillRect(x, 0, 16, h); c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x, 0, 1.5, h); }
   c.strokeStyle = '#a9a18d'; c.lineWidth = 12; for (const m of [0, w / 2]) { c.strokeRect(m + 6, 6, w / 2 - 12, h - 12); c.beginPath(); c.moveTo(m + 8, m ? 8 : h - 8); c.lineTo(m + w / 2 - 8, m ? h - 8 : 8); c.stroke(); }
+});
+
+/** The wall of the ground storey on the Addison side: boarded below, an opening with a thin upright in it above; 6.6 ft by 11.6. */
+const lowWallTex = () => T.canvasTex('lowwall-early', 132, 232, (c, w, h) => {
+  c.fillStyle = '#6a7067'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 11) { c.fillStyle = `rgba(0,0,0,${0.04 + 0.1 * ((x * 5) % 7) / 7})`; c.fillRect(x, 0, 11, h); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, 118, 1.5, h - 118); }
+  c.fillStyle = '#171b1a'; c.fillRect(12, 16, w - 24, 98); c.fillStyle = '#868c80'; c.fillRect(w / 2 - 2, 16, 4, 98); c.fillRect(0, 8, w, 7); c.fillRect(0, 114, w, 8);
 });
 
 export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[], year: number, brick: THREE.Material, cap: THREE.Material) {
@@ -68,18 +80,22 @@ export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[
 
   // ---- the ground storey: pickets between the columns, open at the corner, where the leaves stand folded in
   {
-    const q = new QuadList(), D = DEPTH - 1.4;
+    const q = new QuadList(), wall = new QuadList(), D = DEPTH - 1.4;
     for (let i = 0; i < st.length - 1; i++) {
       const a = out(st[i], D), b = out(st[i + 1], D);
       if (i >= OPEN[0] && i < OPEN[1]) { for (const s of [st[i], st[i + 1]]) face(q, out(s, D), out(s, D - 11), 0, 8, 8); continue; }
-      if (a[1] < -150 && b[0] > 250) { if (a[0] < 250) face(q, a, [250, a[1]], 0, 8, 8); continue; } // the stuccoed building stands in the last bay
-      face(q, a, b, 0, 8, 8);
+      if (a[1] < -150 && b[0] > 250) { if (a[0] < 250) face(wall, a, [250, a[1]], 0, 11.6, 6.6); continue; } // the stuccoed building stands in the last bay
+      if (i >= OPEN[1]) face(wall, a, b, 0, 11.6, 6.6); else face(q, a, b, 0, 8, 8);
     }
     const e = st[0]; face(q, out(e, 6), out(e, D), 0, 8, 8); // the third-base end (LoC 2007663728)
-    add(F, q.build()!, pickets, { cast: false });
+    add(F, q.build()!, pickets, { cast: false }); add(F, wall.build()!, sharedMat('lowWallEarly', () => mat({ map: lowWallTex(), roughness: 0.95, side: THREE.DoubleSide })));
+    // the signboard on the lower girders over the entrance, about 6.5 ft high, and the small board under it
+    const sign = sharedMat('signEarlyOut', () => mat({ color: 0xe9e6db, roughness: 0.9, side: THREE.DoubleSide })), sg = st.slice(OPEN[0], OPEN[0] + 3), edge = sharedMat('signEdgeEarly', () => mat({ color: 0x3a3f3a, roughness: 0.9, side: THREE.DoubleSide }));
+    add(F, ribbon(sg, () => [[DEPTH - 0.6, 13], [DEPTH - 0.6, 19.5]], [16, 6.5]), sign); add(F, ribbon(sg, () => [[DEPTH - 0.9, 12.7], [DEPTH - 0.9, 19.8], [DEPTH - 0.5, 19.8], [DEPTH - 0.5, 19.5]], [16, 7]), edge);
+    const s0 = out(st[11], DEPTH - 0.5), s1 = out(st[12], DEPTH - 0.5), L = dist(s0, s1), k0 = 0.5 - 4 / L, k1 = 0.5 + 4 / L, small = new QuadList(), on = (k: number): P2 => [s0[0] + (s1[0] - s0[0]) * k, s0[1] + (s1[1] - s0[1]) * k]; face(small, on(k0), on(k1), 9.6, 11.2, 8); add(F, small.build()!, sign);
   }
   // ticket booths: 5 by 5 ft, boarded, a low roof, a window to the street with a shelf under it
-  const wood = sharedMat('boothEarly', () => mat({ map: T.plankTexture('#c9c2ae', 'booth'), roughness: 0.9, side: THREE.DoubleSide })), roof = sharedMat('boothRoofEarly', () => mat({ color: 0x4a453d, roughness: 0.95 })), dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
+  const wood = sharedMat('boothEarly2', () => mat({ map: T.plankTexture('#e6e2d6', 'booth2'), roughness: 0.9, side: THREE.DoubleSide })), roof = sharedMat('boothRoofEarly', () => mat({ color: 0x4a453d, roughness: 0.95 })), dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
   const folk = new Crowd(year); let h = year * 0.31;
   const man = (x: number, y: number, to: P2, lift = 0) => folk.add(x, 2.93 + lift, -y, Math.atan2(to[0], -to[1]), h += 0.618, true, 0);
   for (const i of [11, 12, 13]) {

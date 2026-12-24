@@ -49,9 +49,11 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   const robot = typeof navigator !== 'undefined' && navigator.webdriver, flat = () => 0, hill = (x: number, z: number) => mound([x, -z]);
 
   // ---- the figures ------------------------------------------------------------------------------------------------
-  const all: Acting[] = []; let fresh = false;
+  const all: Acting[] = []; let fresh = false, nums: Record<string, number> = {};
   const make = (id: string, team: 0 | 1, seed: number, role: Role, lefty: boolean, player: Who) => {
-    const f = new Figure(lookFor(year, teams[team], team === 1, seed, role, lefty, warm), 1), x = new Acting(f, id); f.group.userData.player = player; f.group.visible = false; g.add(f.group); all.push(x); fresh = true; return x;
+    // his own number where a record gives it (build-numbers.py); where none does, one that no known teammate wears stands in (an assumption)
+    const L = lookFor(year, teams[team], team === 1, seed, role, lefty, warm), own = nums[id], worn = new Set(Object.values(nums)); if (L.number) { if (own !== undefined) L.number.n = own; else while (worn.has(L.number.n)) L.number.n = L.number.n % 60 + 1; }
+    const f = new Figure(L, 1), x = new Acting(f, id); f.group.userData.player = player; f.group.visible = false; g.add(f.group); all.push(x); fresh = true; return x;
   };
   /** Someone who is always there: a coach, an umpire, a man at the dugout rail, a reliever warming up. */
   interface Extra { a: ActorState; role: Role; seed: number; player: Who; y: number; act?: Acting; /** a reliever's own count */ count?: number; mate?: Extra }
@@ -165,7 +167,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   // Once its plays arrive the ten-second loop gives way: both sides take their turns, batting and throwing with the hands
   // Retrosheet's rosters give.
   g.userData.setPlays = (file: PlaysFile, minutes: number | null) => {
-    game = new Game(file, year, minutes, dug); last = null; drawn = null;
+    nums = file.nums ?? {}; game = new Game(file, year, minutes, dug); last = null; drawn = null;
     const vt = file.rec.find(r => r[0] === 'i' && r[1] === 'visteam')?.[2], ht = file.rec.find(r => r[0] === 'i' && r[1] === 'hometeam')?.[2];
     if (vt) teams[0] = String(vt); if (ht) teams[1] = String(ht);
     return game;

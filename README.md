@@ -45,7 +45,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
 | `public/data/schedule/` | Home games by season, one file per decade, with each game's sky, temperature and first pitch where Retrosheet has them (generated: `build-schedules.mjs`, then `build-weather.mjs`) |
-| `public/data/plays/` | Each year's featured game, play by play (generated: `build-plays.mjs`, then `build-boards.mjs` for the other games of the day) |
+| `public/data/plays/` | Each year's featured game, play by play (generated: `build-plays.mjs`, then `build-boards.mjs` for the other games of the day and `build-numbers.py` for the uniform numbers) |
 | `public/data/context.json` | Block geometry in field coordinates (generated) |
 | `public/data/people/` | The people seen close: shapes, poses and pictures (generated: `scripts/people/build.py`), the players' body and recorded movements (`player.py`, `moves.py`), and the hand with the ticket (`hand.py`) |
 | `public/data/sound/crowd.mp3` | A stadium crowd cheering, for the W button (generated: `scripts/crowd-sound.py`) |
