@@ -559,7 +559,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const innerAt = (D: number, s: Station) => { const d = tiers(D, s).Ds; return Math.min(d, Math.max(D - 22, 5 + (DECK_H + 8.9 - h0) / rake)); };
     if (deckW) {
       if (SET) add('bleachers', ribbon(bl, (D, s) => [[D - deckAt(s) + 0.2, WKs(D, s) - 0.12], [D + 0.2, WKs(D, s) - 0.12]], [10, 10]), concreteMat('#b4b0a5'));
-      else add('bleachers', ribbon(bl, (D, s) => [[innerAt(D, s), topH(D, s) - 0.12], [D - 1, topH(D, s) - 0.12]], [10, 10]), concreteMat('#b9bab7'));
+      else {
+        add('bleachers', ribbon(bl, (D, s) => [[innerAt(D, s), topH(D, s) - 0.12], [D - 1, topH(D, s) - 0.12]], [10, 10]), concreteMat('#b9bab7'));
+        // its underside (its gray and depth an assumption): without it the deck cast no shade and vanished from below
+        add('bleachers', ribbon(bl, (D, s) => [[D - 1, topH(D, s) - 1.1], [innerAt(D, s), topH(D, s) - 1.1]], [10, 10]), concreteMat('#8d9089'));
+      }
       if (year >= 2015) {
         // brick to 13 ft under a clay-tile coping; above it the decks overhang behind green steel fascias (2016, 2018 photographs)
         const fb = (D: number, s: Station) => Math.max(14.2, topH(D, s) - 2.6);
