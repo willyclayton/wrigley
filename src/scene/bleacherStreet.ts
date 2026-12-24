@@ -1,3 +1,4 @@
+import { castPlayer, type Man } from './bronze';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, Station } from './geom';
@@ -154,17 +155,14 @@ function ticketWindowTex(): THREE.CanvasTexture {
   }, false);
 }
 
-/** A bronze figure on a granite plinth, about life size and a half. */
 /** Harry Caray by Lou Cella, dedicated April 12, 1999 (2005 photograph research/img/exterior/2005_harry_caray_statue.jpg,
  *  2010 photograph research/img/p2/scoreboard/2010_caray_statue_at_gate.jpg). Larger than life, leaning forward in a zip
  *  jacket with the Cubs roundel on its left breast, the big glasses, the microphone thrust out in his right hand and the left
  *  arm flung wide; he rises from the thighs out of a mass of fans' faces, between two little grandstands, on a polished black
  *  granite plinth about 4 ft each way. The plinth stands corner-on to the statue: the dedication on the face to his left, his
  *  call on the face to his right. +z is the way he faces. */
-function carayStatue(): THREE.Group {
-  const g = new THREE.Group(), P = 4.25;
-  const bronze = sharedMat('bronzeC', () => mat({ color: 0x5f4a38, roughness: 0.36, metalness: 0.55 }));
-  const darkB = sharedMat('bronzeDark', () => mat({ color: 0x241b14, roughness: 0.5, metalness: 0.3 })), lightB = sharedMat('bronzeLight', () => mat({ color: 0x8c6f4f, roughness: 0.3, metalness: 0.6 }));
+export function carayStatue(): THREE.Group {
+  const g = new THREE.Group();
   const granite = sharedMat('graniteBlack', () => mat({ color: 0x111213, roughness: 0.12, metalness: 0.2 }));
   const face = (lines: string[], key: string, size: number) => sharedMat('caray' + key, () => mat({ roughness: 0.12, metalness: 0.2, map: T.canvasTex('caray' + key, 256, 256, (c, w, h) => {
     c.fillStyle = '#111213'; c.fillRect(0, 0, w, h); c.fillStyle = '#e2ded6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${size}px Arial, sans-serif`;
@@ -175,65 +173,23 @@ function carayStatue(): THREE.Group {
   const ins = [granite, face(['"LET ME HEAR \'YA ...', 'A ONE ... A TWO ...', 'A THREE ....."', '- HARRY CARAY'], 'Call', 18), granite, granite, face(['DEDICATED BY THE CHICAGO CUBS', 'APRIL 12, 1999'], 'Ded', 17), granite];
   const plinth = mesh(new THREE.BoxGeometry(4, 4, 4), ins); plinth.position.y = 2; plinth.rotation.y = Math.PI / 4;
   const cap = mesh(new THREE.BoxGeometry(4.25, 0.25, 4.25), granite); cap.position.y = 4.12; cap.rotation.y = Math.PI / 4;
-  // the bronze: a lumpy crowd with faces in it, and a little grandstand either side
-  const bits: THREE.BufferGeometry[] = [];
-  const lump = new THREE.SphereGeometry(1, 18, 12), pos = lump.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = 1 + 0.12 * Math.sin(x * 9.1 + z * 7.3) * Math.cos(y * 8.7); pos.setXYZ(i, x * k * 1.5, Math.max(-0.2, y) * k * 1.75, z * k * 1.0); }
-  lump.computeVertexNormals(); lump.translate(0, P + 0.2, 0.05); bits.push(lump);
-  for (const [x, y, z, r] of [[-1.05, 1.0, 0.72, 0.24], [-0.45, 1.25, 0.95, 0.26], [0.2, 1.05, 1.0, 0.25], [0.75, 1.55, 0.78, 0.27], [1.2, 1.0, 0.6, 0.22], [-1.35, 0.6, 0.35, 0.2]]) { const h = new THREE.SphereGeometry(r, 10, 8); h.scale(1, 1.2, 1); h.translate(x, P + y, z); bits.push(h); }
-  for (const sx of [-1, 1]) {
-    const st1 = new THREE.BoxGeometry(1.3, 0.45, 1.5); st1.translate(sx * 1.75, P + 0.22, 0.1); bits.push(st1);
-    const st2 = new THREE.BoxGeometry(0.9, 0.4, 1.5); st2.translate(sx * 1.95, P + 0.62, 0.1); bits.push(st2);
-    const roof = new THREE.BoxGeometry(1.3, 0.08, 1.6); roof.rotateZ(sx * 0.25); roof.translate(sx * 1.85, P + 1.05, 0.1); bits.push(roof);
-  }
-  // the figure, leaning forward about 10 degrees
-  const lean = 0.17, up = (y: number) => [Math.sin(lean) * (y - P - 1), y] as [number, number];
-  const limb = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => {
-    const L = a.distanceTo(b), c = new THREE.CylinderGeometry(r1, r0, L, 10); c.translate(0, L / 2, 0);
-    c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); c.translate(a.x, a.y, a.z); bits.push(c);
-    const j = new THREE.SphereGeometry(r1, 10, 8); j.translate(b.x, b.y, b.z); bits.push(j);
-  };
-  for (const sx of [-0.33, 0.33]) limb(new THREE.Vector3(sx, P + 0.9, 0.1), new THREE.Vector3(sx * 1.05, P + 2.75, 0.1 + up(P + 2.75)[0]), 0.45, 0.42);
-  const torso = new THREE.LatheGeometry([[0.01, 0], [0.7, 0.05], [0.86, 0.55], [0.88, 1.05], [0.82, 1.55], [0.66, 1.95], [0.34, 2.12], [0.01, 2.18]].map(([r, y]) => new THREE.Vector2(r, y)), 16);
-  torso.scale(1, 1, 0.72); torso.rotateX(lean); torso.translate(0, P + 2.55, 0.1 + up(P + 2.55)[0]); bits.push(torso);
-  const hz = 0.1 + up(P + 5.2)[0] + 0.12, hy = P + 5.15;
-  const head = new THREE.SphereGeometry(0.46, 16, 12); head.scale(1, 1.15, 0.98); head.translate(0, hy, hz); bits.push(head);
-  const neck = new THREE.CylinderGeometry(0.3, 0.34, 0.4, 10); neck.translate(0, hy - 0.55, hz - 0.05); bits.push(neck);
-  const sh = (sx: number) => new THREE.Vector3(sx * 0.86, P + 4.35, 0.1 + up(P + 4.35)[0]);
-  // right arm (his right, -x) straight out in front, the microphone in the fist pointing across to his left
-  const rE = new THREE.Vector3(-0.8, P + 4.05, 1.1), rH = new THREE.Vector3(-0.42, P + 4.25, 2.15);
-  limb(sh(-1), rE, 0.3, 0.27); limb(rE, rH, 0.27, 0.24);
-  const fist = new THREE.SphereGeometry(0.25, 10, 8); fist.scale(1.1, 0.9, 1); fist.translate(rH.x, rH.y, rH.z + 0.1); bits.push(fist);
-  const mic = new THREE.CylinderGeometry(0.07, 0.08, 1.0, 8); mic.rotateZ(Math.PI / 2 - 0.25); mic.translate(rH.x + 0.45, rH.y + 0.12, rH.z + 0.1); bits.push(mic);
-  const flag = new THREE.BoxGeometry(0.3, 0.28, 0.28); flag.rotateZ(-0.25); flag.translate(rH.x + 0.72, rH.y + 0.19, rH.z + 0.1); bits.push(flag);
-  const ball = new THREE.SphereGeometry(0.2, 10, 8); ball.scale(1.35, 1, 1); ball.rotateZ(-0.25); ball.translate(rH.x + 1.05, rH.y + 0.28, rH.z + 0.1); bits.push(ball);
-  // left arm flung out to the side and forward, hand open
-  const lE = new THREE.Vector3(1.55, P + 4.15, 0.75), lH = new THREE.Vector3(2.15, P + 4.05, 1.35);
-  limb(sh(1), lE, 0.3, 0.27); limb(lE, lH, 0.27, 0.23);
-  const palm = new THREE.BoxGeometry(0.42, 0.12, 0.5); palm.rotateY(-0.6); palm.rotateZ(0.3); palm.translate(lH.x + 0.22, lH.y + 0.05, lH.z + 0.2); bits.push(palm);
-  mesh(mergeGeometries(bits.map(b => b.index ? b.toNonIndexed() : b)), bronze);
-  // the glasses: heavy dark frames, and the patch of the roundel on the jacket
-  const glass: THREE.BufferGeometry[] = [];
-  for (const sx of [-0.19, 0.19]) { const t = new THREE.TorusGeometry(0.16, 0.045, 6, 14); t.scale(1.1, 0.85, 1); t.translate(sx, hy + 0.06, hz + 0.44); glass.push(t); }
-  const br = new THREE.BoxGeometry(0.1, 0.04, 0.04); br.translate(0, hy + 0.08, hz + 0.45); glass.push(br);
-  mesh(mergeGeometries(glass.map(b => b.index ? b.toNonIndexed() : b)), darkB);
-  const patch = new THREE.CircleGeometry(0.2, 16); patch.rotateX(0.1); patch.translate(0.42, P + 3.95, 0.1 + up(P + 3.95)[0] + 0.66); mesh(patch, lightB);
+  castPlayer(g, cap, 4.245, 'caray', true);
   g.traverse(m => { m.userData.feature = 'statues'; });
   return g;
 }
 
-/** A bronze player on a plinth. `lines`: a black granite plinth lettered in white serif capitals on its front (+z), as the
- *  Williams (2010) and Santo (2011) statues stand at Gate D (photographs research/img/p2/streetwalls/
- *  2010s_gate_d_billy_williams_221e86e0.jpg and 2011_sheffield_addison_santo_statue_beeb5f12.jpg); `bat`: false for a fielder. */
-export function statue(kind: 'caller' | 'batter' = 'caller', o: { lines?: string[]; bat?: boolean; side?: string[]; foot?: string; black?: boolean; ph?: number; pw?: number } = {}): THREE.Group {
-  if (kind === 'caller') return carayStatue();
+/** A bronze player (bronze.ts) on a black granite plinth lettered in white serif capitals on its front (+z), and given `side`
+ *  on the face to the right of it (+x). */
+export function statue(who: Man, o: { lines?: string[]; side?: string[]; foot?: string; ph?: number; pw?: number; blue?: boolean } = {}): THREE.Group {
   const g = new THREE.Group(), lines = o.lines;
-  const bronze = sharedMat('bronze', () => mat({ color: 0x5a4632, roughness: 0.45, metalness: 0.75 }));
-  const stone = lines || o.black ? sharedMat('plinthBlack', () => mat({ color: 0x161617, roughness: 0.22, metalness: 0.15 })) : sharedMat('plinth', () => concreteMat('#4a4744', 0.6));
-  const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rz = 0, rx = 0) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.rotation.set(rx, 0, rz); k.castShadow = true; g.add(k); return k; };
+  const stone = sharedMat('plinthBlack', () => mat({ color: 0x161617, roughness: 0.22, metalness: 0.15 }));
   // the lettered plinths are about as high as a man's chest and a little wider than tall (both photographs)
-  const ph = o.ph ?? (lines || o.black ? 4.2 : 3.4), pw = o.pw ?? (lines || o.black ? 4.6 : 4.4);
-  part(new THREE.BoxGeometry(pw, ph, pw), stone, 0, ph / 2, 0);
+  const ph = o.ph ?? 4.2, pw = o.pw ?? 4.6, block = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pw), stone);
+  block.position.y = ph / 2; block.castShadow = block.receiveShadow = true; g.add(block);
+  // the round of rough ground he stands on, cast with him
+  const base = new THREE.CylinderGeometry(pw * 0.42, pw * 0.44, 0.14, 28); base.translate(0, ph + 0.07, 0);
+  const ground = new THREE.Mesh(base, sharedMat('bronzeBase', () => mat({ color: 0x5b4632, roughness: 0.6, metalness: 0.5 }))); ground.castShadow = ground.receiveShadow = true; g.add(ground);
+  castPlayer(g, block, ph, who, o.blue ?? true);
   // lettered faces: the front (+z) and, given `side`, the face to its right as one stands before it (+x)
   const face = (ls: string[], foot: string | undefined, rot: number) => {
     const key = ls.join('|') + (foot ?? ''), tex = T.canvasTex('plinthTxt' + key, 512, Math.round(512 * ph / pw), (c, w, h) => {
@@ -247,12 +203,6 @@ export function statue(kind: 'caller' | 'batter' = 'caller', o: { lines?: string
   };
   if (lines) face(lines, o.foot, 0);
   if (o.side) face(o.side, undefined, Math.PI / 2);
-  const y0 = ph;
-  for (const sx of [-0.55, 0.55]) part(new THREE.CylinderGeometry(0.36, 0.3, 3.3, 8), bronze, sx, y0 + 1.65, 0);
-  part(new THREE.CylinderGeometry(0.78, 0.62, 2.7, 10), bronze, 0, y0 + 4.55, 0);
-  part(new THREE.SphereGeometry(0.52, 12, 10), bronze, 0, y0 + 6.55, 0);
-  part(new THREE.CylinderGeometry(0.2, 0.18, 2.2, 6), bronze, 0.7, y0 + 5.2, 0.5, 0.9); part(new THREE.CylinderGeometry(0.2, 0.18, 2.2, 6), bronze, -0.7, y0 + 5.2, 0.5, -0.9);
-  if (o.bat !== false) part(new THREE.CylinderGeometry(0.09, 0.13, 3.6, 6), bronze, 0.5, y0 + 7.2, 0.7, 0.35);
   g.traverse(m => { m.userData.feature = 'statues'; });
   return g;
 }
@@ -340,7 +290,7 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
         .forEach(([k, t]) => kit.panel(op, side(k), 6.5, 1.1, yP14 - 0.1, stand(t), -STAND_F + 0.25));
     }
     // Harry Caray, moved here from Addison and Sheffield in 2010
-    if (year >= 2010) { const st = statue('caller'), p = op.pos(sGate, 13, 0); st.position.copy(p); st.rotation.y = op.yaw(sGate); park.add(st); }
+    if (year >= 2010) { const st = carayStatue(), p = op.pos(sGate, 13, 0); st.position.copy(p); st.rotation.y = op.yaw(sGate); park.add(st); }
   }
   // ---- along the walls: pilasters, vents, gates ----
   {

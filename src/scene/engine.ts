@@ -2,6 +2,7 @@ import { EXPOSURE, HDR } from './light'; // first: it changes three.js's shader 
 import { walkFor } from './arrival';
 import { TicketHand } from './ticket';
 import * as THREE from 'three';
+import { cast } from './bronze';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildPark, fieldOutline, ParkOpts, viewAt } from './park';
 import { fieldOutline as earlyOutline, placeEarly } from './parkEarly';
@@ -227,6 +228,7 @@ export class Engine {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false; // see shadowDirty
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
     this.camera = new THREE.PerspectiveCamera(48, 1, 1, 75000);
+    cast.redraw = () => { this.dirty = this.shadowDirty = true; };
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.455, minDistance: 6, maxDistance: 2600, maxTargetRadius: 700, screenSpacePanning: false, zoomSpeed: 1.4, rotateSpeed: 0.55 });
     this.controls.addEventListener('start', () => { if (this.ring) { this.ring = null; this.controls.update(); } }); // whoever takes hold of the picture has it

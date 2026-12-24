@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P2, dist, hash, pointInPoly, smooth } from './geom';
 import { FEATURES } from '../data/features';
 import * as CT from './contextTextures';
@@ -7,6 +8,7 @@ import { CAR_LEN, carColors, fleet, parkedCars } from './cars';
 import { viewer } from './humans';
 import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
+import type { Man } from './bronze';
 import { Crowd } from './seating';
 import { viewSpots } from './park';
 import { walkFor } from './arrival';
@@ -1570,9 +1572,16 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           }
           c.fillStyle = trim; c.fillRect(0, Y(3 + sh) - 2, w, 4); c.fillRect(0, 0, w, Y(h - 0.9)); // floor band and eaves band
         });
-        const tb = new THREE.Mesh(new THREE.CylinderGeometry(R, R, Ht, 8, 1, true, -Math.PI / 8), body);
+        const flat = (b: THREE.BufferGeometry) => { const q = b.toNonIndexed(); q.computeVertexNormals(); return q; }; // eight flat faces, each with its own shade
+        const tb = new THREE.Mesh(flat(new THREE.CylinderGeometry(R, R, Ht, 8, 1, true, -Math.PI / 8)), body);
         tb.rotation.y = rot; tb.position.set(tc[0], Ht / 2 - 0.7, -tc[1]); tb.userData.feature = 'blockOld'; g.add(tb);
-        const cH = 17.5, cone = new THREE.Mesh(new THREE.ConeGeometry(R + 0.6, cH, 8, 1, false, -Math.PI / 8), canvasMat(red ? 'tred' : 'tlight', 4, 4, c => { c.fillStyle = red ? '#a90c0a' : '#a3a5a2'; c.fillRect(0, 0, 4, 4); }));
+        const cH = 17.5, cone = new THREE.Mesh(flat(new THREE.ConeGeometry(R + 0.6, cH, 8, 1, false, -Math.PI / 8)), canvasMat(red ? 'tred' : 'tlight', 512, 256, (c, w, hh) => {
+          // painted sheet metal: a rib down each corner, a few laps across, and the weather (ov_2393743488)
+          c.fillStyle = red ? '#a90c0a' : '#a3a5a2'; c.fillRect(0, 0, w, hh);
+          for (let i = 0; i < 260; i++) { const a = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, b = Math.abs(Math.sin(i * 78.233) * 12345.678) % 1; c.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)'; c.fillRect(a * w, b * hh, 3 + a * 5, 14 + b * 40); }
+          for (let y = 1; y < 6; y++) { c.fillStyle = 'rgba(0,0,0,0.20)'; c.fillRect(0, hh * y / 6, w, 1.5); c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(0, hh * y / 6 - 1.5, w, 1.5); }
+          for (let i = 0; i <= 8; i++) { const x = i * w / 8; c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x - 3, 0, 6, hh); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x - 1, 0, 2, hh); }
+        }));
         cone.rotation.y = rot; cone.position.set(tc[0], h + cH / 2, -tc[1]); cone.userData.feature = 'blockOld'; g.add(cone);
       }
     }
@@ -1931,12 +1940,30 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     { const c = fromGrid(-330, 255.5), m = new THREE.Mesh(new THREE.PlaneGeometry(40, 23), plazaBoardMat(year)); m.position.set(c[0], 22 + 11.5, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]); m.userData.feature = 'gallagher'; g.add(m);
       const fr = fromGrid(-330, 256.5); B('gallagher', 'steel').box(fr[0], fr[1], 21, 42, 25, 1.4, ANG_E, K(0x1c1d1f)); }
     // Ernie Banks on the plaza from 2018, facing south, on a black plinth about 5 ft high lettered ERNIE BANKS / "MR. CUB" over a
-    // small DEDICATED MARCH 31, 2008 (photograph research/img/p2/gallagher/42488184315.jpg). Ryne Sandberg from 2024 at the
-    // lawn's north-east edge, facing the lawn, on a wider black plinth lettered RYNE SANDBERG / "RYNO" over a paragraph too
-    // small to read, not drawn (research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg; the spot is read from
-    // that photograph, about +-20 ft). Both figures are generic; Sandberg's is a fielder, without a bat.
-    if (year >= 2018) { const q = fromGrid(-345, 135), b = statue('batter', { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 5, pw: 4.8 }); b.position.set(q[0], Y_BASE, -q[1]); b.rotation.y = Math.atan2(-GN[0], GN[1]); put(b); }
-    if (year >= 2024) { const q = fromGrid(-270, 204), r = statue('batter', { lines: ['RYNE SANDBERG', '\u201cRYNO\u201d'], bat: false, ph: 4.6, pw: 6 }); r.position.set(q[0], Y_BASE, -q[1]); r.rotation.y = Math.atan2(-GE[0], GE[1]); put(r); }
+    // small DEDICATED MARCH 31, 2008 (photograph research/img/p2/gallagher/42488184315.jpg). In 2022 the four players' statues were
+    // set in a row on the north side of the plaza (mlb.com, May 20, 2022: Fergie Jenkins's unveiled, beside Banks, Williams and
+    // Santo); Ryne Sandberg joined on June 23, 2024. Their places are OpenStreetMap's, west to east: one without a name (Jenkins,
+    // as the only one left), Banks, Williams, Santo, Sandberg, put on the north edge of the lawn, where the photograph of
+    // September 2024 has Sandberg (research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg), good to about 6 ft.
+    const banks = { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 5, pw: 4.8 };
+    const stands = (who: Man, e: number, n: number, o: Parameters<typeof statue>[1]) => { const q = fromGrid(e, n), s = statue(who, o); s.position.set(q[0], Y_BASE, -q[1]); s.rotation.y = Math.atan2(-GN[0], GN[1]); put(s); };
+    if (year >= 2018 && year < 2022) stands('banks', -345, 135, banks);
+    if (year >= 2022) {
+      const N = 215.2; stands('jenkins', -360, N, { ph: 4.6 }); // the lettering of his plinth is not photographed: left plain
+      stands('banks', -345, N, banks); stands('williams', -316, N, { lines: ['\u201cSWEET SWINGING\u201d', 'BILLY WILLIAMS'] }); stands('santo', -301, N, { lines: ['RON SANTO'] });
+      // Sandberg's wider plinth: the paragraph between is too small to read, and is not drawn
+      if (year >= 2024) stands('sandberg', -286, N, { lines: ['RYNE SANDBERG', '\u201cRYNO\u201d'], foot: 'DEDICATED JUNE 23, 2024', ph: 4.6, pw: 6 });
+      // the planter the plinths are set in: grey concrete, about 3 ft high, tall plumed grasses over low flowers, a pale bench along
+      // its front (the same photograph, which shows its east end; carried along the row, and back to 2022, by assumption)
+      const at = [-360, -345, -316, -301, ...(year >= 2024 ? [-286] : [])], ends = [-368, ...at.flatMap((e, i) => { const h = i === 4 ? 3 : 2.4; return [e - h, e + h]; }), year >= 2024 ? -278 : -293], wallK = K(0x7d7d7a), pk = B('gallagher', 'plain');
+      const grass = plumeMat(), cards: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < ends.length; i += 2) {
+        const a = ends[i], b = ends[i + 1], w = b - a, q = fromGrid((a + b) / 2, N + 0.4); if (w < 0.5) continue; pk.box(q[0], q[1], Y_BASE, w, 3, 5, ANG_E, wallK); pk.box(q[0], q[1], Y_BASE + 3, w - 0.6, 0.35, 4.2, ANG_E, K(0x4f6137));
+        if (w > 8) { const s = fromGrid((a + b) / 2, N - 3); pk.box(s[0], s[1], Y_BASE + 1.35, w - 3, 0.3, 1.5, ANG_E, K(0xbdb8ac)); }
+        for (let k = 0, n = Math.round(w * 1.1); k < n; k++) { const h = hash(k * 3.7 + i), c = fromGrid(a + 0.8 + (w - 1.6) * (k + 0.5) / n, N + (hash(k * 5.1 + i) - 0.4) * 3), tall = 2.4 + h * 1.6; for (const r of [0, 1.05, 2.1]) { const p = new THREE.PlaneGeometry(tall * 0.75, tall); p.rotateY(r + h * 3); p.translate(c[0], Y_BASE + 3.2 + tall / 2, -c[1]); cards.push(p); } }
+      }
+      const m = new THREE.Mesh(mergeGeometries(cards)!, grass); m.castShadow = m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m);
+    }
     // "Gallagher Way" and the globe on the terrace fascia, centred west of the board, about 28 ft long (summer 2018,
     // research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg), on the chord of the curved south face
     if (year >= 2018) { const A = fromGrid(-384, 234), Bq = fromGrid(-356, 242.5), L = dist(A, Bq), t: P2 = [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L], nr: P2 = [t[1], -t[0]]; plate('gallagher', [(A[0] + Bq[0]) / 2 + nr[0] * 1.2, (A[1] + Bq[1]) / 2 + nr[1] * 1.2], nr, 19.4, 28, 4.4, gwFasciaMat(), false); }
@@ -2391,6 +2418,12 @@ function canvasMat(key: string, w: number, h: number, draw: (c: CanvasRenderingC
   canvasMats.set(key, m); return m;
 }
 /** The tower clock: white dot markers and hands on dark glass, no numerals (2018 photograph). */
+/** A clump of tall ornamental grass, green blades under straw-coloured plumes (the plaza's planters, September 2024). */
+const plumeMat = () => Object.assign(canvasMat('plumes', 192, 256, (c, w, h) => {
+  c.clearRect(0, 0, w, h); c.lineCap = 'round';
+  for (let i = 0; i < 70; i++) { const x = w * (0.5 + (hash(i * 3.1) - 0.5) * 0.34), l = hash(i * 7.7), dx = (hash(i * 5.3) - 0.5) * w * 0.8, top = h * (0.34 + l * 0.3); c.strokeStyle = ['#5d7a35', '#6f8b42', '#4c662c', '#8b9350'][i % 4]; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + dx * 0.15, h * 0.6, x + dx, top); c.stroke(); }
+  for (let i = 0; i < 20; i++) { const x = w * (0.5 + (hash(i * 9.1) - 0.5) * 0.3), dx = (hash(i * 2.3) - 0.5) * w * 0.52, top = h * (0.03 + hash(i * 4.9) * 0.16); c.strokeStyle = '#a59a62'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + dx * 0.2, h * 0.5, x + dx, top + h * 0.1); c.stroke(); c.strokeStyle = i % 2 ? '#cdb583' : '#bfa470'; c.lineWidth = 6.5; c.beginPath(); c.moveTo(x + dx * 0.93, top + h * 0.17); c.lineTo(x + dx, top); c.stroke(); }
+}, 0, true), { side: THREE.DoubleSide, transparent: false, roughness: 1 });
 const clockMat = () => canvasMat('clock', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#20282c'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 2, 0, 7); c.fill(); c.fillStyle = '#ffffff';
   for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(w / 2 + Math.cos(a) * w * 0.4, h / 2 + Math.sin(a) * h * 0.4, k % 3 ? 5 : 8, 0, 7); c.fill(); }
   c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + w * 0.2, h / 2 - h * 0.12); c.stroke(); c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 - w * 0.05, h / 2 - h * 0.33); c.stroke(); }, 0.3, true);

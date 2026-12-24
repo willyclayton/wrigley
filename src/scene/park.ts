@@ -18,7 +18,7 @@ import { staff } from './staff';
 import { buildScoreboard } from './scoreboard';
 import { Path } from './exterior';
 import { BAYS, bayOf, bayYear, buildFacade, facadeEra } from './facade';
-import { bleacherGateSpec, bleacherStreet, endPanelTex, statue, streetEnds2006 } from './bleacherStreet';
+import { bleacherGateSpec, bleacherStreet, carayStatue, endPanelTex, statue, streetEnds2006 } from './bleacherStreet';
 import { brickBond, brickBondNormal } from './texturesExt';
 import { registerCache } from './cache';
 
@@ -319,7 +319,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           const top = left ? 15.92 : 15.5; add('wall', ribbon(piece, () => [[0.1, WALL + 0.25], [0.1, top], [0.6, top], [0.6, WALL + 0.25]], [8, 8]), plankMat('#2d5a41'));
           if (left && year < 1985) {
             add('wall', ribbon(piece, () => [[0.5, top], [0.5, top + 4.4]], [8, 8]), plankMat('#a9aca3'));
-            add('wall', ribbon(piece, () => [[0.6, top + 4.4], [0.6, top + 19.4]], [1.6, 1.6]), alphaMat('cornerChain', T.chainLinkTexture('#7d827e', 0.3) /* fainter than the wire: from the roofs the mesh averages out, and at 0.9 it lay over the field as a grey sheet */, { roughness: 0.5, metalness: 0.4 }), { cast: false });
+            // in the photograph the wire can hardly be seen: thin posts about 11.5 ft apart with a rail along the top and another
+            // a third of the way up (from the ivy's 11.5 ft: 10.4 px to the foot, posts 120 px apart, rails at 15 and 3.6 ft)
+            add('wall', ribbon(piece, () => [[0.6, top + 4.4], [0.6, top + 19.4]], [11.5, 15]), alphaMat('cornerChain', T.canvasTex('cornerChainTex', 512, 512, (c, w, h) => {
+              c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(125,130,126,0.17)'; c.lineWidth = 1.6; for (let k = -h; k < w + h; k += 9) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.moveTo(k, 0); c.lineTo(k - h, h); c.stroke(); }
+              c.fillStyle = '#7f8a83'; c.fillRect(0, 0, 9, h); c.fillRect(0, 0, w, 7); c.fillRect(0, h * (1 - 3.6 / 15), w, 6);
+            }), { roughness: 0.5, metalness: 0.4, alphaTest: 0 }), { cast: false });
           }
           continue;
         }
@@ -1020,14 +1025,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   // Harry Caray's statue stood on the Addison sidewalk in front of Gate D, near Sheffield, from its dedication on April 12,
   // 1999 until it moved to the bleacher gate in 2010 (2005 photograph research/img/exterior/2005_harry_caray_statue.jpg,
   // ribbed precast panels of the right-field end behind it; research/exterior.md). Distance out from the wall: assumption.
-  if (year >= 1999 && year < 2010) { const k = fPath.len * 54 / BAYS, c = statue('caller'); c.position.copy(fPath.pos(k, 10, 0)); c.rotation.y = fPath.yaw(k); park.add(c); }
+  if (year >= 1999 && year < 2010) { const k = fPath.len * 54 / BAYS, c = carayStatue(); c.position.copy(fPath.pos(k, 10, 0)); c.rotation.y = fPath.yaw(k); park.add(c); }
   // Ernie Banks, 2008: on the Clark Street plaza north of the ticket windows, in front of the open ramps, on a black granite
   // plinth about 4.5 ft square lettered ERNIE BANKS / "MR. CUB" on its west face and "LETS PLAY TWO" (so spelt) on its south,
   // a low red-brick planter wall behind it (photograph research/img/p2/facade-old/2008_banks_statue_clark_2597917956.jpg, read
   // in research/catalog/facade-old.md); held to 2015. August 2016: on the west curve in front of the ticket windows on a black
   // plinth whose lettering is not read (research/catalog/facade-new.md, B16), held for 2017. From 2018 on the plaza (context.ts).
   if (year >= 2008 && year <= 2017) {
-    const k = fPath.len * (year <= 2015 ? 20.5 : 22.5) / BAYS, b = year <= 2015 ? statue('batter', { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], side: ['\u201cLETS PLAY TWO\u201d'] }) : statue('batter', { black: true });
+    const k = fPath.len * (year <= 2015 ? 20.5 : 22.5) / BAYS, b = year <= 2015 ? statue('banks', { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], side: ['\u201cLETS PLAY TWO\u201d'], blue: year >= 2012 }) : statue('banks');
     b.position.copy(fPath.pos(k, year <= 2015 ? 18 : 13, 0)); b.rotation.y = fPath.yaw(k); park.add(b);
     if (year <= 2015) { // the planter wall, about 2 ft high in running bond under a pale cap, some 6 ft behind
       const p = fPath.pos(k, 12, 0), wl = new THREE.Mesh(new THREE.BoxGeometry(18, 2, 1.3), sharedMat('banksWall', () => mat({ color: 0x7a3a2e, roughness: 0.85 })));
@@ -1042,13 +1047,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   // a lamp post beside it (photographs research/img/p2/streetwalls/2010s_gate_d_billy_williams_221e86e0.jpg and
   // 2011_sheffield_addison_santo_statue_beeb5f12.jpg, read in research/catalog/streetwalls.md "2010-2014"). Their plinths are
   // still at the corner in September 2021, before the sportsbook took it (research/catalog/facade-new.md), so both are held at
-  // the same spots to 2021: where they stood during the 2015-16 works is not photographed (an assumption). The bronze figures
-  // are the generic batter, without the bat for Santo, who is throwing.
+  // the same spots to 2021: where they stood during the 2015-16 works is not photographed (an assumption).
   if (year >= 2010 && year <= 2021) {
-    const k = fPath.len * 54.5 / BAYS, g = fPath.pos(k, 0, 0), w = statue('batter', { lines: ['\u201cSWEET SWINGING\u201d', 'BILLY WILLIAMS'] });
+    const k = fPath.len * 54.5 / BAYS, g = fPath.pos(k, 0, 0), w = statue('williams', { lines: ['\u201cSWEET SWINGING\u201d', 'BILLY WILLIAMS'] });
     w.position.set(g.x - 17.7, 0, g.z + 17.7); w.rotation.y = fPath.yaw(k); park.add(w);
     // grid (east 376, north -212) in field feet (context.ts: the Addison kerb about north -232, Sheffield's about east 384)
-    if (year >= 2011) { const r = statue('batter', { lines: ['RON SANTO'], bat: false }); r.position.copy(V(356.8, -242.9, 0)); r.rotation.y = Math.atan2(-0.0842, 0.9964); park.add(r); }
+    if (year >= 2011) { const r = statue('santo', { lines: ['RON SANTO'] }); r.position.copy(V(356.8, -242.9, 0)); r.rotation.y = Math.atan2(-0.0842, 0.9964); park.add(r); }
   }
   {
     const fe = facadeEra(year);

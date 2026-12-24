@@ -103,6 +103,9 @@ function shape(piece: string, lod: number) {
   for (let i = 0; i < L.v; i++) { for (let k = 0; k < 3; k++) { bone[i * 4 + k] = b3[i * 3 + k]; wgt[i * 4 + k] = w3[i * 3 + k]; } bone[i * 4 + 3] = reg[i]; wgt[i * 4 + 3] = ao[i]; }
   const N = new Int8Array(d.buf, at(L.nrm), L.v * 3), nrm = new Int8Array(L.v * 4); for (let i = 0; i < L.v; i++) for (let k = 0; k < 3; k++) nrm[i * 4 + k] = N[i * 3 + k];
   if (piece.startsWith('head.')) scalp(pos, nrm, reg, wgt, lod); else for (let i = 0; i < L.v; i++) if (reg[i] === SKIN) wgt[i * 4 + 3] = Math.max(wgt[i * 4 + 3], 34); // a shade of 0 is the scalp's alone
+  // trousers draw in under a shirt that hangs over them: thinned, the two would cross at the hem
+  if (piece.startsWith('body.') && piece !== 'body.fSkirt') { let hem = 9; for (let i = 0; i < L.v; i++) if (reg[i] === 0) hem = Math.min(hem, pos[i * 3 + 1]);
+    for (let i = 0; i < L.v; i++) if (reg[i] === PANTS) { const k = 0.07 * THREE.MathUtils.smoothstep(pos[i * 3 + 1], hem - 0.02, hem + 0.12); pos[i * 3] -= nrm[i * 4] / 127 * k; pos[i * 3 + 2] -= nrm[i * 4 + 2] / 127 * k; } }
   // the pictures are not flipped (an ImageBitmap cannot be), so v runs down
   const U = new Uint16Array(d.buf, at(L.uv), L.v * 2), uv = new Uint16Array(L.v * 2); for (let i = 0; i < L.v; i++) { uv[i * 2] = U[i * 2]; uv[i * 2 + 1] = 65535 - U[i * 2 + 1]; }
   const s = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nrm, 4, true), uv: new THREE.BufferAttribute(uv, 2, true), aBone: new THREE.BufferAttribute(bone, 4), aWgt: new THREE.BufferAttribute(wgt, 4, true), index: new THREE.BufferAttribute(new Uint16Array(d.buf, at(L.idx), L.t * 3), 1) };
@@ -146,7 +149,7 @@ void human(inout vec3 p, inout vec3 n) {
   float fl = mod(iPose.z, 8.0), base = floor(iPose.z / 8.0), sd = fract(iPose.w), s2 = fract(sd * 7.31 + 0.27), s3 = fract(sd * 13.7 + 0.61), reg = aBone.w;
   vec3 J = base < 0.5 ? vec3(${f(jm.head[1])}, ${f(jm.head[2])}, ${f(jm.hat[0])}) : vec3(${f(jf.head[1])}, ${f(jf.head[2])}, ${f(jf.hat[0])});
   // hair goes up under a hat
-  if (reg > ${HAIR - 0.5} && reg < ${HAIR + 0.5} && mod(fl, 2.0) > 0.5) { float over = max(smoothstep(-0.03, 0.10, p.y - J.z + 0.12 * (0.1 - p.z)), smoothstep(0.12, 0.2, p.z) * smoothstep(-0.32, -0.2, p.y - J.z)); vec3 c = vec3(0.0, J.z - 0.05, ${f(jm.hat[1])}); p = mix(p, c + (p - c) * vec3(0.80, 0.72, 0.80), over); }
+  if (reg > ${HAIR - 0.5} && reg < ${HAIR + 0.5} && mod(fl, 2.0) > 0.5) { float over = max(smoothstep(-0.03, 0.10, p.y - J.z + 0.30 * (0.1 - p.z)), smoothstep(0.12, 0.2, p.z) * smoothstep(-0.32, -0.2, p.y - J.z)); vec3 c = vec3(0.0, J.z - 0.05, ${f(jm.hat[1])}); p = mix(p, c + (p - c) * vec3(0.78, 0.70, 0.76), over); }
   float hw = 0.0; for (int i = 0; i < 3; i++) { float b = aBone[i]; hw += b > 3.5 && b < 4.5 ? aWgt[i] : b > 2.5 && b < 3.5 ? aWgt[i] * 0.4 : 0.0; }
   ${mode === 'seat' ? `
   float cW = 0.62831853, watch = smoothstep(3.2, 4.6, uP) * (1.0 - smoothstep(5.0, 6.8, uP));
@@ -212,7 +215,7 @@ function materials(mode: Mode, c: Clocks) {
         // the tint: pictures are stored at half strength, so a tint is doubled; what is shown as painted has a tint of one
         float early = floor(fl0 / 4.0), sh1 = fract(sd0 * 31.7);
         vec3 shoe = early > 0.5 ? mix(vec3(0.030, 0.018, 0.012), vec3(0.11, 0.045, 0.02), sh1) : sh1 < 0.42 ? vec3(0.55, 0.55, 0.53) : sh1 < 0.66 ? vec3(0.035) : sh1 < 0.86 ? vec3(0.16, 0.17, 0.19) : vec3(0.09, 0.05, 0.03);
-        vTint = reg < 0.5 ? vec4(iA * 2.0, 0.93) : reg < 1.5 ? vec4(skin * 2.0, 0.56) : reg < 2.5 ? vec4(iA * 2.0, 0.9) : reg < 3.5 ? vec4(iC * 2.0, 0.92) : reg < 4.5 ? vec4(iA * 2.0, 0.5) : reg < 5.5 ? vec4(vec3(1.0), 0.6) : reg < 6.5 ? vec4(vec3(1.62, 1.6, 1.54), 0.55) : reg < 7.5 ? vec4(shoe * 2.0, 0.5) : vec4(vec3(0.05, 0.05, 0.07), 0.6);
+        vTint = reg < 0.5 ? vec4(iA * 2.0, 0.93) : reg < 1.5 ? vec4(skin * 2.0, 0.56) : reg < 2.5 ? vec4(iA * 2.0, 0.9) : reg < 3.5 ? vec4(iC * 2.0, 0.92) : reg < 4.5 ? vec4(max(iA, vec3(0.019, 0.015, 0.013)) * 2.0, 0.62) : reg < 5.5 ? vec4(vec3(1.0), 0.6) : reg < 6.5 ? vec4(vec3(1.62, 1.6, 1.54), 0.55) : reg < 7.5 ? vec4(shoe * 2.0, 0.5) : vec4(vec3(0.05, 0.05, 0.07), 0.6);
         vHu = vec4(aWgt.w, reg, 0.0, 0.0); vMop = iA;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = hp;');
     sh.fragmentShader = sh.fragmentShader
@@ -227,13 +230,26 @@ function materials(mode: Mode, c: Clocks) {
         }` : `if (vKit.w > 0.5) { // the vendors' smock of the 1970s, in red, white and blue stripes
           float sx = fract(vKit.x / 0.46); diffuseColor.rgb = (sx < 0.25 ? vec3(0.44, 0.02, 0.03) : sx < 0.5 ? vec3(0.72) : sx < 0.75 ? vec3(0.02, 0.05, 0.26) : vec3(0.72)) * (0.55 + 0.9 * tx.g);
         }`}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vTint.w;')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vTint.w; gStrand = vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5} ? tx.g : -1.0;`)
+      // hair catches the light along its strands: a pale band where it turns away from the crown and a wider one, in its own
+      // colour, just under it (Kajiya and Kay's rule, shifted as Marschner's measurements have it), broken up strand by strand
+      .replace('#include <lights_physical_pars_fragment>', `float gStrand = -1.0;
+#include <lights_physical_pars_fragment>
+void RE_Direct_Human(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  if (gStrand < 0.0) { RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); return; }
+  float nl = dot(geometryNormal, directLight.direction), st = (gStrand - 0.5) * 1.6; vec3 up = (viewMatrix * vec4(0.0, 1.0, 0.12, 0.0)).xyz, T = normalize(up - geometryNormal * dot(up, geometryNormal) + 1e-4), H = normalize(directLight.direction + geometryViewDir);
+  vec3 lit = directLight.color * smoothstep(-0.25, 0.55, nl); float a = dot(normalize(T + geometryNormal * (0.10 + 0.22 * st)), H), b = dot(normalize(T + geometryNormal * (-0.14 + 0.28 * st)), H);
+  reflectedLight.directDiffuse += directLight.color * clamp(nl * 0.8 + 0.2, 0.0, 1.0) * BRDF_Lambert(material.diffuseColor);
+  reflectedLight.directSpecular += lit * clamp(0.55 + st, 0.1, 1.3) * (0.030 * pow(max(1.0 - a * a, 0.0), 40.0) + (material.diffuseColor * 0.22 + 0.006) * pow(max(1.0 - b * b, 0.0), 9.0));
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Human`)
       // hair is shaded as one rounded mass from either side; skin and hair have no cloth folds
       .replace('#include <normal_fragment_maps>', `if (vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5}) normal = normalize(vNormal); else if (vHu.y < 0.5 || (vHu.y > 1.5 && vHu.y < 3.5)) {\n#include <normal_fragment_maps>\n}`)
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = mix(clamp(vHu.x * 1.12, 0.0, 1.0), 0.6, bald); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-9'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-11'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
   depth.customProgramCacheKey = () => 'human-depth-' + mode + '-6';

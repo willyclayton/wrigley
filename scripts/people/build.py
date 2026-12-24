@@ -406,9 +406,12 @@ def build():
         res = occlusion([G, S, K], [skinmesh(P, HEADF, LIMB[sex])]); hand = (P0[K.T][:, :, 0].__abs__() > 4.05).all(1); fl = []
         for M, (ao, vis), n in ((G, res[0], 3), (S, res[1], 1)): fl.append(flatten(M, ao, widen(M, vis, n)))
         seen = widen(K, res[2][1], 1); wrist = np.zeros(len(K.V), bool); wrist[np.intersect1d(K.T[hand], K.T[~hand])] = True
-        for sel in (hand, ~hand): fl.append(flatten(Mesh(K.V, K.T[sel], K.UV[sel], K.region[sel], K.cel[sel], K.W), res[2][0], seen[sel], wrist))      # the ring they share is kept by both
+        leg = ~hand & (K.W[K.T][:, :, [pose.ID[b + s] for b in ('thigh', 'shin', 'foot') for s in 'LR']].sum(2).mean(1) > .5); ring = np.intersect1d(K.T[leg], K.T[~hand & ~leg]); wrist[ring] = True
+        for sel in (hand, ~hand & ~leg, leg): fl.append(flatten(Mesh(K.V, K.T[sel], K.UV[sel], K.region[sel], K.cel[sel], K.W), res[2][0], seen[sel], wrist))      # the ring they share is kept by both
         fl.append(flatten(C, np.ones(len(C.V)), np.ones(len(C.T), bool)))
-        bare = len(fl[3]['T']) > 1500; return None, [thin(fl, [1700, 260, 760, 420 if bare else 200, 200]), thin(fl, [560, 80, 170, 130 if bare else 60, 60])]
+        # legs by themselves: sharing the arms' triangles, bare calves were thinned away to wires at the second level
+        bare = len(fl[4]['T']) > 600; keep = [i for i, p in enumerate(fl) if len(p['T'])]; pick = lambda b: thin([fl[i] for i in keep], [b[i] for i in keep]); print('  %s: %d leg faces' % (k, len(fl[4]['T'])), flush=True)
+        arms = len(fl[3]['T']) > 1300; return None, [pick([1700, 260, 760, 380 if arms else 200, 240 if bare else 40, 200]), pick([560, 80, 170, 120 if arms else 60, 120 if bare else 24, 60])]
     pieces.update({'body.' + k: l for k, (_, l) in spread(outfit, list(OUTFITS)).items()})
     # hands on their own for the players: the right one, at rest and closed round a bat, in the frame players.ts uses: from the
     # wrist, fingers down -y, palm to +z, in dm

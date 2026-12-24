@@ -247,7 +247,7 @@ const FRAME = [0xd9d6cc, 0xb8bfb6, 0xc9c2a8, 0x9aa7a6, 0xd2c6b0].map(C);
 // pale gravel, near white in the sun, the rest dark tar; every one has a brick parapet with a lighter coping, and chimneys along
 // the party walls. 2022 aerials (public/photos/aerial-from-center-field-2022.jpg): white and silver membranes, pale gravel, some
 // still dark. The change is spread from 1975, an assumption; before 1951 the same mix is held.
-const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x454341, 0x9b968e].map(C), ROOF_NEW = [0x8f8d88, 0xa3a4a1, 0x504e4c, 0x85837e, 0xabacaa, 0x63615d, 0x979692, 0x787570].map(C), COPING = C(0x9c958a), COMMON = [0xa08a70, 0x937c63, 0xab967c, 0x8a7560].map(C);
+const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x454341, 0x9b968e].map(C), ROOF_NEW = [0x8f8d88, 0xa3a4a1, 0x504e4c, 0x85837e, 0xabacaa, 0x63615d, 0x979692, 0x787570].map(C), ROOF_NOW = [0xb4b5b2, 0x9d9e9b, 0x5a5856, 0xa8a7a2, 0xc4c5c3, 0x6c6a66, 0xb0afaa, 0x85837e].map(C), COPING = C(0x9c958a), COMMON = [0xa08a70, 0x937c63, 0xab967c, 0x8a7560].map(C);
 /** How far the low city is built: every lot to here, then repeated blocks, then blocks in outline; beyond, painted. */
 const OUTER = LITE ? 9500 : 13500, MIDDLE = LITE ? 5500 : 8200;
 let ROOF = ROOF_OLD; const SHINGLE = [0x4f4a46, 0x5c544d, 0x6a5a50, 0x4a4d50].map(C);
@@ -256,15 +256,15 @@ const LEAF = [0x58763a, 0x668542, 0x4c6a34, 0x728d4a, 0x5d7b3e].map(C);
 /** The far city for one year. */
 export function buildFar(year: number): THREE.Group {
   const g = new THREE.Group(); g.name = 'far-' + year;
-  g.add(land(year)); ROOF = year >= 1975 ? ROOF_NEW : ROOF_OLD;
+  g.add(land(year)); ROOF = year >= 2008 ? ROOF_NOW : year >= 1975 ? ROOF_NEW : ROOF_OLD; // white membranes on about half by the 2022 aerial; from 2008 is an assumption
   const bld = new FB(), trees = new FB(), hi = new FB(), R = LITE ? 3300 : 4800;
   const inNear = (e: number, n: number, pad: number) => e > NEAR.e0 - pad && e < NEAR.e1 + pad && n > NEAR.n0 - pad && n < NEAR.n1 + pad;
   const clark = (e: number, n: number) => Math.abs(e - clarkE(n)) * CLARK_K;
   const r2 = (e: number, n: number) => Math.hypot(e - PARK_C[0], n - PARK_C[1]);
   const vacant = year < 1916 ? 0.14 : year < 1930 ? 0.06 : 0.02, garages = year >= 1922, courts = year < 1912 ? 0.03 : year < 1930 ? 0.1 : 0.12;
   // street trees: young in 1914, full elms by mid-century, thinned by Dutch elm disease in the 1970s, replanted since
-  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.92 : 1.12;
-  const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : 0.8, elm = year < 1975;
+  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.98 : year < 2015 ? 1.22 : 1.42; // 2022 aerial: crowns stand above the three-flats' roofs and cover close to half the view
+  const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : year < 2015 ? 0.8 : 0.94, elm = year < 1975;
   const trunkK = C(0x3d342c);
   const tree = (e: number, n: number, s: number, sd: number, to = trees, bare = false, fine = false) => {
     const p = P(e, n, 0), sc = s * tS * (0.8 + 0.4 * hash(sd * 1.7)), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc, k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];

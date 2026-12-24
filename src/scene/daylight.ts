@@ -90,11 +90,11 @@ const HEMI_GND: Key[] = [[20, 0.478, 0.455, 0.40], [0, 0.48, 0.40, 0.33], [-10, 
 const OVC: Key[] = [[30, 0.78, 0.795, 0.83], [8, 0.70, 0.71, 0.74], [0, 0.48, 0.47, 0.49], [-4, 0.25, 0.23, 0.25], [-9, 0.095, 0.085, 0.09], [-16, 0.055, 0.047, 0.045]];
 const OVC_HZ: Key[] = [[30, 0.84, 0.85, 0.87], [8, 0.77, 0.77, 0.78], [0, 0.56, 0.53, 0.53], [-4, 0.30, 0.27, 0.28], [-9, 0.11, 0.10, 0.10], [-16, 0.062, 0.054, 0.05]];
 
-/** Haze: light falls off exponentially with distance. On a fair day, Chicago summer air, about 10 miles' visibility: 7% at
- *  1,000 ft, a third at a mile, five sixths at downtown's five miles (outfield-from-home-1995.jpg and the 1988 photograph:
- *  pale distance even under a blue sky). The sky multiplies it (WX). The haze is laid over the light itself, not the
- *  finished picture, where its brightness counts for more: 0.000034 here looks from the air about as 0.000072 did before. */
-export const FOG_DENSITY = 0.000034;
+/** Haze: light falls off exponentially with distance. On a fair day a tenth of the light at a mile is haze and two fifths at
+ *  downtown's five miles, matched to the tones of the 2022 aerial (public/photos/aerial-from-center-field-2022.jpg: the shade
+ *  between the houses a mile off is still nearly black, and the horizon only pale). Hazier days are on record too
+ *  (outfield-from-home-1995.jpg); the sky multiplies it (WX). The haze is laid over the light itself, not the finished picture. */
+export const FOG_DENSITY = 0.000019;
 
 /** The sky over the game: Retrosheet's three words for it. Where the record has none, fair weather (`sunny`). */
 export type Sky = 'sunny' | 'cloudy' | 'overcast';

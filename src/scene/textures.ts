@@ -28,12 +28,15 @@ export const FIELD_MIN = -100, FIELD_SPAN = 560;
  *  (research/LEARNINGS.md, S6): on screen it is a yellow-green, hue 80-95 degrees with red at 0.8-0.9 of green (c.1954
  *  postcard 0.75; sandberg-at-bat-1988 0.89; outfield-from-home-1995 0.90; junipers-2005 0.80; first-base-grandstand-2012
  *  0.76; upper-deck-panorama-2018 0.88; rooftop-view-sheffield-2024 0.83), where the model drew it a blue-green (hue
- *  100-120). No colour photograph shows the turf before 1937: drawn like 1937-69 a little drier, an assumption. */
+ *  100-120). From 2015 the dirt is redder and the grass deeper: the middle of upper-deck-panorama-2018, the 2022 aerial,
+ *  video-board-and-ivy-2024 and grandstand-after-game-2025 (dirt: green 0.71 of red, blue 0.51; first-base-grandstand-2012
+ *  is still tan). No colour photograph shows the turf before 1937: drawn like 1937-69 a little drier, an assumption. */
 export function fieldColors(year: number) {
   if (year < 1937) return { dirt: '#a78b68', grass: '#758042', grass2: '#6b763c' };
   if (year < 1970) return { dirt: '#b79a72', grass: '#708044', grass2: '#66773e' };
   if (year < 2008) return { dirt: '#c2a57c', grass: '#737f45', grass2: '#6a7640' };
-  return { dirt: '#b3845c', grass: '#6d7d42', grass2: '#62713b' };
+  if (year < 2015) return { dirt: '#b3845c', grass: '#6d7d42', grass2: '#62713b' };
+  return { dirt: '#b37c51', grass: '#677a39', grass2: '#5b6d32' };
 }
 
 /** Top-down painting of the playing surface, drawn directly in field feet. Chalk lines are geometry (see `diamond`),
@@ -49,18 +52,20 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
     const poly = () => { c.beginPath(); outline.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); };
+    // a patch of drier or lusher grass fades out at its edge; a hard-edged one reads as a disc from the upper deck
+    const patch = (x: number, y: number, rx: number, ry: number, rot: number, rgb: string, a: number) => {
+      c.save(); c.translate(x, y); c.rotate(rot); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1.25); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.5, `rgba(${rgb},${a * 0.8})`); g.addColorStop(1, `rgba(${rgb},0)`);
+      c.fillStyle = g; c.fillRect(-1.25, -1.25, 2.5, 2.5); c.restore();
+    };
     const mow = (inner: boolean) => {
       if (era === 0) { // patchy, hand-kept turf with worn ground where the fielders stand
-        for (let i = 0; i < 420; i++) {
-          c.fillStyle = hash(i) > 0.5 ? 'rgba(160,150,80,0.07)' : 'rgba(30,60,20,0.08)';
-          c.beginPath(); c.ellipse(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 8 + hash(i * 7) * 30, 6 + hash(i * 11) * 18, hash(i) * 3, 0, 7); c.fill();
-        }
+        for (let i = 0; i < 420; i++) patch(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 8 + hash(i * 7) * 30, 6 + hash(i * 11) * 18, hash(i) * 3, hash(i) > 0.5 ? '160,150,80' : '30,60,20', hash(i) > 0.5 ? 0.08 : 0.09);
         if (!inner) for (const [x, y, r] of [[60, 290, 16], [215, 215, 18], [290, 60, 16], [118, 62, 9], [62, 118, 9]]) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(150,125,85,0.5)'); g.addColorStop(1, 'rgba(150,125,85,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
       } else if (era === 1) { // reel-mower passes, barely visible
         c.save(); c.rotate(Math.PI / 4);
         for (let i = -60; i < 60; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.022)' : 'rgba(0,30,0,0.03)'; c.fillRect(-700, i * 9, 1400, 9); }
         c.restore();
-        for (let i = 0; i < 200; i++) { c.fillStyle = hash(i) > 0.5 ? 'rgba(170,160,90,0.05)' : 'rgba(20,60,20,0.06)'; c.beginPath(); c.ellipse(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 10 + hash(i * 7) * 34, 8 + hash(i * 11) * 20, hash(i) * 3, 0, 7); c.fill(); }
+        for (let i = 0; i < 200; i++) patch(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 10 + hash(i * 7) * 34, 8 + hash(i * 11) * 20, hash(i) * 3, hash(i) > 0.5 ? '170,160,90' : '20,60,20', hash(i) > 0.5 ? 0.06 : 0.07);
       } else if (era === 3) { // straight bands across the line from the plate to centre field
         c.save(); c.rotate(Math.PI / 4);
         const bw = inner ? 9 : 16;

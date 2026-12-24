@@ -67,7 +67,7 @@ export function headGeo(head: string, long: boolean, lod: number, tee = false): 
 // ---- faces ------------------------------------------------------------------------------------
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How much of a spot on the head is hair, below the cap: sideburns, round the ears, down the back. */
-function hairAt(x: number, y: number, z: number, long: boolean, noise: number): number {
+export function hairAt(x: number, y: number, z: number, long: boolean, noise: number): number {
   const a = Math.abs(Math.atan2(x, z)), burn = long ? -0.17 : -0.03, nape = long ? -0.42 : -0.25, ear = long ? -0.02 : 0.09;
   const line = a < 1.05 ? 0.24 : a < 1.18 ? 0.24 + (burn - 0.24) * smooth(1.05, 1.18, a) : a < 1.32 ? burn : a < 1.42 ? burn + (ear - burn) * smooth(1.32, 1.42, a) : a < 1.85 ? ear : ear + (nape - ear) * smooth(1.85, 2.15, a);
   const onEar = !long && Math.abs(x) > 0.292 && Math.abs(z + 0.02) < 0.13 && y < 0.1 ? 0 : 1;
