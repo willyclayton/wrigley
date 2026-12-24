@@ -134,9 +134,9 @@ export class Engine {
     const w = this.worlds.get(this.yearA); if (!w) return; const list = crowdShots(w.root, this.camera.aspect < 0.9); if (!list.length) return;
     this.ring = this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false); this.show = { list: still ? list.map(s => ({ ...s, p0: s.p1, l0: s.l1 })) : list, i: 0, t: 0, root: w.root }; this.quality.scene(performance.now()); this.shotFrame(0);
   }
-  /** The brightness of the hour, opened up for a shot under a deck. */
+  /** The brightness of the hour, opened up for a shot under a deck and a little for one close on the crowd. */
   private exposure = 0.62;
-  private expose() { const o = this.show ? this.show.list[this.show.i].open : 1; filmCrowd(!!this.show); this.renderer.toneMappingExposure = EXPOSURE.value = this.exposure * (1 + (o - 1) * (0.18 + 0.82 * this.flood)); }
+  private expose() { const s = this.show?.list[this.show.i], o = s ? s.open * (s.close ? 1.35 : 1) : 1; filmCrowd(!!this.show); this.renderer.toneMappingExposure = EXPOSURE.value = this.exposure * (1 + (o - 1) * (0.18 + 0.82 * this.flood)); }
   /** Cut to the next shot. */
   nextShot() { const s = this.show; if (!s) return; s.i = (s.i + 1) % s.list.length; s.t = 0; this.shotFrame(0); }
   private shotFrame(dt: number) {
@@ -191,7 +191,10 @@ export class Engine {
     crowdCheer.value = Math.min(1, t / 1.2); crowdSong.value.set(y >= WIN.sing ? shot : 0, beat);
     // the W comes round when the circle shows the racks from the outfield: the show is moved by whole beats, so it stays on the beat
     if (this.ring && this.winFreeze === null) { const d = W_AT + SHOW * (this.ring.a - Math.PI / 4) / (2 * Math.PI) - beat - this.showOff; if (Math.abs(d - SHOW * Math.round(d / SHOW)) > 1.5) this.showOff = Math.round(d + this.showOff); }
-    const show = y >= WIN.lights ? lightShow(t, beat + (this.winFreeze === null ? this.showOff : -9), p.calm) : { bank: [], w: 0 }; bankLevels(show.bank); this.winLevels = show.bank.map(k => k + 0.3 * show.w);
+    const show = y >= WIN.lights ? lightShow(t, beat + (this.winFreeze === null ? this.showOff : -9), p.calm) : { bank: [] as number[], w: 0 };
+    // close on the crowd the banks sink by a third at most: at the full show faces and flags are lost in the dark for the ten seconds of the W
+    if (this.show?.list[this.show.i].close) show.bank = show.bank.map(k => 0.62 + 0.38 * k);
+    bankLevels(show.bank); this.winLevels = show.bank.map(k => k + 0.3 * show.w);
     if (this.post) this.post.hold = y >= WIN.lights && t > 5; // the eye does not chase the flashes
     p.parts.forEach(q => q({ t, beat, w: show.w }));
   }
