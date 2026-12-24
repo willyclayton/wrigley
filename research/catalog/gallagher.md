@@ -126,3 +126,14 @@ Clark wall is 339 ft long), and depth, feet in from it.
 - `research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg` (2018, across Gallagher Way):
   - The brick bay of stacked glass-railed balconies stands over the entrance tower.
   - The grooved band starts just north of it. The brick seen above the low glass to the south is the back block's face.
+
+## Added 24 December 2026: the row of statues
+- Places from OpenStreetMap (the statue nodes, turned 1.17 degrees to the model's grid), all on the north edge of the lawn: unnamed -360/199,
+  Banks -345/204, Williams -316/208, Santo -301/209, Sandberg -286/209 (grid east/north). The model stands them in one line at n 215,
+  in the planter. The unnamed one is taken to be Jenkins: it is the only one of the five without a name on the map.
+- `p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg` (September 2024): Sandberg crouched with his glove out, blue cap, collar and
+  sleeve ends; the plinth stands flush in a gray concrete planter with plumed grasses and faces the lawn.
+- Sandberg unveiled June 23, 2024: https://en.wikipedia.org/wiki/Statue_of_Ryne_Sandberg ; "familiar defensive crouch":
+  https://www.ksl.com/article/sports/mlb/cubs-unveil-statue-depicting-hall-of-famer-ryne-sandberg-in-a-familiar-defensive-crouch/51050493
+- Jenkins, May 20, 2022: https://www.mlb.com/news/cubs-honor-fergie-jenkins-wrigley-statue (read only as a search summary). No photograph
+  on disk, so his pose is taken from the words and his plinth is left plain.

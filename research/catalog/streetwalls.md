@@ -273,3 +273,14 @@ Add, per era:
 10. Unviewed candidates already downloaded (thumbnails only) remain in
     /tmp/claude-0/s/857515144940/scratchpad/sw/dl and /tmp/claude-0/s/857515144940/scratchpad/sw/cm ;
     a list of further Commons titles not yet fetched is in /tmp/claude-0/s/857515144940/scratchpad/sw/p1.txt .
+
+## Added 24 December 2026: the walks and walls since 2015
+- `public/photos/aerial-from-center-field-2022.jpg`: beside the bleachers both streets are narrower than in the 2003-10 pictures. The
+  brick wall stands where the old sidewalk was and a brick walk takes the parking lane. No lane paint on these blocks.
+- `p2/streetwalls/2018_waveland_east_from_lf_gate` (2018): no grass or trees at the curb by the park.
+- `public/photos/rooftop-view-sheffield-2024.jpg` (2024): two decks behind the right-field rows, each with a green plate girder and a mesh rail,
+  on square green posts; the lower wall is red-brown brick.
+- Sidewalk on the park side of Sheffield: scored concrete from curb to wall in October 1923 (Tribune photograph of the ticket booths,
+  `p2/early/`) and in 2003 (from the 'L'). Waveland is assumed to match. The grass strip of 1900-14 is held to 1922.
+- The corner net in left field, `p2/interior/1978_lf-corner-door-fence_780819b.jpg`: 10.4 px to the foot from the 11.5 ft of ivy; posts
+  120 px apart (about 11.5 ft), rails at the top (15 ft) and at 3.6 ft; the wire itself can hardly be seen.
