@@ -3,13 +3,15 @@ import { DAY, skyNow } from './daylight';
 import { EXPOSURE, HDR, TO_SCENE } from './light';
 
 // The sky: the photo-matched colours by sun height (daylight.ts), the sun, stars, and clouds with depth.
-// The clouds are a layer of vapour from 4,000 to 7,000 ft, walked through ray by ray with light coming in from the sun. That
+// The clouds are fair-weather cumulus: heaps with a flat base at 4,000 ft, where rising air reaches its dew point, and a
+// billowing top as high as the heap is wide. `heaps` draws where they stand and how high they reach, as a map seen from
+// above; noise then swells and frays the edge. They are walked through ray by ray with light coming in from the sun. That
 // is far too much work for every frame, so it is done once for a place of the sun, into a round map of the whole sky, a
 // strip a frame, and done again when the sun has moved 1.5 degrees. The map holds how much sunlight and skylight each cloud sends to the eye and
 // how much sky it hides; the colours are put on when it is drawn, so they follow the time of day at once.
-// How much cloud there is comes from Retrosheet's word for the game (DAY.cover); where the puffs stand is made up.
+// How much cloud there is comes from Retrosheet's word for the game (DAY.cover); where the heaps stand is made up.
 
-const NOISE = 64, STRIPS = 8;
+const NOISE = 64, STRIPS = 24, SPAN = 118000, HEAPS = 768;
 const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadScene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
 quad.frustumCulled = false; quadScene.add(quad);
 const VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -30,6 +32,29 @@ function noiseVolume(r: THREE.WebGLRenderer): THREE.WebGL3DRenderTarget {
       gl_FragColor = vec4(clamp(mix(w0, 1.0, pf * 0.75) - 0.25, 0.0, 1.0), w1, worley(p, 16.0), pf); }` });
   quad.material = m; for (let i = 0; i < NOISE; i++) { m.uniforms.z.value = i + 0.5; r.setRenderTarget(rt, i); r.render(quadScene, quadCam); }
   m.dispose(); return rt;
+}
+
+/** Cumulus seen from above, a tile SPAN ft wide: how high each heap reaches, as a share of the layer, falling below zero
+ *  outside it. Each is several domes run together, the tallest near the middle; they gather in fields with clear sky between. */
+function heaps(r: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+  const rt = new THREE.WebGLRenderTarget(HEAPS, HEAPS, { type: HDR ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false });
+  const m = new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, fragmentShader: /* glsl */`
+    const float N = 15.0;
+    vec4 h42(vec2 p, float s) { p = mod(p, N); uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u); uint n = (q.x ^ q.y) * 1597334673u + uint(s) * 2798796415u; uvec4 k = n * uvec4(1597334673u, 3812015801u, 2798796415u, 1979697957u); k ^= k >> 15; k *= 2246822519u; k ^= k >> 13; return vec4(k) / 4294967295.0; }
+    float field(vec2 p, float n) { p *= n; vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 j = mod(i + 1.0, n);
+      return mix(mix(h42(i, 77.0).x, h42(vec2(j.x, i.y), 77.0).x, f.x), mix(h42(vec2(i.x, j.y), 77.0).x, h42(j, 77.0).x, f.x), f.y); }
+    void main() { vec2 uv = gl_FragCoord.xy / ${HEAPS}.0, p = uv * N, c0 = floor(p); float a = -1.0, b = -1.0;
+      for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
+        vec2 c = c0 + vec2(float(x), float(y)); vec4 q = h42(c, 1.0), w = h42(c, 2.0);
+        float gather = field(mod(c, N) / N, 4.0), size = mix(0.13, 0.62, pow(q.w, 1.9)), turn = w.x * 3.14159; vec2 at = c + 0.15 + 0.7 * q.xy, ax = vec2(cos(turn), sin(turn));
+        float h = -1.0;
+        for (int k = 0; k < 8; k++) { vec4 e = h42(c, 10.0 + float(k)); float far = k == 0 ? 0.0 : sqrt(e.x), rr = size * (k == 0 ? 0.58 : mix(0.50, 0.22, far * far)), t = e.y * 6.2832;
+          vec2 o = at + size * far * (ax * cos(t) * 1.25 + vec2(-ax.y, ax.x) * sin(t) * 0.7); float u = length(p - o) / rr, top = min(rr * mix(0.75, 1.5, e.z), 0.62) * (1.0 - 0.3 * far);
+          float d = top * (1.0 - u * u * mix(u, 1.0, 0.25)); h = max(h, d) + 0.05 * smoothstep(-0.2, 0.2, min(h, d)) * step(-0.9, h); }
+        // fewer, smaller heaps in the clear stretches: x for a fair day, y for a cloudy one
+        a = max(a, h - 1.6 * step(0.30 + 0.55 * gather, q.z + 0.12)); b = max(b, h * 1.25 + 0.05 - 1.6 * step(0.62 + 0.55 * gather, q.z)); }
+      gl_FragColor = vec4(${HDR ? 'clamp(a, -1.0, 1.0), clamp(b, -1.0, 1.0)' : 'clamp(a, -1.0, 1.0) * 0.5 + 0.5, clamp(b, -1.0, 1.0) * 0.5 + 0.5'}, 0.0, 1.0); }` });
+  quad.material = m; r.setRenderTarget(rt); r.render(quadScene, quadCam); m.dispose(); return rt;
 }
 
 const SKY_FRAG = /* glsl */`varying vec3 d; uniform vec3 sun, zen, low, haze, sunSky, cloud, gnd, ovc; uniform float night, dusk, cover, forEnv, hasClouds; uniform sampler2D clouds;
@@ -75,7 +100,7 @@ const SKY_FRAG = /* glsl */`varying vec3 d; uniform vec3 sun, zen, low, haze, su
     gl_FragColor = vec4(L, 1.0); }`;
 
 export class Sky {
-  readonly mesh: THREE.Mesh; private m: THREE.ShaderMaterial; private noise: THREE.WebGL3DRenderTarget | null = null;
+  readonly mesh: THREE.Mesh; private m: THREE.ShaderMaterial; private noise: THREE.WebGL3DRenderTarget | null = null; private heaps: THREE.WebGLRenderTarget | null = null;
   private maps: THREE.WebGLRenderTarget[] = []; private shown = 0; private strip = -1; private bake: THREE.ShaderMaterial | null = null;
   private forSun = new THREE.Vector3(); private forCover = -1;
   constructor(private r: THREE.WebGLRenderer, private size: number) {
@@ -91,7 +116,7 @@ export class Sky {
 
   /** The sun or the weather may have moved: begin a new map if it has by enough. */
   ask(now = false) {
-    const cover = skyNow() === 'cloudy' ? 0.56 : 0.34, sun = DAY.sun.value;
+    const cover = skyNow() === 'cloudy' ? 1 : 0, sun = DAY.sun.value;
     if (DAY.cover.value > 0.99) return;
     if (this.forCover === cover && this.forSun.dot(sun) > Math.cos(THREE.MathUtils.degToRad(1.5))) return;
     if (this.strip >= 0 && !now) return; // one at a time; the last one asked for is picked up when it is done
@@ -101,10 +126,10 @@ export class Sky {
   advance(): boolean {
     if (this.strip < 0) return false;
     const r = this.r, rt0 = r.getRenderTarget(), auto = r.autoClear, need = r.shadowMap.needsUpdate, tm = r.toneMapping; r.autoClear = false; r.shadowMap.needsUpdate = false; r.toneMapping = THREE.NoToneMapping;
-    this.noise ??= noiseVolume(r);
+    this.noise ??= noiseVolume(r); this.heaps ??= heaps(r);
     if (!this.maps.length) for (let i = 0; i < 2; i++) this.maps.push(new THREE.WebGLRenderTarget(this.size, this.size, { type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }));
     const b = this.bake ??= this.baker(), to = this.maps[1 - this.shown], S = this.size, y0 = Math.floor(this.strip * S / STRIPS), y1 = Math.floor((this.strip + 1) * S / STRIPS);
-    b.uniforms.noise.value = this.noise.texture; b.uniforms.sun.value.copy(this.forSun); if (b.uniforms.sun.value.y < 0.03) { b.uniforms.sun.value.y = 0.03; b.uniforms.sun.value.normalize(); }
+    b.uniforms.noise.value = this.noise.texture; b.uniforms.heaps.value = this.heaps.texture; b.uniforms.sun.value.copy(this.forSun); if (b.uniforms.sun.value.y < 0.03) { b.uniforms.sun.value.y = 0.03; b.uniforms.sun.value.normalize(); }
     b.uniforms.cover.value = this.forCover;
     to.scissorTest = true; to.scissor.set(0, y0, S, y1 - y0); to.viewport.set(0, 0, S, S);
     quad.material = b; r.setRenderTarget(to); r.render(quadScene, quadCam);
@@ -114,41 +139,50 @@ export class Sky {
   }
   get busy() { return this.strip >= 0; }
   /** The graphics card lost what was drawn on it: draw it again. */
-  lost() { this.noise?.dispose(); this.noise = null; this.maps.forEach(m => m.dispose()); this.maps = []; this.m.uniforms.hasClouds.value = 0; this.forCover = -1; this.strip = -1; }
+  lost() { this.noise?.dispose(); this.noise = null; this.heaps?.dispose(); this.heaps = null; this.maps.forEach(m => m.dispose()); this.maps = []; this.m.uniforms.hasClouds.value = 0; this.forCover = -1; this.strip = -1; }
 
   private baker() {
-    return new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, uniforms: { noise: { value: null }, sun: { value: new THREE.Vector3() }, cover: { value: 0.4 }, size: { value: this.size } }, fragmentShader: /* glsl */`
-      precision highp sampler3D; uniform sampler3D noise; uniform vec3 sun; uniform float cover, size;
-      const float LO = 4000.0, HI = 7000.0, RE = 20900000.0;
-      float remap(float x, float a, float b) { return clamp((x - a) / (b - a), 0.0, 1.0); }
+    return new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, uniforms: { noise: { value: null }, heaps: { value: null }, sun: { value: new THREE.Vector3() }, cover: { value: 0.4 }, size: { value: this.size } }, fragmentShader: /* glsl */`
+      precision highp sampler3D; uniform sampler3D noise; uniform sampler2D heaps; uniform vec3 sun; uniform float cover, size;
+      const float LO = 4000.0, HI = 9000.0, RE = 20900000.0;
+      /** How deep inside a heap a point is, before the noise: a share of the layer, below zero outside. */
+      float heap(vec3 p) { vec4 t = textureLod(heaps, p.xz / ${SPAN}.0 + vec2(0.13, 0.41), 0.0); float f = mix(t.x, t.y, cover); return ${HDR ? 'f' : 'f * 2.0 - 1.0'}; }
       float dens(vec3 p, bool fine) {
-        float h = (p.y - LO) / (HI - LO); if (h < 0.0 || h > 1.0) return 0.0;
-        // where the puffs stand: broad patches of cloud and of clear sky, flat at the base, rounded and thinner at the top
-        float w = textureLod(noise, vec3(p.xz / 52000.0, 0.31), 0.0).a, v = textureLod(noise, vec3(p.zx / 21000.0, 0.77), 0.0).a;
-        float cov = clamp(cover + (w - 0.5) * 0.75 + (v - 0.5) * 0.5, 0.0, 1.0);
-        float shape = textureLod(noise, p / vec3(11500.0, 9000.0, 11500.0), 0.0).r * smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(0.15 + cov * 0.55, 0.45 + cov * 0.75, h));
-        float d = remap(shape, 1.0 - cov, 1.0); if (d <= 0.0) return 0.0;
-        if (fine) { vec4 f = textureLod(noise, p / 2600.0, 0.0); float e = f.g * 0.65 + f.b * 0.35; d = remap(d, mix(e, 1.0 - e, clamp(h * 4.0, 0.0, 1.0)) * 0.42, 1.0); }
-        return d;
+        float h = (p.y - LO) / (HI - LO); if (h < -0.01 || h > 1.0) return 0.0;
+        float f = heap(p), x = f - max(h, 0.0); if (x < -0.32) return 0.0;
+        // billows: round lumps a quarter mile across, smaller ones on those, and a fray at the edge
+        vec4 b = textureLod(noise, p / vec3(5600.0, 5000.0, 5600.0), 0.0); float up = smoothstep(0.0, 0.10, h);
+        x += ((b.r - 0.52) * 0.46 + (b.g - 0.5) * 0.20) * mix(0.5, 1.0, up);
+        if (fine) { vec4 e = textureLod(noise, p / 1500.0 + 0.37, 0.0); x += (e.g - 0.5) * 0.085 + (e.b - 0.5) * 0.045; }
+        return clamp(x * mix(3.0, 9.0, up), 0.0, 1.0) * smoothstep(-0.005, 0.03 + 0.03 * b.g, h);
       }
       float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.0795775; }
-      void main() {
-        vec2 q = gl_FragCoord.xy / size * 2.0 - 1.0; float r2 = dot(q, q); gl_FragColor = vec4(0.0);
-        vec3 n = vec3(2.0 * q.x, 1.0 - r2, 2.0 * q.y) / (1.0 + r2); if (n.y < 0.008) return;
+      vec4 walk(vec2 px, float j) {
+        vec2 q = px / size * 2.0 - 1.0; float r2 = dot(q, q);
+        vec3 n = vec3(2.0 * q.x, 1.0 - r2, 2.0 * q.y) / (1.0 + r2); if (n.y < 0.008) return vec4(0.0);
         // the layer curves with the earth, so clouds come down to the horizon
-        float b = RE * n.y, t0 = -b + sqrt(b * b + 2.0 * RE * LO), t1 = -b + sqrt(b * b + 2.0 * RE * HI); t1 = min(t1, t0 + 26000.0);
-        const int N = 44; float dt = (t1 - t0) / float(N), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float b = RE * n.y, t0 = -b + sqrt(b * b + 2.0 * RE * LO), t1 = -b + sqrt(b * b + 2.0 * RE * HI); t1 = min(t1, t0 + 60000.0);
+        float dt = max(70.0, (t1 - t0) / 90.0), t = t0 + j * dt;
         float T = 1.0, sunS = 0.0, skyS = 0.0, c = dot(n, sun), ph = mix(hg(c, 0.72), hg(c, -0.18), 0.45) * 7.5;
-        for (int i = 0; i < N; i++) {
-          float t = t0 + (float(i) + j) * dt; vec3 p = n * t; p.y += (p.x * p.x + p.z * p.z) / (2.0 * RE);
-          float s = dens(p, true); if (s <= 0.0) continue;
-          float od = 0.0, l = 130.0; vec3 lp = p; for (int k = 0; k < 5; k++) { lp += sun * l; od += dens(lp, k < 2) * l; l *= 1.75; }
-          float h = clamp((p.y - LO) / (HI - LO), 0.0, 1.0), sig = s * 0.0062, x = od * 0.0062;
+        for (int i = 0; i < 96; i++) {
+          if (t > t1) break; vec3 p = n * t; p.y += (p.x * p.x + p.z * p.z) / (2.0 * RE);
+          float s = dens(p, true); if (s <= 0.0) { t += dt; continue; }
+          float od = 0.0, l = 110.0; vec3 lp = p; for (int k = 0; k < 5; k++) { lp += sun * l; od += dens(lp, k < 2) * l; l *= 1.8; }
+          float h = clamp((p.y - LO) / (HI - LO), 0.0, 1.0), sig = s * 0.0085, x = od * 0.0085;
           // light straight from the sun, light scattered many times inside, and the dark edge seen from the sun's side
           float beer = exp(-x) * ph + exp(-x * 0.28) * 0.42 + exp(-x * 0.09) * 0.16; beer *= mix(1.0, 1.0 - exp(-x * 2.0 - s * 1.6), 0.35 * clamp(0.5 - 0.5 * c + 0.3, 0.0, 1.0));
-          float a = 1.0 - exp(-sig * dt); sunS += T * a * beer; skyS += T * a * (0.42 + 0.58 * h); T *= 1.0 - a; if (T < 0.01) break;
+          float a = 1.0 - exp(-sig * dt); sunS += T * a * beer;
+          // skylight comes from above: less of it in the creases and under the heap
+          float roof = dens(p + vec3(0.0, 170.0, 0.0), false) * 230.0 + dens(p + vec3(0.0, 520.0, 0.0), false) * 420.0;
+          skyS += T * a * (0.24 + 0.76 * exp(-roof * 0.0028)); T *= 1.0 - a; if (T < 0.01) break; t += dt;
         }
-        gl_FragColor = vec4(min(sunS * 0.9, 1.0), min(skyS * 0.62, 1.0), 0.0, 1.0 - T);
+        return vec4(min(sunS * 0.9, 1.0), min(skyS * 0.62, 1.0), 0.0, 1.0 - T);
+      }
+      void main() {
+        // four walks a point, each from its own corner and starting depth: one alone leaves a grain on every edge
+        float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec4 s = vec4(0.0);
+        for (int i = 0; i < 4; i++) { float k = float(i); s += walk(gl_FragCoord.xy + (vec2(mod(k, 2.0), floor(k / 2.0)) - 0.5) * 0.9, fract(j + k * 0.25)); }
+        gl_FragColor = s * 0.25;
       }` });
   }
 }

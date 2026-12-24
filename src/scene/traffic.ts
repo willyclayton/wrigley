@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { P2, dist } from './geom';
 import { Path } from './city';
+import { CarKind, CarStyle, NEAR_CAR } from './cars';
 import { CLOCKS, Crowd, walkerDetail, walkerMaterial } from './seating';
 import { Humans, Person, humansReady, person, viewer } from './humans';
 import { Head, personGeometry } from './people';
@@ -18,7 +19,7 @@ import { Head, personGeometry } from './people';
 // ---------------------------------------------------------------------------------------------
 
 export interface StreetIn { name: string; p: P2[]; hw: number; w0: number; w1: number; main: boolean }
-export interface VehicleKind { geo: THREE.BufferGeometry; mat: THREE.Material; len: number; wid: number; weight: number }
+export interface VehicleKind { style: CarStyle; len: number; wid: number; weight: number }
 export interface TransitSpec { street: RegExp; stopsAt: RegExp; offset: number; headway: number; first: number; len: number; wid: number; dwell: number; make: () => THREE.Object3D; tram: boolean }
 export interface TrafficOpts {
   year: number; lite: boolean; seed: number;
@@ -259,10 +260,9 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
 
   // ---- vehicles and their meshes --------------------------------------------------------------
   const CAP = o.lite ? 24 : 60;
-  const carMeshes = o.cars.map(k => { const m = new THREE.InstancedMesh(k.geo, k.mat, CAP); m.count = 0; m.castShadow = true; m.frustumCulled = false; m.userData.feature = 'streets'; m.raycast = () => {}; parent.add(m); return m; });
+  const { d: NEAR, n: NEAR_N } = NEAR_CAR(o.lite), kinds = o.cars.map(k => new CarKind(parent, k.style, CAP, NEAR_N));
   const carFree = o.cars.map(() => Array.from({ length: CAP }, (_, i) => CAP - 1 - i));
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-  carMeshes.forEach(m => { for (let i = 0; i < CAP; i++) m.setMatrixAt(i, hidden); m.count = CAP; });
   const pickKind = () => { let x = R() * o.cars.reduce((s, k) => s + k.weight, 0); for (let i = 0; i < o.cars.length; i++) { x -= o.cars[i].weight; if (x <= 0) return i; } return 0; };
   const spawn = (l: Lane, transit: boolean): boolean => {
     // where a vehicle comes on: where the model clips the street, or past the first crossing if that is too near to stop
@@ -278,13 +278,13 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
     }
     const kind = pickKind(), slot = carFree[kind].pop(); if (slot === undefined) return false;
     const color = o.colors[Math.floor(R() * o.colors.length)];
-    carMeshes[kind].setColorAt(slot, new THREE.Color(color)); if (carMeshes[kind].instanceColor) carMeshes[kind].instanceColor!.needsUpdate = true;
+    kinds[kind].color(slot, color);
     l.veh.push({ stuck: 0, lane: l, s: front, v: v0, len: o.cars[kind].len, wid: o.cars[kind].wid, kind, slot, color, stopped: 0, cleared: -1, dwell: 0, served: 0, transit: false });
     return true;
   };
   const retire = (v: Veh) => {
     if (v.obj) parent.remove(v.obj);
-    else { carMeshes[v.kind].setMatrixAt(v.slot, hidden); carFree[v.kind].push(v.slot); carMeshes[v.kind].instanceMatrix.needsUpdate = true; }
+    else { kinds[v.kind].hide(v.slot); carFree[v.kind].push(v.slot); }
   };
 
   // ---- walkers --------------------------------------------------------------------------------
@@ -526,16 +526,17 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
     });
   };
   const draw = () => {
+    const eye = parent.worldToLocal(EYE.copy(viewer)); kinds.forEach(k => k.begin());
     for (const l of lanes) for (const v of l.veh) {
-      const c = l.path.at(v.s - v.len / 2); if (v.s - v.len > l.path.len || v.s < 0) { if (v.obj) v.obj.visible = false; else carMeshes[v.kind].setMatrixAt(v.slot, hidden); continue; }
+      const c = l.path.at(v.s - v.len / 2); if (v.s - v.len > l.path.len || v.s < 0) { if (v.obj) v.obj.visible = false; else kinds[v.kind].hide(v.slot); continue; }
       if (v.obj) { v.obj.visible = true; v.obj.position.set(c.p[0], -0.5, -c.p[1]); v.obj.rotation.y = c.ang; }
       else { Q.setFromAxisAngle(UP, c.ang + Math.PI); M.compose( // the car model's front is its -x end (props.ts carGeo)
-        P.set(c.p[0], -0.5, -c.p[1]), Q, S.set(1, 1, 1)); carMeshes[v.kind].setMatrixAt(v.slot, M); }
+        P.set(c.p[0], -0.5, -c.p[1]), Q, S.set(1, 1, 1)); kinds[v.kind].put(v.slot, M, v.color, P.distanceTo(eye) < NEAR); }
     }
-    carMeshes.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    kinds.forEach(k => k.end());
     // those near the viewer are drawn with the detailed figure (humans.ts), once it is in
     if (!real && humansReady()) real = new Humans(parent, 'streets', 'walkers', 'walk', CLOCKS);
-    const [fine, far] = walkerDetail(), eye = real ? parent.worldToLocal(EYE.copy(viewer)) : EYE; real?.begin();
+    const [fine, far] = walkerDetail(); real?.begin();
     const gaitArr = wMeshes.map(m => m?.geometry.getAttribute('iGait') as THREE.InstancedBufferAttribute | undefined);
     part(Math.min(0.5, Math.max(0, simT - drawnAt)));
     walkers.forEach((w, i) => {

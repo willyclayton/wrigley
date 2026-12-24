@@ -261,7 +261,7 @@ export class Engine {
   /** Minutes after midnight, Central Daylight Time. */
   time = 800; // 1:20 pm, the usual first pitch of a Wrigley day game
   private light() {
-    this.dome = new SkyDome(this.renderer, QUICK ? 384 : this.coarse ? 768 : 1280); this.sky = this.dome.mesh; this.scene.add(this.sky);
+    this.dome = new SkyDome(this.renderer, QUICK ? 384 : this.coarse || navigator.webdriver ? 1024 : 1280); this.sky = this.dome.mesh; this.scene.add(this.sky);
     this.renderer.clippingPlanes = modelEdge();
     // the land beyond the modelled blocks is part of each year's far city (far.ts); a light haze over everything, the same
     // haze the far city and the sky's horizon fade into

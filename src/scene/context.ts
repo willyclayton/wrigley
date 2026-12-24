@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { P2, dist, hash, pointInPoly, smooth } from './geom';
 import { FEATURES } from '../data/features';
 import * as CT from './contextTextures';
-import { GB, Place, CAR_LEN, LAMP_HEAD, LampKind, carColors, carGeo, carMaterial, fleet, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
+import { GB, Place, LAMP_HEAD, LampKind, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
+import { CAR_LEN, carColors, fleet, parkedCars } from './cars';
+import { viewer } from './humans';
 import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import { Crowd } from './seating';
@@ -2022,12 +2024,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (year < 1923) for (const [e, turn] of [[-214, 0], [-186, Math.PI]]) for (let n = -96; n < 340; n += 10.5) { seed++; if (hash(seed * 5.7) < 0.24 + 0.045 * (year - 1914) + (n < 120 ? 0.16 : 0)) { const c = fromGrid(e + 2 * hash(seed), n); car(c[0], c[1], ANG_E + turn + (hash(seed * 3.1) - 0.5) * 0.12, seed); } }
     // and in the open ground on the Addison side, two rows close behind the stand (1914 game-day photograph, early-outside.md 1.1)
     if (year < 1923) for (const [n, turn] of [[-179, 0], [-196, Math.PI]]) for (let x = -52; x < 262; x += 8.6) { seed++; if (year === 1916 && n < -190 && Math.abs(x - 60) < 17 || hash(seed * 4.3) > 0.9) continue; const c = fromGrid(x + 66.1 + hash(seed) * 1.2, n + 1.57 + 2 * hash(seed * 1.9)); car(c[0], c[1], ANG_N + turn + (hash(seed * 3.1) - 0.5) * 0.14, seed); }
-    const near = (q: Place) => dist([q.u, q.v], PARK);
-    for (const [style, places] of cars) {
-      const all = places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640), n = LITE ? 24 : 90; // the whole detail only on the cars nearest the park
-      put(instances(carGeo(style as 't'), carMaterial(), all.slice(0, n), 'streets')); if (all.length > n) put(instances(carGeo(style as 't', true), carMaterial(), all.slice(n), 'streets'));
-    }
-    void CAR_LEN;
+    const near = (q: Place) => dist([q.u, q.v], PARK), eye = new THREE.Vector3();
+    for (const [style, places] of cars) cars.set(style, places.sort((a, b) => near(a) - near(b)).slice(0, LITE ? 260 : 640));
+    const seen = parkedCars(g, cars, LITE); cityTicks.push(() => seen(g.worldToLocal(eye.copy(viewer))));
 
     // people on the streets. A thin scatter all day (tier 0: people about, vendors, latecomers); and the crowd walking to the
     // gates, a fifth of it in each of five groups so that it can build and thin with the clock (walkShare): over the two hours
@@ -2137,7 +2136,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         // kerb, which stand a little closer to it there (below)
         carLane: st => (/Clark/.test(st.name) && streetcar ? 13.3 : Math.max(5, st.hw - 14)),
         speed: st => (st.main ? 40 : 30) * (year < 1930 ? 0.75 : 1),
-        cars: fl.map(([style, w]) => ({ geo: carGeo(style), mat: carMaterial(), len: CAR_LEN[style], wid: 6.4, weight: w })), colors: carColors(year),
+        cars: fl.map(([style, w]) => ({ style, len: CAR_LEN[style], wid: 6.4, weight: w })), colors: carColors(year),
         transit: transitSpecs,
         gates: ways.map(q => q[0]), inside: ways.map(q => q.slice(1)), ground: yardY, station: fromGrid(596, -226),
         also: sellers.also,
