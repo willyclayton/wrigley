@@ -20,7 +20,8 @@ import { Head, personGeometry } from './people';
 
 export interface StreetIn { name: string; p: P2[]; hw: number; w0: number; w1: number; main: boolean;
   /** The middle of the roadway where it does not follow `p` (a curb moved out on one side). */ lane?: P2[];
-  /** The walk line's distance from `p` near a place, where it is not the street's own. */ walk?: (q: P2) => number | null }
+  /** The walk line's distance from `p` near a place, where it is not the street's own. */ walk?: (q: P2) => number | null;
+  /** The curb's distance from `p` near a place, where it is not `hw` (scripts/simcheck.cjs reads it). */ curb?: (q: P2) => number | null }
 export interface VehicleKind { style: CarStyle; len: number; wid: number; weight: number }
 export interface TransitSpec { street: RegExp; stopsAt: RegExp; offset: number; headway: number; first: number; len: number; wid: number; dwell: number; make: () => THREE.Object3D; tram: boolean }
 export interface TrafficOpts {

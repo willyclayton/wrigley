@@ -277,6 +277,8 @@ Add, per era:
 ## Added 24 December 2026: the walks and walls since 2015
 - `public/photos/aerial-from-center-field-2022.jpg`: beside the bleachers both streets are narrower than in the 2003-10 pictures. The
   brick wall stands where the old sidewalk was and a brick walk takes the parking lane. No lane paint on these blocks.
+- On Waveland the wide walk is seen from the Left Field Gate east (`p2/streetwalls/2018_waveland_left_field_gate`, `2018_waveland_east_from_lf_gate`).
+  Nothing shows where it meets the old curb to the west: drawn over 28 ft at the gate's west pavilion, an assumption.
 - `p2/streetwalls/2018_waveland_east_from_lf_gate` (2018): no grass or trees at the curb by the park.
 - `public/photos/rooftop-view-sheffield-2024.jpg` (2024): two decks behind the right-field rows, each with a green plate girder and a mesh rail,
   on square green posts; the lower wall is red-brown brick.

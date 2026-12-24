@@ -960,6 +960,18 @@ export function concreteDetail(base: string, key = ''): THREE.CanvasTexture {
     speckle(c, w, h, 7000, 0.07, 6);
   });
 }
+/** Raked infield dirt to lay over its color, one tile about 9 ft: damp and dry patches, crumbs, and the faint wavering lines of a rake. */
+export function dirtDetail(): THREE.CanvasTexture {
+  return canvasTex('dirtD', 512, 512, (c, w, h) => {
+    c.fillStyle = '#f1eee8'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 34; i++) { // each patch once per neighboring tile, so that the tile meets itself without a seam
+      const x = hash(i * 3.7) * w, y = hash(i * 9.1) * h, r = 30 + hash(i * 5.3) * 90, k = hash(i) > 0.5 ? '70,48,30' : '255,250,240';
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); g.addColorStop(0, `rgba(${k},0.11)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); }
+    }
+    c.lineWidth = 1.4; for (let i = 0; i < 64; i++) { const y = i * 8 + 3; c.strokeStyle = hash(i * 2.1) > 0.4 ? `rgba(60,38,22,${0.05 + hash(i) * 0.05})` : 'rgba(255,248,236,0.07)'; c.beginPath(); for (let x = 0; x <= w; x += 16) { const q = y + 3 * Math.sin(x / w * Math.PI * 2 + i * 0.05) + 1.2 * Math.sin(x / w * Math.PI * 6 + i); if (x) c.lineTo(x, q); else c.moveTo(x, q); } c.stroke(); }
+    speckle(c, w, h, 16000, 0.09, 9);
+  });
+}
 export function grainNormal(): THREE.CanvasTexture {
   return normalFrom('grainN', 256, 256, 1.6, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); speckle(c, w, h, 16000, 0.5, 8); blotches(c, w, h, 60, 0.2, 3, 6, 26); });
 }

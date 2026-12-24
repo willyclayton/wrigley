@@ -2273,7 +2273,7 @@ function ivyGeometry(bl: Station[], along: number[], H: number, gaps: { at: numb
 export function diamond(g: THREE.Group, modern: boolean, opts: { year?: number; lf?: number; rf?: number; pens?: boolean } = {}) {
   const year = opts.year ?? (modern ? 2000 : 1930);
   const chalk = sharedMat('chalk', () => mat({ color: 0xf6f4ec, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  const dirt = sharedMat('dirt' + T.fieldColors(year).dirt, () => mat({ color: new THREE.Color(T.fieldColors(year).dirt), roughness: 1, map: T.concreteDetail('#f4f1ea', 'dirt') }));
+  const dirt = sharedMat('dirt' + T.fieldColors(year).dirt, () => mat({ color: new THREE.Color(T.fieldColors(year).dirt), roughness: 1, map: T.dirtDetail() }));
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, cast = false) => { const x = new THREE.Mesh(geo, m); x.userData.feature = 'field'; x.receiveShadow = true; x.castShadow = cast; g.add(x); return x; };
   /** A cap of dirt, its texture laid flat from above: a sphere's own mapping pinches it into a star at the top. */
   const cap = (r: number, a: number, arc: number) => { const s = new THREE.SphereGeometry(r, a, 8, 0, Math.PI * 2, 0, arc), p = s.attributes.position, uv = s.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 9 + 0.5, p.getZ(i) / 9 + 0.5); return s; };

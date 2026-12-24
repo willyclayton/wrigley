@@ -243,8 +243,11 @@ const SHEFFIELD_E = 402, ADDISON_N = -251, BLOCK_E = 323.5, BLOCK_N = 656;
 const PARK: P2 = [150, 150];
 /** Curbs of the park's side of Sheffield (grid east) and Waveland (grid north) since the 2015 bleachers, whose walls took the old
  *  sidewalks: read off the 2022 aerial by its solved camera (public/photos/aerial-from-center-field-2022.jpg; `streetLines` in park.ts),
- *  within about 2 ft. They leave a roadway of some 22 to 24 ft and no parking (2018 and 2022 photographs). */
-const CURB15 = [400, 399.5];
+ *  within about 2 ft. They leave a roadway of some 22 to 24 ft and no parking (2018 and 2022 photographs). On Waveland the photographs
+ *  show it from the Left Field Gate east (streetwalls/2018_waveland_east_from_lf_gate); west of the gate the old curb is held. */
+const CURB15 = [400, 399.5], W15 = -178;
+/** Grid north of Waveland's park-side curb since 2015 at a grid east: the old one, then the new, joined over 28 ft by the gate's west pavilion. */
+const curb15N = (e: number) => 387 + (CURB15[1] - 387) * THREE.MathUtils.smoothstep(e, W15, W15 + 28);
 /** The ballpark's own block, between the property lines (1894 Sanborn: 588 ft by 593 ft, the south-west corner cut by Clark). */
 const PARK_BLOCK: P2[] = [[362, -218], [362, 365], [-226, 365], [-226, -142], [-183, -218]].map(q => fromGrid(q[0], q[1]));
 
@@ -256,11 +259,11 @@ const nets = new WeakMap<ContextData, Net>();
 
 /** On the park's block of Sheffield or Waveland since 2015: the distance from the street's centreline to the new curb, if `sg` is the
  *  park's side of the piece; otherwise null. */
-const narrowed = (year: number, pc: Piece): boolean => { if (year < 2015) return false; const [e, n] = toGrid(pc.m); return /Sheffield/.test(pc.r.name) ? n > ADDISON_N && n < 405 : /Waveland/.test(pc.r.name) && e > clarkE(405) && e < SHEFFIELD_E; };
-const parkCurb = (year: number, pc: Piece, sg: number): number | null => {
+const narrowed = (year: number, pc: Piece): boolean => { if (year < 2015) return false; const [e, n] = toGrid(pc.m); return /Sheffield/.test(pc.r.name) ? n > ADDISON_N && n < 405 : /Waveland/.test(pc.r.name) && e > W15 && e < SHEFFIELD_E; };
+const parkCurb = (year: number, pc: Piece, sg: number, q: P2 = pc.m): number | null => {
   if (!narrowed(year, pc)) return null;
-  const [e, n] = toGrid(pc.m), [e1, n1] = toGrid([pc.m[0] + pc.n[0] * sg, pc.m[1] + pc.n[1] * sg]);
-  return /Sheffield/.test(pc.r.name) ? (e1 < e ? e - CURB15[0] : null) : n1 < n ? n - CURB15[1] : null;
+  const [e, n] = toGrid(q), [e1, n1] = toGrid([q[0] + pc.n[0] * sg, q[1] + pc.n[1] * sg]);
+  return /Sheffield/.test(pc.r.name) ? (e1 < e ? e - CURB15[0] : null) : n1 < n ? n - curb15N(e) : null;
 };
 
 const segDist = (q: P2, a: P2, b: P2): [number, P2] => {
@@ -468,8 +471,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       for (const sg of [1, -1]) {
         if (!pc.open[sg > 0 ? 0 : 1]) continue;
         const at = (q: P2, d: number, y: number) => [q[0] + pc.n[0] * sg * d, y, -(q[1] + pc.n[1] * sg * d)];
-        const band = (gb: GB, d0: number, y0: number, d1: number, y1: number, k: THREE.Color, want = [0, 1, 0]) => ring(gb, [at(pc.a, d0, y0), at(pc.b, d0, y0), at(pc.b, d1, y1), at(pc.a, d1, y1)], k, 20, want);
-        const out = parkCurb(year, pc, sg), bare = year >= 1923 && /Waveland|Sheffield/.test(r.name) && (out != null || parkSide(pc, sg, r.hw + r.walk + 4));
+        const out = parkCurb(year, pc, sg), oa = out == null ? 0 : parkCurb(year, pc, sg, pc.a)! - out, ob = out == null ? 0 : parkCurb(year, pc, sg, pc.b)! - out; // the new curb is not parallel to the street everywhere
+        const band = (gb: GB, d0: number, y0: number, d1: number, y1: number, k: THREE.Color, want = [0, 1, 0]) => { const f = (d: number, o: number) => (d < r.hw + r.walk ? d + o : d); ring(gb, [at(pc.a, f(d0, oa), y0), at(pc.b, f(d0, ob), y0), at(pc.b, f(d1, ob), y1), at(pc.a, f(d1, oa), y1)], k, 20, want); };
+        const bare = year >= 1923 && /Waveland|Sheffield/.test(r.name) && (out != null || parkSide(pc, sg, r.hw + r.walk + 4));
         const pw = r.green && !bare ? Math.min(8, r.walk * 0.42) : 0, d0 = out ?? r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = r.hw + r.walk;
         band(walk, d0, Y_ROAD, d0, 0, curbK, [-pc.n[0] * sg, 0.2, pc.n[1] * sg]); band(walk, d0, 0, d1, 0, curbK);
         if (pw) band(grass, d1, 0, d2, 0, green);
@@ -2182,8 +2186,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const r = rs[0], pw = r.green ? Math.min(8, r.walk * 0.42) : 0;
         streetsIn.push({ name, p: part, hw: r.hw, w0: r.hw + 0.6 + pw + 1.4, w1: r.hw + r.walk - 1.2, main: r.main,
           // since 2015 the cars on Sheffield keep to what is left of the roadway by the park, and people to the new walks
-          lane: year >= 2015 && /Sheffield/.test(name) ? shifted(part, (CURB15[0] + SHEFFIELD_E + 20) / 2 - SHEFFIELD_E, ADDISON_N, 405) : undefined,
-          walk: year < 2015 ? undefined : q => { const [e, n] = toGrid(q); return e > SHEFFIELD_E || n > 405 ? null : /Sheffield/.test(name) && n > ADDISON_N ? SHEFFIELD_E - CURB15[0] + 5.8 : /Waveland/.test(name) && e > clarkE(405) ? 405 - CURB15[1] + 5.4 : null; } });
+          lane: year >= 2015 && /Sheffield/.test(name) ? shifted(part, (CURB15[0] + SHEFFIELD_E + 20) / 2 - SHEFFIELD_E, ADDISON_N, 405)
+            // a street that ends at Waveland opposite the new curb: its cars leave the model 12 ft short of the middle, clear of the walk
+            : year >= 2015 && part.some(q => { const [e, n] = toGrid(q); return Math.abs(n - 405) < 4 && e > W15 && e < SHEFFIELD_E - 40; }) && !/Waveland/.test(name) ? part.map(q => { const [e, n] = toGrid(q); return n < 417 ? fromGrid(e, 417) : q; }) : undefined,
+          walk: year < 2015 ? undefined : q => { const [e, n] = toGrid(q); return e > SHEFFIELD_E || n > 405 ? null : /Sheffield/.test(name) && n > ADDISON_N ? SHEFFIELD_E - CURB15[0] + 5.8 : /Waveland/.test(name) && e > W15 ? 405 - curb15N(e) + 5.4 : null; },
+          curb: year < 2015 ? undefined : q => { const [e, n] = toGrid(q); return /Sheffield/.test(name) ? (e < SHEFFIELD_E && n > ADDISON_N && n < 405 ? SHEFFIELD_E - CURB15[0] : null) : /Waveland/.test(name) && n < 405 && e > W15 && e < SHEFFIELD_E ? 405 - curb15N(e) : null; } });
       }
       const era = year < 1920 ? 0.1 : year < 1930 ? 0.25 : year < 1946 ? 0.4 : year < 1960 ? 0.7 : 1;
       const shared = new Map<string, THREE.BufferGeometry[]>();

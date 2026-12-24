@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
     const minute = clock === 'after' ? game.start + game.dur + 5 : clock ? +clock : game.start - 45; sim.setMinute(minute);
     const segD = (q, a, b, open0, open1) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t0 = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2; if ((open0 && t0 < 0) || (open1 && t0 > 1)) return Infinity; const t = Math.max(0, Math.min(1, t0)); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t); };
     // a street's ends are where the model clips it, not where it stops: no rounded cap past them
-    const inRoad = q => sim.streets.find(s => { const n = s.p.length - 1; for (let i = 0; i < n; i++) if (segD(q, s.p[i], s.p[i + 1], i === 0, i === n - 1) < s.hw - 0.8) return true; return false; });
+    const inRoad = q => sim.streets.find(s => { const n = s.p.length - 1; for (let i = 0; i < n; i++) if (segD(q, s.p[i], s.p[i + 1], i === 0, i === n - 1) < (s.curb?.(q) ?? s.hw) - 0.8) return true; return false; });
     const rect = v => { const c = v.lane.path.at(v.s - v.len / 2); return { c: c.p, a: c.ang, hl: v.len / 2, hw: v.wid / 2 }; };
     const inRect = (q, R, pad) => { const dx = q[0] - R.c[0], dy = q[1] - R.c[1], ca = Math.cos(R.a), sa = Math.sin(R.a), x = dx * ca + dy * sa, z = -dx * sa + dy * ca; return Math.abs(x) < R.hl + pad && Math.abs(z) < R.hw + pad; };
     const out = { steps: 0, walkersMax: 0, vehMax: 0, offRoad: 0, touch: 0, overlap: 0, redRun: 0, crossed: 0, examples: [], ex: {} };
