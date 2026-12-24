@@ -1,5 +1,6 @@
 import { clothMat, flagGeo, WIND_YAW } from './cloth';
 import { poleScreen } from './poleScreen';
+import { copyOf } from './canvas';
 import { rackW, WIN, winBoardTexture, winExtra } from './win';
 import { lightConcourse } from './concourseLight';
 import { OldConcourse, paverTexture, whiteBlockTexture, whiteSoffitTexture } from './concourseOld';
@@ -179,7 +180,9 @@ export function fieldOutline(year = 2025): P2[] {
 // ---------------------------------------------------------------------------------------------
 
 export const mat = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...o });
-export function rep(t: THREE.Texture, x: number, y: number) { const c = t.clone(); c.repeat.set(x, y); c.needsUpdate = true; return c; }
+/** The panelled back of a 2015 video board. */
+const boardBack = (c: CanvasRenderingContext2D, cw: number, ch: number) => { c.fillStyle = '#9aa0a2'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#1a232b'; c.lineWidth = 4; const xs = [0, 0.12, 0.5, 0.62, 1]; for (const x of xs) { c.beginPath(); c.moveTo(x * cw, 0); c.lineTo(x * cw, ch); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(0, j * ch / 5); c.lineTo(cw, j * ch / 5); c.stroke(); } for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(k) * 0.05})`; c.fillRect(hash(k * 3) * cw, hash(k * 7) * ch, 2 + hash(k * 5) * 30, 1 + hash(k * 9) * 3); } };
+export function rep(t: THREE.Texture, x: number, y: number) { const c = copyOf(t); c.repeat.set(x, y); return c; }
 
 /** Materials shared by every year that is alive (up to five worlds at once). */
 const shared = registerCache(new Map<string, THREE.Material>());
@@ -765,7 +768,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const dir = new THREE.Vector3(b[0] - a[0], 0, -(b[1] - a[1])).normalize();
       g.rotation.y = Math.atan2(-dir.z, dir.x);
       // the back: a panelled light grey box, narrow and wide columns of panels with dark seams, a flat top (2015, 2022 photographs)
-      const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), sharedMat('vbBack2', () => mat({ map: T.canvasTex('vbBackTex2', 512, 256, (c, cw, ch) => { c.fillStyle = '#9aa0a2'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#1a232b'; c.lineWidth = 4; const xs = [0, 0.12, 0.5, 0.62, 1]; for (const x of xs) { c.beginPath(); c.moveTo(x * cw, 0); c.lineTo(x * cw, ch); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(0, j * ch / 5); c.lineTo(cw, j * ch / 5); c.stroke(); } for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(k) * 0.05})`; c.fillRect(hash(k * 3) * cw, hash(k * 7) * ch, 2 + hash(k * 5) * 30, 1 + hash(k * 9) * 3); } }, false), roughness: 0.6, metalness: 0.3 }))); back.position.set(0, y0 + h / 2, 0);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), sharedMat('vbBack2', () => mat({ map: T.canvasTex('vbBackTex2', 512, 256, boardBack, false), roughness: 0.6, metalness: 0.3 }))); back.position.set(0, y0 + h / 2, 0);
       const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, h + 0.6, 5), steelMat(0x1f4a36)); bezel.position.set(0, y0 + h / 2, 0.4);
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, h - 3), new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: T.videoBoardTexture(kind, year), toneMapped: false })); scr.position.set(0, y0 + h / 2, 3.05);
       scr.userData.win = winExtra(scr, () => { const m = new THREE.Mesh(scr.geometry, new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: winBoardTexture(), toneMapped: false })); m.position.z = 0.06; return m; });

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { registerCache } from './cache';
+import { painted } from './canvas';
 import { humansReady, rawPiece } from './humans';
 import { HEADK, TOP, underTee } from './playerCut';
 import type { Face } from './playerTextures';
@@ -95,8 +96,9 @@ const TO_LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255;
 const TO_SRGB = Uint8Array.from({ length: 4097 }, (_, i) => { const c = i / 4096; return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)); });
 /** A player's face: the atlas skin in his tone, with the hair and the moustache, stubble or beard players.ts gave him. */
 export function faceTexture(head: string, f: Face): THREE.CanvasTexture {
-  const c = cell(head), raw = rawPiece('head.' + head, 0)!, im = raw.color.image as ImageBitmap, cv = document.createElement('canvas'); cv.width = W; cv.height = H + EH;
-  const x2 = cv.getContext('2d', { willReadFrequently: true })!; x2.drawImage(im, c[0] * im.width, c[1] * im.height, (c[2] - c[0]) * im.width, (c[3] - c[1]) * im.height, 0, 0, W, H);
+  const c = cell(head), raw = rawPiece('head.' + head, 0)!, im = raw.color.image as ImageBitmap;
+  const t = painted(W, H + EH, x2 => {
+  x2.drawImage(im, c[0] * im.width, c[1] * im.height, (c[2] - c[0]) * im.width, (c[3] - c[1]) * im.height, 0, 0, W, H);
   const e = cell(head, EYES); x2.drawImage(im, e[0] * im.width, e[1] * im.height, (e[2] - e[0]) * im.width, (e[3] - e[1]) * im.height, 0, H, EW, EH);
   const d = x2.getImageData(0, 0, W, H), px = d.data, at3 = positions(head), tone = new THREE.Color(f.tone).toArray(), hair = new THREE.Color(f.hair).toArray(), put = place(head), L = raw.face!;
   const mark = (p: number[]) => put(new THREE.Vector3(p[0], p[1], p[2])), lip = mark(L.lip), chin = mark(L.chin), corner = mark(L.corner);
@@ -118,5 +120,6 @@ export function faceTexture(head: string, f: Face): THREE.CanvasTexture {
     for (let q = 0; q < 3; q++) { const s = TO_LIN[px[i * 4 + q]] * 2 * tone[q]; px[i * 4 + q] = TO_SRGB[Math.min(4096, Math.max(0, Math.round((s + (hair[q] * g - s) * k) * 4096)))]; }
     px[i * 4 + 3] = 255;
   }
-  x2.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  x2.putImageData(d, 0, 0);
+  }, true); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }

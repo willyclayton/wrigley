@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { registerCache } from './cache';
+import { empty, painted } from './canvas';
 import { detailTexture, RELIEF } from './textures';
 
 /**
@@ -15,24 +16,20 @@ export const rng = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-function wrap(cv: HTMLCanvasElement, srgb: boolean, repeat = true): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(cv);
+function wrap(t: THREE.CanvasTexture, srgb: boolean, repeat = true): THREE.CanvasTexture {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
 function tex(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  draw(cv.getContext('2d')!, w, h);
-  const t = wrap(cv, true, repeat); cache.set(key, t); return t;
+  const t = wrap(painted(w, h, draw), true, repeat); cache.set(key, t); return t;
 }
 /** Height map from a colour texture's brightness (dark joints sit low). */
 function bumpOf(t: THREE.CanvasTexture): THREE.CanvasTexture {
   const key = 'bump:' + t.uuid; const hit = cache.get(key); if (hit) return hit;
-  const src = t.image as HTMLCanvasElement, cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
-  const c = cv.getContext('2d')!; c.filter = 'grayscale(1) contrast(1.6)'; c.drawImage(src, 0, 0);
-  const b = wrap(cv, false); cache.set(key, b); return b;
+  const { width, height } = t.image as HTMLCanvasElement;
+  const b = wrap(painted(width, height, (c, w, h) => { c.filter = 'grayscale(1) contrast(1.6)'; c.drawImage(t.image as HTMLCanvasElement, 0, 0, w, h); }), false); cache.set(key, b); return b;
 }
 
 function grain(c: Ctx, w: number, h: number, n: number, a: number, r: () => number, max = 2) {
@@ -211,7 +208,7 @@ export function coalTex(): THREE.CanvasTexture {
 /** Parking stalls: a 54 ft by 60 ft module (six 9-ft stalls either side of a 24-ft aisle). */
 export function stallTex(): THREE.CanvasTexture {
   return tex('stalls', 512, 512, (c, w, h) => {
-    const r = rng(50); c.drawImage(paving('mid').image as HTMLCanvasElement, 0, 0);
+    const r = rng(50); c.drawImage(paving('mid').image as HTMLCanvasElement, 0, 0, w, h);
     c.fillStyle = 'rgba(232,230,220,0.8)';
     const sy = h / 60;
     for (let i = 0; i < 6; i++) { const x = i * w / 6; c.fillRect(x - 1.5, 0, 3, 18 * sy); c.fillRect(x - 1.5, h - 18 * sy, 3, 18 * sy); }
@@ -482,11 +479,15 @@ function newAtlas(): Duo {
   return D;
 }
 
-const duos = new Map<string, Duo>();
+/** The two pictures of a wall drawn together, colour and relief, as two textures. The drawing is shared by the two and then let go. */
+function pair(w: number, h: number, make: () => Duo): [THREE.CanvasTexture, THREE.CanvasTexture] {
+  let open: Duo | null = null; const shut = () => { if (open) { empty(open.cv); empty(open.dv); open = null; } };
+  const half = (relief: boolean) => (c: Ctx) => { const had = open, D = open ??= make(); c.drawImage(relief ? D.dv : D.cv, 0, 0); if (had) shut(); else setTimeout(shut, 2000); };
+  return [wrap(painted(w, h, half(false)), true), wrap(painted(w, h, half(true)), false)];
+}
 function atlasMat(kind: 'old' | 'new'): THREE.MeshStandardMaterial {
   const key = 'atlas' + kind; const hit = mats.get(key); if (hit) return hit as THREE.MeshStandardMaterial;
-  let D = duos.get(kind); if (!D) { D = kind === 'old' ? oldAtlas() : newAtlas(); duos.set(kind, D); }
-  const map = wrap(D.cv, true), data = wrap(D.dv, false);
+  const [map, data] = pair(512, kind === 'old' ? 2048 : 1024, kind === 'old' ? oldAtlas : newAtlas);
   const m = new THREE.MeshStandardMaterial({ map, roughnessMap: data, bumpMap: data, bumpScale: 1.6, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   mats.set(key, m); return m;
 }
@@ -494,6 +495,9 @@ function atlasMat(kind: 'old' | 'new'): THREE.MeshStandardMaterial {
 /** Chicago common brick for side and rear walls: 24 ft by two storeys, one row of windows per storey. */
 function commonTex(): THREE.CanvasTexture {
   const key = 'commonBrick'; const hit = cache.get(key); if (hit) return hit;
+  const [t, d] = pair(512, 512, commonWall); cache.set(key, t); cache.set(key + ':d', d); return t;
+}
+function commonWall(): Duo {
   const D = new Duo(512, 512), r = rng(77);
   bricks(D, 0, 0, 512, 512, PAL.common.b, PAL.common.m, r, 14, 5);
   blotch(D.c, 512, 512, 40, 20, 100, '60,40,30', 0.14, r); blotch(D.c, 512, 512, 30, 20, 80, '240,220,190', 0.1, r);
@@ -504,7 +508,7 @@ function commonTex(): THREE.CanvasTexture {
   }
   for (let i = 0; i < 60; i++) { const x = r() * 512, len = 40 + r() * 160, y = r() * 512; const g = D.c.createLinearGradient(0, y, 0, y + len); g.addColorStop(0, 'rgba(40,30,26,0.16)'); g.addColorStop(1, 'rgba(40,30,26,0)'); D.c.fillStyle = g; D.c.fillRect(x, y, 3 + r() * 8, len); }
   grain(D.c, 512, 512, 8000, 0.05, r, 1);
-  const t = wrap(D.cv, true), d = wrap(D.dv, false); cache.set(key, t); cache.set(key + ':d', d); return t;
+  return D;
 }
 
 // ---------------------------------------------------------------- cut-out textures (alpha tested)

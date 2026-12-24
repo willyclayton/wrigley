@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import { painted, type Ctx } from './canvas';
 
 // Illustrative modern fan apparel, only on the 2025 walk. Retired numbers
 // reference the flags at Wrigley, not the featured game's active roster.
 // Each column pairs a back with a front, each row is a colourway.
 export function fanKit() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 1024;
-  const c = canvas.getContext('2d')!;
+  const map = painted(1024, 1024, drawKit);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+function drawKit(c: Ctx) {
   const blue = '#193f80', red = '#ba2938', white = '#f5f3e9';
   c.textAlign = 'center';
   c.lineJoin = 'round';
@@ -52,9 +54,6 @@ export function fanKit() {
       c.restore();
     }
   });
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return map;
 }
 
 // Use the same instanced batches and pitch clock as the rest of the park.

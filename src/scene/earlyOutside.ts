@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Adder } from './park';
+import { copyOf } from './canvas';
 import { QuadList, alphaMat, mat, sharedMat } from './park';
 import { P2, Station, dist, ribbon } from './geom';
 import * as T from './textures';
@@ -56,7 +57,7 @@ const lowWallTex = () => T.canvasTex('lowwall-early', 132, 232, (c, w, h) => {
 
 export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[], year: number, brick: THREE.Material, cap: THREE.Material) {
   const F = 'gatesEarly', p3 = (x: number, y: number, h: number) => [x, h, -y];
-  const conc = sharedMat('walkEarlyOut', () => { const t = sidewalkTex(true).clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return mat({ map: t, color: 0xe6e1d4, roughness: 0.95 }); });
+  const conc = sharedMat('walkEarlyOut', () => { const t = copyOf(sidewalkTex(true)); t.wrapS = t.wrapT = THREE.RepeatWrapping; return mat({ map: t, color: 0xe6e1d4, roughness: 0.95 }); });
   const pickets = alphaMat('pickets-early', picketTex(), { roughness: 0.7, metalness: 0.2 });
   const board = sharedMat('fenceEarlyOut', () => mat({ map: T.plankTexture('#8d8676', 'fenceOut'), roughness: 0.95, side: THREE.DoubleSide }));
   const box = (x: number, y: number, w: number, d: number, h0: number, h1: number, m: THREE.Material, turn = 0) => { const b = add(F, new THREE.BoxGeometry(w, h1 - h0, d), m); b.position.set(x, (h0 + h1) / 2, -y); b.rotation.y = turn; return b; };

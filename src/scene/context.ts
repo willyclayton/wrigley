@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P2, dist, hash, pointInPoly, smooth } from './geom';
+import { painted, renew } from './canvas';
 import { FEATURES } from '../data/features';
 import * as CT from './contextTextures';
 import { GB, Place, LAMP_HEAD, LampKind, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
@@ -2417,9 +2418,8 @@ const flatMats0 = new Map<number, THREE.Material>();
 const flatMat = (hex: number) => { let m = flatMats0.get(hex); if (!m) flatMats0.set(hex, m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.85 })); return m; };
 const canvasMats = registerCache(new Map<string, THREE.Material>());
 function canvasMat(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, glow = 0, alpha = false): THREE.Material {
-  let m = canvasMats.get(key); if (m) return m;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!, w, h);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  let m = canvasMats.get(key); if (m) { renew((m as THREE.MeshStandardMaterial).map, draw); return m; }
+  const t = painted(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, transparent: alpha, alphaTest: alpha ? 0.4 : 0, ...(glow ? { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: glow } : {}) });
   if (glow) nightGlow(m as THREE.MeshStandardMaterial, glow, glow * 2, 'emissiveIntensity', 'street');
   canvasMats.set(key, m); return m;

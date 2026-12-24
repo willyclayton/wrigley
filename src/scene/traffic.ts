@@ -264,7 +264,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
 
   // ---- vehicles and their meshes --------------------------------------------------------------
   const CAP = o.lite ? 24 : 60;
-  const { d: NEAR, n: NEAR_N } = NEAR_CAR(o.lite), kinds = o.cars.map(k => new CarKind(parent, k.style, CAP, NEAR_N));
+  const { d: NEAR, n: NEAR_N, away: AWAY } = NEAR_CAR(o.lite), kinds = o.cars.map(k => new CarKind(parent, k.style, CAP, NEAR_N, AWAY));
   const carFree = o.cars.map(() => Array.from({ length: CAP }, (_, i) => CAP - 1 - i));
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const pickKind = () => { let x = R() * o.cars.reduce((s, k) => s + k.weight, 0); for (let i = 0; i < o.cars.length; i++) { x -= o.cars[i].weight; if (x <= 0) return i; } return 0; };
@@ -282,13 +282,12 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
     }
     const kind = pickKind(), slot = carFree[kind].pop(); if (slot === undefined) return false;
     const color = o.colors[Math.floor(R() * o.colors.length)];
-    kinds[kind].color(slot, color);
     l.veh.push({ stuck: 0, lane: l, s: front, v: v0, len: o.cars[kind].len, wid: o.cars[kind].wid, kind, slot, color, stopped: 0, cleared: -1, dwell: 0, served: 0, transit: false });
     return true;
   };
   const retire = (v: Veh) => {
     if (v.obj) parent.remove(v.obj);
-    else { kinds[v.kind].hide(v.slot); carFree[v.kind].push(v.slot); }
+    else carFree[v.kind].push(v.slot);
   };
 
   // ---- walkers --------------------------------------------------------------------------------
@@ -532,10 +531,10 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
   const draw = () => {
     const eye = parent.worldToLocal(EYE.copy(viewer)); kinds.forEach(k => k.begin());
     for (const l of lanes) for (const v of l.veh) {
-      const c = l.path.at(v.s - v.len / 2); if (v.s - v.len > l.path.len || v.s < 0) { if (v.obj) v.obj.visible = false; else kinds[v.kind].hide(v.slot); continue; }
+      const c = l.path.at(v.s - v.len / 2); if (v.s - v.len > l.path.len || v.s < 0) { if (v.obj) v.obj.visible = false; continue; }
       if (v.obj) { v.obj.visible = true; v.obj.position.set(c.p[0], -0.5, -c.p[1]); v.obj.rotation.y = c.ang; }
       else { Q.setFromAxisAngle(UP, c.ang + Math.PI); M.compose( // the car model's front is its -x end (props.ts carGeo)
-        P.set(c.p[0], -0.5, -c.p[1]), Q, S.set(1, 1, 1)); kinds[v.kind].put(v.slot, M, v.color, P.distanceTo(eye) < NEAR); }
+        P.set(c.p[0], -0.5, -c.p[1]), Q, S.set(1, 1, 1)); const d = P.distanceTo(eye); kinds[v.kind].put(M, v.color, d, d < NEAR); }
     }
     kinds.forEach(k => k.end());
     // those near the viewer are drawn with the detailed figure (humans.ts), once it is in

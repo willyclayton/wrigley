@@ -957,3 +957,9 @@ body:not(.cmp,.arriving) #views.more-l.more-r:has(#rewind:not([hidden])) { mask-
 }
 /* A thumb on the timeline of a telephone: the picker stays away, the bar stands alone at the foot, and a tap on the picture ends it. */
 body.tl-only #yearpick { display:none }
+/* The test page (?test, ui/test.ts): a card over whatever is being tested. */
+#test { position:fixed; z-index:70; top:calc(env(safe-area-inset-top,0px) + 12px); left:0; right:0; margin:0 auto; width:min(420px,calc(100vw - 24px)); padding:14px 16px; border-radius:16px; background:rgba(8,31,28,.96); border:1px solid var(--line); box-shadow:0 12px 40px rgba(0,0,0,.4) }
+#test b { font:600 18px/1.3 var(--display) } #test p { margin:4px 0 10px; color:var(--ink); opacity:.85 }
+#test .bar { display:block; height:4px; border-radius:2px; background:rgba(255,255,255,.14); overflow:hidden } #test .bar i { display:block; height:100%; width:0; background:var(--gold); transition:width .3s }
+#test textarea { width:100%; height:180px; margin-top:12px; padding:8px; border-radius:8px; border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--ink); font:16px/1.4 ui-monospace,Menlo,Consolas,monospace; resize:vertical }
+#test > div { display:flex; gap:8px; margin-top:12px } #test button { min-height:44px; padding:0 16px; border-radius:999px; border:1px solid var(--line) } #test .go { background:var(--gold); color:#16211d; font-weight:600 } #test [hidden] { display:none }

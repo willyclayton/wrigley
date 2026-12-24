@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TEAM_NAMES } from '../data/history';
 import { credit } from '../data/credit';
+import { canvasOf, shrink } from './canvas';
 import type { Frame, Game, PlaysFile } from './plays';
 
 // The scoreboards, live: every board in the park shows the game on the field as it stands - who is up, the count, the outs, the
@@ -69,13 +70,14 @@ function elsewhere(o: NonNullable<PlaysFile['others']>[number], min: number): Pa
 type Ctx = CanvasRenderingContext2D;
 /** A canvas texture that paints itself for each state of the game. Never shared between years. */
 export function liveTexture(w: number, h: number, draw: (c: Ctx, w: number, h: number, now: Now | null) => void, repeat = false): THREE.CanvasTexture {
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d')!; draw(c, w, h, null);
+  // smaller on a phone (canvas.ts), drawn straight at that size: it is painted again and again
+  const k = shrink(w, h), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k); const c = cv.getContext('2d')!; c.scale(cv.width / w, cv.height / h); c.save(); draw(c, w, h, null); c.restore();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.userData.paint = ((now: Now | null) => { c.save(); draw(c, w, h, now); c.restore(); t.needsUpdate = true; }) as Paint;
   return t;
 }
 /** Something drawn once and laid down again before each repaint. */
-export function backdrop(w: number, h: number, draw: (c: Ctx) => void): HTMLCanvasElement { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!); return cv; }
+export function backdrop(w: number, h: number, draw: (c: Ctx) => void): HTMLCanvasElement { return canvasOf(w, h, draw); }
 
 const DOTS: Record<string, string> = { 0: '0e11131519110e', 1: '040c040404040e', 2: '0e11010204081f', 3: '1f02040201110e', 4: '02060a121f0202', 5: '1f101e0101110e', 6: '0608101e11110e', 7: '1f010204080808', 8: '0e11110e11110e', 9: '0e11110f01020c' };
 /** A figure in the board's round eyelets, five across and seven down (1983, 1988, 1995, 2007, 2025 photographs). */

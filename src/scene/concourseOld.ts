@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerCache } from './cache';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from './textures';
 import { hash } from './geom';
@@ -220,7 +221,7 @@ export class OldConcourse {
     if (this.sheet.length) add(mergeGeometries(this.sheet)!, shared(key + 'S', () => { const t = art(this.orange); return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.42, roughness: 0.75 }); }));
   }
 }
-const mats = new Map<string, THREE.Material>();
+const mats = registerCache(new Map<string, THREE.Material>());
 function shared<M extends THREE.Material>(key: string, make: () => M): M { let m = mats.get(key) as M | undefined; if (!m) { m = make(); mats.set(key, m); } return m; }
 
 /** Brick pavers laid herringbone, dark and worn (2006 and August 2009 photographs): bricks about 4.5 by 9 in. 512 px = 12 ft. */

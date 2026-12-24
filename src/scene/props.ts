@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, hash } from './geom';
 import { registerCache } from './cache';
+import { painted } from './canvas';
 
 /** Accumulates quads, polygons and whole geometries into one buffer with position, uv and vertex colour. */
 export class GB {
@@ -149,7 +150,7 @@ let leafTexV: THREE.CanvasTexture | null = null;
  *  that a leaf comes out near its real size. Ragged at the edge and open enough to see sky through. */
 function leafTex(): THREE.CanvasTexture {
   if (leafTexV) return leafTexV;
-  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d')!;
+  const S = 512, t = painted(S, S, x => {
   let sd = 99; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const leaf = (px: number, py: number, rot: number, L: number, l: number) => {
     x.fillStyle = `hsl(${78 + r() * 28},${34 + r() * 22}%,${l}%)`;
@@ -164,7 +165,7 @@ function leafTex(): THREE.CanvasTexture {
     if (pass < 2) x.stroke();
     for (const [qx, qy, a] of at) for (const side of [-1, 1]) { if (r() < 0.12) continue; const L = 5.5 + r() * 5, rot = a + side * (0.6 + r() * 0.7), l = 15 + pass * 7 + r() * 13; leaf(qx + Math.cos(rot) * L, qy + Math.sin(rot) * L, rot, L, l); }
   }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return (leafTexV = t);
 }
 let treeMatsV: { bark: THREE.MeshStandardMaterial; leaf: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } | null = null;

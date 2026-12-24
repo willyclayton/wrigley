@@ -42,6 +42,8 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/earlyOutside.ts`, `streetVendors.ts` | Outside Weeghman Park: gates, booths and forecourt; the sellers on the streets, by year |
 | `src/ui/sound.ts` | The ballpark sound and its switch: what is heard, by place, year and the game on the field |
 | `src/scene/cloth.ts`, `poleScreen.ts` | Flags in the wind; the “Hey Hey” screens on the foul poles |
+| `src/scene/device.ts`, `canvas.ts`, `cache.ts` | What a device can hold: drawn pictures give their memory back, years gone are freed, and a device that ran out is drawn more simply |
+| `src/ui/test.ts` | `?test` in the address: tries every year and place on the visitor's own device and gives the results to copy |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
 | `public/data/schedule/` | Home games by season, one file per decade, with each game's sky, temperature and first pitch where Retrosheet has them (generated: `build-schedules.mjs`, then `build-weather.mjs`) |

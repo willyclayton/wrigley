@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hash } from './geom';
+import { painted, repaint } from './canvas';
 import type { Style } from './uniforms';
 import type { Mark } from '../data/uniforms';
 import { registerCache } from './cache';
@@ -13,14 +14,16 @@ const cache = registerCache(new Map<string, THREE.CanvasTexture>());
 type Ctx = CanvasRenderingContext2D;
 function tex(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void, logo?: string): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const c = cv.getContext('2d')!; draw(c, w, h);
-  const t = new THREE.CanvasTexture(cv);
+  let badge: HTMLImageElement | null = null;
+  const t = painted(w, h, c => {
+    draw(c, w, h); if (!badge) return;
+    const q = w / 512, s = 70 * q, k = Math.min(s / badge.width, s / badge.height), iw = badge.width * k, ih = badge.height * k; c.drawImage(badge, w * 0.352 - iw / 2, h * (YOKE + 94 / 256 * (512 - YOKE)) / 1024 - ih / 2, iw, ih);
+  });
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
   if (logo) {
     // a club logo over the player's left chest (a public-domain file in public/logos), added when it loads
     const img = new Image();
-    img.onload = () => { const q = w / 512, s = 70 * q, k = Math.min(s / img.width, s / img.height), iw = img.width * k, ih = img.height * k; c.drawImage(img, w * 0.352 - iw / 2, h * (YOKE + 94 / 256 * (512 - YOKE)) / 1024 - ih / 2, iw, ih); t.needsUpdate = true; };
+    img.onload = () => { badge = img; repaint(t); };
     img.src = 'public/' + logo;
   }
   cache.set(key, t); return t;

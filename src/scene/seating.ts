@@ -455,7 +455,7 @@ let filming = false; export const filmCrowd = (on: boolean) => { filming = on; }
 /** A number of a spectator's own, from where they sit (their matrix, from `o`). */
 export const personNumber = (a: ArrayLike<number>, o: number) => hash(a[o + 12] * 0.713 + a[o + 14] * 1.171 + a[o + 13] * 0.37) * 97;
 export interface Near {
-  at: THREE.Vector3 | null; far: THREE.InstancedMesh[];
+  at: THREE.Vector3 | null; zoom?: number; blocks: Block[]; far: THREE.InstancedMesh[];
   /** Who is drawn in detail now: far mesh number * 65536 + instance, with the 3 x 3 part of the matrix taken from the far mesh. */
   taken: Map<number, Float32Array>; pools: Map<string, THREE.InstancedMesh>;
   /** The real figures by parent, and whether they are the ones in use. */
@@ -475,24 +475,26 @@ const nearTmp = new THREE.Vector3(), humanM = new Float32Array(16), I_COLS = ['i
  *
  * Once the real figures have been fetched (humans.ts) they take over from the modelled one, further out and for more people.
  */
-export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
+export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3, zoom = 1): boolean {
   let st = root.userData.near as Near | undefined;
   if (!st) {
-    st = { at: null, far: [], taken: new Map(), pools: new Map(), real: new Map(), human: false, lite: liteStep, hold: new Map(), rev: 0 };
-    root.traverse(o => { if (o.userData.crowd) st!.far.push(o as THREE.InstancedMesh); });
+    st = { at: null, blocks: [], far: [], taken: new Map(), pools: new Map(), real: new Map(), human: false, lite: liteStep, hold: new Map(), rev: 0 };
+    root.traverse(o => { if (o.userData.crowd) st!.far.push(o as THREE.InstancedMesh); if (o.userData.block) st!.blocks.push(o.userData.block as Block); });
     root.userData.near = st;
   }
   viewer.copy(cam);
   const human = humansReady(), fresh = human !== st.human || (human && st.lite !== liteStep);
+  if (!st.zoom || Math.abs(zoom / st.zoom - 1) > 0.12) { st.zoom = zoom; if (st.at) figures(st, cam); }
   if (!st.far.length || (!fresh && st.at && st.at.distanceToSquared(cam) < NEAR_STEP * NEAR_STEP)) return false;
   if (human && !st.human) { for (const p of st.pools.values()) { p.parent?.remove(p); p.geometry.dispose(); p.dispose(); } st.pools.clear(); }
   st.human = human; st.lite = liteStep; const [reach, most, fine] = human ? nearHuman() : [NEAR_R, NEAR_N, 0];
-  (st.at ??= new THREE.Vector3()).copy(cam);
+  (st.at ??= new THREE.Vector3()).copy(cam); figures(st, cam);
   // the nearest people: a far mesh's instances are in its own frame, which before 1923 is not the scene's
   const found: [number, number][] = [];
   st.far.forEach((f, fi) => {
     if (!f.parent!.visible || (!human && (f.userData.crowd as CrowdInfo).close)) return; // a street crowd that is not out at this hour; people already drawn close
     f.updateWorldMatrix(true, false); const c = f.worldToLocal(nearTmp.copy(cam)), a = f.instanceMatrix.array, n = f.count;
+    if (f.boundingSphere && f.boundingSphere.distanceToPoint(c) > reach + 6) return;
     for (let i = 0; i < n; i++) {
       const o = i * 16, dx = a[o + 12] - c.x, dy = a[o + 13] - c.y, dz = a[o + 14] - c.z, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < reach * reach) found.push([d2, fi * 65536 + i]);
@@ -551,15 +553,34 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3): boolean {
   }
   return true;
 }
-/** A crowd mesh's two geometries (userData.figure): the full figure, and the lighter one once it has been wanted. */
-export interface Figure { full: THREE.BufferGeometry; lite?: THREE.BufferGeometry; make: () => THREE.BufferGeometry }
+/** A crowd mesh's two geometries (userData.figure): the full figure, and the lighter one once it has been wanted. `away`: it is
+ *  far enough off for the lighter one. */
+export interface Figure { full: THREE.BufferGeometry; lite?: THREE.BufferGeometry; make: () => THREE.BufferGeometry; away: boolean }
+/** Everybody in one block of the stands again, as the simplest figure (people.ts farGeometry), in one or two meshes instead of a
+ *  dozen (one per pose and headwear): what is drawn when the block is far off. `near`: the meshes it stands in for. */
+interface Block { far: THREE.InstancedMesh[]; near: THREE.InstancedMesh[]; ball: THREE.Sphere; out: boolean }
+/** From how far off (ft, past the nearest of the block) the lighter figure will do, and the far one: there a person is about 35 and
+ *  18 px high on a 1080-line picture, 35 px on a phone's. Before, the crowd was drawn alike whatever the distance and whether or
+ *  not it was in the picture: two thirds of all the triangles, most of them people an inch high across the field. */
+const REACH = LITE ? [0, 110] : [130, 260], CELL = 150;
+const fit = (m: THREE.InstancedMesh, f: Figure) => { m.geometry = !LITE && (f.away || liteStep) ? f.lite ??= f.make() : f.full; };
+/** Give each block of the crowd the figure its distance asks for. */
+function figures(st: Near, cam: THREE.Vector3) {
+  // a step back only when clearly nearer again; sooner to the simple ones while frames come late
+  const k = (st.zoom ?? 1) * (liteStep ? 0.7 : 1), past = (d: number, r: number, was: boolean) => d / k > r * (was ? 0.9 : 1);
+  for (const b of st.blocks) {
+    const m = b.far[0]; if (!m) continue; m.updateWorldMatrix(true, false); const d = b.ball.distanceToPoint(m.worldToLocal(nearTmp.copy(cam)));
+    const out = past(d, REACH[1], b.out); if (out !== b.out) { b.out = out; for (const x of b.far) x.visible = out; for (const x of b.near) x.visible = !out; }
+    if (!out) for (const x of b.near) { const f = x.userData.figure as Figure | undefined; if (!f) continue; const away = past(d, REACH[0], f.away); if (away !== f.away) { f.away = away; fit(x, f); } }
+  }
+}
 /** Draw a year's crowd with the lighter figure (100 to 116 triangles a person) or the full one (180 to 216): a step of drawing
  *  quality (quality.ts). The engine frees both geometries with the year (engine.ts resourcesOf). */
 export function crowdDetail(root: THREE.Object3D, lite: boolean) {
   liteStep = lite;
   root.traverse(o => {
     const f = o.userData.figure as Figure | undefined; if (!f) return;
-    (o as THREE.InstancedMesh).geometry = lite ? (f.lite ??= f.make()) : f.full;
+    fit(o as THREE.InstancedMesh, f);
   });
 }
 /** Collects spectators and turns them into instanced meshes (one per pose and headwear) per flush. */
@@ -617,8 +638,21 @@ export class Crowd {
     };
   }
   private tmpV = new THREE.Vector3(); private tmpS = new THREE.Vector3();
+  /** Turn the people gathered so far into meshes: cut up by where they are, in squares of the ground, so that a block behind the
+   *  visitor is not drawn at all and one far off is drawn simply (figures). */
   flush(parent: THREE.Object3D, feature: string) {
-    for (const [key, gr] of this.groups) {
+    const cells = new Map<string, Map<string, Group>>();
+    for (const [key, gr] of this.groups) for (let i = 0; i < gr.m.length / 16; i++) {
+      const at = Math.floor(gr.m[i * 16 + 12] / CELL) + ',' + Math.floor(gr.m[i * 16 + 14] / CELL);
+      let c = cells.get(at); if (!c) cells.set(at, c = new Map()); let o = c.get(key); if (!o) c.set(key, o = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
+      for (let k = 0; k < 16; k++) o.m.push(gr.m[i * 16 + k]); for (const n of ['cloth', 'skin', 'hat', 'pants', 'hair'] as const) for (let k = 0; k < 3; k++) o[n].push(gr[n][i * 3 + k]);
+    }
+    for (const groups of cells.values()) this.block(groups, parent, feature);
+    this.groups.clear();
+  }
+  private block(groups: Map<string, Group>, parent: THREE.Object3D, feature: string) {
+    const near: THREE.InstancedMesh[] = [], away = new Map<string, Group>();
+    for (const [key, gr] of groups) {
       const n = gr.m.length / 16; if (!n) continue;
       const [pose, head] = key.split('|') as [Pose, Head];
       const close = key.endsWith('|close');
@@ -636,15 +670,25 @@ export class Crowd {
       // 2025 walk keep their detail. It is made when first wanted and shares this geometry's per-person buffers.
       if (!LITE && !close) {
         const sleeves = this.year < 1950;
-        const figure: Figure = { full: g, make: () => { const l = personGeometry(pose, head, sleeves, true).clone(); for (const k of ['iCloth', 'iSkin', 'iHat', 'iPants', 'iHair']) l.setAttribute(k, g.getAttribute(k)); return l; } };
+        const figure: Figure = { full: g, away: false, make: () => { const l = personGeometry(pose, head, sleeves, true).clone(); for (const k of ['iCloth', 'iSkin', 'iHat', 'iPants', 'iHair']) l.setAttribute(k, g.getAttribute(k)); return l; } };
         mesh.userData.figure = figure;
       }
       mesh.castShadow = false; mesh.receiveShadow = true;
       mesh.raycast = () => {}; // the stand underneath answers clicks; testing 20,000 instances per tap is too slow for a phone
       mesh.computeBoundingSphere(); mesh.frustumCulled = true;
-      parent.add(mesh);
+      parent.add(mesh); near.push(mesh);
       this.total += n;
+      // the same people for the far figure, all poses and headwear together: a bare head's crown takes the colour of the hair
+      const up = pose === 'stand' || pose === 'standDrink', k2 = (up ? 'stand' : 'lap') + (head === 'brim' ? '|brim' : '|cap'); let o = away.get(k2); if (!o) away.set(k2, o = { m: [], cloth: [], skin: [], hat: [], pants: [], hair: [] });
+      for (const x of gr.m) o.m.push(x); for (const [k, from] of [['cloth', gr.cloth], ['skin', gr.skin], ['hat', head === 'cap' || head === 'brim' ? gr.hat : gr.hair], ['pants', gr.pants], ['hair', gr.hair]] as const) for (const x of from) o[k].push(x);
     }
-    this.groups.clear();
+    const far: THREE.InstancedMesh[] = [], ball = new THREE.Sphere(); ball.makeEmpty();
+    for (const [k, gr] of away) {
+      const [pose, head] = k.split('|') as [Pose, Head], g = personGeometry(pose, head, this.year < 1950, true, false, true).clone();
+      for (const [name, a] of [['iCloth', gr.cloth], ['iSkin', gr.skin], ['iHat', gr.hat], ['iPants', gr.pants], ['iHair', gr.hair]] as const) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(a), 3));
+      const mesh = new THREE.InstancedMesh(g, crowdMaterial('far'), gr.m.length / 16); mesh.instanceMatrix.array.set(gr.m); mesh.instanceMatrix.needsUpdate = true;
+      mesh.userData.feature = feature; mesh.name = 'crowd'; mesh.castShadow = false; mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.computeBoundingSphere(); mesh.visible = false; parent.add(mesh); far.push(mesh); ball.union(mesh.boundingSphere!);
+    }
+    if (far.length) far[0].userData.block = { far, near, ball, out: false } as Block;
   }
 }

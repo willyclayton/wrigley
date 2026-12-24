@@ -75,9 +75,26 @@ function limb(g: THREE.BufferGeometry, k: number, pivot: number): THREE.BufferGe
   const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = k; a[i * 2 + 1] = pivot; }
   g.setAttribute('limb', new THREE.BufferAttribute(a, 2)); return g;
 }
-/** The figure for one pose and headwear. `sleeves`: long sleeves or jackets (before the war). `lite`: phones. 'walk' is the
+/** The figure for someone a long way off, some 55 triangles: the trunk, the head, the arms and the lap, each one plain shape, in
+ *  the same clothes. Far enough away (seating.ts REACH) it cannot be told from the others. */
+function farGeometry(pose: Pose, head: Head, sleeves: boolean): THREE.BufferGeometry {
+  const key = ['mini', pose, head, sleeves].join('|'), hit = cache.get(key); if (hit) return hit;
+  const lean = pose === 'lean' ? 0.22 : 0.06, hz = 0.05 + lean * 1.15, hy = 2.4 - (pose === 'lean' ? 0.06 : 0), up = pose === 'stand' || pose === 'standDrink', parts: THREE.BufferGeometry[] = [];
+  parts.push(tube([{ c: [0, 0.02, -0.05], ru: 0.6, rv: 0.44 }, { c: [0, 0.34, -0.05], ru: 0.6, rv: 0.42 }, { c: [0, 1.62, -0.03 + lean], ru: 0.72, rv: 0.42 }], 4, p => p[1] < 0.3 ? PANTS : SHIRT, { capA: false }));
+  parts.push(ellipsoid([0, hy, hz], [0.33, 0.42, 0.37], 4, 3, nv => {
+    if (head === 'cap' || head === 'brim') return nv[1] > 0.3 ? HAT : mix(SKIN, HAIR, sstep(-0.05, 0.25, -nv[2] + nv[1] * 0.4));
+    return mix(SKIN, HAIR, sstep(head === 'long' ? 0.0 : 0.12, head === 'long' ? 0.2 : 0.35, nv[1] + Math.max(0, -nv[2]) * 0.75));
+  }));
+  if (head === 'brim') parts.push(tube([{ c: [0, hy + 0.1, hz], ru: 0.6, rv: 0.64 }, { c: [0, hy + 0.17, hz], ru: 0.6, rv: 0.64 }], 5, HAT, { dome: 0 }));
+  for (const s of [-1, 1]) parts.push(tube([{ c: [s * 0.62, 1.55, lean], ru: 0.2, rv: 0.2 }, { c: up ? [s * 0.7, 0.1, 0.1] : pose === 'lean' ? [s * 0.4, 0.5, 1.0] : pose === 'crossed' ? [s * 0.4, 1.0, 0.45] : [s * 0.5, 0.72, 0.7], ru: 0.15, rv: 0.15 }], 3, p => p[1] < 1.2 && !sleeves ? SKIN : SHIRT, { capA: false, capB: false }));
+  parts.push(up ? tube([{ c: [0, 0.2, 0], ru: 0.55, rv: 0.34 }, { c: [0, -2.9, 0.02], ru: 0.46, rv: 0.24 }], 4, PANTS, { capA: false, capB: false })
+    : tube([{ c: [0, 0.24, 0], ru: 0.6, rv: 0.26 }, { c: [0, 0.3, 1.5], ru: 0.56, rv: 0.2 }], 4, PANTS, { capA: false }));
+  const g = mergeGeometries(parts)!; if (!up) g.setAttribute('iSit', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(1), 1)); cache.set(key, g); return g;
+}
+/** The figure for one pose and headwear. `far`: a long way off (above). `sleeves`: long sleeves or jackets (before the war). `lite`: phones. 'walk' is the
  *  standing figure with its limbs tagged for the walker shader. */
-export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: boolean, close = false): THREE.BufferGeometry {
+export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: boolean, close = false, far = false): THREE.BufferGeometry {
+  if (far) return farGeometry(pose, head, sleeves);
   const key = [pose, head, sleeves, lite, close].join('|'); const hit = cache.get(key); if (hit) return hit;
   const parts: THREE.BufferGeometry[] = [];
   const lean = pose === 'lean' ? 0.22 : 0.06; // forward shift of the shoulders, ft

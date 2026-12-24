@@ -3,15 +3,14 @@ import { lineRows } from './textures';
 import * as THREE from 'three';
 import { hash } from './geom';
 import { registerCache } from './cache';
+import { painted } from './canvas';
 
 // Canvas textures used only by the 1914-1922 park (parkEarly.ts). Everything is drawn; no photograph pixels.
 
 const cache = registerCache(new Map<string, THREE.CanvasTexture>());
 function tex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const c = cv.getContext('2d')!; draw(c, w, h);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const t = painted(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   cache.set(key, t); return t;
 }
@@ -46,7 +45,7 @@ export function board1914Texture(): THREE.CanvasTexture {
   });
   const CLUB: Record<string, string> = { CHF: 'CHICAGO', KCF: 'KAN. CITY', IND: "IND'PLIS", PTF: 'PITTSBURG', CHN: 'CUBS', CHA: 'SOX', PIT: 'PITTSBURG' };
   return liveTexture(w, h, (c, _w, _h, now) => {
-    c.drawImage(face, 0, 0); c.textBaseline = 'middle'; if (!now) return;
+    c.drawImage(face, 0, 0, w, h); c.textBaseline = 'middle'; if (!now) return;
     const put = (n: number | string, x: number, y: number, px = 28) => { c.fillStyle = PAINT; c.textAlign = 'center'; c.font = `700 ${px}px Arial, sans-serif`; c.fillText(String(n), x, y); };
     if (now.bat) put(now.bat.order, L - 111, now.half ? 165 : 119); for (let i = 1; i <= now.balls; i++) put(i, L - 105 + (i - 1) * 38, 289); for (let i = 1; i <= now.strikes; i++) put(i, L + 55 + (i - 1) * 42, 289); if (now.outs) put(now.outs, L - 45, 361);
     const open = now.phase === 'game' && !now.between, other = (f: (p: Pair) => boolean) => now.pairs.filter(p => p.say !== 'none' && f(p)), own: Pair = { lg: 2, vis: now.vis, home: now.home, say: 'line', line: now.line, done: 0, hot: null, final: null };
@@ -72,8 +71,8 @@ export function board1915Texture(home: string, vis: string): THREE.CanvasTexture
     c.fillStyle = '#0a0f0c'; c.fillRect(276, 0, 6, h); c.fillRect(798, 0, 6, h);
     grime(c, w, h, 5000, 0.05);
   });
-  return liveTexture(1216, 448, (c, _w, _h, now) => {
-    c.drawImage(face, 0, 0); c.textBaseline = 'middle';
+  return liveTexture(1216, 448, (c, w, h, now) => {
+    c.drawImage(face, 0, 0, w, h); c.textBaseline = 'middle';
     lineRows(c, now, home, vis, 1, { name: (t, r) => { c.fillStyle = PAINT; c.textAlign = 'left'; c.font = '700 20px Arial, sans-serif'; c.fillText(t, 818, 34 + r * 47, 120); }, run: (n, i, r) => { c.fillStyle = PAINT; c.textAlign = 'center'; c.font = '700 22px Arial, sans-serif'; c.fillText(n, 959.5 + i * 29, 35 + r * 47, 22); } });
     if (now) { c.fillStyle = PAINT; c.textAlign = 'center'; c.font = '700 36px Arial, sans-serif'; [now.bat?.order ?? 0, now.balls, now.strikes, now.outs].forEach((n, i) => { if (n) c.fillText(String(n), 218, 61 + i * 82); }); }
   });

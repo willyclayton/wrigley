@@ -122,13 +122,13 @@ export const DAY = {
 };
 
 /** A material whose glow follows the dark: `key` goes from `day` to `night` as the lights come on. */
-interface Glow { m: THREE.Material; day: number; night: number; key: 'emissiveIntensity' | 'opacity'; kind: 'flood' | 'street'; /** which bank of floodlights */ bank?: number }
+interface Glow { /** held loosely: this list outlives the years, and kept every material of every year shown, and its pictures */ m: WeakRef<THREE.Material>; day: number; night: number; key: 'emissiveIntensity' | 'opacity'; kind: 'flood' | 'street'; /** which bank of floodlights */ bank?: number }
 const glows: Glow[] = [];
-export function nightGlow(m: THREE.Material, day: number, night: number, key: Glow['key'] = 'emissiveIntensity', kind: Glow['kind'] = 'street', bank?: number) { glows.push({ m, day, night, key, kind, bank }); setGlow(glows[glows.length - 1]); return m; }
+export function nightGlow(m: THREE.Material, day: number, night: number, key: Glow['key'] = 'emissiveIntensity', kind: Glow['kind'] = 'street', bank?: number) { glows.push({ m: new WeakRef(m), day, night, key, kind, bank }); setGlow(glows[glows.length - 1]); return m; }
 let floodNow = 0, streetNow = 0, bankNow: number[] = [];
 /** How bright each bank of floodlights burns, 0 to 1 (the light show after a win, win.ts); empty: all full. */
 export function bankLevels(l: number[]) { bankNow = l; for (const g of glows) if (g.bank !== undefined) setGlow(g); }
-function setGlow(g: Glow) { const k = (g.kind === 'flood' ? floodNow : streetNow) * (g.bank === undefined ? 1 : bankNow[g.bank] ?? 1); (g.m as unknown as Record<string, number>)[g.key] = g.day + (g.night - g.day) * k; if (g.key === 'opacity') g.m.visible = k > 0.01; }
+function setGlow(g: Glow) { const m = g.m.deref(); if (!m) return; const k = (g.kind === 'flood' ? floodNow : streetNow) * (g.bank === undefined ? 1 : bankNow[g.bank] ?? 1); (m as unknown as Record<string, number>)[g.key] = g.day + (g.night - g.day) * k; if (g.key === 'opacity') m.visible = k > 0.01; }
 
 /** Everything the engine needs for a time of day. */
 export interface DayLight {
@@ -158,7 +158,7 @@ export function dayLight(min: number): DayLight {
   DAY.amb.value = kn(e, [[20, 1], [4, 0.82], [0, 0.6], [-4, 0.3], [-9, 0.1], [-16, 0.045]]);
   DAY.sunK.value = ss(-1, 14, e) * w.sun; DAY.sunCol.value.copy(out.sunColor); DAY.night.value = night; DAY.dusk.value = Math.exp(-(((e - 1) / 8) ** 2));
   DAY.cover.value = w.cover; DAY.fogD.value = FOG_DENSITY * w.fog;
-  floodNow = flood; streetNow = street; glows.forEach(setGlow);
+  floodNow = flood; streetNow = street; for (let i = glows.length; i--;) if (!glows[i].m.deref()) glows.splice(i, 1); glows.forEach(setGlow);
   return out;
 }
 

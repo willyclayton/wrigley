@@ -104,7 +104,7 @@ const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 },
 /** A car from the 1950s on, centred on the origin, its front toward -x. The body is one skin that runs right round the car:
  *  `u` goes along it from the middle of the nose (0) round the corner (1), down the side to the rear corner (2) and to the
  *  middle of the tail (3); lamps, grilles and seams are laid on the same skin, so they follow its curves. */
-function pressed(style: Pressed, far: boolean): THREE.BufferGeometry {
+function pressed(style: Pressed, far: Far): THREE.BufferGeometry {
   const s = SHAPES[style], b = new CarB(), hw = s.W / 2, late = style !== 'fifties' && style !== 'sixties' && style !== 'eighties', bright = style === 'fifties' || style === 'sixties', clad = style === 'crossover';
   const W = K3(1, 1, 1), dark = K3(0.018, 0.018, 0.02), black = K3(0.03, 0.03, 0.032), chr = K3(0.78, 0.78, 0.77), glassK = K3(1, 1, 1), smoke = clad || style === 'suv' ? K3(0.35, 0.35, 0.35) : K3(0.8, 0.8, 0.8), red = K3(0.36, 0.012, 0.012), Ra = s.R + (late ? 0.13 : 0.17);
   const xa = s.bow[0], xb = s.L - s.bow[1], top = (x: number) => curve(s.top, Math.max(0, Math.min(s.L, x))), wide = (x: number) => hw * (1 - 0.045 * ((x - s.L * 0.52) / (s.L / 2)) ** 2);
@@ -124,13 +124,13 @@ function pressed(style: Pressed, far: boolean): THREE.BufferGeometry {
     const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(n[0], n[1], n[2]) || 1; return [n[0] / l, n[1] / l, z * n[2] / l]; };
   const uAt = (x: number) => 1 + (x - xa) / (xb - xa), uz = (q: number, rear = false) => { const v = Math.asin(Math.pow(q, s.square / 2)) / (Math.PI / 2); return rear ? 3 - v : v; };
   // the shell, with the wheel arches cut out of it
-  const nc = far ? 3 : 8, us = new Set<number>(); for (const v of steps(0, 1, nc)) { us.add(v); us.add(3 - v); } for (const v of steps(1, 2, far ? 3 : 9)) us.add(v);
-  for (const a of s.axles) for (const t of far ? [-1.001, -1, -0.7, 0, 0.7, 1, 1.001] : [-1.001, -1, -0.951, -0.809, -0.588, -0.309, 0, 0.309, 0.588, 0.809, 0.951, 1, 1.001]) us.add(uAt(a + t * Ra));
+  const lo2 = far === 2, nc = lo2 ? 2 : far ? 3 : 8, us = new Set<number>(); for (const v of steps(0, 1, nc)) { us.add(v); us.add(3 - v); } for (const v of steps(1, 2, lo2 ? 1 : far ? 3 : 9)) us.add(v);
+  for (const a of s.axles) for (const t of lo2 ? [-0.85, -0.849, 0.849, 0.85] : far ? [-1.001, -1, -0.7, 0, 0.7, 1, 1.001] : [-1.001, -1, -0.951, -0.809, -0.588, -0.309, 0, 0.309, 0.588, 0.809, 0.951, 1, 1.001]) us.add(uAt(a + t * Ra));
   const U = [...us].sort((p, q) => p - q), arch = (u: number) => { const x = plan(u)[0]; if (u < 1 || u > 2) return 0; for (const a of s.axles) { const d = Math.abs(x - a); if (d <= Ra + 1e-6) return s.R + Math.sqrt(Math.max(0, Ra * Ra - d * d)); } return 0; };
-  const T = far ? [0, 0.12, 0.6, 0.9, 1] : [...new Set([...s.side, ...s.nose, ...s.tail].map(p => p[0]))].sort((p, q) => p - q).filter((t, i, l) => !i || t - l[i - 1] > 0.035 || t === 1);
+  const T = lo2 ? [0, 0.6, 1] : far ? [0, 0.12, 0.6, 0.9, 1] : [...new Set([...s.side, ...s.nose, ...s.tail].map(p => p[0]))].sort((p, q) => p - q).filter((t, i, l) => !i || t - l[i - 1] > 0.035 || t === 1);
   for (const z of [1, -1]) b.skin(U.map(u => { const y0 = base(u), y1 = top(plan(u)[0]), lo = arch(u); return T.map(t => at(u, Math.max(lo, lerpN(y0, y1, t)), z)); }), W, PAINT, z < 0, U.map(u => { const y0 = base(u), y1 = top(plan(u)[0]), lo = arch(u); return T.map(t => facing(u, Math.max(lo, lerpN(y0, y1, t)), z)); }));
   // bonnet, waist and boot: from wing to wing
-  const bedAt = s.bed === undefined ? 99 : s.bed, lid = (us: number[]) => us.map(u => { const e = at(u, top(plan(u)[0]), 1); return [1, 0.9, 0.55, 0, -0.55, -0.9, -1].map(q => [e[0], e[1] + s.crown * e[2] * e[2] / (hw * hw) * (1 - q * q), e[2] * q]); });
+  const bedAt = s.bed === undefined ? 99 : s.bed, lid = (us: number[]) => us.map(u => { const e = at(u, top(plan(u)[0]), 1); return (lo2 ? [1, 0, -1] : [1, 0.9, 0.55, 0, -0.55, -0.9, -1]).map(q => [e[0], e[1] + s.crown * e[2] * e[2] / (hw * hw) * (1 - q * q), e[2] * q]); });
   b.skin(lid(U.filter(u => u < 1 || plan(u)[0] < Math.min(bedAt, s.L))), W, PAINT);
   if (s.bed !== undefined) { // the bed: rails, sides, floor and the inside of the tailgate
     const x0 = s.bed, x1 = s.L - 0.28, y1 = top(x0), w = hw - 0.42, fl = 2.55; b.box((x0 + x1) / 2, fl, 0, x1 - x0, 0.06, w * 2, black, MATT);
@@ -138,37 +138,37 @@ function pressed(style: Pressed, far: boolean): THREE.BufferGeometry {
     b.box(x0, (fl + y1) / 2, 0, 0.06, y1 - fl, w * 2, W, PAINT); b.box(x1 + 0.08, (fl + y1) / 2 + 0.02, 0, 0.16, y1 - fl, w * 2 + 0.3, W, PAINT);
   }
   // floor and wheel wells
-  b.box(s.L / 2, s.sill + 0.12, 0, s.L - 1.6, 0.2, s.W - 0.9, dark, MATT); for (const x of [[0.7, s.axles[0] - Ra], [s.axles[0] + Ra, s.axles[1] - Ra], [s.axles[1] + Ra, s.L - 0.7]]) b.box((x[0] + x[1]) / 2, s.sill + 0.7, 0, x[1] - x[0], 1.2, s.W - 0.75, dark, MATT); b.box(s.L / 2, s.sill + 0.9, 0, s.L - 2, 1.5, s.W - 2.6, dark, MATT);
-  for (const a of s.axles) for (const z of [1, -1]) {
+  if (!lo2) b.box(s.L / 2, s.sill + 0.12, 0, s.L - 1.6, 0.2, s.W - 0.9, dark, MATT); if (!lo2) for (const x of [[0.7, s.axles[0] - Ra], [s.axles[0] + Ra, s.axles[1] - Ra], [s.axles[1] + Ra, s.L - 0.7]]) b.box((x[0] + x[1]) / 2, s.sill + 0.7, 0, x[1] - x[0], 1.2, s.W - 0.75, dark, MATT); b.box(s.L / 2, s.sill + 0.9, 0, s.L - 2, 1.5, s.W - 2.6, dark, MATT);
+  if (!lo2) for (const a of s.axles) for (const z of [1, -1]) {
     const ring = steps(-0.32, Math.PI + 0.32, far ? 6 : 12), w = (x: number, y: number) => Math.abs(at(uAt(Math.max(xa, Math.min(xb, x))), y, 1)[2]);
     b.skin(ring.map(t => { const x = a - Math.cos(t) * Ra, y = Math.max(s.sill, s.R + Math.sin(t) * Ra), v = w(x, y); return [[x, y, z * (v + 0.005)], [x, y, z * (v - 0.95)]]; }), dark, MATT, z < 0);
     // the arch's rolled lip; on a crossover a broad black one
     if (!far) { const rr = Ra + (clad ? 0.2 : 0.07); b.skin(ring.map(t => { const c = -Math.cos(t), n = Math.sin(t), x = a + c * Ra, y = Math.max(s.sill, s.R + n * Ra), X = a + c * rr, Y = Math.max(s.sill, s.R + n * rr); return [[X, Y, z * (w(X, Y) + 0.004)], [lerpN(x, X, 0.6), lerpN(y, Y, 0.6), z * (w(x, y) + 0.05)], [x, y, z * (w(x, y) + 0.045)], [x, y, z * (w(x, y) - 0.12)]]; }), clad ? black : W, clad ? MATT : PAINT, z < 0); }
   }
   /** A sheet laid on the shell from u0 to u1 between two heights. */
-  const lay = (u0: number, u1: number, lo: (u: number) => number, hi: (u: number) => number, o: number, k: THREE.Color, m: number, nu = 6, nv = 2, sides = [1, -1]) => { for (const z of sides) b.skin(steps(u0, u1, nu).map(u => steps(0, 1, nv).map(t => at(u, lerpN(lo(u), hi(u), t), z, o))), k, m, z < 0, steps(u0, u1, nu).map(u => steps(0, 1, nv).map(t => facing(u, lerpN(lo(u), hi(u), t), z)))); };
+  const lay = (u0: number, u1: number, lo: (u: number) => number, hi: (u: number) => number, o: number, k: THREE.Color, m: number, nu = 6, nv = 2, sides = [1, -1]) => { if (lo2) { nu = Math.min(nu, 2); nv = 1; } for (const z of sides) b.skin(steps(u0, u1, nu).map(u => steps(0, 1, nv).map(t => at(u, lerpN(lo(u), hi(u), t), z, o))), k, m, z < 0, steps(u0, u1, nu).map(u => steps(0, 1, nv).map(t => facing(u, lerpN(lo(u), hi(u), t), z)))); };
   // ---- the cabin: glass all round, with the pillars, rails and roof standing just proud of it
   const [A, B, D, E] = s.cabin, wb = hw - 0.20, wr = hw * s.lean, foot = (x: number) => top(x) - 0.03, head = (v: number) => s.roof - 0.13 - 0.34 * Math.pow(Math.abs(v - 0.42) / 0.58, 3) * (late ? 1 : 0.6);
   const cab = (v: number, t: number, o = 0): number[] => { const x0 = lerpN(A, E, v), x1 = lerpN(B, D, v), y = lerpN(foot(x0), head(v), t), z = (lerpN(wb, wr, t) + 0.10 * Math.sin(Math.PI * t)) * (1 - 0.05 * Math.pow(Math.abs(2 * v - 1), 8)) + o; return [lerpN(x0, x1, t), y, z]; };
   const vx = (x: number, t: number) => (x - lerpN(A, B, t)) / (lerpN(E, D, t) - lerpN(A, B, t));
   const face = (front: boolean, q: number, t: number, o = 0): number[] => { const e = cab(front ? 0 : 1, t), bow = (front ? 0.62 : 0.42) * (late ? 1 : 0.7), sg = front ? -1 : 1, k = 1 - Math.pow(Math.abs(q), 2.6); return [e[0] + sg * (bow * k * (1 - 0.35 * t) + o), e[1] + (1 - t) * 0.10 * k + t * 0.10 * k + o * 0.4, e[2] * q]; };
-  const nv = far ? 2 : 4, side = (v0: (t: number) => number, v1: (t: number) => number, t0: number, t1: number, o: number, k: THREE.Color, m: number, n = 1, nt = nv) => { for (const z of [1, -1]) b.skin(steps(0, 1, n).map(q => steps(t0, t1, nt).map(t => { const p = cab(lerpN(v0(t), v1(t), q), t, o); return [p[0], p[1], p[2] * z]; })), k, m, z < 0); };
+  const nv = lo2 ? 1 : far ? 2 : 4, side = (v0: (t: number) => number, v1: (t: number) => number, t0: number, t1: number, o: number, k: THREE.Color, m: number, n = 1, nt = nv) => { for (const z of [1, -1]) b.skin(steps(0, 1, n).map(q => steps(t0, t1, nt).map(t => { const p = cab(lerpN(v0(t), v1(t), q), t, o); return [p[0], p[1], p[2] * z]; })), k, m, z < 0); };
   const post0 = s.posts[0]; side(() => 0, t => vx(post0, t), 0.02, 0.96, 0, glassK, GLASS, far ? 1 : 3); side(t => vx(post0, t), () => 1, 0.02, 0.96, 0, smoke, GLASS, far ? 1 : 4);
-  const Q = far ? [1, 0.5, -0.5, -1] : [1, 0.85, 0.5, 0, -0.5, -0.85, -1];
+  const Q = lo2 ? [1, 0, -1] : far ? [1, 0.5, -0.5, -1] : [1, 0.85, 0.5, 0, -0.5, -0.85, -1];
   for (const front of [true, false]) b.skin(steps(0.0, 0.97, far ? 1 : 3).map(t => Q.map(q => face(front, q, t))), front ? glassK : smoke, GLASS, !front);
   const edge = (t: number, v: number, f: number) => { const l = lerpN(E, D, t) - lerpN(A, B, t); return v < 0.5 ? f / l : 1 - f / l; };
   const trim = bright ? chr : black, trimM = bright ? CHROME : MATT, rail = late ? 0.86 : 0.84;
   if (!far) { side(() => 0, () => 1, rail - 0.05, rail, 0.02, trim, trimM, 8, 1); side(() => 0, () => 1, 0.05, 0.115, 0.024, trim, trimM, 8, 1); }
-  side(() => 0, () => 1, rail, 1, 0.035, W, PAINT, far ? 2 : 8, 2); side(() => 0, () => 1, -0.05, 0.065, 0.035, W, PAINT, far ? 2 : 8, 1);
-  side(() => 0, t => edge(t, 0, late ? 0.30 : 0.22), 0, 1, 0.036, W, PAINT); side(t => vx(lerpN(s.end[0], s.end[1], t), t), () => 1, 0, 1, 0.036, W, PAINT, 2);
+  side(() => 0, () => 1, rail, 1, 0.035, W, PAINT, far ? 2 : 8, lo2 ? 1 : 2); if (!lo2) side(() => 0, () => 1, -0.05, 0.065, 0.035, W, PAINT, far ? 2 : 8, 1);
+  side(() => 0, t => edge(t, 0, late ? 0.30 : 0.22), 0, 1, 0.036, W, PAINT); side(t => vx(lerpN(s.end[0], s.end[1], t), t), () => 1, 0, 1, 0.036, W, PAINT, lo2 ? 1 : 2);
   for (const p of s.posts) { const h = style === 'fifties' || style === 'sixties' || style === 'pickup' ? 0.11 : 0.14, blk = late && style !== 'pickup'; side(t => vx(p - h, t), t => vx(p + h, t), 0, 0.98, 0.022, blk ? black : W, blk ? MATT : PAINT); }
   for (const front of [true, false]) {
     const strip = (t0: number, t1: number, o: number, k: THREE.Color, m: number) => b.skin([t0, t1].map(t => Q.map(q => face(front, q, t, o))), k, m, !front), jamb = front ? 0.045 : late ? 0.12 : 0.07;
     strip(0.88, 1.0, 0.03, W, PAINT); if (!far) strip(-0.02, 0.07, 0.02, black, MATT);
-    for (const z of [1, -1]) b.skin([1.0, 1 - jamb].map(q => steps(0, 1, nv).map(t => { const p = face(front, q * z, t, 0.03); return [p[0], p[1], p[2]]; })), W, PAINT, front === (z > 0));
+    if (!lo2) for (const z of [1, -1]) b.skin([1.0, 1 - jamb].map(q => steps(0, 1, nv).map(t => { const p = face(front, q * z, t, 0.03); return [p[0], p[1], p[2]]; })), W, PAINT, front === (z > 0));
   }
-  const RQ = far ? [1, 0.6, -0.6, -1] : [1, 0.95, 0.8, 0.4, 0, -0.4, -0.8, -0.95, -1];
-  b.skin(steps(0, 1, far ? 3 : 8).map(v => RQ.map(q => { const e = cab(v, 1, 0.035), k = 1 - Math.pow(Math.abs(q), 2.6), fr = Math.pow(1 - v, 5), re = Math.pow(v, 5), f = late ? 1 : 0.7; return [e[0] - (0.62 * 0.65 * f * k + 0.03) * fr + (0.42 * 0.65 * f * k + 0.03) * re, e[1] + 0.10 * k + 0.05 * (1 - Math.pow(Math.abs(q), 12)), e[2] * q]; })), W, PAINT);
+  const RQ = lo2 ? [1, 0, -1] : far ? [1, 0.6, -0.6, -1] : [1, 0.95, 0.8, 0.4, 0, -0.4, -0.8, -0.95, -1];
+  b.skin(steps(0, 1, lo2 ? 2 : far ? 3 : 8).map(v => RQ.map(q => { const e = cab(v, 1, 0.035), k = 1 - Math.pow(Math.abs(q), 2.6), fr = Math.pow(1 - v, 5), re = Math.pow(v, 5), f = late ? 1 : 0.7; return [e[0] - (0.62 * 0.65 * f * k + 0.03) * fr + (0.42 * 0.65 * f * k + 0.03) * re, e[1] + 0.10 * k + 0.05 * (1 - Math.pow(Math.abs(q), 12)), e[2] * q]; })), W, PAINT);
   // ---- fittings
   if (!far) {
     // doors, bonnet and boot: the gaps round them
@@ -207,21 +207,21 @@ function pressed(style: Pressed, far: boolean): THREE.BufferGeometry {
     for (const z of [1, -1]) for (const q of style === 'sixties' ? [0.62, 0.83] : [0.80]) {
       const u = uz(q), y = y1(0.3) - (style === 'fifties' ? 0.05 : gh / 2), p = at(u, y, z, 0.03);
       if (style === 'eighties') lay(uz(0.58), uz(0.95), v => y1(v) - 0.46, v => y1(v) - 0.05, 0.035, lens, LENS, 3, 1, [z]);
-      else { const r = style === 'fifties' ? 0.36 : 0.27, g = new THREE.SphereGeometry(r, far ? 8 : 14, far ? 3 : 5, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.32, 1); g.rotateZ(Math.PI / 2); g.translate(p[0] - 0.02, y, p[2]); b.geo(g, lens, LENS); if (!far) { const t = new THREE.TorusGeometry(r, 0.05, 5, 16); t.rotateY(Math.PI / 2); t.translate(p[0] - 0.03, y, p[2]); b.geo(t, chr, CHROME); } }
+      else { const r = style === 'fifties' ? 0.36 : 0.27, g = new THREE.SphereGeometry(r, lo2 ? 6 : far ? 8 : 14, lo2 ? 2 : far ? 3 : 5, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.32, 1); g.rotateZ(Math.PI / 2); g.translate(p[0] - 0.02, y, p[2]); b.geo(g, lens, LENS); if (!far) { const t = new THREE.TorusGeometry(r, 0.05, 5, 16); t.rotateY(Math.PI / 2); t.translate(p[0] - 0.03, y, p[2]); b.geo(t, chr, CHROME); } }
     }
     if (style === 'eighties') { for (const z of [1, -1]) lay(uz(0.52, true), uz(0.97, true), v => ft(v) - 0.95, v => ft(v) - 0.42, 0.025, red, LENS, 3, 1, [z]); }
     else for (const z of [1, -1]) { if (style === 'fifties') { const p = at(uz(0.86, true), 2.75, z, 0.02), g = new THREE.SphereGeometry(1, 8, 6); g.scale(0.16, 0.34, 0.17); g.translate(p[0], p[1], p[2]); b.geo(g, red, LENS); } else lay(uz(0.50, true), uz(0.94, true), v => ft(v) - 0.82, v => ft(v) - 0.42, 0.03, red, LENS, 4, 1, [z]); }
     const sec: P2[] = style === 'eighties' ? [[0, 1.2], [0.26, 1.22], [0.30, 1.42], [0.27, 1.66], [0, 1.7]] : [[0.10, 1.12], [0.28, 1.2], [0.33, 1.4], [0.27, 1.62], [0.10, 1.7]], bk = style === 'eighties' ? K3(0.09, 0.09, 0.095) : chr;
-    for (const z of [1, -1]) for (const [u0, u1] of [[0, uAt(xa + 0.7)], [uAt(xb - 0.7), 3]]) b.skin(steps(u0, u1, far ? 4 : 9).map(u => sec.map(([o, y]) => { const f = Math.min(1, Math.abs(u < 1.5 ? uAt(xa + 0.7) - u : u - uAt(xb - 0.7)) / 0.06); return at(u, y, z, o * Math.max(0.05, f)); })), bk, style === 'eighties' ? MATT : CHROME, z < 0);
+    for (const z of [1, -1]) for (const [u0, u1] of [[0, uAt(xa + 0.7)], [uAt(xb - 0.7), 3]]) b.skin(steps(u0, u1, lo2 ? 3 : far ? 4 : 9).map(u => (lo2 ? [sec[0], sec[2], sec[4]] : sec).map(([o, y]) => { const f = Math.min(1, Math.abs(u < 1.5 ? uAt(xa + 0.7) - u : u - uAt(xb - 0.7)) / 0.06); return at(u, y, z, o * Math.max(0.05, f)); })), bk, style === 'eighties' ? MATT : CHROME, z < 0);
   }
   if (!far) for (const [u, y] of [[0, s.sill + (late ? 0.62 : 0.55)], [3, late ? s.sill + (style === 'sedan' || style === 'saloon' ? 1.05 : 1.75) : style === 'eighties' ? 2.25 : 1.95]]) { const p = at(u, y, 1, late ? 0.05 : u ? 0.05 : 0.38); b.box(p[0], y, 0, 0.04, 0.45, 0.98, K3(0.62, 0.64, 0.66), MATT); b.box(p[0] + (u ? 0.022 : -0.022), y - 0.02, 0, 0.012, 0.16, 0.72, K3(0.10, 0.14, 0.30), MATT); }
   // ---- wheels, flush with the body: tyre, rim and the brake in the dark behind it
-  const NW = far ? 10 : 22, rim = s.R * (late ? 0.74 : 0.62);
+  const NW = lo2 ? 7 : far ? 10 : 22, rim = s.R * (late ? 0.74 : 0.62);
   for (const a of s.axles) for (const z of [1, -1]) {
-    const zo = z * (wide(a) - 0.05), prof: P2[] = far ? [[rim, -0.02], [s.R, -0.08], [s.R, -0.6]] : [[rim, -0.05], [rim * 1.04, 0], [s.R * 0.90, 0.02], [s.R * 0.97, -0.05], [s.R, -0.14], [s.R, -0.55], [s.R * 0.95, -0.66]];
+    const zo = z * (wide(a) - 0.05), prof: P2[] = lo2 ? [[0, -0.04], [s.R, -0.04], [s.R, -0.6]] : far ? [[rim, -0.02], [s.R, -0.08], [s.R, -0.6]] : [[rim, -0.05], [rim * 1.04, 0], [s.R * 0.90, 0.02], [s.R * 0.97, -0.05], [s.R, -0.14], [s.R, -0.55], [s.R * 0.95, -0.66]];
     b.skin(steps(0, Math.PI * 2, NW).map(t => prof.map(([q, d]) => [a + Math.cos(t) * q, s.R + Math.sin(t) * q, zo + z * d])), K3(0.028, 0.028, 0.03), MATT, z < 0);
     const disc = (q: number, d: number, k: THREE.Color, m: number, n = 18) => { const g = new THREE.CircleGeometry(q, n); if (z < 0) g.rotateY(Math.PI); g.translate(a, s.R, zo + z * d); b.geo(g, k, m); }, alloy = K3(0.55, 0.56, 0.58);
-    if (far) { disc(rim, -0.06, K3(0.42, 0.42, 0.43), CHROME, 8); continue; }
+    if (far) { if (!lo2) disc(rim, -0.06, K3(0.42, 0.42, 0.43), CHROME, 8); continue; }
     if (late) {
       disc(rim, -0.34, dark, MATT); disc(rim * 0.62, -0.30, K3(0.22, 0.22, 0.23), CHROME);
       b.skin(steps(0, Math.PI * 2, NW).map(t => ([[rim * 1.01, 0.0], [rim * 0.93, -0.03], [rim * 0.9, -0.3]] as P2[]).map(([q, d]) => [a + Math.cos(t) * q, s.R + Math.sin(t) * q, zo + z * d])), alloy, CHROME, z > 0);
@@ -237,8 +237,10 @@ function pressed(style: Pressed, far: boolean): THREE.BufferGeometry {
 /** The cabin's box goes with the car when the car is centred (carMaterial looks through the glass into it). */
 function shift(g: THREE.BufferGeometry, L: number) { const c = g.attributes.cab; for (let i = 0; i < c.count; i++) { c.setX(i, c.getX(i) - L / 2); c.setY(i, c.getY(i) - L / 2); } }
 
-/** A car centred on the origin, its front toward -x. `far`: a quarter of the triangles, for the cars streets away. */
-export function carGeo(style: CarStyle, far = false): THREE.BufferGeometry { return proto('car4' + style + (far ? 'f' : ''), () => style === 't' || style === 'open' || style === 'coach' ? touring(style, far) : style === 'thirties' ? rounded(far) : pressed(style, far)); }
+/** How simply a car is drawn: 0 in full, 1 with a quarter of the triangles, 2 (streets away) with a twentieth. */
+type Far = 0 | 1 | 2;
+/** A car centred on the origin, its front toward -x. */
+export function carGeo(style: CarStyle, far: Far = 0): THREE.BufferGeometry { return proto('car4' + style + far, () => style === 't' || style === 'open' || style === 'coach' ? touring(style, far) : style === 'thirties' ? rounded(far) : pressed(style, far)); }
 
 /** Where a line of points (z, y) running up and over a car's half-section passes height y, or width z. */
 const across = (r: P2[], y: number) => { for (let i = 0; i < r.length - 1; i++) if (y <= r[i + 1][1]) return lerpN(r[i][0], r[i + 1][0], Math.max(0, (y - r[i][1]) / Math.max(1e-4, r[i + 1][1] - r[i][1]))); return 0; };
@@ -247,7 +249,7 @@ const over = (r: P2[], z: number) => { for (let i = r.length - 1; i > 0; i--) if
 /** A car of the 1910s and '20s on high spoked wheels. The open tourers, most with the canvas top up and some with it folded,
  *  the flat wings running down into the running boards and the wooden wheels are those standing on Addison in the 1914 game-day
  *  photograph (rwf/1914-addison-weeghman-park-wrigley-field-450x450.jpg). `coach` is the closed car of the 1920s. */
-function touring(kind: 'open' | 't' | 'coach', far: boolean): THREE.BufferGeometry {
+function touring(kind: 'open' | 't' | 'coach', far: Far): THREE.BufferGeometry {
   const b = new CarB(), W = K3(1, 1, 1), black = K3(0.014, 0.014, 0.015), hide = K3(0.035, 0.026, 0.02), canvas = K3(0.065, 0.056, 0.044), brass = kind === 'coach' ? K3(0.6, 0.6, 0.6) : K3(0.62, 0.46, 0.17), wood = K3(0.17, 0.10, 0.05), rubber = K3(0.10, 0.10, 0.098), L = 11.8, R = 1.27, ax = [1.95, 10.2], shut = kind === 'coach';
   // bonnet and tub: half-width, top and bottom along the car
   const wd: P2[] = [[1.75, 0.82], [4.1, 1.18], [4.9, 1.72], [8, 1.88], [9.9, 1.72], [10.55, 1.42]], tp: P2[] = [[1.75, 3.45], [4.1, 3.62], [4.5, 3.78], [5.2, 3.62], [8.5, 3.62], [9.6, 3.82], [10.55, 3.78]], sect = (x: number, o = 0): P2[] => { const w = curve(wd, x) + o, y = curve(tp, x) + o, k = x < 4.6 ? 1 : 0; return [[w * 0.95, 1.75], [w, 2.4], [w, y - 0.35], [w * lerpN(0.985, 0.9, k), y - 0.12], [w * lerpN(0.95, 0.62, k), y - lerpN(0.01, 0.0, k)], [0, y + 0.09 * k]]; };
@@ -296,12 +298,12 @@ function touring(kind: 'open' | 't' | 'coach', far: boolean): THREE.BufferGeomet
 }
 
 /** A sedan of the later 1930s and '40s: a rounded body with a long narrow bonnet, separate pontoon wings, running boards. */
-function rounded(far: boolean): THREE.BufferGeometry {
+function rounded(far: Far): THREE.BufferGeometry {
   const b = new CarB(), W = K3(1, 1, 1), dark = K3(0.016, 0.016, 0.018), chr = K3(0.78, 0.78, 0.77), L = 16.2, R = 1.17, ax = [3.0, 12.7];
   const wd: P2[] = [[1.3, 0.10], [1.42, 0.36], [1.75, 0.62], [2.6, 0.86], [4.4, 1.32], [5.5, 1.95], [6.3, 2.24], [8.8, 2.40], [11.2, 2.32], [13.2, 1.95], [14.8, 1.35], [15.45, 0.9], [15.6, 0.55]];
   const tp: P2[] = [[1.3, 3.15], [1.55, 3.42], [2.2, 3.66], [4, 3.88], [5.55, 3.98], [6.75, 5.30], [7.3, 5.54], [8.6, 5.68], [10.4, 5.60], [11.8, 5.2], [13.1, 4.5], [14.5, 3.6], [15.3, 2.8], [15.6, 2.3]], belt = 3.86;
   const sect = (x: number, o = 0): P2[] => { const w = curve(wd, x) + o, y = curve(tp, x) + o, cab = Math.max(0, Math.min(1, (y - belt) / 1.4)), lo = 1.62 + 0.35 * Math.max(0, 1 - (x - 1.3) / 0.6) + 0.25 * Math.max(0, (x - 14.6)), sh = Math.min(belt, y - 0.55); return cab > 0.02 && x > 5.5 ? [[w * 0.96, lo], [w, lo + (sh - lo) * 0.45], [w * 0.985, sh], [w * lerpN(0.90, 0.90, cab), lerpN(sh, y, 0.42)], [w * lerpN(0.80, 0.80, cab), lerpN(sh, y, 0.80)], [w * 0.62, lerpN(sh, y, 0.95)], [w * 0.32, lerpN(sh, y, 0.99)], [0, y]] : [[w * 0.96, lo], [w, lo + (sh - lo) * 0.45], [w * 0.985, sh], [w * 0.93, lerpN(sh, y, 0.45)], [w * 0.80, lerpN(sh, y, 0.78)], [w * 0.58, lerpN(sh, y, 0.93)], [w * 0.3, lerpN(sh, y, 0.985)], [0, y]]; };
-  const X = far ? [1.3, 1.75, 2.8, 5.5, 6.1, 6.75, 7.4, 8.6, 9.8, 11.2, 12.2, 13.1, 14.8, 15.6] : [1.3, 1.36, 1.45, 1.6, 1.85, 2.3, 3, 4, 5, 5.5, 5.8, 6.2, 6.5, 6.8, 7.1, 7.5, 8.2, 9, 9.8, 10.6, 11.3, 12, 12.7, 13.4, 14.1, 14.7, 15.1, 15.4, 15.6];
+  const X = far === 2 ? [1.3, 2.8, 5.5, 6.75, 8.6, 11.2, 13.1, 14.8, 15.6] : far ? [1.3, 1.75, 2.8, 5.5, 6.1, 6.75, 7.4, 8.6, 9.8, 11.2, 12.2, 13.1, 14.8, 15.6] : [1.3, 1.36, 1.45, 1.6, 1.85, 2.3, 3, 4, 5, 5.5, 5.8, 6.2, 6.5, 6.8, 7.1, 7.5, 8.2, 9, 9.8, 10.6, 11.3, 12, 12.7, 13.4, 14.1, 14.7, 15.1, 15.4, 15.6];
   const nb = b.skin(X.map(x => { const r = sect(x); return [...r.map(([z, y]) => [x, y, z]), ...r.slice(0, -1).reverse().map(([z, y]) => [x, y, -z])]; }), W, PAINT); b.cap(nb + (X.length - 1) * 15, 15, [15.62, 2.0, 0], W, PAINT, false);
   b.box(8.4, 1.5, 0, 13, 0.3, 3.0, dark, MATT);
   // side windows, the split windscreen and the small window behind, laid on the body
@@ -311,7 +313,7 @@ function rounded(far: boolean): THREE.BufferGeometry {
   for (const [z0, z1] of [[0.06, 1.62], [-1.62, -0.06]]) for (const [o, k, m, e] of far ? [[0.04, W, GLASS, 0] as const] : [[0.02, dark, MATT, 0.06] as const, [0.04, W, GLASS, 0] as const]) b.skin([5.72 - e, 6.05, 6.35, 6.62 + e].map(x => steps(z1 + e * 0.6, z0 - e * 0.6, 4).map(z => { const zz = z * Math.min(1, curve(wd, x) * 0.80 / 1.62); return [x - o, over(sect(x), Math.abs(zz)) + o, zz]; })), k, m);
   b.skin([11.9, 12.4, 12.95].map(x => [0.95, 0.5, 0, -0.5, -0.95].map(z => [x + 0.03, over(sect(x), Math.abs(z)) + 0.035, z])), K3(0.6, 0.6, 0.6), GLASS);
   // pontoon wings, cut away round the wheels
-  const wing = (top: P2[], a: number, zc: number, half: number) => { const x0 = top[0][0], x1 = top[top.length - 1][0], N = far ? 6 : 16, Ra = R + 0.15; for (const z of [1, -1]) {
+  const wing = (top: P2[], a: number, zc: number, half: number) => { const x0 = top[0][0], x1 = top[top.length - 1][0], N = far === 2 ? 4 : far ? 6 : 16, Ra = R + 0.15; for (const z of [1, -1]) {
     const rows = Array.from({ length: N + 1 }, (_, i) => { const x = lerpN(x0, x1, (1 - Math.cos(Math.PI * i / N)) / 2), y = curve(top, x), e = Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.abs(2 * (x - x0) / (x1 - x0) - 1), 3))), h = half * (0.55 + 0.45 * e), d = Math.abs(x - a), low = Math.min(y - 0.12, Math.max(1.28, d < Ra ? R + Math.sqrt(Ra * Ra - d * d) : 0)); return [[-1, 0.62], [-0.8, 0.22], [-0.4, 0.03], [0, 0], [0.42, 0.05], [0.8, 0.26], [0.97, 0.6], [1, 1]].filter((_, i) => !far || i % 3 !== 1).map(([q, f]) => [x, f === 1 ? low : Math.max(low, y - f * 0.72 * Math.min(1, (y - 1.0) / 1.4)), z * (zc + q * h)]); });
     b.skin(rows, W, PAINT, z > 0); if (!far) b.skin(rows.map(r => r.map(p => [p[0], p[1] - 0.06, p[2] - z * 0.05])), dark, MATT, z < 0); } };
   wing([[0.55, 1.75], [0.7, 2.3], [1.15, 2.85], [1.9, 3.12], [2.9, 3.10], [4.0, 2.75], [5.0, 2.1], [5.9, 1.4]], ax[0], 2.18, 0.76); wing([[10.7, 1.5], [11.2, 2.3], [11.9, 2.82], [12.8, 3.0], [13.8, 2.8], [14.8, 2.25], [15.6, 1.6]], ax[1], 2.22, 0.72);
@@ -330,7 +332,7 @@ function rounded(far: boolean): THREE.BufferGeometry {
   for (const [x, s] of [[0.28, -1], [15.95, 1]] as const) b.skin([1.26, 1.32, 1.5, 1.68, 1.74].map((y, j) => steps(-1, 1, far ? 4 : 12).map(q => [x - s * 0.75 * Math.pow(Math.abs(q), 4) + s * [0, 0.07, 0.1, 0.07, 0][j], y, q * 2.75])), chr, CHROME, s < 0);
   b.box(15.72, 2.2, 0, 0.04, 0.42, 1.0, K3(0.10, 0.12, 0.2), MATT); for (const z of [0.7, -0.7]) { b.box(0.8, 1.5, z, 1.1, 0.14, 0.12, dark, MATT); b.box(15.6, 1.5, z, 0.7, 0.14, 0.12, dark, MATT); }
   // wheels: black tyre, pressed steel painted like the car, chrome cap
-  const NW = far ? 10 : 22, rim = R * 0.62; for (const a of ax) for (const z of [1, -1]) { const zo = z * 2.72; b.skin(steps(0, Math.PI * 2, NW).map(t => ([[rim, -0.05], [rim * 1.05, 0], [R * 0.9, 0.02], [R * 0.97, -0.05], [R, -0.14], [R, -0.46], [R * 0.95, -0.56]] as P2[]).map(([q, d]) => [a + Math.cos(t) * q, R + Math.sin(t) * q, zo + z * d])), K3(0.028, 0.028, 0.03), MATT, z < 0); const d = new THREE.CircleGeometry(rim, far ? 8 : 18); if (z < 0) d.rotateY(Math.PI); d.translate(a, R, zo - z * 0.10); b.geo(d, W, PAINT); const h = new THREE.SphereGeometry(rim * 0.62, far ? 6 : 16, far ? 2 : 4, 0, Math.PI * 2, 0, Math.PI / 2); h.scale(1, 0.3, 1); h.rotateX(z * Math.PI / 2); h.translate(a, R, zo - z * 0.10); b.geo(h, chr, CHROME); }
+  const NW = far === 2 ? 7 : far ? 10 : 22, rim = R * 0.62; for (const a of ax) for (const z of [1, -1]) { const zo = z * 2.72; b.skin(steps(0, Math.PI * 2, NW).map(t => ((far === 2 ? [[0, 0], [R, -0.05], [R, -0.5]] : [[rim, -0.05], [rim * 1.05, 0], [R * 0.9, 0.02], [R * 0.97, -0.05], [R, -0.14], [R, -0.46], [R * 0.95, -0.56]]) as P2[]).map(([q, d]) => [a + Math.cos(t) * q, R + Math.sin(t) * q, zo + z * d])), K3(0.028, 0.028, 0.03), MATT, z < 0); const d = new THREE.CircleGeometry(rim, far ? 8 : 18); if (z < 0) d.rotateY(Math.PI); d.translate(a, R, zo - z * 0.10); b.geo(d, W, PAINT); const h = new THREE.SphereGeometry(rim * 0.62, far ? 6 : 16, far ? 2 : 4, 0, Math.PI * 2, 0, Math.PI / 2); h.scale(1, 0.3, 1); h.rotateX(z * Math.PI / 2); h.translate(a, R, zo - z * 0.10); b.geo(h, chr, CHROME); }
   const g = b.build([6.3, 12.6, belt, 5.5]); g.translate(-L / 2, 0, 0); shift(g, L); return g;
 }
 let carMatV: THREE.MeshStandardMaterial | null = null;
@@ -401,32 +403,31 @@ export function carColors(year: number): number[] {
 }
 
 /** The detailed car is drawn only within this distance of the viewer, and no more than this many of them at once. */
-export const NEAR_CAR = (lite: boolean) => (lite ? { d: 70, n: 6 } : { d: 170, n: 22 });
-const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
-/** One kind of car: a mesh of simple ones with a place for each car, and one of detailed ones that is filled afresh. */
+export const NEAR_CAR = (lite: boolean) => (lite ? { d: 70, n: 6, away: 170 } : { d: 170, n: 22, away: 360 });
+/** One kind of car in three meshes, filled afresh each time: detailed ones for the few nearest, simpler ones, and the simplest for
+ *  those farther than `away` ft. */
 export class CarKind {
-  readonly far: THREE.InstancedMesh; readonly fine: THREE.InstancedMesh; private K = new THREE.Color();
-  constructor(parent: THREE.Object3D, style: CarStyle, count: number, near: number) {
-    const make = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, carMaterial(), Math.max(1, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.feature = 'streets'; m.raycast = () => {}; for (let i = 0; i < n; i++) { m.setMatrixAt(i, GONE); m.setColorAt(i, this.K.setHex(0xffffff)); } parent.add(m); return m; };
-    this.far = make(carGeo(style, true), count); this.fine = make(carGeo(style), near); this.begin(); this.end();
+  private readonly fine: THREE.InstancedMesh; private readonly mid: THREE.InstancedMesh; private readonly far: THREE.InstancedMesh; private readonly all: THREE.InstancedMesh[]; private K = new THREE.Color();
+  constructor(parent: THREE.Object3D, style: CarStyle, count: number, near: number, private away: number) {
+    const make = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, carMaterial(), Math.max(1, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.feature = 'streets'; m.raycast = () => {}; m.setColorAt(0, this.K.setHex(0xffffff)); parent.add(m); return m; };
+    this.fine = make(carGeo(style), near); this.mid = make(carGeo(style, 1), count); this.far = make(carGeo(style, 2), count); this.all = [this.fine, this.mid, this.far]; this.begin(); this.end();
   }
-  begin() { this.fine.count = 0; }
-  /** Put car `i` at M: detailed if it is near and there is room. Returns whether it was. */
-  put(i: number, M: THREE.Matrix4, color: number, near: boolean): boolean {
-    const f = this.fine, ok = near && f.count < f.instanceMatrix.count; if (ok) { f.setMatrixAt(f.count, M); f.setColorAt(f.count, this.K.setHex(color)); f.count++; } this.far.setMatrixAt(i, ok ? GONE : M); return ok;
+  begin() { for (const m of this.all) m.count = 0; }
+  /** Put a car at M, `d` ft from the viewer: detailed if `near` and there is room. */
+  put(M: THREE.Matrix4, color: number, d: number, near: boolean) {
+    const m = near && this.fine.count < this.fine.instanceMatrix.count ? this.fine : d < this.away ? this.mid : this.far; if (m.count >= m.instanceMatrix.count) return;
+    m.setMatrixAt(m.count, M); m.setColorAt(m.count, this.K.setHex(color)); m.count++;
   }
-  hide(i: number) { this.far.setMatrixAt(i, GONE); }
-  color(i: number, c: number) { this.far.setColorAt(i, this.K.setHex(c)); this.far.instanceColor!.needsUpdate = true; }
-  end() { this.fine.visible = this.fine.count > 0; for (const m of [this.far, this.fine]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor && m === this.fine) m.instanceColor.needsUpdate = true; } }
+  end() { for (const m of this.all) { m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } } }
 }
 /** The cars at the kerb and in the lots. The returned function is told where the viewer is, and does something only once they
  *  have moved. */
 export function parkedCars(parent: THREE.Object3D, places: Map<string, Place[]>, lite: boolean): (eye: THREE.Vector3) => void {
-  const { d, n } = NEAR_CAR(lite), all: { k: CarKind; i: number; M: THREE.Matrix4; p: Place; d: number }[] = [], kinds: CarKind[] = [], Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(1e9, 0, 0);
-  for (const [style, l] of places) { const k = new CarKind(parent, style as CarStyle, l.length, n); kinds.push(k); l.forEach((p, i) => { all.push({ k, i, M: new THREE.Matrix4().compose(new THREE.Vector3(p.u, p.y ?? 0, -p.v), Q.setFromAxisAngle(UP, p.ang), S), p, d: 0 }); k.color(i, p.color ?? 0xffffff); }); }
+  const { d, n, away } = NEAR_CAR(lite), all: { k: CarKind; M: THREE.Matrix4; p: Place; d: number }[] = [], kinds: CarKind[] = [], Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(1e9, 0, 0);
+  for (const [style, l] of places) { const k = new CarKind(parent, style as CarStyle, l.length, n, away); kinds.push(k); for (const p of l) all.push({ k, M: new THREE.Matrix4().compose(new THREE.Vector3(p.u, p.y ?? 0, -p.v), Q.setFromAxisAngle(UP, p.ang), S), p, d: 0 }); }
   return eye => {
     if (at.distanceToSquared(eye) < 100) return; at.copy(eye);
     for (const c of all) c.d = Math.hypot(c.p.u - eye.x, (c.p.y ?? 0) - eye.y, -c.p.v - eye.z); all.sort((a, b) => a.d - b.d);
-    for (const k of kinds) k.begin(); all.forEach((c, j) => c.k.put(c.i, c.M, c.p.color ?? 0xffffff, j < n && c.d < d)); for (const k of kinds) k.end();
+    for (const k of kinds) k.begin(); all.forEach((c, j) => c.k.put(c.M, c.p.color ?? 0xffffff, c.d, j < n && c.d < d)); for (const k of kinds) k.end();
   };
 }

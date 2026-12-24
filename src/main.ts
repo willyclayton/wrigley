@@ -1,4 +1,6 @@
 import { setupWin } from './ui/win';
+import { setupTest } from './ui/test';
+import { device } from './scene/device';
 import { spotAt, spotWords } from './scene/sections';
 import { setupSound } from './ui/sound';
 import { seat, seatEarly, Walk, walkFor } from './scene/arrival';
@@ -1547,7 +1549,7 @@ $('#load-msg').textContent = `Building the park as it stood in ${modelYear(state
 engine.setYear(modelYear(state.year)); engine.setSky(gameSky(modelYear(state.year))); engine.setTime(gameClock(modelYear(state.year)));
 engine.setPins(state.pins); for (const [id, on] of [['#t-pins', state.pins], ['#t-film', false], ['#t-accuracy', false], ['#t-game', true], ['#t-reel', true]] as [string, boolean][]) press($(id), on);
 setView('aerial');
-if (!rawHash) startWalk();
+if (!rawHash && !query.has('test')) startWalk();
 if (hash.has('walk')) { startWalk(); const at = +hash.get('walk')! / 100; if (at > 0) seekWalk(at * way.length); } // walk=<percent of the way in>
 // a link that asks for what cannot be shown (a year out of range, a view not built yet, a tab that does not exist) opens on the
 // nearest thing that can, says so, and has its address put right once the page is up
@@ -1609,12 +1611,14 @@ for (const s of COVERS) new MutationObserver(holdBack).observe($(s), { attribute
     [from[s], ...document.querySelectorAll<HTMLElement>(homes[s])].find(seen)?.focus({ preventScroll: true });
   }).observe($(s), { attributeFilter: ['hidden'] });
 }
-$('#gl').addEventListener('webglcontextlost', () => toast('The picture was lost for a moment and is being redrawn.', 6000));
+$('#gl').addEventListener('webglcontextlost', () => toast('The picture was lost for a moment. It is being redrawn, a little more simply.', 6000));
 requestAnimationFrame(() => {
   $('#loading').classList.add('done');
   // someone who came by a link never leaves the walk, where the first hint is given: they get it once the park is in sight
-  if (!mended && rawHash && rawHash !== 'demo' && !hash.has('walk')) setTimeout(() => { if (!walkingIn() && !demoActive() && !touring() && $('#toast').hidden) firstLook(); }, 1200);
+  if (!mended && rawHash && rawHash !== 'demo' && !hash.has('walk') && !query.has('test')) setTimeout(() => { if (!walkingIn() && !demoActive() && !touring() && $('#toast').hidden) firstLook(); }, 1200);
 });
 hashLive = true;
 if (mended) writeHash();
+if (query.has('test')) setupTest({ engine, year: y => setYear(y, 0), view: goView, compare: y => { void setCompare(y); }, time: setTime, win: on => { if (on !== win.on) $('#q-win').click(); }, places: Object.keys(VIEWS).filter(k => viewAt(k, LAST_YEAR)), label: id => VIEWS[id].label.toLowerCase() });
+else if (device.died) toast('The page ran out of memory and closed. The park is now drawn a little more simply on this device.', 8000);
 if (rawHash === 'demo') startDemo();

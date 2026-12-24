@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerCache } from './cache';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from './textures';
 import { hash } from './geom';
@@ -237,7 +238,7 @@ function letters(): THREE.CanvasTexture {
   }, false);
 }
 
-const mats = new Map<string, THREE.Material>();
+const mats = registerCache(new Map<string, THREE.Material>());
 function shared<M extends THREE.Material>(key: string, make: () => M): M { let m = mats.get(key) as M | undefined; if (!m) { m = make(); mats.set(key, m); } return m; }
 
 export class Concourse2024 extends Concourse2016 {

@@ -2,13 +2,12 @@ import { backdrop, boardClub, eyelets, inningWords, liveTexture, ops, rate, type
 import * as THREE from 'three';
 import { P2, hash } from './geom';
 import { registerCache } from './cache';
+import { empty, painted, renew } from './canvas';
 
 const cache = registerCache(new Map<string, THREE.Texture>());
 export function canvasTex(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true, keep = true): THREE.CanvasTexture {
-  const hit = cache.get(key); if (hit) return hit as THREE.CanvasTexture;
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const c = cv.getContext('2d')!; draw(c, w, h);
-  const t = new THREE.CanvasTexture(cv);
+  const hit = cache.get(key); if (hit) { renew(hit, draw); return hit as THREE.CanvasTexture; }
+  const t = painted(w, h, draw);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   if (keep) cache.set(key, t); return t;
@@ -321,8 +320,8 @@ export function oldBoardTexture(home: string, vis: string): THREE.CanvasTexture 
     for (let r = 0; r < 8; r++) for (let i = 0; i < 9; i++) { c.fillStyle = '#0b1410'; c.fillRect(462 + i * 35, 40 + r * 60, 28, 40); }
     speckle(c, w, h, 3000, 0.05);
   });
-  return liveTexture(800, 560, (c, _w, _h, now) => {
-    c.drawImage(face, 0, 0); c.textBaseline = 'middle'; const ink = '#e8e4d6';
+  return liveTexture(800, 560, (c, w, h, now) => {
+    c.drawImage(face, 0, 0, w, h); c.textBaseline = 'middle'; const ink = '#e8e4d6';
     lineRows(c, now, home, vis, 4, { name: (t, r) => { c.fillStyle = ink; c.textAlign = 'left'; c.font = '700 22px Arial, sans-serif'; c.fillText(t, 300, 60 + r * 60, 150); }, run: (n, i, r) => { c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 24px Arial, sans-serif'; c.fillText(n, 476 + i * 35, 61 + r * 60, 26); } });
     if (now) { c.fillStyle = ink; c.textAlign = 'center'; c.font = '700 36px Arial, sans-serif'; [now.bat ? now.year < 1932 ? now.bat.order : now.bat.num ?? 0 : 0, now.balls, now.strikes, now.outs].forEach((n, i) => { if (n) c.fillText(String(n), 225, 71 + i * 96); }); }
   });
@@ -456,7 +455,7 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
     if (green) { text(c, 'VIS', 33.7, 23.6, 28, 'center', '#f0c93a'); text(c, 'HITS', 37.6, 23.6, 26, 'center', '#f0c93a'); text(c, 'CUBS', 41.6, 23.6, 28, 'center', '#f0c93a'); }
   });
   return liveTexture(W, H, (c, _w, _h, now) => {
-    c.drawImage(face, 0, 0);
+    c.drawImage(face, 0, 0, W, H);
     const rows = (x0: number, at: number, p: Pair, sp?: (number | null)[][]) => {
       const y = (r: number) => top + (at * 2 + r + 0.5) * rh, put = (t: string, i: number, r: number, col = ink) => text(c, t, xi(x0, i), y(r), px, 'center', col), dark = (i: number, r: number) => { c.fillStyle = slot; c.fillRect(X(xi(x0, i) - 0.55), Y(y(r) - rh * 0.36), X(1.1), Y(rh * 0.72)); };
       for (const r of [0, 1]) { text(c, boardClub(r ? p.home : p.vis, year), x0 + 5.4, y(r), px, 'left', ink, 0.82, 7.5); (sp?.[r] ?? []).forEach((n, k) => { if (n !== null) text(c, String(n), x0 + (k ? 3.7 : 1.3), y(r), px); }); }
@@ -647,7 +646,7 @@ export function videoBoardTexture(kind: 'lf' | 'rf', year = 2025): THREE.CanvasT
     c.globalAlpha = 0.05; c.fillStyle = '#ffffff'; for (let x = -h; x < w; x += 22) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h + 8, 0); c.lineTo(x + 8, h); c.fill(); }
   });
   return liveTexture(1024, 448, (c, w, h, now) => {
-    c.drawImage(back, 0, 0); c.textBaseline = 'middle';
+    c.drawImage(back, 0, 0, w, h); c.textBaseline = 'middle';
     if (!now || (kind === 'rf' && now.phase === 'pre')) { cubsRoundel(c, w / 2, h / 2 - 30, 110); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = cond(700, 52); c.fillText('WRIGLEY FIELD', w / 2, h - 60); return; }
     if (kind === 'lf') {
       // line score: team, innings, runs, hits; the half inning under way in gold
@@ -716,11 +715,10 @@ export function labelSprite(text: string, sub = ''): THREE.Sprite {
 /** Grey-scale height map -> tangent-space normal map (tiling). */
 export function normalFrom(key: string, w: number, h: number, strength: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
   const hit = cache.get(key); if (hit) return hit as THREE.CanvasTexture;
+  const t = painted(w, h, oc => {
   const src = document.createElement('canvas'); src.width = w; src.height = h;
   const sc = src.getContext('2d')!; draw(sc, w, h);
-  const d = sc.getImageData(0, 0, w, h).data;
-  const out = document.createElement('canvas'); out.width = w; out.height = h;
-  const oc = out.getContext('2d')!; const img = oc.createImageData(w, h);
+  const d = sc.getImageData(0, 0, w, h).data, img = oc.createImageData(w, h); empty(src);
   const H = (x: number, y: number) => d[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const dx = (H(x - 1, y) - H(x + 1, y)) * strength, dy = (H(x, y - 1) - H(x, y + 1)) * strength;
@@ -728,7 +726,7 @@ export function normalFrom(key: string, w: number, h: number, strength: number, 
     img.data[i] = (dx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (-dy / l * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
   }
   oc.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(out); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   cache.set(key, t); return t;
 }
 const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
@@ -1054,9 +1052,13 @@ export function dormerTexture(wall: string, trim: string, wire = false, rail = '
 /** Close-up grain for the playing surface: red channel grass blades, green channel dirt grain; tiles seamlessly. */
 export function detailTexture(): THREE.CanvasTexture {
   const hit = cache.get('fieldDetail'); if (hit) return hit as THREE.CanvasTexture;
-  const S = 256, layer = (draw: (c: CanvasRenderingContext2D) => void) => {
+  const S = 256, t = painted(S, S, c => c.putImageData(detailImage(S, c), 0, 0)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
+  cache.set('fieldDetail', t); return t;
+}
+function detailImage(S: number, to: CanvasRenderingContext2D): ImageData {
+  const layer = (draw: (c: CanvasRenderingContext2D) => void) => {
     const cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!;
-    c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, S, S); draw(c); return c.getImageData(0, 0, S, S).data;
+    c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, S, S); draw(c); const d = c.getImageData(0, 0, S, S).data; empty(cv); return d;
   };
   const wrap = (c: CanvasRenderingContext2D, f: (dx: number, dy: number) => void) => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) f(dx, dy); };
   const blades = layer(c => {
@@ -1084,11 +1086,9 @@ export function detailTexture(): THREE.CanvasTexture {
       wrap(c, (dx, dy) => { const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); g.addColorStop(0, `rgba(${v},${v},${v},0.22)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); c.fillStyle = g; c.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); });
     }
   });
-  const cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!, img = c.createImageData(S, S);
+  const img = to.createImageData(S, S);
   for (let i = 0; i < S * S; i++) { img.data[i * 4] = blades[i * 4]; img.data[i * 4 + 1] = grain[i * 4]; img.data[i * 4 + 2] = clumps[i * 4]; img.data[i * 4 + 3] = 255; }
-  c.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
-  cache.set('fieldDetail', t); return t;
+  return img;
 }
 /** GLSL: lean the normal by a height in feet, `reliefH`, worked out earlier in the shader. */
 export const RELIEF = /* glsl */`{

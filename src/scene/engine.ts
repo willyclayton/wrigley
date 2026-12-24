@@ -19,6 +19,8 @@ import { boardNow, type Now, type Paint } from './boards';
 import { crowdShots, sweepLens, type Shot } from './shots';
 import { V, fromEarly } from './geom';
 import { forget } from './cache';
+import { paper, sweep, unsent } from './canvas';
+import { device, goLight } from './device';
 import { Governor, LEVELS } from './quality';
 import { Post } from './post';
 import { Sky as SkyDome } from './sky';
@@ -29,6 +31,9 @@ import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; /** the outer city (far.ts), seen only from above the near roofs */ outer?: THREE.Object3D;
   /** How much of the sky each point sees (skyvis.ts), and the light of its lamps (lampvol.ts). */ vis?: SkyVis; lamps?: LampVol; pins: THREE.Group; banks: { bank: number; pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
+  /** Its pictures the graphics card may not have yet (canvas.ts), sent in quiet moments so that turning round for the first time
+   *  does not stop to send everything behind the visitor. */
+  unsent?: THREE.Texture[];
   /** People walking along the concourse (seating.ts strollers), placed for a time on the city clock. */
   stroll?: Strollers;
   /** The vendors in the aisles (vendors.ts). */
@@ -222,7 +227,7 @@ export class Engine {
     // drawn as linear light into a multisampled half-float buffer, finished by post.ts, tone-mapped last
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', outputBufferType: HDR ? THREE.HalfFloatType : THREE.UnsignedByteType });
     if (HDR) { this.post = new Post(!coarse); this.renderer.setEffects([this.post as never]); }
-    this.basePR = Math.min(window.devicePixelRatio, coarse ? 1.5 : 2); this.renderer.setPixelRatio(this.basePR);
+    this.basePR = Math.min(window.devicePixelRatio, device.light ? 1 : coarse ? 1.5 : 2); this.renderer.setPixelRatio(this.basePR);
     this.renderer.info.autoReset = false; // counted per drawn frame, both halves of a split together (draw)
     if (navigator.webdriver) this.quality.auto = false;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false; // see shadowDirty
@@ -242,7 +247,13 @@ export class Engine {
     this.renderer.setAnimationLoop(() => this.frame());
     // A phone short of graphics memory can take the WebGL context away. three.js keeps everything to upload again when it comes
     // back, but the sky's lighting map was drawn on the card itself: draw it again.
-    canvas.addEventListener('webglcontextrestored', () => { this.dome.lost(); this.post?.cut(); for (const w of this.worlds.values()) this.freeVis(w); this.setTime(this.time, true); this.dirty = true; this.shadowDirty = true; });
+    canvas.addEventListener('webglcontextlost', () => { if (document.visibilityState === 'visible') goLight(); });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.dome.lost(); this.post?.cut(); for (const w of this.worlds.values()) this.freeVis(w);
+      // it ran out in plain sight: build what is on screen again, lighter
+      if (device.light) { for (const y of [...this.worlds.keys()]) this.dropWorld(y); this.basePR = 1; this.baseShadow = 1024; this.applyQuality(this.quality.level); this.world(this.yearA); if (this.yearB !== null) this.world(this.yearB); }
+      this.setTime(this.time, true); this.dirty = true; this.shadowDirty = true;
+    });
   }
 
   private post: Post | null = null; private dome!: SkyDome;
@@ -270,7 +281,7 @@ export class Engine {
     this.scene.fog = new THREE.FogExp2(HAZE_LIN.getHex(), FOG_DENSITY); (this.scene.fog as THREE.FogExp2).color.copy(HAZE_LIN);
     this.hemi = new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2); this.scene.add(this.hemi);
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); this.sunLight = d; d.target.position.set(150, 0, -150);
-    this.baseShadow = this.coarse ? 2048 : 4096; d.castShadow = true; d.shadow.mapSize.set(this.baseShadow, this.baseShadow);
+    this.baseShadow = device.light ? 1024 : this.coarse ? 2048 : 4096; d.castShadow = true; d.shadow.mapSize.set(this.baseShadow, this.baseShadow);
     const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6; d.shadow.radius = 1.4;
     this.scene.add(d, d.target);
     if (!this.coarse && HDR) {
@@ -321,6 +332,7 @@ export class Engine {
 
   private world(year: number): World {
     let w = this.worlds.get(year);
+    if (!w) this.makeRoom(year);
     if (w) { this.worlds.delete(year); this.worlds.set(year, w); } // most recently shown last, so the oldest is dropped first
     if (!w) {
       const root = new THREE.Group();
@@ -345,14 +357,23 @@ export class Engine {
         nw.game = g; nw.plays = p.file; nw.anchorMin = p.minute; nw.anchor = p.at === 'first' ? g.firstPitch - 8 : g.lastTurn + 1;
         nw.reelStart = p.at === 'last' ? g.reel.clips[g.reel.clips.length - 1]?.r0 ?? 0 : 0; nw.reelBase = this.cityT; this.dirty = true;
       }).catch(e => console.warn('plays', year, e));
-      // Keep the years on screen and the last one or two shown, so stepping back is instant; drop the rest. Each year costs
-      // 40-65 MB, and five kept made phones reload the page (one kept there, two elsewhere).
-      const spare = matchMedia('(pointer: coarse), (max-width: 820px)').matches ? 1 : 2;
-      const off = [...this.worlds.keys()].filter(y => y !== this.yearA && y !== this.yearB && y !== year);
-      for (const y of off.slice(0, Math.max(0, off.length - spare))) this.dropWorld(y);
+      this.trim(year);
       this.applyOverlay(w);
     }
     return w;
+  }
+  /** The years held that are not on screen, nor `year`, longest unseen first. */
+  private unseen(year: number) { return [...this.worlds.keys()].filter(y => y !== this.yearA && y !== this.yearB && y !== year); }
+  /** Hold no more than this device may: what is on screen and, on a computer showing one year, the one shown before it. */
+  private trim(year = this.yearA) { const off = this.unseen(year), keep = device.phone || device.light || this.yearB !== null ? 0 : 1; for (const y of off.slice(0, Math.max(0, off.length - keep))) this.dropWorld(y); }
+  /** Before a year is built. A year is some 400 MB with its pictures (100 to 150 on a phone), and it used to be built while the
+   *  one on screen and one or two older ones were still held: four at once, and the page died. Now the older ones go first. The
+   *  one just left stays until the new one stands, since much of it is used again, and after that only where there is room, so
+   *  that stepping back is instant (not on a phone). A device that has run out before holds one year at a time. */
+  private makeRoom(year: number) {
+    const off = this.unseen(year), keep = device.light || (device.phone && this.yearB !== null) ? 0 : 1;
+    for (const y of off.slice(0, Math.max(0, off.length - keep))) this.dropWorld(y);
+    sweep(0);
   }
   /** Rebuild a year (used when its line-up data arrives after first paint). */
   invalidate(year: number) { if (this.worlds.has(year)) { this.dropWorld(year); this.dirty = true; this.shadowDirty = true; } }
@@ -367,12 +388,12 @@ export class Engine {
     for (const r of resourcesOf(w.root)) if (!keep.has(r)) dead.add(r);
     for (const r of dead) (r as { dispose?: () => void }).dispose?.();
     w.root.traverse(o => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose(); }); // the per-instance buffers, and the players' bones
-    forget(dead);
+    forget(dead, keep);
   }
 
   /** Show a year. The sun moves to the date of its featured game (daylight.ts setSunDate); the clock is main.ts's to set. */
   setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
-  setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
+  setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); else this.trim(); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
   setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
   setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }
 
@@ -384,6 +405,7 @@ export class Engine {
   private freeVis(w: World) { for (const v of [w.vis, w.lamps]) { v?.removeFromParent(); v?.free(); } w.vis = w.lamps = undefined; }
   /** Work left over from building: the sky-light volume (a step a frame, then eased in) and the clouds (a strip a frame). An
    *  automated browser does it all at once, so that a render never shows it half done. */
+  private sentAt = 0;
   private background(dt: number) {
     const robot = navigator.webdriver;
     for (const y of [this.yearA, this.yearB]) {
@@ -391,6 +413,12 @@ export class Engine {
       const v = this.visOf(w); if (!v.done) { do v.advance(this.renderer, this.scene); while (robot && !v.done); this.dirty ||= robot; }
       if (v.ease(dt, robot)) this.dirty = true;
     }
+    // pictures nobody has looked at yet go to the graphics card one at a time, and the canvases it has copies of are given back
+    if (this.last - this.sentAt > 40) for (const y of [this.yearA, this.yearB]) {
+      const w = y !== null ? this.worlds.get(y) : undefined, q = w && (w.unsent ??= [...resourcesOf(w.root)].filter(t => (t as THREE.Texture).isTexture) as THREE.Texture[]);
+      let t: THREE.Texture | undefined; while ((t = q?.pop()) && !unsent(t)); if (t) { this.renderer.initTexture(t); this.sentAt = this.last; break; }
+    }
+    sweep();
     if (this.dome.busy) { this.dome.advance(); if (!this.dome.busy) { this.dirty = true; this.dome.ask(); } }
   }
   /** Bring the finer shadow map to where the visitor looks, in steps, and only when it has to be drawn again. */
@@ -657,6 +685,9 @@ export class Engine {
       level: g.level, name: LEVELS[g.level].name, auto: g.auto, due: g.due };
   }
 
+  /** What is held in memory, for the readout and the test page (`?test`): canvases in the page (MB), pictures and shapes on the graphics card. */
+  memory() { const m = this.renderer.info.memory; return { canvas: Math.round(paper.held()), textures: m.textures, shapes: m.geometries, programs: this.renderer.info.programs?.length ?? 0, years: [...this.worlds.keys()], light: device.light, redrawn: paper.redrawn }; }
+
   private frame() {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000); this.prev = this.last; this.last = now;
@@ -751,7 +782,7 @@ export class Engine {
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     for (const w of [a, b]) if (w) { w.outer ??= w.root.getObjectByName('outer-city'); if (w.outer) w.outer.visible = this.camera.position.y > 45; }
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
-    for (const w of [a, b]) if (w) { if (nearCrowd(w.root, this.camera.position) && !this.animOn) (w.ctx?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, 0); /* walkers held still are drawn for where the camera is now */ turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); w.hawk?.see(this.camera.position); if (w.see?.(this.camera) && this.overlay) this.applyOverlay(w); }
+    for (const w of [a, b]) if (w) { if (nearCrowd(w.root, this.camera.position, 0.445 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) && !this.animOn) (w.ctx?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, 0); /* walkers held still are drawn for where the camera is now */ turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); w.hawk?.see(this.camera.position); if (w.see?.(this.camera) && this.overlay) this.applyOverlay(w); }
     const sm = this.renderer.shadowMap, sun = this.sunLight.shadow; sun.autoUpdate = false; this.aimNear();
     const show = (w: World, on: boolean) => { w.root.visible = on; if (w.vis) w.vis.visible = w.lamps!.visible = on; if (on) this.aimRig(w); };
     if (a && b) {
@@ -766,7 +797,7 @@ export class Engine {
     } else if (a) { show(a, true); sun.needsUpdate = this.shadowDirty; sm.needsUpdate = this.shadowDirty || !!this.nearSun?.shadow.needsUpdate; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
     this.cost.calls = info.render.calls; this.cost.tris = info.render.triangles;
     // the detailed people are fetched once the first picture is up (humans.ts); until then the plain figures stand in
-    if (a && !this.peopled) { this.peopled = true; setTimeout(() => loadHumans(this.coarse).then(ok => { if (ok) this.dirty = this.shadowDirty = true; }), 60); }
+    if (a && !this.peopled) { this.peopled = true; if (!device.light) setTimeout(() => loadHumans(this.coarse).then(ok => { if (ok) this.dirty = this.shadowDirty = true; }), 60); }
   }
   private peopled = false;
   requestRender() { this.dirty = true; }
