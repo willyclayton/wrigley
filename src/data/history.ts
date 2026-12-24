@@ -75,7 +75,7 @@ export const EVENTS: HistEvent[] = [
   { year: 1927, kind: 'build', title: 'Wrigley Field, and an upper deck', text: 'The park takes the Wrigley name. An upper deck goes up along the third-base side in 1927 and the first-base side in 1928, lifting capacity past 38,000.' },
   { year: 1929, kind: 'game', title: 'First World Series here', text: 'Temporary bleachers are built over Waveland and Sheffield for the Series against the Philadelphia Athletics.' },
   { year: 1932, kind: 'game', title: 'The called shot', text: 'In Game 3 of the World Series on October 1, Babe Ruth gestures toward the outfield and then homers to center. Whether he was calling it is still argued.' },
-  { year: 1934, kind: 'build', title: 'The marquee', text: 'The sign goes up over the main gate at Clark and Addison. It starts out green with gold trim, unlit, and reads “Home of the Cubs”.' },
+  { year: 1934, kind: 'build', title: 'The marquee', text: 'The sign goes up over the main gate at Clark and Addison. It starts out green with gold trim and reads “Home of the Cubs”.' },
   { year: 1937, kind: 'build', title: 'Bleachers, scoreboard and ivy', text: 'The outfield is rebuilt in brick with boomerang-shaped bleachers and a hand-operated scoreboard. In September Bill Veeck has ivy planted along the new wall.' },
   { year: 1938, kind: 'game', title: 'The Homer in the Gloamin’', text: 'On September 28, with darkness about to end the game, player-manager Gabby Hartnett homers in the ninth to beat Pittsburgh 6–5. The Cubs take the pennant days later.' },
   { year: 1941, kind: 'build', title: 'Lights that never arrived', text: 'Steel bought for light towers is donated to the war effort after Pearl Harbor. The scoreboard gets its clock and the park its first organ.' },

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { holdsFlag, humansReady, palmIn } from './humans';
-import { crowdSong, personNumber, walkClock, type CrowdInfo, type Near } from './seating';
+import { SONG_UP, holdsFlag, humansReady, palmIn } from './humans';
+import { crowdSong, crowdWave, personNumber, walkClock, type CrowdInfo, type Near } from './seating';
 import * as T from './textures';
 
 // A win at Wrigley, as it went in the year on show (the W button). What each year has, and how we know:
@@ -95,15 +95,16 @@ export function handFlags(root: THREE.Object3D, most: number): THREE.InstancedMe
   const H0 = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), H1 = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), K = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); all.setAttribute('iH0', H0); all.setAttribute('iH1', H1); all.setAttribute('iSkin', K); pick.forEach((p, i) => K.setXYZ(i, ...p.skin));
   const mt = new THREE.MeshStandardMaterial({ map: T.winFlagTexture(true), side: THREE.DoubleSide, roughness: 0.85 });
   mt.onBeforeCompile = sh => {
-    sh.uniforms.uSong = crowdSong; sh.uniforms.uWind = walkClock;
+    sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave; sh.uniforms.uWind = walkClock;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-uniform vec2 uSong; uniform float uWind; attribute vec2 aArm; attribute vec4 iH0, iH1; attribute vec3 iSkin; varying vec4 vArm;
+${SONG_UP}
+uniform float uWind; attribute vec2 aArm; attribute vec4 iH0, iH1; attribute vec3 iSkin; varying vec4 vArm;
 /** The cloth, u across and d down, hung from hands h: it sags a little between them, and its folds deepen toward the free edge. */
 vec3 heldCloth(float u, float d, vec3 h, float ph) {
   float f = 0.55 * sin(u * 6.1 + ph) + 0.32 * sin(u * 11.7 - ph * 1.7 + 0.5 * sin(uWind * 1.1 + ph)), sw = sin(uWind * 1.6 + ph + u * 1.1);
   return vec3(u * (h.x + 0.16) * (1.0 - 0.05 * d) + 0.05 * d * sin(uWind * 1.2 + ph), h.y + 0.12 - 0.15 * (1.0 - u * u) * (1.0 - 0.4 * d) - 1.95 * d * (h.x / 1.5), h.z + 0.10 + (0.03 + 0.12 * d) * f + d * (0.10 * sw + 0.06));
 }`)
-      .replace('#include <beginnormal_vertex>', `float isNear = step(1.5, iH0.w), hs2 = fract(iH0.w), hk = smoothstep(iH1.w, iH1.w + 0.3, uSong.x), hbt = 3.14159265 * uSong.y + 0.9 * (hs2 - 0.5), ph = hs2 * 6.2831853;
+      .replace('#include <beginnormal_vertex>', `float isNear = step(1.5, iH0.w), hs2 = fract(iH0.w), hk = smoothstep(iH1.w, iH1.w + 0.3, songUp()), hbt = 3.14159265 * uSong.y + 0.9 * (hs2 - 0.5), ph = hs2 * 6.2831853;
         vec3 hh = mix(iH0.xyz, iH1.xyz, 0.5 + 0.5 * sin(hbt)); hh = mix(vec3(0.5, 0.9, 0.9), hh, hk);
         vec3 hp = heldCloth(position.x, -position.y, hh, ph), hu = heldCloth(position.x + 0.05, -position.y, hh, ph) - hp, hd = heldCloth(position.x, 0.04 - position.y, hh, ph) - hp;
         vec3 objectNormal = normalize(cross(hd, hu));

@@ -439,7 +439,7 @@ Mixed rows give the confidence for each field.
   - **Walking cub, 1997 onward.** Photo from 1998-99 to 2025.
   - **One-season patches:**
     - 1990 All-Star Game at Wrigley, right sleeve (photo, road set).
-    - 1998 Harry Caray caricature with "Hey Hey" (D13).
+    - 1998: two patches, a Harry Caray caricature and "Hey Hey" for Jack Brickhouse (D13). Which sleeve carried which is not settled: the Hall of Fame's catalog entry puts Caray's on the right, auction listings on the left.
     - 2011 Ron Santo "10" circle on the **right sleeve** (photo, P41).
     - 2015 Ernie Banks No. 14 (D14).
     - 2016 home patch for 100 years at Wrigley (D08). P47 shows a round patch with a blue ring and a red and white ribbon on the right sleeve; its lettering is illegible.
@@ -484,7 +484,7 @@ Mixed rows give the confidence for each field.
 | S6 | 2016 patches | 2016 season; 2016 postseason | <ul><li>Home patch marking 100 years at Wrigley (D08). A round right-sleeve patch with a blue ring and a red and white ribbon is seen on 2016-07-16 (P47); its lettering is illegible.</li><li>**World Series**: a dark "WORLD SERIES" sleeve patch, worn on the blue alternate with gray pants in Game 7 at Cleveland (P49).</li></ul> | D08, P47, P49 | <ul><li>100-years patch: document, plus photo showing its shape only.</li><li>World Series patch: photo.</li></ul> |
 | S7 | 2017 champions' backs | 2017-04-10 and 04-12 | Gold-trimmed back numbers and letters | D09 | document |
 | S8 | camouflage | 2014-05-26, 2014-06-10 | MLB Memorial Day camouflage caps and jerseys | D07 | document |
-| S9 | memorial and event patches | 1990-2025 | <ul><li>1990: All-Star Game patch on the right sleeve (road set; P21, P22).</li><li>1998: Harry Caray caricature with "Hey Hey" on the sleeves (D13).</li><li>2011: Ron Santo "10" circle on the right sleeve (P41).</li><li>2014-07-26: Hall of Fame 75th patch (D07).</li><li>2015: Ernie Banks No. 14 (D14).</li><li>2025-08-02: Sandberg tribute. The team wore "Ryno's favorite 'Cubbie Blue' jersey with #23" (D15).</li><li>2025-09-07: an illegible small dark patch above the walking cub (P58).</li></ul> | P21, P22, P41, P58, D07, D13, D14, D15 | <ul><li>Photo: 1990, 2011.</li><li>The rest: document.</li></ul> |
+| S9 | memorial and event patches | 1990-2025 | <ul><li>1990: All-Star Game patch on the right sleeve (road set; P21, P22).</li><li>1998: a Harry Caray caricature patch and a "Hey Hey" patch for Jack Brickhouse, one on each sleeve; which on which is not settled (D13).</li><li>2011: Ron Santo "10" circle on the right sleeve (P41).</li><li>2014-07-26: Hall of Fame 75th patch (D07).</li><li>2015: Ernie Banks No. 14 (D14).</li><li>2025-08-02: Sandberg tribute. The team wore "Ryno's favorite 'Cubbie Blue' jersey with #23" (D15).</li><li>2025-09-07: an illegible small dark patch above the walking cub (P58).</li></ul> | P21, P22, P41, P58, D07, D13, D14, D15 | <ul><li>Photo: 1990, 2011.</li><li>The rest: document.</li></ul> |
 | S10 | spring cap | 2017 | Alternate spring-training cap with the "angry cub" logo | D09 | document |
 
 ## 2. Photo log
@@ -571,7 +571,7 @@ Mixed rows give the confidence for each field.
 - **D10**: Wikipedia, "2021 Major League Baseball season", for the City Connect description.
 - **D11**: Wikipedia, "2024 Major League Baseball season", which lists the Cubs' sponsor as Motorola.
 - **D12**: Wikipedia, "2025 Major League Baseball season", which describes the powder-blue alternate: stylized logo "on the right chest", a guitar-pick sleeve patch, and a blue cap with a white panel.
-- **D13**: Wikipedia, "1997 Chicago Cubs season" and "1998 Chicago Cubs season", for the 1998 Caray patch.
+- **D13**: Wikipedia, "1997 Chicago Cubs season" and "1998 Chicago Cubs season", for the 1998 Caray patch; the Baseball Hall of Fame's "Harry Carey memorial patch" entry (collection.baseballhall.org/objects/2296) for the two patches and their sleeves, checked 24 Dec 2026.
 - **D14**: Chicago Cubs media guides on archive.org: `chicago-cubs-2025-media-guide-c`, `chicago-cubs-2026-media-guide-c` and `chicago-cubs-2018-media-guide`. Read through their OCR text. Sources used:
   - the "Old School Rules" throwback table and its footnotes;
   - the 2015 Banks patch;

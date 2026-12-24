@@ -113,13 +113,23 @@ export function rawPiece(piece: string, lod: number) { return data && data.head.
 
 // ---- drawing ----------------------------------------------------------------------------------
 /** The clocks the crowd and the walkers go by (seating.ts). */
-export interface Clocks { t: { value: number }; pitch: { value: number }; cheer: { value: number }; walk: { value: number }; song: { value: THREE.Vector2 } }
+export interface Clocks { t: { value: number }; pitch: { value: number }; cheer: { value: number }; walk: { value: number }; song: { value: THREE.Vector2 }; wave: { value: THREE.Vector4 } }
+/** How far a spectator has taken up the song (flag up, swaying), for the shaders of everybody who sings (here, seating.ts, win.ts). */
+export const SONG_UP = `uniform vec2 uSong; uniform vec4 uWave;
+float songUp() {
+#ifdef USE_INSTANCING
+  vec4 w = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec2 d = w.xz - uWave.xy; return uSong.x * (1.0 - smoothstep(10.0, 55.0, dot(d, uWave.zw)) * (1.0 - smoothstep(220.0, 320.0, length(d))));
+#else
+  return uSong.x;
+#endif
+}`;
+
 export type Mode = 'seat' | 'walk';
 const mats = new Map<Mode, { look: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial }>();
 function vertexHead(mode: Mode): string {
   const d = data!, id = (k: string) => String(d.pose[k]), jm = d.head.sexes.m.joints, jf = d.head.sexes.f.joints, f = (x: number) => x.toFixed(4);
   return `
-uniform highp sampler2D uBones; uniform float uT, uP, uCheer, uWalk; uniform vec2 uSong;
+uniform highp sampler2D uBones; uniform float uT, uP, uCheer, uWalk; ${SONG_UP}
 attribute vec4 aBone, aWgt; attribute vec4 iPose; ${mode === 'walk' ? 'attribute vec3 iGait;' : ''}
 vec4 hA, hB, hC;
 void row(float r, float k, float up, float fore) {
@@ -157,7 +167,7 @@ void human(inout vec3 p, inout vec3 n) {
   float kAB = iPose.y == iPose.x ? 0.0 : smoothstep(0.35, 0.8, sin(cW * uT + sd * 6.2831853));
   float up = seated ? smoothstep(0.0, 0.10, sd - (1.0 - 0.85 * uCheer)) * smoothstep(0.0, 0.3, uCheer) : 0.0;
   // singing after a win: nearly all on their feet, some with their arms up, all swaying to the beat; a few hold a W flag up by its corners (win.ts)
-  bool hold = iPose.w > 1.5; float song = (hold ? 1.0 : step(sd, 0.96)) * smoothstep(sd * 0.7, sd * 0.7 + 0.3, uSong.x), bt = 3.14159265 * uSong.y + 0.9 * (s2 - 0.5); if (seated) up = max(up, song);
+  bool hold = iPose.w > 1.5; float song = (hold ? 1.0 : step(sd, 0.96)) * smoothstep(sd * 0.7, sd * 0.7 + 0.3, songUp()), bt = 3.14159265 * uSong.y + 0.9 * (s2 - 0.5); if (seated) up = max(up, song);
   float clap = (cup ? 0.0 : step(0.62, s2) * smoothstep(5.0, 5.5, uP) * (1.0 - smoothstep(6.9, 7.7, uP))); clap = max(clap, cup ? 0.0 : step(0.4, s2) * smoothstep(0.1, 0.35, uCheer)) * (1.0 - up); if (iPose.w < 0.0) clap = 0.0;
   float beat = 0.5 + 0.5 * sin(uT * cW * (24.0 + floor(sd * 5.0) * 2.0) + sd * 40.0), rest = (1.0 - clap) * (1.0 - up);
   row(o + iPose.x, rest * (1.0 - kAB), 0.0, 0.0); row(o + iPose.y, rest * kAB, 0.0, 0.0);
@@ -183,7 +193,7 @@ void human(inout vec3 p, inout vec3 n) {
 /** The material the figures are drawn with, and the one for their shadows. */
 function materials(mode: Mode, c: Clocks) {
   const hit = mats.get(mode); if (hit) return hit;
-  const d = data!, vh = vertexHead(mode), uni = (sh: THREE.WebGLProgramParametersWithUniforms) => { sh.uniforms.uBones = { value: d.bones }; sh.uniforms.uT = c.t; sh.uniforms.uP = c.pitch; sh.uniforms.uCheer = c.cheer; sh.uniforms.uWalk = c.walk; sh.uniforms.uSong = c.song; };
+  const d = data!, vh = vertexHead(mode), uni = (sh: THREE.WebGLProgramParametersWithUniforms) => { sh.uniforms.uBones = { value: d.bones }; sh.uniforms.uT = c.t; sh.uniforms.uP = c.pitch; sh.uniforms.uCheer = c.cheer; sh.uniforms.uWalk = c.walk; sh.uniforms.uSong = c.song; sh.uniforms.uWave = c.wave; };
   const look = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, map: d.color, normalMap: d.normal, side: THREE.DoubleSide, alphaTest: 0.42, normalScale: new THREE.Vector2(0.9, 0.9) });
   const kit = mode === 'seat' ? fanKit() : null, smock = mode === 'walk';
   look.onBeforeCompile = sh => {

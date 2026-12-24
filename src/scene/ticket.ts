@@ -50,7 +50,7 @@ function paper(s: Stub): HTMLCanvasElement {
     const panel = (y0: number, y1: number) => { x.fillStyle = '#f4f1ea'; x.fillRect(L, y0, R - L, y1 - y0); };
     panel(H * 0.022, H * 0.29); ['AISLE', 'ROW', 'SEAT'].forEach((t, i) => put(t, W * m[i], H * 0.052, 27, SANS, 100, print));
     [aisle, String(ROW), String(SEAT)].forEach((t, i) => put(t, W * m[i], H * 0.094, 52, '!' + SANS, 110, ink));
-    put('FIELD BOX', W / 2, H * 0.138, 44, DOTS, W * 0.7, ink); const total = '$' + s.fare.price.toFixed(2);
+    put('FIELD BOX', W / 2, H * 0.138, 44, DOTS, W * 0.7, ink); const total = s.fare.basis === 'seat' ? '$' + s.fare.price.toFixed(2) : ''; // 2016-18: only the park's average is known, which is not this seat's price, so none is printed
     put(total, W / 2, H * 0.205, 50, '!' + DOTS, W * 0.6, ink); put('GAME', W * 0.24, H * 0.262, 30, SANS, 100, print); put(String(s.game), W * 0.52, H * 0.262, 46, DOTS, 120, ink);
     put(s.park.toUpperCase(), W / 2, H * 0.336, 62, '!' + SANS, W * 0.8, '#16243f', true); put(String(s.year), W / 2, H * 0.377, 52, '!' + SANS, W * 0.5, '#16243f');
     if (s.logo) { const d = W * 0.58; x.beginPath(); x.arc(W / 2, H * 0.505, d / 2 + 5, 0, 7); x.fillStyle = '#f4f1ea'; x.fill(); const k = Math.min(d / s.logo.naturalWidth, d / s.logo.naturalHeight), w1 = s.logo.naturalWidth * k, h1 = s.logo.naturalHeight * k; x.drawImage(s.logo, W / 2 - w1 / 2, H * 0.505 - h1 / 2, w1, h1); }

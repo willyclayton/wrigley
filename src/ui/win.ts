@@ -19,7 +19,7 @@ const EMPTY = 2020; // no fans were admitted (features.ts, CROWD)
 /** What a win looked like that year, in a sentence or two. */
 export function winWords(y: number): [string, string] {
   const who = y < 1916 ? 'Chicago wins!' : 'Cubs win!';
-  if (y < WIN.flag) return [who, `No W flag and no song yet in ${y}: the crowd just cheers. The flag came with the center-field scoreboard, around 1938, and the sing-along in 2007.`];
+  if (y < WIN.flag) return [who, `No W flag and no song yet in ${y}: the crowd just cheers. The flag came soon after the center-field scoreboard of 1937, around 1938, and the sing-along in 2007.`];
   if (y < WIN.white) return [who, `The W flag goes up over the scoreboard, a white W on blue in these years.${y >= WIN.blue ? ' The blue light means a win too.' : ''} The sing-along came in 2007.`];
   if (y < WIN.sing) return [who, `The W flag goes up over the scoreboard.${y >= 1984 ? ' Steve Goodman wrote “Go Cubs Go” in 1984, but the crowd has only sung it after wins since 2007.' : ' The sing-along came in 2007.'}`];
   if (y === EMPTY) return [who, 'The W flag goes up over empty seats: no fans were let in during 2020, so nobody sings this year.'];
@@ -74,10 +74,10 @@ export function setupWin(d: WinDeps) {
     if (!on) return; const had = box.contains(document.activeElement); on = false; clearInterval(timer); engine.celebrate(false); d.back(); music(false); night(false); hush(); setTimeout(() => { if (!on) void ctx?.suspend(); }, 2000);
     box.hidden = true; btn.setAttribute('aria-pressed', 'false'); document.body.classList.remove('winning', 'filming'); if (had) btn.focus({ preventScroll: true });
   }
-  // the camera: round the park, or among the crowd as television shows it, slow shots with a cut between; a tap on the picture cuts to the next
+  // the camera: round the park, or along the stands as television sweeps them, a section a second; a tap on the picture goes on to the next stand (engine.ts, pointerup)
   const crowdBtn = $('#win-crowd'), next = $('#win-next'), film = (go: boolean) => { if (go) engine.crowdShow(d.reduced()); else if (engine.showing) engine.circle(d.reduced()); d.moved(); shots(); };
-  const shots = () => { const s = engine.showing; crowdBtn.textContent = s ? 'Park view' : 'Through the crowd'; crowdBtn.setAttribute('aria-pressed', String(s)); crowdBtn.hidden = d.year() === EMPTY; next.hidden = !s; document.body.classList.toggle('filming', s); };
-  crowdBtn.addEventListener('click', () => film(!engine.showing)); next.addEventListener('click', () => engine.nextShot()); engine.renderer.domElement.addEventListener('click', () => { if (on && engine.showing) engine.nextShot(); });
+  const shots = () => { const s = engine.showing; crowdBtn.textContent = s ? 'Park view' : 'Through the crowd'; crowdBtn.setAttribute('aria-pressed', String(s)); crowdBtn.hidden = d.year() === EMPTY; $('#win-sound').hidden = d.year() === EMPTY; next.hidden = !s; document.body.classList.toggle('filming', s); };
+  crowdBtn.addEventListener('click', () => film(!engine.showing)); next.addEventListener('click', () => engine.nextShot());
   btn.addEventListener('click', () => (on ? stop() : start())); $('#win-stop').addEventListener('click', stop);
   $('#win-now').addEventListener('click', () => void d.goYear(2025));
   $('#win-sound').addEventListener('click', e => { quiet = !quiet; const b = e.currentTarget as HTMLElement; b.textContent = quiet ? 'Crowd off' : 'Crowd on'; b.setAttribute('aria-pressed', String(!quiet)); level(); });

@@ -41,7 +41,7 @@ const faceAt = (u: number, v: number, fu: number, fv: number) => Math.atan2(fu -
 /** Nobody takes the field without a face: the figures wait for the heads of people.bin, though not for ever. */
 let faced: Promise<unknown> | null = null, haveHeads = false; const ready = () => cutReady() && haveHeads;
 const heads = () => (faced ??= Promise.race([loadHumans(LITE), new Promise(r => setTimeout(r, 15000))]).then(() => { haveHeads = true; }));
-export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] = [], pens: PenSpot[] = []): THREE.Group {
+export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] = [], pens: PenSpot[] = [], line: [number, number][] | null = null): THREE.Group {
   const g = new THREE.Group(); g.name = 'players';
   const homeTeam = lu?.home ?? 'CHN', visTeam = lu?.vis ?? 'PIT', teams: [string, string] = [visTeam, homeTeam], gear = gearFor(year, '#1a2233');
   // a hot day for the umpires' shirts: 75 F or more where Retrosheet records it, else a June to August game (assumptions)
@@ -50,9 +50,14 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
 
   // ---- the figures ------------------------------------------------------------------------------------------------
   const all: Acting[] = []; let fresh = false, nums: Record<string, number> = {};
+  const lent = new Map<string, number>();   // made-up numbers by side and man
   const make = (id: string, team: 0 | 1, seed: number, role: Role, lefty: boolean, player: Who) => {
     // his own number where a record gives it (build-numbers.py); where none does, one that no known teammate wears stands in (an assumption)
-    const L = lookFor(year, teams[team], team === 1, seed, role, lefty, warm), own = nums[id], worn = new Set(Object.values(nums)); if (L.number) { if (own !== undefined) L.number.n = own; else while (worn.has(L.number.n)) L.number.n = L.number.n % 60 + 1; }
+    const L = lookFor(year, teams[team], team === 1, seed, role, lefty, warm), own = nums[id], worn = new Set(Object.values(nums));
+    // ... nor any other man of his side whose number is made up too (two Dodgers of 1984 both wore 12), and the same one every time he is drawn
+    if (L.number) { const key = team + id, had = lent.get(key); let n = own ?? had ?? L.number.n;
+      if (own === undefined && had === undefined) { const taken = new Set([...lent].filter(([k]) => k[0] === String(team)).map(([, v]) => v)); for (let k = 0; k < 99 && (worn.has(n) || taken.has(n)); k++) n = n % (k < 60 ? 60 : 99) + 1; lent.set(key, n); }
+      L.number.n = n; }
     const f = new Figure(L, 1), x = new Acting(f, id); f.group.userData.player = player; f.group.visible = false; g.add(f.group); all.push(x); fresh = true; return x;
   };
   /** Someone who is always there: a coach, an umpire, a man at the dugout rail, a reliever warming up. */
@@ -167,7 +172,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   // Once its plays arrive the ten-second loop gives way: both sides take their turns, batting and throwing with the hands
   // Retrosheet's rosters give.
   g.userData.setPlays = (file: PlaysFile, minutes: number | null) => {
-    nums = file.nums ?? {}; game = new Game(file, year, minutes, dug); last = null; drawn = null;
+    nums = file.nums ?? {}; game = new Game(file, year, minutes, dug, line); last = null; drawn = null;
     const vt = file.rec.find(r => r[0] === 'i' && r[1] === 'visteam')?.[2], ht = file.rec.find(r => r[0] === 'i' && r[1] === 'hometeam')?.[2];
     if (vt) teams[0] = String(vt); if (ht) teams[1] = String(ht);
     return game;

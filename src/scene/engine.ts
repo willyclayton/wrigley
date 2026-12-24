@@ -3,19 +3,19 @@ import { walkFor } from './arrival';
 import { TicketHand } from './ticket';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildPark, ParkOpts, viewAt } from './park';
-import { placeEarly } from './parkEarly';
+import { buildPark, fieldOutline, ParkOpts, viewAt } from './park';
+import { fieldOutline as earlyOutline, placeEarly } from './parkEarly';
 import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { bankLevels, DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, hazeLight, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
 import { loadHumans } from './humans';
 import { BPM, handFlags, lightShow, SHOW, W_AT, WIN, winExtra, winParts, type WinPart } from './win';
-import { crowdCheer, crowdClock, crowdDetail, filmCrowd, crowdPitch, crowdSong, Figure, nearCrowd, Strollers, walkClock } from './seating';
+import { crowdCheer, crowdClock, crowdDetail, filmCrowd, crowdPitch, crowdSong, crowdWave, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Vendors } from './vendors';
 import type { Frame, Game, PlaysFile } from './plays';
 import { boardNow, type Now, type Paint } from './boards';
-import { crowdShots, type Shot } from './shots';
+import { crowdShots, sweepLens, type Shot } from './shots';
 import { V, fromEarly } from './geom';
 import { forget } from './cache';
 import { Governor, LEVELS } from './quality';
@@ -126,23 +126,27 @@ export class Engine {
   // the light show, lower over the outfield, where the racks face the camera, and higher behind the plate, to see over the roof
   private ring: { t: number; a: number; p0: THREE.Vector3; q0: THREE.Quaternion; bump: THREE.Vector3 } | null = null; private showOff = 0;
   get circling() { return !!this.ring || !!this.show; }
-  /** Close shots of the crowd, one after another (shots.ts), in place of the circle. */
-  private show: { list: Shot[]; i: number; t: number; root: THREE.Object3D } | null = null;
+  /** The sweep along the stands (shots.ts), stretch by stretch, in place of the circle. `still` (less motion wanted): no sweep, a new section every few seconds. */
+  private show: { list: Shot[]; i: number; t: number; root: THREE.Object3D; still: boolean } | null = null;
   get showing() { return !!this.show; }
   /** On the way to another spot. */ get moving() { return !!this.tween; }
   crowdShow(still = false) {
     const w = this.worlds.get(this.yearA); if (!w) return; const list = crowdShots(w.root, this.camera.aspect < 0.9); if (!list.length) return;
-    this.ring = this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false); this.show = { list: still ? list.map(s => ({ ...s, p0: s.p1, l0: s.l1 })) : list, i: 0, t: 0, root: w.root }; this.quality.scene(performance.now()); this.shotFrame(0);
+    this.ring = this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false); this.show = { list, i: 0, t: 0, root: w.root, still }; this.quality.scene(performance.now()); this.shotFrame(0);
   }
-  /** The brightness of the hour, opened up for a shot under a deck and a little for one close on the crowd. */
+  /** The brightness of the hour, opened up along the stands, and more under a deck. */
   private exposure = 0.62;
-  private expose() { const s = this.show?.list[this.show.i], o = s ? s.open * (s.close ? 1.35 : 1) : 1; filmCrowd(!!this.show); this.renderer.toneMappingExposure = EXPOSURE.value = this.exposure * (1 + (o - 1) * (0.18 + 0.82 * this.flood)); }
-  /** Cut to the next shot. */
+  private expose() { const s = this.show, q = s?.list[s.i], o = q ? 1.35 * THREE.MathUtils.lerp(q.open[0], q.open[1], THREE.MathUtils.smoothstep(s!.t / q.s, 0.8, 1)) : 1; filmCrowd(!!this.show); this.renderer.toneMappingExposure = EXPOSURE.value = this.exposure * (1 + (o - 1) * (0.18 + 0.82 * this.flood)); }
+  /** Cut to the next stand. */
   nextShot() { const s = this.show; if (!s) return; s.i = (s.i + 1) % s.list.length; s.t = 0; this.shotFrame(0); }
   private shotFrame(dt: number) {
-    const s = this.show!, w = this.worlds.get(this.yearA); if (w && w.root !== s.root) { const l = crowdShots(w.root, this.camera.aspect < 0.9); if (!l.length) { this.show = null; this.circle(); return; } s.list = l; s.root = w.root; s.i %= l.length; s.t = 0; }
-    s.t += dt; if (s.t >= s.list[s.i].s) { s.i = (s.i + 1) % s.list.length; s.t = 0; } const q = s.list[s.i], k = s.t / q.s, e = k + Math.sin(2 * Math.PI * k) * -0.05, c = this.camera, g = q.close ? 0.05 : 0.2; // almost even, easing off at both ends; the hand on the camera is never quite still
-    c.position.lerpVectors(q.p0, q.p1, e); c.up.set(0, 1, 0); c.lookAt(new THREE.Vector3().lerpVectors(q.l0, q.l1, e).add(new THREE.Vector3(g * Math.sin(this.cityT * 1.3), g * Math.sin(this.cityT * 1.9 + 1), g * Math.sin(this.cityT * 1.1 + 2))));
+    const s = this.show!, w = this.worlds.get(this.yearA); if (w && w.root !== s.root) { const l = crowdShots(w.root, this.camera.aspect < 0.9); if (!l.length) { this.show = null; this.expose(); this.circle(s.still); return; } const k = s.t / s.list[s.i].s; s.list = l; s.root = w.root; s.i %= l.length; s.t = k * l[s.i].s; } // as far along the stand in the new year as in the old
+    // standing still (less motion wanted) a stretch is shown as so many views of five seconds each, none cut short
+    const len = (q: Shot) => (s.still ? Math.max(1, Math.round(q.s / 5)) * 5 : q.s);
+    s.t += dt; while (s.t >= len(s.list[s.i])) { s.t -= len(s.list[s.i]); s.i = (s.i + 1) % s.list.length; } // on into the next stretch without a stop
+    const q = s.list[s.i], n = q.look.length - 1, at = (s.still ? (Math.floor(s.t / 5) + 0.5) * 5 / len(q) : s.t / q.s) * n, j = Math.min(n - 1, Math.max(0, Math.floor(at))), k = Math.min(1, at - j), c = this.camera;
+    const look = new THREE.Vector3().lerpVectors(q.look[j], q.look[j + 1], k), go = q.look[Math.min(n, j + 3)].clone().sub(q.look[Math.max(0, j - 3)]).setY(0).normalize(); if (s.still) go.set(0, 0, 0); crowdWave.value.set(look.x, look.z, go.x, go.z);
+    c.position.lerpVectors(q.eye[j], q.eye[j + 1], k); c.up.set(0, 1, 0); c.lookAt(look);
     this.dirty = true; this.expose(); this.lens(); this.onCamera();
   }
   /** Where the camera is at a turn `a` of the circle (radians from the right-field line toward left), and what it looks at. Further
@@ -176,7 +180,7 @@ export class Engine {
   celebrate(on: boolean, calm = false) {
     if (on === !!this.win) return;
     if (on) this.win = { at: this.cityT, calm, root: null, year: 0, parts: [] };
-    else { this.win!.parts.forEach(p => p(null)); this.win = null; this.winLevels = []; bankLevels([]); crowdSong.value.set(0, 0); if (this.post) this.post.hold = false; for (const w of this.worlds.values()) w.reelBase = this.cityT; }
+    else { this.win!.parts.forEach(p => p(null)); this.win = null; this.winLevels = []; bankLevels([]); crowdSong.value.set(0, 0); crowdWave.value.set(0, 0, 0, 0); if (this.post) this.post.hold = false; for (const w of this.worlds.values()) w.reelBase = this.cityT; }
     this.dirty = this.shadowDirty = true;
   }
   private winTick() {
@@ -186,14 +190,14 @@ export class Engine {
       if (y >= WIN.hands) p.parts.push(winExtra(w.root, () => handFlags(w.root, this.coarse ? 260 : 900) ?? new THREE.Group(), o => o.userData.follow?.()));
     }
     const t = this.winFreeze ?? this.cityT - p.at, song = this.songAt?.() ?? null, beat = (song ?? t) * BPM / 60, up = Math.min(1, Math.max(0, (t - 0.3) / 3.2));
-    // in the close shots the people before the camera get up and raise their flags afresh at each cut (the rest of the park is out of the picture)
-    const shot = this.show?.list[this.show.i].close ? Math.min(up, 0.12 + this.show!.t / 3.6) : up;
-    crowdCheer.value = Math.min(1, t / 1.2); crowdSong.value.set(y >= WIN.sing ? shot : 0, beat);
+    // while the camera sweeps the stands the flags just ahead of it are still down and go up as it reaches them (shotFrame)
+    if (!this.show) crowdWave.value.set(0, 0, 0, 0);
+    crowdCheer.value = Math.min(1, t / 1.2); crowdSong.value.set(y >= WIN.sing ? up : 0, beat);
     // the W comes round when the circle shows the racks from the outfield: the show is moved by whole beats, so it stays on the beat
     if (this.ring && this.winFreeze === null) { const d = W_AT + SHOW * (this.ring.a - Math.PI / 4) / (2 * Math.PI) - beat - this.showOff; if (Math.abs(d - SHOW * Math.round(d / SHOW)) > 1.5) this.showOff = Math.round(d + this.showOff); }
     const show = y >= WIN.lights ? lightShow(t, beat + (this.winFreeze === null ? this.showOff : -9), p.calm) : { bank: [] as number[], w: 0 };
-    // close on the crowd the banks sink by a third at most: at the full show faces and flags are lost in the dark for the ten seconds of the W
-    if (this.show?.list[this.show.i].close) show.bank = show.bank.map(k => 0.62 + 0.38 * k);
+    // along the stands the banks sink by a third at most: at the full show faces and flags are lost in the dark for the ten seconds of the W
+    if (this.show) show.bank = show.bank.map(k => 0.62 + 0.38 * k);
     bankLevels(show.bank); this.winLevels = show.bank.map(k => k + 0.3 * show.w);
     if (this.post) this.post.hold = y >= WIN.lights && t > 5; // the eye does not chase the flashes
     p.parts.forEach(q => q({ t, beat, w: show.w }));
@@ -306,7 +310,7 @@ export class Engine {
       const root = new THREE.Group();
       const names = this.namesFor(year);
       const park = buildPark(year, names);
-      const players = buildPlayers(year, this.lineupFor(year), year >= 1923 ? (park.userData.bench as number[][] | undefined) : [], (park.userData.pens as PenSpot[] | undefined) ?? []); if (year < 1923) placeEarly(players);
+      const players = buildPlayers(year, this.lineupFor(year), year >= 1923 ? (park.userData.bench as number[][] | undefined) : [], (park.userData.pens as PenSpot[] | undefined) ?? [], year < 1923 ? earlyOutline(year) : fieldOutline(year)); if (year < 1923) placeEarly(players);
       const ctx = buildContext(this.ctxData, year, { share: names.crowd, start: names.start, dur: names.dur }); showWalkers(ctx, this.time);
       root.add(park, ctx, players, buildFar(year));
       const pins = new THREE.Group(); pins.name = 'pins';
@@ -548,7 +552,9 @@ export class Engine {
       } else if (!this.guide && this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
       lx = e.clientX; ly = e.clientY;
     });
-    cv.addEventListener('pointerup', e => { if (this.tapToMove && e.button === 0 && !this.guide && down && e.pointerId === down.id && !drag && performance.now() - down.t < 600) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
+    cv.addEventListener('pointerup', e => { const tap = e.button === 0 && !!down && e.pointerId === down.id && !drag && performance.now() - down.t < 600;
+      if (tap && this.show) this.nextShot(); // during the sweep a tap goes on to the next stand (it used to pick the seat under the finger, which ended the sweep)
+      else if (tap && this.tapToMove && !this.guide) this.pick(e.clientX, e.clientY); if (down && e.pointerId === down.id) down = null; });
     cv.addEventListener('pointercancel', () => { down = null; });
     window.addEventListener('keydown', e => { if ((e.target as HTMLElement).tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey || !this.canStep(e)) return; this.keys.add(e.key.toLowerCase()); });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
@@ -604,7 +610,7 @@ export class Engine {
     // a tall phone screen needs a wider lens to keep the whole park in the frame
     const base = w / h >= 1.2 ? (this.walking || tw?.stand ? 58 : 48) : Math.min(68, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / (w / h))));
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) / this.zoomK));
-    this.camera.fov = this.show ? this.show.list[this.show.i].fov : tw ? THREE.MathUtils.lerp(tw.fov0, fov, ease(tw.t)) : fov; // a move widens or narrows the lens as it goes
+    this.camera.fov = this.show ? sweepLens(w / h) : tw ? THREE.MathUtils.lerp(tw.fov0, fov, ease(tw.t)) : fov; // a move widens or narrows the lens as it goes
     // keep the park centred in the part of the window the panels leave free
     const pd = this.padNow;
     if (pd.right || pd.bottom) this.camera.setViewOffset(w, h, pd.right / 2, -pd.bottom / 2, w, h); else this.camera.clearViewOffset();

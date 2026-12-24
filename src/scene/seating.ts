@@ -7,7 +7,7 @@ import { P2, Station, dist, hash, lerp } from './geom';
 import * as T from './textures';
 import { Head, POSES, Pose, personGeometry } from './people';
 import { registerCache } from './cache';
-import { Humans, Person, holdsFlag, humansReady, person, personSeed, posesFor, viewer } from './humans';
+import { Humans, Person, SONG_UP, holdsFlag, humansReady, person, personSeed, posesFor, viewer } from './humans';
 
 // ---------------------------------------------------------------------------------------------
 // Stepped seating and the people in it.
@@ -257,6 +257,10 @@ export const crowdPitch = { value: 0 };
 export const crowdCheer = { value: 0 };
 /** The crowd singing after a win (win.ts): x how far it has got up, 0 to 1; y the beat of the song. */
 export const crowdSong = { value: new THREE.Vector2() };
+/** While the camera sweeps the stands (shots.ts): where it looks (x, z) and which way it goes. Most people are on their feet
+ *  already, cheering (crowdCheer); the W flags and the sway of the song just ahead of the picture wait, and come as the camera
+ *  reaches them. The rest of the park has them already. A direction of 0 is no sweep: everybody has. */
+export const crowdWave = { value: new THREE.Vector4() };
 /** Each spectator, told apart by instance number, sways and shifts on whole-number multiples of the loop's 0.1 Hz so the
  *  loop closes without a jump; everyone leans in as the pitch comes, and about one in seven rises a little after the catch.
  *  Hips are at the origin of the figure, so the upper body moves and the feet stay put. */
@@ -267,7 +271,7 @@ const CROWD_MOTION = `
   transformed.z += cK * 0.06 * sin(cW * (2.0 + floor(cPh2 * 4.0)) * uT + cPh2 * 6.2831853);
   transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP));
   transformed.y += iSit * step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uP) * (1.0 - smoothstep(6.4, 7.6, uP));
-  float cSong = step(cPh, 0.96) * smoothstep(cPh * 0.7, cPh * 0.7 + 0.3, uSong.x), cUp = max(step(1.0 - 0.85 * uCheer, cPh) * uCheer, cSong);
+  float cSong = step(cPh, 0.96) * smoothstep(cPh * 0.7, cPh * 0.7 + 0.3, songUp()), cUp = max(step(1.0 - 0.85 * uCheer, cPh) * uCheer, cSong);
   // getting up: the hips rise 1.6 ft, the thighs come upright under them, the shins stay on the floor (iSit: 1 for a seated figure)
   cUp *= iSit; vec3 cOn = transformed + vec3(0.0, 1.6 + 0.12 * sin(uT * 8.0 + cPh * 40.0) * (1.0 - cSong), 0.0);
   if (cw.w > 0.5 && position.z > 0.05) { cOn = position.y < 0.0 ? vec3(transformed.x, transformed.y, position.z - 1.42) : vec3(transformed.x, 1.75 - 1.058 * (position.z - 0.05), position.y - 0.26); }
@@ -289,7 +293,7 @@ const WALK_MOTION = `
   transformed.y += iGait.z * 0.11 * abs(cos(wA));
 `;
 /** What the detailed figures (humans.ts) move by. */
-export const CLOCKS = { t: crowdClock, pitch: crowdPitch, cheer: crowdCheer, walk: walkClock, song: crowdSong };
+export const CLOCKS = { t: crowdClock, pitch: crowdPitch, cheer: crowdCheer, walk: walkClock, song: crowdSong, wave: crowdWave };
 /** Set while frames come late (crowdDetail): fewer of the detailed figures, and the lighter cut of them. */
 let liteStep = false;
 /** How near a walker must be to be drawn with the detailed figure, and with its finer cut, ft. */
@@ -322,9 +326,9 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   if (kind === 'fans') m.map = fanKit();
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong;
+    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nuniform vec2 uSong;\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\n' + SONG_UP + '\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
       .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
     if (close) dressFans(sh, kind === 'fans');

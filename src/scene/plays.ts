@@ -87,7 +87,8 @@ const OFF_RUBBER: P2 = [SPOTS[1][0] - 1.6, SPOTS[1][1] - 1.6];
 // ---- parsing ------------------------------------------------------------------------------------
 
 type Traj = 'G' | 'L' | 'F' | 'P';
-interface Move { from: number; to: number; out: boolean; by: number[] }
+/** `n`: the order the outs were made in, as the record writes them (the play itself, then the advances after the dot). */
+interface Move { from: number; to: number; out: boolean; by: number[]; n?: number }
 interface Ev {
   raw: string; kind: string; pa: boolean; fielders: number[]; traj: Traj | null; bunt: boolean; loc: string;
   moves: Move[]; sf: boolean; sh: boolean; foul: boolean; errBy?: number;
@@ -103,21 +104,26 @@ export function parseEvent(raw0: string, onBase: boolean[]): Ev {
   const dot = raw.indexOf('.'), head = dot >= 0 ? raw.slice(0, dot) : raw, adv = dot >= 0 ? raw.slice(dot + 1) : '';
   const parts = head.split('/'), main = parts[0], mods = parts.slice(1);
   const ev: Ev = { raw, kind: 'other', pa: false, fielders: [], traj: null, bunt: false, loc: '', moves: [], sf: false, sh: false, foul: false };
-  for (const m of mods) {
-    const t = /^(BG|BP|BL|G|L|F|P)(\d*)([A-Z]*)$/.exec(m);
+  for (const m0 of mods) {
+    // "L8D+", "G6-": a ball hit hard or softly, marked on about 500 plays from 2000 on. The mark used to hide the whole
+    // modifier, so where and how the ball was hit was guessed (a liner caught in center became a ground ball: 2025, fifth inning)
+    const m = m0.replace(/[+-]+$/, ''), t = /^(BG|BP|BL|G|L|F|P)(\d*)([A-Z]*)$/.exec(m);
     if (t && !['GDP', 'DP', 'TP', 'FO', 'SF', 'SH', 'FL', 'BINT', 'BOOT', 'INT', 'GTP', 'LDP', 'LTP', 'FDP', 'BGDP', 'BPDP'].includes(m)) {
       ev.traj = (t[1].length === 2 ? t[1][1] : t[1]) as Traj; ev.bunt = t[1].startsWith('B'); if (t[2]) ev.loc = t[2] + t[3];
       if (t[3].includes('F') && !t[3].includes('D')) ev.foul = /F$/.test(t[3]);
     } else if (m === 'SF') ev.sf = true; else if (m === 'SH') ev.sh = true;
     else if (/^B$/.test(m)) ev.bunt = true;
-    else if (/^(G|L|F|P|B[GP]?)?DP$|TP$/.test(m) && !ev.traj) ev.traj = m.startsWith('L') ? 'L' : m.startsWith('F') ? 'F' : m.startsWith('P') ? 'P' : 'G';
+    else if (/^(G|L|F|P|B[GP]?)?DP$|TP$/.test(m) && !ev.traj) { const k = /^B?([GLFP])/.exec(m); if (k) ev.traj = k[1] as Traj; }   // a bare "DP" says nothing of how it was hit
     else if (/^\d+[A-Z]*$/.test(m) && !ev.loc) ev.loc = m;
   }
   // where everyone stands to begin with: runners stay, the batter's fate decided below
   const dest = new Map<number, Move>();
   for (let r = 1; r <= 3; r++) if (onBase[r]) dest.set(r, { from: r, to: r, out: false, by: [] });
-  const bat = (to: number, out = false, by: number[] = []) => dest.set(0, { from: 0, to, out, by });
-  const outRunner = (r: number, at: number, by: number[]) => dest.set(r, { from: r, to: at, out: true, by });
+  let made = 0;
+  const bat = (to: number, out = false, by: number[] = []) => dest.set(0, { from: 0, to, out, by, n: ++made });
+  const outRunner = (r: number, at: number, by: number[]) => dest.set(r, { from: r, to: at, out: true, by, n: ++made });
+  /** "(99)": the fielders were not written down. The usual men for that base are drawn (an assumption). */
+  const men = (f: string, usual: number[]) => (/99/.test(f) ? usual : (f.match(/\d/g) ?? []).map(Number));
   /** "64(1)3": fielders in order; a runner in brackets is put out by the fielder before; trailing fielders put out the batter. */
   const fielding = (s: string, air: boolean) => {
     const seq: number[] = []; let i = 0, tail: number[] = [], batterOut = false;
@@ -126,21 +132,22 @@ export function parseEvent(raw0: string, onBase: boolean[]): Ev {
       if (/\d/.test(c)) { seq.push(+c); tail.push(+c); i++; continue; }
       if (c === '(') { const j = s.indexOf(')', i); const r = s.slice(i + 1, j); i = j + 1;
         if (r === 'B') { bat(air ? 0 : 1, true, tail.slice()); batterOut = true; }
-        else if (/^[123]$/.test(r)) { const rn = +r; outRunner(rn, air ? rn : rn + 1, tail.slice()); }
+        else if (/^[123]$/.test(r)) { const rn = +r; outRunner(rn, air && !mods.includes('FO') ? rn : rn + 1, tail.slice()); }   // "96(1)/FO/F": a fly that dropped, and a force at the next base, not a man doubled off his own
         tail = []; continue; }
       i++;
     }
     ev.fielders = seq;
-    if (tail.length && !batterOut) bat(air ? 0 : 1, true, tail);
+    // the catcher alone on a ball on the ground tags the batter at the plate: he does not run it down to first base
+    if (tail.length && !batterOut) bat(air || (seq.length === 1 && seq[0] === 2) ? 0 : 1, true, tail);
     else if (!batterOut) bat(1);   // a force out with the batter safe at first
   };
   let m: RegExpExecArray | null;
   const sb = (s: string) => { for (const x of s.split(';')) { const q = /^SB([23H])/.exec(x); if (q) { const to = baseNo(q[1]); dest.set(to - 1, { from: to - 1, to, out: false, by: [] }); } } };
-  const cs = (b: string, f: string, pickoff = false) => { const to = baseNo(b), r = to - 1, err = f.includes('E'); const by = (f.match(/\d/g) ?? []).map(Number);
-    dest.set(r, err ? { from: r, to, out: false, by } : { from: r, to, out: true, by }); if (pickoff) ev.fielders = by; else ev.fielders = by; };
+  const cs = (b: string, f: string, pickoff = false) => { const to = baseNo(b), r = to - 1, err = f.includes('E'); const by = men(f, to === 2 ? [2, 6] : to === 3 ? [2, 5] : [1, 2]);
+    dest.set(r, err ? { from: r, to, out: false, by } : { from: r, to, out: true, by, n: ++made }); if (pickoff) ev.fielders = by; else ev.fielders = by; };
   const extra = (x: string) => { // the part after a '+' on a strikeout or walk
     if (/^SB/.test(x)) sb(x); else if ((m = /^CS([23H])\(([^)]*)\)/.exec(x))) cs(m[1], m[2]); else if ((m = /^POCS([23H])\(([^)]*)\)/.exec(x))) cs(m[1], m[2], true);
-    else if ((m = /^PO([123])\(([^)]*)\)/.exec(x))) { if (!m[2].includes('E')) outRunner(+m[1], +m[1], (m[2].match(/\d/g) ?? []).map(Number)); }
+    else if ((m = /^PO([123])\(([^)]*)\)/.exec(x))) { if (!m[2].includes('E')) outRunner(+m[1], +m[1], men(m[2], [1, [3, 6, 5][+m[1] - 1]])); }
   };
   if (/^(WP|PB|BK|DI|OA|NP)$/.test(main)) ev.kind = main;
   else if ((m = /^K(\d*)(?:\+(.*))?$/.exec(main))) { ev.kind = 'K'; ev.pa = true; bat(0, true, m[1] ? m[1].split('').map(Number) : [2]); if (m[2]) extra(m[2]); }
@@ -149,7 +156,7 @@ export function parseEvent(raw0: string, onBase: boolean[]): Ev {
   else if (/^SB/.test(main)) { ev.kind = 'SB'; sb(main); }
   else if ((m = /^POCS([23H])\(([^)]*)\)/.exec(main))) { ev.kind = 'POCS'; cs(m[1], m[2], true); }
   else if ((m = /^CS([23H])\(([^)]*)\)/.exec(main))) { ev.kind = 'CS'; cs(m[1], m[2]); }
-  else if ((m = /^PO([123])\(([^)]*)\)/.exec(main))) { ev.kind = 'PO'; const by = (m[2].match(/\d/g) ?? []).map(Number); ev.fielders = by; if (!m[2].includes('E')) outRunner(+m[1], +m[1], by); }
+  else if ((m = /^PO([123])\(([^)]*)\)/.exec(main))) { ev.kind = 'PO'; const by = men(m[2], [1, [3, 6, 5][+m[1] - 1]]); ev.fielders = by; if (!m[2].includes('E')) outRunner(+m[1], +m[1], by); }
   else if ((m = /^(DGR|HR|H|S|D|T)(\d*)$/.exec(main))) {
     ev.kind = m[1] === 'H' ? 'HR' : m[1] === 'DGR' ? 'D' : m[1]; ev.pa = true; ev.fielders = m[2] ? m[2].split('').map(Number) : [];
     bat({ S: 1, D: 2, T: 3, HR: 4 }[ev.kind]!);
@@ -161,16 +168,16 @@ export function parseEvent(raw0: string, onBase: boolean[]): Ev {
   else if (/^\d/.test(main)) {
     // a fielded out: in the air (caught) or on the ground. With no trajectory written down, guess from who made it
     const f0 = +main[0], solo = /^\d$/.test(main), noRunnerOut = !main.includes('(');
-    if (!ev.traj) ev.traj = solo ? (f0 >= 7 ? 'F' : f0 === 1 || f0 === 3 ? 'G' : 'P') : 'G';
-    const air = ev.traj !== 'G' && !ev.bunt; ev.kind = 'out'; ev.pa = true;
+    if (!ev.traj) ev.traj = ev.bunt ? 'G' : solo ? (f0 >= 7 ? 'F' : f0 === 1 || f0 === 3 ? 'G' : 'P') : 'G';
+    const air = ev.traj !== 'G'; ev.kind = 'out'; ev.pa = true;   // a bunt popped up ("5/BP") is caught like any other: the fielder used to pick it up and run to first base with it
     fielding(main, air && noRunnerOut ? true : air);
   }
   // advances written out override all of the above
   if (adv) for (const a of adv.split(';')) {
     const q = /^([B123])([-X])([123H])(.*)$/.exec(a.trim()); if (!q) continue;
     const from = baseNo(q[1]), to = baseNo(q[3]), notes = q[4], err = /\(\d*E/.test(notes);
-    const by = ((/\(([\d/]+)/.exec(notes)?.[1] ?? '').match(/\d/g) ?? []).map(Number);
-    dest.set(from, { from, to, out: q[2] === 'X' && !err, by });
+    const by = men(/\(([\d/]+)/.exec(notes)?.[1] ?? '', []);   // unknown: whoever covers that base takes the throw (script)
+    dest.set(from, { from, to, out: q[2] === 'X' && !err, by, n: ++made });
   }
   // nobody shares a base: a runner not written down is pushed on by the one behind (a walk with the bases full, for example)
   const live = [...dest.values()].filter(x => !x.out && x.to < 4).sort((a, b) => b.from - a.from);
@@ -265,7 +272,10 @@ export class Game {
   private breaks: { t0: number; t1: number; field: 0 | 1 }[] = [];
   private end = 0; /** When the last out is made, s on the game's clock. */ get over() { return this.end; }
 
-  constructor(file: PlaysFile, year: number, minutes: number | null, dug?: { home: P2; vis: P2 }) {
+  /** The edge of the park's own field, all the way round (park.ts fieldOutline). */
+  private line: P2[] | null;
+  constructor(file: PlaysFile, year: number, minutes: number | null, dug?: { home: P2; vis: P2 }, line: P2[] | null = null) {
+    this.line = line;
     this.year = year; this.hands = file.hands ?? {}; if (dug) this.dug = dug;
     const recs = file.rec;
     for (const r of recs) if (r[0] === 's' || r[0] === 'u') { this.names.set(r[1] as string, r[2] as string); this.team.set(r[1] as string, r[3] as 0 | 1); }
@@ -309,7 +319,11 @@ export class Game {
       const pstr = String(r[5] ?? ''), cnt = String(r[4] ?? '??');
       // "99": an out whose play was not written down (390 of them, in 14 games of the 1910s-20s). Drawn as a common out, a
       // ground ball to an infielder or a fly to the outfield, picked per play (an assumption), and the caption says so.
-      const unknown = /^99(?=$|[./])/.test(String(r[6])), raw = unknown ? String(r[6]).replace(/^99/, ['63', '43', '53', '8', '7', '9', '6/P', '31'][Math.floor(h(41 + events.length) * 8)]) : String(r[6]);
+      // What the record does say is kept: a ground ball stays one ("99/G" used to send an outfielder in to first base with
+      // it), and "99(1)/FO" is a force at second by the men who usually make it (the right fielder used to carry it there).
+      const rec = String(r[6]).replace(/[#!?]/g, ''), unknown = /^99(?=$|[./(])/.test(rec), how = rec.split('.')[0], force = /^99\(([123])\)/.exec(rec);
+      const picks = force ? [['64', '46', '54'], ['5', '65', '15'], ['2', '52', '12']][+force[1] - 1] : /\/B?G/.test(how) ? ['63', '43', '53', '31'] : /\/[FL]/.test(how) ? ['8', '7', '9'] : /\/P/.test(how) ? ['6', '4', '3'] : ['63', '43', '53', '8', '7', '9', '6/P', '31'];
+      const raw = unknown ? rec.replace(/^99/, picks[Math.floor(h(41 + events.length) * picks.length)]) : rec;
       const ev = parseEvent(raw, [false, !!state.bases[1], !!state.bases[2], !!state.bases[3]]); ev.unknown = unknown;
       let seq = pstr.slice(prevLen); prevLen = pstr.length;
       if (!pstr) {
@@ -361,7 +375,8 @@ export class Game {
     const ups = ev.moves.filter(m => m.from > 0 && !m.out && m.to > m.from && m.to < 4).map(m => `${runner(m.from)} to ${BASE_NAME[m.to]}`);
     const moveUp = scored || (ups.length ? ` ${ups.join(', ')}.` : '');
     const chain = f.join('-');
-    if (ev.unknown) return `${n} is out (the play was not recorded).${moveUp}`;
+    const forced = ev.moves.find(m => m.out && m.from > 0), batterOut = ev.moves.some(m => m.out && m.from === 0);
+    if (ev.unknown) return batterOut || !forced ? `${n} is out (the play was not recorded).${moveUp}` : `${runner(forced.from)} is forced out at ${BASE_NAME[forced.to]} (who made the play was not recorded).${moveUp}`;
     switch (ev.kind) {
       case 'K': return `${n} strikes out.`;
       case 'W': return `${n} walks.${scored}`;
@@ -384,11 +399,15 @@ export class Game {
       case 'OA': return `The runner moves up.${moveUp}`;
       case 'out': {
         const outs = ev.moves.filter(m => m.out).length;
-        if (outs >= 3) return `${n} hits into a triple play, ${chain}!`;
-        if (outs === 2) return `${n} hits into a double play, ${chain}.${scored}`;
+        // every man who handled the ball, in the order of the outs ("8/L.2X2(84)" is 8-4, not 8), and how it was hit
+        const all = ev.moves.filter(m => m.out).sort((a, b) => (a.n ?? 0) - (b.n ?? 0)).flatMap(m => m.by).filter((x, i, l) => x !== l[i - 1]).join('-') || chain;
+        const into = ev.traj === 'L' ? 'lines' : ev.traj === 'F' ? 'flies' : ev.traj === 'P' ? 'pops' : ev.bunt ? 'bunts' : 'grounds';
+        if (outs >= 3) return `${n} ${into} into a triple play, ${all}!`;
+        if (outs === 2) return `${n} ${into} into a double play, ${all}.${scored}`;
         if (ev.sf) return `${n} hits a sacrifice fly to ${FIELD[f[0]] ?? 'the outfield'}.${scored}`;
         if (ev.sh) return `${n} sacrifices, ${chain}.${moveUp}`;
-        if (ev.traj === 'G' || ev.bunt) return `${n} grounds out, ${f.length > 1 ? chain : `${FIELD[f[0]] ?? ''} unassisted`}.${moveUp}`;
+        if (!batterOut && forced) return `${n} grounds into a force out, ${chain}.${moveUp}`;   // it used to say he grounded out, and he was safe at first
+        if (ev.traj === 'G') return `${n} grounds out, ${f.length > 1 ? chain : `${FIELD[f[0]] ?? ''} unassisted`}.${moveUp}`;
         const verb = ev.traj === 'L' ? 'lines' : ev.traj === 'P' ? 'pops' : 'flies';
         return `${n} ${verb} out to ${FIELD[f[0]] ?? 'the field'}${ev.foul ? ' in foul ground' : ''}.${moveUp}`;
       }
@@ -543,10 +562,13 @@ export class Game {
     const throwT = (a: P2, b: P2) => 0.45 + dist(a, b) / (dist(a, b) > 150 ? 125 : 105);
     const H = (p: P2, z: number): [number, number, number] => [p[0], p[1], z];
     const thrower = (pos: number) => this.throwsLeft(this.fielder(field, pos, tRel));
-    const before = e.before.bases, wall = wallDistance(this.year), outs = ev.moves.filter(m => m.out);
+    const before = e.before.bases, wall = (deg: number) => this.wallAt(deg), outs = ev.moves.filter(m => m.out);
     let hold: P2 = [-3.3, -3.3], tHold = tc + 0.1, holder = 2, air = false;
     if (batted) {
-      const f0 = ev.fielders[0] ?? 0, locDigits = ev.loc.replace(/[A-Z]/g, ''), key = locDigits.length > 2 ? locDigits.slice(0, 2) : locDigits || (f0 ? String(f0) : '');
+      // a hit with no fielder written down, and a runner thrown out by an outfielder ("D.1XH(92)"): he is the one who ran it down.
+      // (Another outfielder used to get the ball, and this one ran in to the base to take his throw.)
+      const relay = ev.fielders.length ? 0 : [...outs].sort((a, b) => (a.n ?? 0) - (b.n ?? 0)).find(m => m.by.length)?.by[0] ?? 0;
+      const f0 = ev.fielders[0] ?? 0, locDigits = ev.loc.replace(/[A-Z]/g, ''), key = locDigits.length > 2 ? locDigits.slice(0, 2) : locDigits || (f0 ? String(f0) : relay >= 7 ? String(relay) : '');
       let ang = LOC_ANG[key] ?? (['HR', 'D', 'T'].includes(ev.kind) ? 20 + h(1) * 50 : 10 + h(1) * 70);
       if (/L/.test(ev.loc.replace(/^\d+/, ''))) ang = ang > 45 ? 86 : 4;
       ang += (h(2) - 0.5) * 8; if (ev.foul) ang = ang > 45 ? 95 + h(3) * 8 : -5 - h(3) * 8;
@@ -560,36 +582,37 @@ export class Game {
         const land = polar(ang, W + 25 + h(5) * 50), tf = tc + 4.2 + h(6);
         ballSeg({ t0: tc, t1: tf, a: CONTACT, b: H(land, 18), apex: 75 + h(7) * 40 });
         ballSeg({ t0: tf, t1: tf + 0.4, a: H(land, 18), b: H(land, 18), apex: 0, hide: true });
-        const of = f0 >= 7 ? f0 : ofFor(ang), to = polar(ang, W - 6), ta = tc + 0.3 + runTime(spot(of), to, 22);
+        const of = f0 >= 7 ? f0 : ofFor(ang), to = this.within(spot(of), polar(ang, W - 6)), ta = tc + 0.3 + runTime(spot(of), to, 22);
         seg(F(of), { t0: tc + 0.3, t1: ta, a: spot(of), b: to, mode: 'run' });
-        seg(F(of), { t0: ta, t1: tf + 2.5, a: to, b: to, mode: 'stand', pose: 'outfield', face: faceTo(to, land) });
+        seg(F(of), { t0: ta, t1: tf + 2.5, a: to, b: to, mode: 'stand', pose: 'stand', face: faceTo(to, land) });   // upright, watching it go: he used to crouch at the wall, hands on knees
         hold = [42, 42]; tHold = tf + 2.5; holder = 1; play.tKnown = tf - 0.4;
         play.cheer.push([tc + 1.2, offense === 1 ? 0.5 : 0.1], [tf, offense === 1 ? 1 : 0.12]);
-      } else if (ev.kind === 'out' && traj !== 'G' && !ev.bunt && batterOutInAir) {
+      } else if (ev.kind === 'out' && traj !== 'G' && batterOutInAir) {
         // caught in the air
         const f = f0 || nearest(polar(ang, 200)), base = spot(f, tc + 0.2);
-        const d = f === 2 ? 25 + h(8) * 25 : traj === 'L' ? len(base) * (0.85 + h(8) * 0.2) : len(base) * (0.88 + h(8) * 0.22) * deep;
+        const d = f === 2 ? 25 + h(8) * 25 : ev.bunt ? 20 + h(8) * 25 : traj === 'L' ? len(base) * (0.85 + h(8) * 0.2) : len(base) * (0.88 + h(8) * 0.22) * deep;
         let at: P2 = f === 2 ? polar(ev.foul || h(9) < 0.6 ? (h(9) < 0.3 ? -25 - h(9) * 60 : 115 + h(9) * 60) : 45, d) : polar(f >= 7 ? ang : angOf(base) + (ang - angOf(base)) * 0.5, Math.min(d, W - 8));
-        const hang = traj === 'L' ? 0.6 + dist([0, 0], at) / 120 : traj === 'P' ? 3.8 + h(10) * 1.4 : 3.2 + dist([0, 0], at) / 250 + h(10) * 0.8;
+        const hang = traj === 'L' ? 0.6 + dist([0, 0], at) / 120 : ev.bunt ? 2.2 + h(10) * 0.8 : traj === 'P' ? 3.8 + h(10) * 1.4 : 3.2 + dist([0, 0], at) / 250 + h(10) * 0.8;
         const tf = tc + hang, reach = (f >= 7 ? 26 : 21) * Math.max(0.1, tf - tc - 0.45);
         // it was caught, so it came down where he could get to: no further than he runs before it does (else he skated there)
         if (dist(base, at) > reach) at = lerp(base, at, reach / dist(base, at));
+        at = this.within(base, at);
         const arrive = Math.min(tf - 0.25, tc + 0.2 + runTime(base, at, f >= 7 ? 24 : 18));
-        ballSeg({ t0: tc, t1: tf, a: CONTACT, b: H(at, 5.5), apex: traj === 'L' ? 4 : traj === 'P' ? 70 + h(11) * 40 : 55 + dist([0, 0], at) / 6 });
+        ballSeg({ t0: tc, t1: tf, a: CONTACT, b: H(at, 5.5), apex: traj === 'L' ? 4 : ev.bunt ? 16 + h(11) * 10 : traj === 'P' ? 70 + h(11) * 40 : 55 + dist([0, 0], at) / 6 });
         seg(F(f), { t0: tc + 0.2, t1: Math.max(tc + 0.3, arrive), a: base, b: at, mode: 'run' });
         seg(F(f), { t0: Math.max(tc + 0.3, arrive), t1: tf + 0.6, a: at, b: at, mode: 'stand', pose: 'catchUp', tk: tf, face: faceTo(at, [0, 0]) });
         hold = at; tHold = tf + 0.3; holder = f; air = true; play.tKnown = tf;
         play.cheer.push([tf, offense === 0 ? 0.55 : 0.08]);
       } else {
         const hit = ['S', 'D', 'T'].includes(ev.kind), infieldHit = hit && f0 >= 1 && f0 <= 6;
-        if (hit && !infieldHit) {
+        if ((hit && !infieldHit) || (!f0 && relay >= 7 && ev.kind !== 'out')) {
           // a hit through to the outfield: it lands or rolls through, and an outfielder runs it down
-          const isS = ev.kind === 'S', landD = isS ? 150 + h(12) * 70 : Math.min(W - 15, (ev.kind === 'T' ? 300 : 270) + h(12) * 70);
+          const isS = ev.kind !== 'D' && ev.kind !== 'T', landD = isS ? 150 + h(12) * 70 : Math.min(W - 15, (ev.kind === 'T' ? 300 : 270) + h(12) * 70);
           const land = polar(ang, landD), tl = tc + (traj === 'G' ? landD / 95 : traj === 'L' ? landD / 115 : 2.8 + landD / 220);
           if (traj === 'G') ballSeg({ t0: tc, t1: tl, a: CONTACT, b: H(land, 0.3), apex: 2, ground: true, bounce: 3 });
           else ballSeg({ t0: tc, t1: tl, a: CONTACT, b: H(land, 0.3), apex: traj === 'L' ? 10 + landD / 30 : 50 + landD / 8 });
-          const of = f0 >= 7 ? f0 : ofFor(ang), ofb = spot(of);
-          const stop = isS ? lerp(land, ofb, 0.55) : polar(ang + (h(13) - 0.5) * 6, W - 4);
+          const of = f0 >= 7 ? f0 : relay >= 7 ? relay : ofFor(ang), ofb = spot(of);
+          const stop = this.within(ofb, isS ? lerp(land, ofb, 0.55) : polar(ang + (h(13) - 0.5) * 6, W - 4));
           const tr = tl + dist(land, stop) / (isS ? 45 : 40);
           ballSeg({ t0: tl, t1: tr, a: H(land, 0.3), b: H(stop, 0.25), apex: 0.6, ground: true, bounce: isS ? 2 : 3 });
           const reach = tc + 0.25 + runTime(ofb, stop, 24), tg = Math.max(tr + 0.15, reach + 0.2);
@@ -605,6 +628,7 @@ export class Game {
           if (traj !== 'G' && !ev.bunt) at = polar(angOf(base), len(base) * 0.97);   // a liner or a pop that was not caught
           const tf = tc + (ev.bunt ? len(at) / 35 + 0.3 : traj === 'G' ? len(at) / 88 + 0.1 : traj === 'L' ? len(at) / 110 : 3.5);
           const reach = 21 * Math.max(0.1, tf - tc - 0.2); if (dist(base, at) > reach) at = lerp(base, at, reach / dist(base, at));   // met where he can reach it
+          at = this.within(base, at);
           const arrive = Math.min(tf - 0.05, tc + 0.15 + runTime(base, at, 16));
           ballSeg(traj === 'G' || ev.bunt ? { t0: tc, t1: tf, a: CONTACT, b: H(at, 0.6), apex: ev.bunt ? 0.8 : 3, ground: true, bounce: ev.bunt ? 1 : 3 } : { t0: tc, t1: tf, a: CONTACT, b: H(at, 4), apex: traj === 'L' ? 3 : 60 });
           seg(F(f), { t0: tc + 0.12, t1: Math.max(tc + 0.2, arrive), a: base, b: at, mode: 'run' });
@@ -616,7 +640,8 @@ export class Game {
       }
     } else if (ev.kind === 'WP' || ev.kind === 'PB') {
       // it gets by the catcher, who chases it to the backstop
-      const to: P2 = [-30 - h(16) * 20, -30 - h(16) * 20];
+      // off to one side or the other: straight back he ran through the plate umpire, who stands behind him
+      const to = this.within(spot(2), polar(225 + (h(17) < 0.5 ? -1 : 1) * (45 + h(18) * 20), 42 + h(16) * 28));
       ballSeg({ t0: tc, t1: tc + 1.6, a: [-2, -2, 1.5], b: H(to, 0.3), apex: 1.2, ground: true, bounce: 2 });
       const ta = Math.max(tc + 1.9, tc + 0.3 + runTime(spot(2), to, 22));   // at a run: it took him 1.6 s whatever the distance
       seg(F(2), { t0: tc + 0.3, t1: ta, a: spot(2), b: to, mode: 'run' });
@@ -625,13 +650,17 @@ export class Game {
     } else if (ev.kind === 'PO' || ev.kind === 'POCS') { hold = [40.5, 40.5]; tHold = tRel + 0.35; holder = 1; play.tKnown = tRel + 1.2; }
     else play.tKnown = tc + 2.5;
     // ---- throws: to put each runner out, through the fielders who handled the ball, in the order Retrosheet gives them
-    const order = outs.filter(m => !(m.from === 0 && m.to === 0)).sort((a, b) => (a.from === 0 ? 1 : 0) - (b.from === 0 ? 1 : 0));
+    // in the order they were made ("63/DP.1X3(35)": the batter at first, then the runner at third; the batter used to come last always)
+    const order = outs.filter(m => !(m.from === 0 && m.to === 0)).sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
     const arriveBall = new Map<number, number>();
     const coverFor = (base: number, avoid: number) => base === 1 ? (avoid === 3 ? 1 : 3) : base === 2 ? (avoid === 6 || avoid === 5 ? 4 : 6) : base === 3 ? 5 : 2;
     let cur = holder, ballAt = hold, tBall = tHold, firstOut = Infinity;
     for (const m of order) {
-      const at = Math.min(4, m.to), bp = COVER[at === 0 ? 1 : at];
-      const chain = m.by.length ? m.by : [coverFor(at, cur)];
+      const at = Math.min(4, m.to), bp = COVER[at === 0 ? 1 : at], prev = COVER[at <= 1 ? 4 : at - 1];
+      let chain = m.by.length ? m.by : [coverFor(at, cur)];
+      // an outfielder does not make the out at a base himself from the outfield: the man who covers it takes his throw
+      const lastMan = chain[chain.length - 1]; if (lastMan >= 7 && dist(lastMan === cur ? ballAt : spot(lastMan), bp) > 120) chain = [...chain, coverFor(at, lastMan)];
+      const rundown = chain.length >= 4 || new Set(chain).size < chain.length;
       chain.forEach((f, ci) => {
         // with no ball in play the first man in the first chain has it already (the pitcher, when a runner breaks for home
         // in his windup): he used to run in from his place as if covering
@@ -642,20 +671,36 @@ export class Game {
         }
         // the cover man runs to the bag from where he is: his place, or where his last part in the play left him (in a
         // rundown the same men cover again and again), and not before he is free
-        const was = endOf(play.actors.get(F(f))), free = was ? was.t1 : tc + 0.3, from0 = was ? was.b : spot(f, free), early = free + runTime(from0, bp, 22);
-        let tt = tBall + throwT(ballAt, bp);
-        if (tt - 0.4 < early) { tBall += early - (tt - 0.4); tt = tBall + throwT(ballAt, bp); }   // held until the cover man can be there
-        const tr = Math.max(free + 0.2, Math.min(tt - 0.4, free + 0.1 + runTime(from0, bp, 20))), t0 = Math.max(free, tr - runTime(from0, bp, 20));
-        seg(F(f), { t0, t1: tr, a: was ? was.b : spot(f, t0), b: bp, mode: 'run' });
-        seg(F(f), { t0: tr, t1: tt + 0.5, a: bp, b: bp, mode: 'stand', pose: 'await', tk: tt, face: faceTo(bp, ballAt) });
-        seg(F(cur), { t0: tBall - 0.05, t1: tBall + 0.45, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', tk: tBall + 0.3, face: faceDir(throwFace(sub(bp, ballAt), thrower(cur))) });
-        ballSeg({ by: F(cur), t0: tBall + 0.3, t1: tt, a: H(ballAt, 5.5), b: H(bp, 4.5), apex: dist(ballAt, bp) / 25 });
-        cur = f; ballAt = bp; tBall = tt;
+        const was = endOf(play.actors.get(F(f))), free = was ? was.t1 : tc + 0.3, from0 = was ? was.b : spot(f, free);
+        // Only the last man takes it at the bag. One before him is a relay: he takes the throw on its way, near where he is
+        // (a cutoff man goes out up to 80 ft toward an outfielder's throw, an infielder 30 ft); in a rundown, short of
+        // whichever of the two bags is his. (They all used to run to the bag and stand inside each other: 82 times in 50 games.)
+        let to = bp;
+        if (ci < chain.length - 1) {
+          if (rundown) { const mine = dist(SPOTS[f], bp) <= dist(SPOTS[f], prev) ? bp : prev; to = lerp(mine, mine === bp ? prev : bp, 0.15 + 0.07 * ci); }
+          else { const ab = sub(bp, ballAt), k = clamp(((from0[0] - ballAt[0]) * ab[0] + (from0[1] - ballAt[1]) * ab[1]) / (ab[0] * ab[0] + ab[1] * ab[1] || 1), 0.3, 0.7), on = lerp(ballAt, bp, k), far = dist(from0, on), most = cur >= 7 ? 80 : 30; to = far > most ? lerp(from0, on, most / far) : on; }
+          to = this.within(from0, to, 2);
+        }
+        const early = free + runTime(from0, to, 22);
+        let tt = tBall + throwT(ballAt, to);
+        if (tt - 0.4 < early) { tBall += early - (tt - 0.4); tt = tBall + throwT(ballAt, to); }   // held until the cover man can be there
+        const tr = Math.max(free + 0.2, Math.min(tt - 0.4, free + 0.1 + runTime(from0, to, 20))), t0 = Math.max(free, tr - runTime(from0, to, 20));
+        seg(F(f), { t0, t1: tr, a: was ? was.b : spot(f, t0), b: to, mode: 'run' });
+        seg(F(f), { t0: tr, t1: tt + 0.5, a: to, b: to, mode: 'stand', pose: 'await', tk: tt, face: faceTo(to, ballAt) });
+        seg(F(cur), { t0: tBall - 0.05, t1: tBall + 0.45, a: ballAt, b: ballAt, mode: 'stand', pose: 'throw', tk: tBall + 0.3, face: faceDir(throwFace(sub(to, ballAt), thrower(cur))) });
+        ballSeg({ by: F(cur), t0: tBall + 0.3, t1: tt, a: H(ballAt, 5.5), b: H(to, 4.5), apex: dist(ballAt, to) / 25 });
+        cur = f; ballAt = to; tBall = tt;
       });
       arriveBall.set(m.from, tBall + 0.25); firstOut = Math.min(firstOut, tBall);
       play.cheer.push([tBall, offense === 0 ? 0.35 : 0.04]);
     }
     if (batted && !air && order.length && ev.kind === 'out') play.tKnown = firstOut;
+    // the first baseman holding a runner on stands on the bag. Where another man takes the throw there or brings the ball himself (a bunt, "14/SH": the
+    // second baseman covers) he has charged the bunt, or stepped off: the two used to stand inside each other
+    if (!play.actors.has(F(3)) && dist(spot(3), COVER[1]) < 12 && [...play.actors].some(([k, l]) => k.startsWith('F') && l.some(s => dist(s.b, COVER[1]) < 3))) {
+      const to: P2 = ev.bunt || ev.sh ? [60, 8] : [74, 15], t1 = tc - 0.1 + runTime(spot(3), to, 17);
+      seg(F(3), { t0: tc - 0.1, t1, a: spot(3), b: to, mode: 'run' }); seg(F(3), { t0: t1, t1: t1 + 1.5, a: to, b: to, mode: 'stand', pose: 'stand', face: faceTo(to, hold) });
+    }
     // ---- runners: round the bases, out where the throw beat them
     const hr = ev.kind === 'HR';
     for (const m of ev.moves) {
@@ -742,6 +787,24 @@ export class Game {
   }
   /** Where each side's dugout is (players.ts sets it from the park's benches): the Cubs on the third-base side. */
   dug: { home: P2; vis: P2 } = { home: [-32, 92], vis: [92, -32] };
+  /** Feet from home to the edge of this park's field at a field angle. By the posted distances alone, which know nothing of the
+   *  corners of the wall, outfielders ran up to 40 ft into the bleachers. */
+  private wallAt(deg: number): number {
+    const l = this.line; if (!l) return wallDistance(this.year)(deg);
+    const [x, y] = polar(deg, 1); let best = Infinity;
+    for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+      const [ax, ay] = l[j], ex = l[i][0] - ax, ey = l[i][1] - ay, den = x * ey - y * ex; if (Math.abs(den) < 1e-9) continue;
+      const d = (ax * ey - ay * ex) / den, k = (ax * y - ay * x) / den; if (k >= 0 && k <= 1 && d > 0 && d < best) best = d;
+    }
+    return best < Infinity ? best : wallDistance(this.year)(deg);
+  }
+  /** How far a man can go straight from `a` toward `b`: up to an arm's length from the wall or the stands, never through them. */
+  private within(a: P2, b: P2, room = 4): P2 {
+    const l = this.line, D = dist(a, b); if (!l || D < 0.1) return b;
+    const clear = (p: P2) => { for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const e = sub(l[i], l[j]), w = sub(p, l[j]), k = clamp((w[0] * e[0] + w[1] * e[1]) / (e[0] * e[0] + e[1] * e[1] || 1), 0, 1); if (Math.hypot(w[0] - e[0] * k, w[1] - e[1] * k) < room) return false; } return true; };
+    for (let d = 0; d < D; d++) if (!clear(lerp(a, b, d / D))) return lerp(a, b, Math.max(0, d - 1) / D);
+    return clear(b) ? b : lerp(a, b, Math.max(0, D - 1) / D);
+  }
   private dugout(team: 0 | 1): P2 { return team === 1 ? this.dug.home : this.dug.vis; }
 
   // ---- what is where, at time t ------------------------------------------------------------------

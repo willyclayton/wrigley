@@ -36,7 +36,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/player*.ts` | One man: the body and his movement (`playerRig`, `playerAct`, `playerPoses`), and his uniform and gear by year (`playerFigure`, `playerCut`, `playerTextures`, `playerBodies`) |
 | `src/scene/plays.ts` | The featured game, play by play: parses Retrosheet events and times every pitch, run and throw |
 | `src/scene/boards.ts` | What the scoreboards show: the batter, count and score of the game on the field, and the other games of its date |
-| `src/scene/win.ts`, `src/ui/win.ts`, `src/scene/shots.ts` | The W button: what the park does after a Cubs win, by year, the circle round the park, the slow shots through the crowd, and the crowd's noise |
+| `src/scene/win.ts`, `src/ui/win.ts`, `src/scene/shots.ts` | The W button: what the park does after a Cubs win, by year, the circle round the park, the sweep along the stands, and the crowd's noise |
 | `src/data/tickets.ts`, `src/scene/ticket.ts` | The ticket in the hand on the way in: price and look by year |
 | `src/scene/sections.ts` | Which section, aisle or side of the stands a spot is, in the numbers of its year |
 | `src/scene/earlyOutside.ts`, `streetVendors.ts` | Outside Weeghman Park: gates, booths and forecourt; the sellers on the streets, by year |

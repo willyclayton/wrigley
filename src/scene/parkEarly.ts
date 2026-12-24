@@ -58,6 +58,9 @@ function fence(year: number): P2[] {
   return [[-FRONT, 327], [244, 327], [256, 346], [SHEFF - 4, 318], [SHEFF, 318], [SHEFF, -FRONT]]; // bleacher front, diagonal board, wall
 }
 
+/** The playing field's edge in this frame: the stands, then the fence. */
+export function fieldOutline(year: number): P2[] { return [...standStations().map(s => s.a), [SHEFF, -FRONT], ...fence(year).slice().reverse()]; }
+
 export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   const park = new THREE.Group(); park.name = 'park-' + year; placeEarly(park);
   const add: Adder = (feature, geo, material, opts = {}) => {
@@ -78,7 +81,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   };
 
   // ---- field ----
-  const outline: P2[] = [...st.map(s => s.a), [SHEFF, -FRONT], ...f.slice().reverse()];
+  const outline = fieldOutline(year);
   add('field', flatPoly(outline, 0, T.FIELD_SPAN, [T.FIELD_MIN, T.FIELD_MIN]), T.withGroundDetail(mat({ map: T.fieldTexture(year, outline), roughness: 1 })), { cast: false });
   diamond(park, false, { year, lf: f[0][1], rf: SHEFF });
 

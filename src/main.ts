@@ -376,7 +376,8 @@ function renderPanel() {
       <li>Each change is dated from a photograph or document of the time. Where none settles a year, the last state seen is kept.</li>
       <li>Turn on <b>How sure are we?</b> in the ⋯ menu to color the model by how sure it is, then tap anything for its source.</li>
       <li>Seasons, schedules and line-ups come from Retrosheet and Wikipedia; photos are public domain or Creative Commons.</li>
-      <li>The crowd, street and train sounds are public-domain field recordings from other places, not from Wrigley. The announcer is a computer voice, not a recording or an imitation of anyone who has had the job, and the organ is played by the computer from tunes of 1892 to 1908.</li></ul>
+      <li>The crowd, street and train sounds are public-domain field recordings from other places, not from Wrigley. The announcer is a computer voice, not a recording or an imitation of anyone who has had the job, and the organ is played by the computer from tunes long out of copyright (1850 to 1908). The players calling to each other are from “Baseball Game”, recorded at Nickajack Park in Mableton, Georgia by SoundHunter (<a href="https://archive.org/details/aporee_51739_59094" target="_blank" rel="noopener">Radio Aporee</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>), cut into single calls and filtered.</li>
+      <li>The ticket on the walk in carries the price a guide, scorecard or stub gives for that class of seat; from 2016 only averages or starting prices were found, so no price is printed on it. Its row and seat are made up, and a year with no ticket of its own to copy borrows the nearest one’s design.</li></ul>
       <p class="credits">Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. An independent project, not affiliated with the Chicago Cubs or Major League Baseball.</p>`;
   }
 }
@@ -896,8 +897,8 @@ function setSkyBy(w: Sky) { ownSky = true; engine.setSky(w); renderTime(); }
 let before: { id: string; year: number; pos: THREE.Vector3; look: THREE.Vector3; stand: boolean } | null = null, circled = new THREE.Vector3();
 const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y), reduced: REDUCED, clock: renderTime,
   rest: was => (ownClock ? was : gameClock(engine.yearA)), clear: () => { closeMenu(); closeTime(); showCard(null); if (state.compare !== null) closeCompare(); },
-  tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.camera.position.clone(); },
-  moved: () => { circled = engine.camera.position.clone(); },
+  tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); }, // where it is going: standing still, the camera has not moved yet
+  moved: () => { circled = engine.viewpoint().pos.clone(); },
   // back to where they were, unless they have since gone somewhere else of their own accord
   back: () => {
     const b = before; before = null; if (!b || state.view || !(engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1))) return;
@@ -1006,7 +1007,7 @@ function walkText(stage: number, y: number): [string, string] {
       : y < 2025 ? 'The marquee dates from 1934. It has been red since 1960, by most accounts.'
       : 'The first marquee went up here in 1934, in light green.'];
     case 1: return early
-      ? ['Under the grandstand', 'The first grandstand is a bare steel frame. Its street side has no brick or stucco.']
+      ? ['Under the grandstand', 'The first grandstand is a steel frame with seats on top. A 1914 photograph shows a low wall with a row of openings closing its street side on Addison.']
       : ['Main concourse', 'For the 1923 season the old grandstand was cut into pieces and rolled apart to make room.'];
     case 2: return ['Up the steps', early ? 'An April 1914 photograph shows stair openings like this one on the third-base side.'
       : 'These steps lead to the aisle between the box seats and the grandstand.'];

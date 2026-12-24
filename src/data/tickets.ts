@@ -1,7 +1,7 @@
 // What a seat behind home plate cost, and what the ticket looked like (research/catalog/tickets.md, tickets.json).
 // Prices: 1914 Chicago Magazine (2014); 1927 a stub of September 9 (archive.org, 3296-cubs-ticket-stub-sept.-9-1927-jrp); 1941-2014 the
 // club's media guides and scorecards, and the stubs of 1992-95; 2016, 2019 and 2023 are averages over the whole park, 2025 a "starting at"
-// price: single-game prices by class were not found after 2014. A year without a price holds the last one found, and says so.
+// price: single-game prices by class were not found after 2014, so the ticket of 2016-18 carries no price (ticket.ts). A year without a price holds the last one found, and says so.
 // Looks: the 1927 stub (held to 1982, an assumption); club, field and upper box stubs of 1992-95 (from 1983, when the club announced a
 // computer ticket service, to 2018, an assumption at both ends); 2019 on a phone ("Cubs tickets are available exclusively as mobile
 // tickets", mlb.com, April 5, 2019). No ticket of 1914-26 was found: that one carries the year, the class and the price only.

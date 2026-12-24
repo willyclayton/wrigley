@@ -170,8 +170,8 @@ export function setupSound(d: SoundDeps) {
       nextCall = now + 3.5 + 7 * Math.random(); const b = have('calls'), who = f.actors.filter(a => a.pos !== undefined && a.pos >= 2 && a.pos <= 9), a = who[Math.floor(Math.random() * who.length)], names = cues?.calls && Object.keys(cues.calls);
       if (b && a && names?.length) { play(b, cues!.calls[names[Math.floor(Math.random() * names.length)]], bus.field, { level: LEVEL.call * (0.6 + 0.4 * Math.random()), at: [a.u, a.v, 5.5], near: 110, rate: 0.9 + 0.12 * Math.random() }); heard('call'); }
     }
-    // someone throws in the bullpen from the sixth on: down the lines until 2016, since then under the bleachers, where it is not heard
-    if (now > nextPop) { nextPop = now + 6 + 5 * Math.random(); const b = h.inning >= 6 && year < 2016 && quiet && have('bat', 44100); if (b && cues) { play(b, cues.bat.glove, bus.field, { level: LEVEL.mitt, at: Math.random() < 0.5 ? [-24, 235, 2] : [235, -24, 2], near: 70, rate: shift() }); heard('pen'); } }
+    // someone throws in the bullpen from the sixth on: down the lines to 2016, from 2017 under the bleachers, where it is not heard (park.ts draws the pens to 2016)
+    if (now > nextPop) { nextPop = now + 6 + 5 * Math.random(); const b = h.inning >= 6 && year < 2017 && quiet && have('bat', 44100); if (b && cues) { play(b, cues.bat.glove, bus.field, { level: LEVEL.mitt, at: Math.random() < 0.5 ? [-24, 235, 2] : [235, -24, 2], near: 70, rate: shift() }); heard('pen'); } }
   }
   // ---- the game: bat on ball, ball in glove, and the crowd -----------------------------------------------------------------
   let lastRel = NaN, struck = true, cheer = 0, roar: AudioBufferSourceNode | null = null;
