@@ -26,7 +26,7 @@ import { LampVol } from './lampvol';
 import { turf, turfSee } from './turf';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
-export interface World { year: number; root: THREE.Group;
+export interface World { year: number; root: THREE.Group; /** the outer city (far.ts), seen only from above the near roofs */ outer?: THREE.Object3D;
   /** How much of the sky each point sees (skyvis.ts), and the light of its lamps (lampvol.ts). */ vis?: SkyVis; lamps?: LampVol; pins: THREE.Group; banks: { bank: number; pos: THREE.Vector3; aim: THREE.Vector3 }[]; tick?: (t: number) => void; ctx?: THREE.Object3D;
   /** People walking along the concourse (seating.ts strollers), placed for a time on the city clock. */
   stroll?: Strollers;
@@ -226,7 +226,7 @@ export class Engine {
     if (navigator.webdriver) this.quality.auto = false;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false; // see shadowDirty
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.62;
-    this.camera = new THREE.PerspectiveCamera(48, 1, 1, 12000);
+    this.camera = new THREE.PerspectiveCamera(48, 1, 1, 75000);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, maxPolarAngle: Math.PI * 0.455, minDistance: 6, maxDistance: 2600, maxTargetRadius: 700, screenSpacePanning: false, zoomSpeed: 1.4, rotateSpeed: 0.55 });
     this.controls.addEventListener('start', () => { if (this.ring) { this.ring = null; this.controls.update(); } }); // whoever takes hold of the picture has it
@@ -747,6 +747,7 @@ export class Engine {
     if (this.post) this.post.camera = this.camera;
     for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
+    for (const w of [a, b]) if (w) { w.outer ??= w.root.getObjectByName('outer-city'); if (w.outer) w.outer.visible = this.camera.position.y > 45; }
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
     for (const w of [a, b]) if (w) { if (nearCrowd(w.root, this.camera.position) && !this.animOn) (w.ctx?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, 0); /* walkers held still are drawn for where the camera is now */ turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); w.hawk?.see(this.camera.position); if (w.see?.(this.camera) && this.overlay) this.applyOverlay(w); }
     const sm = this.renderer.shadowMap, sun = this.sunLight.shadow; sun.autoUpdate = false; this.aimNear();

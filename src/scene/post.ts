@@ -35,7 +35,7 @@ export class Post {
     vec3 at(vec2 uv) { float z = lin(textureLod(depthT, uv, 0.0).r); return vec3((uv * 2.0 - 1.0 + proj.zw) * proj.xy * z, z); }
     void main() {
       vec3 P = at(uv0);
-      if (P.z > 1500.0) { gl_FragColor = vec4(1.0, P.z, 0.0, 1.0); return; }
+      if (P.z > 1500.0) { gl_FragColor = vec4(1.0, min(P.z, 3e4), 0.0, 1.0); return; } // a half float ends at 65,504, and the camera sees further
       // the surface's normal, from whichever neighbours lie on the same surface
       vec3 l = P - at(uv0 - vec2(px.x, 0.0)), r = at(uv0 + vec2(px.x, 0.0)) - P, d = P - at(uv0 - vec2(0.0, px.y)), u = at(uv0 + vec2(0.0, px.y)) - P;
       vec3 N = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u)); if (N.z > 0.0) N = -N;

@@ -24,7 +24,14 @@ const SHEFFIELD_E = 402, ADDISON_N = -251, BLOCK_E = 323.5, BLOCK_N = 656;
 const clarkE = (n: number) => -271 - (n + 122) * 0.569;
 const CLARK_K = 1 / Math.hypot(1, 0.569);
 const L_E = 595; // the 'L' embankment and structure, north-south past the park
-const PARK_E = 4050; // Lake Shore Drive and Lincoln Park east of here (the shore is about a mile from the park)
+/** Lincoln Park and the lake, by grid north: [north, shore, Lake Shore Drive, the park's west edge], all grid east, feet. Points
+ *  set by hand along the lakefront from the Loop to Evanston, good to a few hundred feet, in today's outline (the fill north of
+ *  Montrose came by stages to the 1950s: an assumption for the years before). Every high-rise of towers.ts stands west of it. */
+const LAKE = [[-56000, 21000, 20300, 19900], [-43200, 13200, 12500, 12200], [-27000, 11100, 10100, 9600], [-22000, 11900, 10900, 10500], [-16900, 9050, 8750, 8550], [-14500, 8650, 8150, 7000],
+  [-12360, 8400, 7600, 5650], [-8350, 7500, 6250, 5250], [-5600, 6800, 5500, 5300], [-2700, 5750, 4650, 4500], [0, 5300, 4120, 4000], [2000, 5200, 3300, 3150], [3500, 5300, 2950, 2800], [5500, 6250, 2750, 2600],
+  [7500, 4500, 2350, 2150], [9000, 3500, 1950, 1750], [11000, 2100, 1400, 1250], [13500, 1150, 950, 850], [18800, 700, 600, 600], [26500, -2200, -2300, -2300], [37000, -4700, -4800, -4800], [60000, -12500, -12600, -12600]];
+/** The west edge of Lincoln Park (or the shore, where there is no park) at a grid north. */
+const parkE = (n: number) => { let i = 0; while (i < LAKE.length - 2 && n > LAKE[i + 1][0]) i++; const a = LAKE[i], b = LAKE[i + 1], k = Math.max(0, Math.min(1, (n - a[0]) / (b[0] - a[0]))); return a[3] + (b[3] - a[3]) * k; };
 const PARK_C = [150, 150];
 /** Arterials on the grid: N-S street indices east of Sheffield, E-W street indices north of Addison. */
 const ART_E = new Set([4, -4, -8, -12]); // Halsted, Racine, Southport, Ashland
@@ -37,23 +44,41 @@ export const HAZE = new THREE.Color(0.80, 0.87, 0.93), HAZE_LIN = new THREE.Colo
 const common = /* glsl */`
   uniform vec3 sun; uniform vec3 haze, hazeL; uniform float fogD; uniform float dayAmb, sunK, night; uniform vec3 sunCol;
   float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
   ${TO_SCENE}
   /** A colour painted for the screen, with the haze over it, as light. */
   vec4 finish(vec3 c, vec3 w) { vec3 r = w - cameraPosition; float f = 1.0 - exp(-length(r) * fogD), s = max(dot(normalize(r), sun), 0.0);
     vec3 h = hazeL + toScene(sunCol * 0.9) * sunK * (0.06 * pow(s, 4.0) + 0.17 * pow(s, 24.0)); return vec4(mix(toScene(c), h, f), 1.0); }`;
 
-function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
+function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, sun: DAY.sun, haze: DAY.haze, fogD: DAY.fogD, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol },
     vertexShader: /* glsl */`
       attribute vec3 color; attribute vec3 wall; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
-      void main() { vec4 p = modelMatrix * vec4(position, 1.0); vW = p.xyz; vN = normalize(mat3(modelMatrix) * normal); vC = color; vWall = wall;
+      #ifdef USE_INSTANCING
+      attribute vec2 ctr;
+      #endif
+      void main() { vec4 p = vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vC = color; vWall = wall;
+      #ifdef USE_INSTANCING
+        // a block of the outer city: what would stand on Clark Street is folded away, and each block has its own tone
+        vec3 o = instanceMatrix[3].xyz; float ge = o.x * ${GE[0]} - o.z * ${GE[1]} + ctr.x, gn = o.x * ${GN[0]} - o.z * ${GN[1]} + ctr.y;
+        if (abs(ge + 271.0 + (gn + 122.0) * 0.569) < 95.0) p.xyz = vec3(0.0, -400.0, 0.0);
+        p = instanceMatrix * p; vC *= 0.88 + 0.24 * fract(sin(dot(o.xz + ctr, vec2(12.9898, 78.233))) * 43758.5453);
+      #endif
+        p = modelMatrix * p; vW = p.xyz;
         gl_Position = projectionMatrix * viewMatrix * p; }`,
     fragmentShader: common + /* glsl */`
       varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
       void main() {
-        vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0;
-        ${kind === 'bld' || kind === 'sky' ? `
+        vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0; bool tree = ${kind === 'tree' ? 'true' : 'vWall.z < -0.5'};
+        if (tree) { // leaves: clumps of light and dark, finer than the crown's own facets, that average out with distance
+          float fine = 1.0 - smoothstep(1.2, 4.0, length(fwidth(vW))), a = vn(vW.xz * 0.42 + vW.y * 0.31), b = vn(vW.zx * 0.16 - vW.y * 0.2);
+          c *= 0.80 + 0.42 * mix(0.5, a, fine) * (0.6 + 0.8 * b); n = normalize(n + (vec3(a, b, vn(vW.xz * 0.5 + 9.0)) - 0.5) * 0.9 * fine);
+        } else if (vWall.z < 0.5 && n.y > 0.9) { // flat roofs: patches, ponding and seams
+          float fine = 1.0 - smoothstep(2.0, 9.0, length(fwidth(vW)));
+          c *= 0.92 + 0.28 * mix(0.5, vn(vW.xz / 13.0) * 0.65 + vn(vW.xz / 3.7) * 0.35, fine);
+        }
+        ${kind !== 'tree' ? `
         // windows: wall.x along the wall, wall.y up it (feet), wall.z the kind of wall (0 roof, 1 flats, 2 shop fronts, 3 tower)
         if (vWall.z > 0.5) {
           vec2 q = vWall.xy; bool tower = vWall.z > 2.5;
@@ -99,12 +124,11 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
           }
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
-        ${kind === 'tree' ? 'float amb = 0.5 + 0.22 * n.y;' : 'float amb = 0.52 + 0.14 * n.y;'}
-        c *= amb * dayAmb + 0.82 * sunL * sunK * sunCol;
-        ${kind === 'bld' ? 'c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * mix(1.0, 1.3, sunK); // under a bright sky the walls and roofs light one another' : ''}
+        float amb = tree ? 0.5 + 0.22 * n.y : 0.60 + 0.10 * n.y;
+        c *= amb * dayAmb + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
+        ${kind === 'bld' || kind === 'block' ? 'if (!tree) c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * mix(1.0, 1.3, sunK); // under a bright sky the walls and roofs light one another' : ''}
         c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.62'};
-        ${kind === 'bld' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
-        ${kind === 'sky' ? 'c = mix(c, haze, 0.55);' : ''}
+        ${kind === 'bld' || kind === 'block' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
         // The haze uniform is already display-referred. Lift the shaded masonry
         // before blending it into the sky, keeping the darker base of each tower.
         if (vWall.z > 2.5) {
@@ -118,7 +142,9 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky'): THREE.ShaderMaterial {
 
 /** Accumulates boxes, gables and blobs with position, normal, colour and a wall attribute for the window pattern. */
 class FB {
-  pos: number[] = []; nor: number[] = []; col: number[] = []; wall: number[] = []; idx: number[] = [];
+  pos: number[] = []; nor: number[] = []; col: number[] = []; wall: number[] = []; idx: number[] = []; ctr: number[] = [];
+  /** Everything added since the last call belongs to the building or tree at (e, n) of its block. */
+  mark(e: number, n: number) { while (this.ctr.length / 2 < this.pos.length / 3) this.ctr.push(e, n); }
   private quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, k: THREE.Color, w0: number, w1: number, h0: number, h1: number, kind: number) {
     const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).normalize(), i = this.pos.length / 3;
     [[a, w0, h0], [b, w1, h0], [c, w1, h1], [d, w0, h1]].forEach(([p, wx, wy]) => { const v = p as THREE.Vector3; this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(k.r, k.g, k.b); this.wall.push(wx as number, wy as number, kind); });
@@ -129,16 +155,20 @@ class FB {
     for (const v of [a, b, c]) { this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(k.r, k.g, k.b); this.wall.push(0, 0, 0); }
     this.idx.push(i, i + 1, i + 2);
   }
-  /** A building on the grid: centre (e, n), `w` across (grid east), `d` deep (grid north), turned by `rot` radians;
+  /** A building on the grid, its sides and back in the paler common brick when it has a `front`: centre (e, n), `w` across (grid east), `d` deep (grid north), turned by `rot` radians;
    *  flat roof with a parapet line, or a gable with its ridge along d. */
-  box(e: number, n: number, w: number, d: number, h: number, rot: number, wallK: THREE.Color, roofK: THREE.Color, kind: number, gable = 0, front = -1) {
-    const c = Math.cos(rot), s = Math.sin(rot), y0 = -1.5;
+  box(e: number, n: number, w: number, d: number, h: number, rot: number, wallK: THREE.Color, roofK: THREE.Color, kind: number, gable = 0, front = -1, rim = 0, y0 = -1.5) {
+    const c = Math.cos(rot), s = Math.sin(rot);
     const corner = (i: number, j: number, y: number) => { const x = i * w / 2, z = j * d / 2; return P(e + x * c - z * s, n + x * s + z * c, y); };
     const ring: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     for (let k = 0; k < 4; k++) {
       const [i0, j0] = ring[k], [i1, j1] = ring[(k + 1) % 4], len = k % 2 ? d : w;
       const kk = kind === 2 && k !== front ? 1 : kind; // shop windows on the street front only
-      this.quad(corner(i0, j0, y0), corner(i1, j1, y0), corner(i1, j1, h), corner(i0, j0, h), wallK, 0, len, 0, h + 1.5, kk);
+      this.quad(corner(i0, j0, y0), corner(i1, j1, y0), corner(i1, j1, h + rim), corner(i0, j0, h + rim), front >= 0 && k !== front ? COMMON[Math.floor(Math.abs(e * 0.13 + n * 0.07)) % COMMON.length] : wallK, 0, len, 0, h + rim + 1.5, kk);
+      if (rim) { // the parapet's inner face and its coping
+        const a = 1 - 2 / w, b = 1 - 2 / d, p0 = corner(i0 * a, j0 * b, h + rim), p1 = corner(i1 * a, j1 * b, h + rim);
+        this.quad(corner(i0, j0, h + rim), corner(i1, j1, h + rim), p1, p0, COPING, 0, 0, 0, 0, 0); this.quad(p0, p1, corner(i1 * a, j1 * b, h), corner(i0 * a, j0 * b, h), wallK, 0, 0, 0, 0, 0);
+      }
     }
     if (!gable) this.quad(corner(-1, -1, h), corner(1, -1, h), corner(1, 1, h), corner(-1, 1, h), roofK, 0, 0, 0, 0, 0);
     else {
@@ -186,7 +216,7 @@ class FB {
       const j = 0.82 + 0.36 * hash(sd * 3.7 + i * 1.3), px = p.getX(i), py = p.getY(i), pz = p.getZ(i);
       this.pos.push(x + px * rx * j, y + py * ry * j * (py < 0 ? 0.65 : 1), z + pz * rx * j);
       const nn = new THREE.Vector3(px, py + 0.35, pz).normalize(); this.nor.push(nn.x, nn.y, nn.z);
-      const sh = 0.7 + 0.3 * (py * 0.5 + 0.5); this.col.push(k.r * sh, k.g * sh, k.b * sh); this.wall.push(0, 0, 0);
+      const sh = 0.7 + 0.3 * (py * 0.5 + 0.5); this.col.push(k.r * sh, k.g * sh, k.b * sh); this.wall.push(0, 0, -1);
     }
     for (let i = 0; i < g.index!.count; i++) this.idx.push(base + g.index!.getX(i));
   }
@@ -198,12 +228,14 @@ class FB {
   }
   mesh(m: THREE.Material): THREE.Mesh | null {
     if (!this.idx.length) return null;
-    const g = new THREE.BufferGeometry();
+    const me = new THREE.Mesh(this.geo(), m); me.raycast = () => {}; me.matrixAutoUpdate = false; return me;
+  }
+  geo(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry(); if (this.ctr.length) g.setAttribute('ctr', new THREE.Float32BufferAttribute(this.ctr, 2));
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('wall', new THREE.Float32BufferAttribute(this.wall, 3));
     g.setIndex(this.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
-    g.computeBoundingSphere();
-    const me = new THREE.Mesh(g, m); me.raycast = () => {}; me.matrixAutoUpdate = false; return me;
+    g.computeBoundingSphere(); return g;
   }
 }
 const BLOB = (() => { const g = new THREE.IcosahedronGeometry(1, 0); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const m = (() => { const p = g.attributes.position, key = new Map<string, number>(), pos: number[] = [], idx: number[] = []; for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(3) + ',' + p.getY(i).toFixed(3) + ',' + p.getZ(i).toFixed(3); let j = key.get(k); if (j === undefined) { j = pos.length / 3; key.set(k, j); pos.push(p.getX(i), p.getY(i), p.getZ(i)); } idx.push(j); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o; })(); return m; })();
@@ -211,9 +243,15 @@ const BLOB = (() => { const g = new THREE.IcosahedronGeometry(1, 0); g.deleteAtt
 const C = (h: number) => new THREE.Color(h);
 const BRICK = [0x84503f, 0x774638, 0x8f5d4a, 0x6c4a3c, 0x996a52, 0x805643, 0xb39a78, 0xc2ab86, 0x9e8b6c, 0xa9a394].map(C);
 const FRAME = [0xd9d6cc, 0xb8bfb6, 0xc9c2a8, 0x9aa7a6, 0xd2c6b0].map(C);
-const ROOF_OLD = [0x55534f, 0x4a4845, 0x605b55, 0x6b6660].map(C), ROOF_NEW = [0x55534f, 0x8c8b87, 0xa9a8a2, 0x6b6660].map(C);
-let ROOF = ROOF_OLD; const SHINGLE = [0x3f3b38, 0x4c4540, 0x5a4b42, 0x3a3d40].map(C);
-const LEAF = [0x3f5a2e, 0x4a6534, 0x37522c, 0x51693a, 0x445e30].map(C);
+// Flat roofs. 1951 aerial (research/img/neighborhood/loc_1951_aerial_grogan_full.jpg): about two in three of the flats' roofs are
+// pale gravel, near white in the sun, the rest dark tar; every one has a brick parapet with a lighter coping, and chimneys along
+// the party walls. 2022 aerials (public/photos/aerial-from-center-field-2022.jpg): white and silver membranes, pale gravel, some
+// still dark. The change is spread from 1975, an assumption; before 1951 the same mix is held.
+const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x454341, 0x9b968e].map(C), ROOF_NEW = [0x8f8d88, 0xa3a4a1, 0x504e4c, 0x85837e, 0xabacaa, 0x63615d, 0x979692, 0x787570].map(C), COPING = C(0x9c958a), COMMON = [0xa08a70, 0x937c63, 0xab967c, 0x8a7560].map(C);
+/** How far the low city is built: every lot to here, then repeated blocks, then blocks in outline; beyond, painted. */
+const OUTER = LITE ? 9500 : 13500, MIDDLE = LITE ? 5500 : 8200;
+let ROOF = ROOF_OLD; const SHINGLE = [0x4f4a46, 0x5c544d, 0x6a5a50, 0x4a4d50].map(C);
+const LEAF = [0x58763a, 0x668542, 0x4c6a34, 0x728d4a, 0x5d7b3e].map(C);
 
 /** The far city for one year. */
 export function buildFar(year: number): THREE.Group {
@@ -225,13 +263,15 @@ export function buildFar(year: number): THREE.Group {
   const r2 = (e: number, n: number) => Math.hypot(e - PARK_C[0], n - PARK_C[1]);
   const vacant = year < 1916 ? 0.14 : year < 1930 ? 0.06 : 0.02, garages = year >= 1922, courts = year < 1912 ? 0.03 : year < 1930 ? 0.1 : 0.12;
   // street trees: young in 1914, full elms by mid-century, thinned by Dutch elm disease in the 1970s, replanted since
-  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.88 : 1;
+  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.92 : 1.12;
   const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : 0.8, elm = year < 1975;
   const trunkK = C(0x3d342c);
-  const tree = (e: number, n: number, s: number, sd: number) => {
-    const p = P(e, n, 0), sc = s * tS * (0.8 + 0.4 * hash(sd * 1.7)), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc;
-    trees.trunk(p.x, p.z, h * 0.8, 0.9 * sc, trunkK); // well into the crown, or it floats
-    trees.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)], sd);
+  const tree = (e: number, n: number, s: number, sd: number, to = trees, bare = false, fine = false) => {
+    const p = P(e, n, 0), sc = s * tS * (0.8 + 0.4 * hash(sd * 1.7)), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc, k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
+    if (!bare) to.trunk(p.x, p.z, h * 0.8, 0.9 * sc, trunkK); // well into the crown, or it floats
+    if (!fine) { to.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), k, sd); return; }
+    // near the park a crown is several masses of leaves, not one ball
+    for (let i = 0; i < 4; i++) { const a = i * 2.1 + hash(sd * 5.3) * 6, q = i ? 0.52 * rx : 0; to.blob(p.x + Math.cos(a) * q, h + (i ? (hash(sd * 7.1 + i) - 0.6) * rx * 0.5 : rx * 0.18), p.z + Math.sin(a) * q, rx * (i ? 0.58 : 0.66), rx * (elm ? 0.44 : 0.52), k, sd + i * 13); }
   };
   // the high-rises standing this year (src/data/towers.ts), hashed by 400 ft cells so the flats keep off their lots
   const tall = TOWERS.filter(t => year >= t.from && (t.to === undefined || year <= t.to)), cells = new Map<string, [number, number, number][]>();
@@ -247,78 +287,97 @@ export function buildFar(year: number): THREE.Group {
     return false;
   };
   /** True where a footprint would sit on Clark, the 'L', the lake front, the modelled blocks or a high-rise's lot. */
-  const blocked = (e: number, n: number, rad: number) => inNear(e, n, rad + 2) || clark(e, n) < 112 + rad || Math.abs(e - L_E) < 32 + rad || e > PARK_E - 140 - rad
+  const blocked = (e: number, n: number, rad: number) => inNear(e, n, rad + 2) || clark(e, n) < 112 + rad || Math.abs(e - L_E) < 32 + rad || e > parkE(n) - 20 - rad
     || nearTall(e, n, rad);
   let sd = 0;
   const k0 = Math.floor((PARK_C[0] - R - SHEFFIELD_E) / BLOCK_E) - 1, k1 = Math.ceil((PARK_C[0] + R - SHEFFIELD_E) / BLOCK_E);
   const j0 = Math.floor((PARK_C[1] - R - ADDISON_N) / BLOCK_N) - 1, j1 = Math.ceil((PARK_C[1] + R - ADDISON_N) / BLOCK_N);
-  for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) {
-    const eW = SHEFFIELD_E + k * BLOCK_E, eE = eW + BLOCK_E, nS = ADDISON_N + j * BLOCK_N, nN = nS + BLOCK_N;
-    if (r2((eW + eE) / 2, (nS + nN) / 2) > R) continue;
-    const hwW = ART_E.has(k) ? 40 : 33, hwE = ART_E.has(k + 1) ? 40 : 33, hwS = ART_N.has(j) ? 40 : 33, hwN = ART_N.has(j + 1) ? 40 : 33;
-    const eMid = (eW + eE) / 2, nA = nS + hwS, nB = nN - hwN;
-    // two rows of lots, back to back on the alley, fronting the north-south streets
+  /** One block, its south-west corner at (eW, nS): two rows of lots back to back on the alley, trees, shops on the arterials.
+   *  `art`: which of its streets are arterials (west, east, south, north). `level` 0: everything; 1: without trunks and small
+   *  things; 2: whole runs of lots as single buildings, for the edge of sight. */
+  const fill = (b: FB, tr: FB, eW: number, nS: number, art: boolean[], ok: (e: number, n: number, rad: number) => boolean, level: number, rich: (e: number, n: number) => boolean) => {
+    const eE = eW + BLOCK_E, nN = nS + BLOCK_N, hw = art.map(a => (a ? 40 : 33)), eMid = (eW + eE) / 2, nA = nS + hw[2], nB = nN - hw[3], one = b === tr;
+    const mark = (e: number, n: number) => { if (one) b.mark(e - eW, n - nS); };
+    const plant = (e: number, n: number, s: number, q: number) => { if (level < 2 || hash(q * 7.7) < 0.55) { tree(e, n, level < 2 ? s : s * 1.35, q, tr, level > 0, level === 0 && rich(e, n)); mark(e, n); } };
     for (const side of [-1, 1]) {
-      // dir: from the front of the lot toward the alley
-      const art = side < 0 ? ART_E.has(k) : ART_E.has(k + 1), front = side < 0 ? eW + hwW : eE - hwE, dir = -side, back = eMid - dir * 8; // property line, alley line
-      const depth = Math.abs(back - front);
-      let n = nA + (ART_N.has(j) ? 70 : 0); const nEnd = nB - (ART_N.has(j + 1) ? 70 : 0);
+      // dir: from the front of the lot toward the alley; property line, alley line
+      const shop = side < 0 ? art[0] : art[1], front = side < 0 ? eW + hw[0] : eE - hw[1], dir = -side, back = eMid - dir * 8, depth = Math.abs(back - front), K = level === 2 ? 3 : 1;
+      let n = nA + (art[2] ? 70 : 0); const nEnd = nB - (art[3] ? 70 : 0);
       while (n < nEnd - 18) {
-        sd++; const r = hash(sd * 1.913);
-        let lot = 25, w: number, d: number, h: number, kind = 1, wallK: THREE.Color, roofK: THREE.Color, gable = 0, set: number;
-        if (art) { lot = 25 + Math.floor(hash(sd * 2.2) * 3) * 25; w = lot - 0.5; d = 60 + hash(sd * 3.1) * 30; h = 22 + Math.floor(hash(sd * 4.3) * 3) * 11; kind = 2; set = 0; wallK = BRICK[Math.floor(hash(sd * 5.1) * BRICK.length)]; roofK = ROOF[sd % ROOF.length]; }
-        else if (r < courts) { lot = 75 + Math.floor(hash(sd * 2.2) * 3) * 25; w = lot - 6; d = Math.min(depth - 30, 95); h = 34 + hash(sd * 4.3) * 10; set = 12; wallK = BRICK[Math.floor(hash(sd * 5.1) * 7)]; roofK = ROOF[sd % ROOF.length]; }
-        else if (r < courts + vacant) { n += 25; if (hash(sd * 8.1) < 0.6) { const q = front + dir * (40 + hash(sd) * 40); if (!blocked(q, n - 12, 6)) tree(q, n - 12, 0.8, sd); } continue; }
-        else if (r < courts + vacant + (year < 1940 ? 0.3 : 0.2)) { w = 20; d = 36 + hash(sd * 3.1) * 14; h = 15 + hash(sd * 4.3) * 5; gable = 8 + hash(sd) * 3; set = 18; wallK = FRAME[Math.floor(hash(sd * 5.1) * FRAME.length)]; roofK = SHINGLE[sd % SHINGLE.length]; }
-        else { w = 21 + hash(sd * 6.6) * 2; d = 55 + hash(sd * 3.1) * 25; h = hash(sd * 4.3) < 0.55 ? 25 + hash(sd) * 4 : 34 + hash(sd) * 4; set = 14 + hash(sd * 7.7) * 8; wallK = BRICK[Math.floor(hash(sd * 5.1) * BRICK.length)]; roofK = ROOF[sd % ROOF.length]; }
-        const cn = n + lot / 2, ce = front + dir * (set + d / 2), rad = Math.max(w, d) / 2;
-        if (!blocked(ce, cn, rad) && r2(ce, cn) < R) {
-          // the building's long side runs east-west (across the lot), its front on the street
+        sd++; const r = hash(sd * 1.913), roofK = ROOF[Math.floor(hash(sd * 6.9) * ROOF.length)];
+        let lot = 25 * K, w: number, d: number, h: number, kind = 1, wallK: THREE.Color, rk = roofK, gable = 0, set: number;
+        if (shop) { lot = (25 + Math.floor(hash(sd * 2.2) * 3) * 25) * (K > 1 ? 1.5 : 1); w = lot - 0.5; d = 60 + hash(sd * 3.1) * 30; h = 22 + Math.floor(hash(sd * 4.3) * 3) * 11; kind = 2; set = 0; wallK = BRICK[Math.floor(hash(sd * 5.1) * BRICK.length)]; }
+        else if (r < courts) { lot = 75 + Math.floor(hash(sd * 2.2) * 3) * 25; w = lot - 6; d = Math.min(depth - 30, 95); h = 34 + hash(sd * 4.3) * 10; set = 12; wallK = BRICK[Math.floor(hash(sd * 5.1) * 7)]; }
+        else if (r < courts + vacant) { n += 25; if (hash(sd * 8.1) < 0.6) { const q = front + dir * (40 + hash(sd) * 40); if (ok(q, n - 12, 6)) plant(q, n - 12, 0.8, sd); } continue; }
+        else if (K === 1 && r < courts + vacant + (year < 1940 ? 0.3 : 0.2)) { w = 20; d = 36 + hash(sd * 3.1) * 14; h = 15 + hash(sd * 4.3) * 5; gable = 8 + hash(sd) * 3; set = 18; wallK = FRAME[Math.floor(hash(sd * 5.1) * FRAME.length)]; rk = SHINGLE[sd % SHINGLE.length]; }
+        else { w = lot - 4 + hash(sd * 6.6) * 2; d = 55 + hash(sd * 3.1) * 25; h = hash(sd * 4.3) < 0.55 ? 25 + hash(sd) * 4 : 34 + hash(sd) * 4; set = 14 + hash(sd * 7.7) * 8; wallK = BRICK[Math.floor(hash(sd * 5.1) * BRICK.length)]; }
+        const cn = Math.min(n + lot / 2, nB - w / 2), ce = front + dir * (set + d / 2), rad = Math.max(w, d) / 2;
+        if (ok(ce, cn, rad)) {
           // the building's long side runs east-west (back from the street); frame cottages have a gable to the street
-          if (gable) bld.box(ce, cn, w, d, h, Math.PI / 2, wallK, roofK, kind, gable);
-          else bld.box(ce, cn, d, w, h, 0, wallK, roofK, kind, 0, side < 0 ? 3 : 1);
-          if (garages && !art && hash(sd * 9.3) < 0.6) { const ge = back - dir * 11; if (!blocked(ge, cn, 12)) bld.box(ge, cn, 20, 20, 10, 0, BRICK[(sd * 3) % 6], ROOF[0], 0); }
-          if (!art && hash(sd * 4.9) < tD * 0.95) tree(front - dir * 8, cn + (hash(sd * 1.1) - 0.5) * 8, 1, sd + 7);
-          if (!art && hash(sd * 6.1) < tD * 0.55) tree(ce + dir * (d / 2 + 16), cn, 0.85, sd + 11);
+          const near = level === 0 && rich(ce, cn);
+          if (gable) b.box(ce, cn, w, d, h, Math.PI / 2, wallK, rk, kind, gable);
+          else b.box(ce, cn, d, w, h, 0, wallK, rk, kind, 0, side < 0 ? 3 : 1, near ? 2.4 : 0);
+          if (near && !gable) { // chimneys on the party wall, a hatch or skylight; plant on the roof from the 1970s (2022 aerials)
+            for (const c of w > 40 ? [-0.32, 0.3] : [hash(sd * 1.3) - 0.5]) b.box(ce + c * d * 0.8, cn + (w / 2 - 1.6) * (hash(sd * 2.7 + c) < 0.5 ? -1 : 1), 3.4, 2.4, h + 6 + 2 * hash(sd * 3.3 + c), 0, wallK, trunkK, 0, 0, -1, 0, h);
+            if (hash(sd * 4.7) < 0.6) b.box(ce + (hash(sd * 5.9) - 0.5) * d * 0.5, cn, 5, 4, h + 1.5, 0, C(0x8f9698), C(0x7d8a90), 0, 0, -1, 0, h);
+            if (year >= 1975 && hash(sd * 8.3) < (year >= 2000 ? 0.7 : 0.3)) b.box(ce + (hash(sd * 9.7) - 0.5) * d * 0.6, cn + (hash(sd * 1.9) - 0.5) * w * 0.4, 4, 4, h + 4, 0, C(0xa3a8a9), C(0xb8bcbc), 0, 0, -1, 0, h);
+          }
+          mark(ce, cn);
+          if (garages && !shop && level < 2 && hash(sd * 9.3) < 0.6) { const ge = back - dir * 11; if (ok(ge, cn, 12)) { b.box(ge, cn, 20, 20, 10, 0, BRICK[(sd * 3) % 6], ROOF[(sd * 7) % ROOF.length], 0); mark(ge, cn); } }
+          if (!shop && hash(sd * 4.9) < tD * 0.95) plant(front - dir * 8, cn + (hash(sd * 1.1) - 0.5) * 8, 1, sd + 7);
+          if (!shop && hash(sd * 6.1) < tD * (year >= 1992 ? 0.8 : 0.55)) plant(ce + dir * (d / 2 + 16), cn, 0.85, sd + 11);
         }
         n += lot;
       }
     }
-    // parkway trees along the east-west streets
-    for (const [ny, hw, art, s] of [[nS, hwS, ART_N.has(j), 1], [nN, hwN, ART_N.has(j + 1), -1]] as [number, number, boolean, number][]) {
-      if (art) continue;
-      for (let e = eW + hwW + 18; e < eE - hwE - 10; e += 28) { sd++; const q = ny + s * (hw - 8); if (hash(sd * 3.3) < tD && !blocked(e, q, 6) && r2(e, q) < R) tree(e, q, 1, sd); }
-    }
-    // shops on the corners of east-west arterials
-    for (const [ny, s] of [[nS, 1], [nN, -1]] as [number, number][]) {
-      const jj = s > 0 ? j : j + 1; if (!ART_N.has(jj)) continue;
-      for (const [ea, eb] of [[eW + hwW, eMid - 8], [eMid + 8, eE - hwE]]) for (let e = ea; e < eb - 20; e += 50) {
+    // parkway trees along the east-west streets, and shops on the corners of their arterials
+    ([[nS, 1, 2], [nN, -1, 3]] as [number, number, number][]).forEach(([ny, s, a]) => {
+      if (!art[a]) { for (let e = eW + hw[0] + 18; e < eE - hw[1] - 10; e += 28) { sd++; const q = ny + s * (hw[a] - 8); if (hash(sd * 3.3) < tD && ok(e, q, 6)) plant(e, q, 1, sd); } return; }
+      for (const [ea, eb] of [[eW + hw[0], eMid - 8], [eMid + 8, eE - hw[1]]]) for (let e = ea; e < eb - 20; e += 50) {
         sd++; const ce = e + 24, cn = ny + s * (40 + 32), h = 22 + Math.floor(hash(sd * 4.4) * 3) * 11;
-        if (!blocked(ce, cn, 34) && r2(ce, cn) < R) bld.box(ce, cn, 48, 64, h, 0, BRICK[Math.floor(hash(sd * 5.5) * BRICK.length)], ROOF[sd % 4], 2, 0, s > 0 ? 0 : 2);
+        if (ok(ce, cn, 34)) { b.box(ce, cn, 48, 64, h, 0, BRICK[Math.floor(hash(sd * 5.5) * BRICK.length)], ROOF[Math.floor(hash(sd * 6.9) * ROOF.length)], 2, 0, s > 0 ? 0 : 2, level === 0 && rich(ce, cn) ? 2.4 : 0); mark(ce, cn); }
       }
-    }
+    });
+  };
+  const RICH = LITE ? 1500 : 2600, rich = (e: number, n: number) => r2(e, n) < RICH, arts = (k: number, j: number) => [ART_E.has(k), ART_E.has(k + 1), ART_N.has(j), ART_N.has(j + 1)];
+  const inR = (k: number, j: number) => r2(SHEFFIELD_E + (k + 0.5) * BLOCK_E, ADDISON_N + (j + 0.5) * BLOCK_N) <= R;
+  for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) if (inR(k, j)) fill(bld, trees, SHEFFIELD_E + k * BLOCK_E, ADDISON_N + j * BLOCK_N, arts(k, j), (e, n, rad) => !blocked(e, n, rad), 0, rich);
+
+  // The outer city, to two and a half miles: a few blocks of the same stock, each drawn many times over (the 2022 aerials show
+  // it running to the horizon). It is seen only from high up (engine.ts hides it from eye level); past it the land is painted.
+  const outer = new THREE.Group(); outer.name = 'outer-city'; g.add(outer);
+  const kinds: boolean[][] = [[false, false, false, false], [false, false, false, false], [false, false, false, false], [true, false, false, false], [false, true, false, false], [false, false, true, false], [false, false, false, true]], SECT = 6;
+  const blockM = farMaterial('block'), put = new Map<string, THREE.Matrix4[]>(), J = Math.ceil(OUTER / BLOCK_N) + 1, Kn = Math.ceil(OUTER / BLOCK_E) + 1;
+  for (let k = -Kn; k <= Kn; k++) for (let j = -J; j <= J; j++) {
+    const e = SHEFFIELD_E + k * BLOCK_E, n = ADDISON_N + j * BLOCK_N, ce = e + BLOCK_E / 2, cn = n + BLOCK_N / 2, d = r2(ce, cn);
+    if (inR(k, j) || d > OUTER || e + BLOCK_E > parkE(cn) - 10 || nearTall(ce, cn, 90)) continue;
+    const far = d > MIDDLE ? 1 : 0, q = [k, k + 1, j, j + 1].map(v => v % 4 === 0), v = far || !q.includes(true) ? Math.floor(hash(k * 3.1 + j * 7.7) * 3) : 3 + q.indexOf(true);
+    const s = Math.floor((Math.atan2(cn - PARK_C[1], ce - PARK_C[0]) / (2 * Math.PI) + 0.5) * SECT) % SECT, key = far + ',' + v + ',' + s; if (!put.has(key)) put.set(key, []);
+    put.get(key)!.push(new THREE.Matrix4().setPosition(P(e, n, 0)));
+  }
+  const made = new Map<string, THREE.BufferGeometry>();
+  for (const [key, at] of put) {
+    const [far, v] = key.split(',').map(Number), id = far + ',' + v; let geo = made.get(id);
+    if (!geo) { sd = 5000 + v * 977 + far * 311; const b = new FB(); fill(b, b, 0, 0, kinds[v], () => true, 1 + far, () => false); geo = b.geo(); made.set(id, geo); }
+    const m = new THREE.InstancedMesh(geo, blockM, at.length); at.forEach((M, i) => m.setMatrixAt(i, M)); m.computeBoundingSphere(); m.raycast = () => {}; m.matrixAutoUpdate = false; outer.add(m);
   }
   // shops along Clark, both sides, turned to the street
   const ang = Math.atan2(1, -0.569); // the street's direction measured from grid east: the shops' fronts run along it
   for (let n = -4600; n < 4600; n += 30) for (const s of [-1, 1]) {
     sd++; const off = s * (40 + 35), e = clarkE(n) + off / CLARK_K, h = 22 + Math.floor(hash(sd * 4.4) * 3) * 11;
     if (inNear(e, n, 60) || r2(e, n) > R || Math.abs(e - L_E) < 70 || hash(sd * 2.9) < 0.08 || nearTall(e, n, 35)) continue;
-    bld.box(e, n, 30, 70, h, ang, BRICK[Math.floor(hash(sd * 5.5) * BRICK.length)], ROOF[sd % 4], 2, 0, s > 0 ? 2 : 0);
+    bld.box(e, n, 30, 70, h, ang, BRICK[Math.floor(hash(sd * 5.5) * BRICK.length)], ROOF[Math.floor(hash(sd * 6.9) * ROOF.length)], 2, 0, s > 0 ? 2 : 0, rich(e, n) ? 2.4 : 0);
   }
   // the 'L': an embankment with retaining walls, later the steel structure, past the modelled blocks
   for (const [a, b] of [[-4800, NEAR.n0 - 2], [NEAR.n1 + 2, 4800]]) {
     for (let n = a; n < b; n += 200) { const n2 = Math.min(b, n + 200), c = (n + n2) / 2; if (r2(L_E, c) > R) continue; bld.box(L_E, c, 34, n2 - n, 17, 0, C(0x6c6258), C(0x4e4a44), 0); bld.box(L_E, c, 30, n2 - n, 19.5, 0, C(0x3b3d3c), C(0x3a3836), 0); }
   }
-  // the high-rises: beyond 10,500 ft from the park (Uptown and Edgewater) they are drawn nearer and scaled about the park
-  // so each keeps its true size in the view, as the downtown skyline is: the camera sees no further than 12,000 ft.
+  // the high-rises, each where it stands.
   // Checked against the photographs from the park with fitted cameras (research/catalog/towers.md): Park Place Tower behind
   // the scoreboard and Gill Park to its right in 1988 and 1995, the four towers of 3550 and 3600 N Lake Shore Drive in 1970,
   // and the row along the lake in the 2022 aerial.
   for (const t of tall) {
-    const m = t.p.length / 2; let e = 0, n = 0; for (let i = 0; i < m; i++) { e += t.p[2 * i] / m; n += t.p[2 * i + 1] / m; }
-    const d = r2(e, n), s = d > 10500 ? 10500 / d : 1;
-    const q = s === 1 ? t.p : t.p.map((v, i) => (i % 2 ? PARK_C[1] + (v - PARK_C[1]) * s : PARK_C[0] + (v - PARK_C[0]) * s));
-    hi.prism(q, t.y0 * s, t.y1 * s, C(t.k), ROOF[1], t.y1 < 40 ? 0 : 3);
+    hi.prism(t.p, t.y0, t.y1, C(t.k), ROOF[1], t.y1 < 40 ? 0 : 3);
   }
   for (const m of [bld.mesh(farMaterial('bld')), trees.mesh(farMaterial('tree'))]) if (m) { m.updateMatrix(); g.add(m); }
   // the high-rises can be picked for their note (features.ts: skyline)
@@ -327,10 +386,10 @@ export function buildFar(year: number): THREE.Group {
   return g;
 }
 
-/** The downtown skyline, five miles off to the south-south-east, drawn at a nearer distance and scaled so each tower keeps
- *  its true size in the view. Heights are to the roof; masts and spires added where they stand. */
+/** The downtown skyline, five miles off to the south-south-east, each tower at its true place and size
+ *  (from each one's latitude and longitude). Heights are to the roof; masts and spires added where they stand. */
 function skyline(year: number): THREE.Mesh | null {
-  const D = 5600, b = new FB();
+  const b = new FB();
   // [name, latitude, longitude, height ft, width ft, depth ft, from, colour, mast ft]
   const T: [string, number, number, number, number, number, number, number, number][] = [
     ['Masonic Temple', 41.8847, -87.6277, 302, 170, 115, 1892, 0x9c8f7c, 0],
@@ -368,7 +427,7 @@ function skyline(year: number): THREE.Mesh | null {
   let any = false;
   for (const [, lat, lon, h, w, d, from, col, mast] of T) {
     if (year < from) continue; any = true;
-    const ee = (lon - lon0) * kx, nn = (lat - lat0) * ky, dist = Math.hypot(ee, nn), s = D / dist, e = PARK_C[0] + ee * s, n = PARK_C[1] + nn * s;
+    const ee = (lon - lon0) * kx, nn = (lat - lat0) * ky, s = 1, e = ee, n = nn;
     const k = C(col), rot = 0;
     if (h > 900) { // set back in two stages
       b.box(e, n, w * s, d * s, h * 0.55 * s, rot, k, k, 3); b.box(e, n, w * 0.8 * s, d * 0.8 * s, h * s, rot, k, k, 3);
@@ -381,12 +440,18 @@ function skyline(year: number): THREE.Mesh | null {
 
 /** Flat ground under and beyond the modelled blocks: yards, streets and alleys on the grid, Clark, the park and the lake. */
 function land(year: number): THREE.Mesh {
-  const g = new THREE.CircleGeometry(11000, 128); g.rotateX(-Math.PI / 2);
+  // rings, so no one triangle spans from underfoot to the horizon
+  const g = new THREE.RingGeometry(0, 4, 96, 4), gp = g.attributes.position, RINGS = [0, 2500, 9000, 25000, 62000];
+  for (let i = 0; i < gp.count; i++) { const l = Math.hypot(gp.getX(i), gp.getY(i)), r = RINGS[Math.round(l)]; gp.setXYZ(i, l ? gp.getX(i) / l * r : 0, 0, l ? -gp.getY(i) / l * r : 0); }
+  g.computeBoundingSphere();
   const m = new THREE.ShaderMaterial({
-    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, haze: DAY.haze, fogD: DAY.fogD, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 } },
+    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, haze: DAY.haze, fogD: DAY.fogD, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 }, treed: { value: year < 1920 ? -0.12 : year < 1968 ? 0.06 : year < 1992 ? -0.05 : 0.03 } },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: common + /* glsl */`
-      varying vec3 w; uniform float early, lamps;
+      varying vec3 w; uniform float early, lamps, treed;
+      const vec4 LK[${LAKE.length}] = vec4[${LAKE.length}](${LAKE.map(q => 'vec4(' + q.map(v => v.toFixed(1)).join(',') + ')').join(', ')});
+      /** The shore, the Drive and the park's west edge at a grid north. */
+      vec3 lake(float n) { vec3 r = LK[0].yzw; for (int i = 0; i < ${LAKE.length - 1}; i++) if (n >= LK[i].x) r = mix(LK[i].yzw, LK[i + 1].yzw, clamp((n - LK[i].x) / (LK[i + 1].x - LK[i].x), 0.0, 1.0)); return r; }
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -409,23 +474,30 @@ function land(year: number): THREE.Mesh {
         c = mix(c, alley, band(dAl, 8.0, fwE));
         float road = max(max(band(de, 16.0, fwE), band(dn, 16.0, fwN)), band(dCl, 26.0, max(fwE, fwN)));
         c = mix(c, asphalt * (0.95 + 0.08 * n2(f / 30.0)), road);
-        // beyond the modelled city, a carpet of roofs and trees
-        float carpet = smoothstep(4500.0, 5200.0, r);
-        vec3 city = mix(vec3(0.42, 0.40, 0.38), vec3(0.33, 0.42, 0.28), n2(f / 70.0)) * (0.85 + 0.25 * h2(floor(f / 26.0)));
+        // beyond the last blocks: roofs, walls and trees too small to tell apart, in patches; each scale of patch fades out
+        // as it shrinks below a pixel
+        float carpet = smoothstep(${(OUTER - 700).toFixed(1)}, ${(OUTER + 200).toFixed(1)}, r), px = max(length(dFdx(f)), length(dFdy(f)));
+        float t1 = mix(0.5, n2(f / 70.0), 1.0 - smoothstep(30.0, 140.0, px)), t2 = mix(0.5, n2(f / 260.0 + 7.0), 1.0 - smoothstep(110.0, 520.0, px)), t3 = n2(f / 1500.0 + 3.0);
+        float leafy = smoothstep(0.30, 0.68, t1 * 0.45 + t2 * 0.35 + t3 * 0.2 + treed), pale = smoothstep(0.55, 0.85, mix(0.45, h2(floor(f / vec2(75.0, 60.0))), 1.0 - smoothstep(30.0, 150.0, px)));
+        vec3 city = mix(mix(vec3(0.40, 0.33, 0.29), vec3(0.72, 0.69, 0.64), pale * 0.8), vec3(0.25, 0.34, 0.19), leafy * 0.8);
         c = mix(c, city, carpet);
         // Lake Shore Drive, Lincoln Park, the shore and the lake
-        float shore = 5300.0 + 220.0 * sin(n / 2100.0 + 1.0);
-        if (e > ${PARK_E.toFixed(1)}) c = mix(vec3(0.36, 0.47, 0.30), vec3(0.30, 0.40, 0.26), n2(f / 55.0));
-        c = mix(c, asphalt, band(e - ${(PARK_E + 70).toFixed(1)}, 50.0, fwE));
+        vec3 L = lake(n); float shore = L.x + 60.0 * sin(n / 610.0);
+        c = mix(c, mix(vec3(0.36, 0.47, 0.27), vec3(0.24, 0.34, 0.18), smoothstep(0.35, 0.7, n2(f / 120.0) * 0.6 + n2(f / 34.0) * 0.4)), step(L.z, e));
+        c = mix(c, asphalt, band(e - L.y, 50.0, fwE) * step(n, 13600.0));
         // sand and water by how much of the pixel each covers: from the air the beach is thinner than one, and a hard edge broke into dashes
         float ew = max(fwidth(e), 4.0), inSand = clamp((e - shore + 60.0) / ew + 0.5, 0.0, 1.0), inLake = clamp((e - shore) / ew + 0.5, 0.0, 1.0);
-        c = mix(mix(c, vec3(0.78, 0.74, 0.62), inSand), vec3(0.34, 0.50, 0.62) + 0.05 * n2(f / 90.0), inLake);
+        c = mix(mix(c, vec3(0.78, 0.74, 0.62), inSand), mix(vec3(0.40, 0.58, 0.62), vec3(0.24, 0.42, 0.56), smoothstep(0.0, 2600.0, e - shore)) + 0.04 * n2(f / 400.0), inLake);
         c *= dayAmb * (0.6 + 0.4 * sunK);
         // street lights after dark: sodium orange on the grid and the arterials (incandescent before the 1950s), a glow
         // over the far carpet of the city
         vec3 lampC = mix(vec3(1.0, 0.82, 0.55), vec3(1.0, 0.62, 0.28), lamps);
-        c += lampC * night * (road * 0.46 + sw * 0.16 + carpet * 0.10 * (0.6 + 0.4 * h2(floor(f / 60.0)))) * (1.0 - step(shore, e));
-        c = mix(c, haze, smoothstep(8000.0, 10800.0, r));
+        // pools under the lamps, about 130 ft apart, that run together with distance
+        vec2 lp = vec2(mod(e, 130.0), mod(n, 130.0)) - 65.0; float run = smoothstep(20.0, 90.0, px);
+        float pool = max(band(dn, 40.0, fwN) * mix(exp(-lp.x * lp.x / 900.0), 0.42, run), band(de, 40.0, fwE) * mix(exp(-lp.y * lp.y / 900.0), 0.42, run));
+        pool = max(pool, band(dCl, 40.0, max(fwE, fwN)) * 0.6) * (1.0 - carpet);
+        c += lampC * night * (pool * (0.12 + 0.26 * (1.0 - smoothstep(14.0, 38.0, min(min(de, dn), abs(dCl))))) + carpet * 0.16 * (0.5 + 0.7 * h2(floor(f / vec2(210.0, 180.0))) * (1.0 - smoothstep(150.0, 600.0, px)))) * (1.0 - step(L.z, e));
+        c = mix(c, haze, smoothstep(26000.0, 60000.0, r));
         gl_FragColor = finish(c, w); }`,
   });
   const land = new THREE.Mesh(g, m); land.position.set(150, -1.5, -150); land.renderOrder = -1; land.raycast = () => {};

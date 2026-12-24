@@ -500,7 +500,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   // ------------------------------------------------------------------ buildings
   const heights = new Map<number, number>();
   const soot = year < 1920 ? 0.94 : year < 1962 ? 0.8 : year < 1985 ? 0.9 : 1;
-  const ROOFS = [0x3b3937, 0x45423f, 0x57544f, 0x6f6b63, 0x4d4a46].concat(year >= 1975 ? [0x8d8f8e, 0x9c9e9c] : [], year >= 2005 ? [0xc9cac6, 0xd6d7d2, 0xb7b9b6] : []);
+  // Flat roofs: 1951 aerial (research/img/neighborhood/loc_1951_aerial_grogan_full.jpg): two in three are pale gravel, near white
+  // in the sun, the rest dark tar. White and silver membranes join them later (2022 aerial, public/photos/aerial-from-center-field-
+  // 2022.jpg); the years 1975 and 2005 for that, and the 1951 mix before 1951, are assumptions.
+  const ROOFS = [0xb0aba0, 0x57544f, 0xa39e94, 0xbab5aa, 0x4d4a46, 0x938e85, 0x6f6b63, 0xaaa59a].concat(year >= 1975 ? [0x9c9e9c, 0x4a4846, 0xa9aaa6] : [], year >= 2005 ? [0xc9cac6, 0xd6d7d2, 0xb7b9b6] : []);
   const FRAME_PAINT = [0xe8e4d8, 0xd9d2bc, 0xc9ccc0, 0xb7a98c, 0xa7b0a4, 0xe0d8c4, 0x8f8676, 0xd8c9a0];
   interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; glassSouth?: boolean; paint?: number; roofK?: number; pitch?: number }
   const emit = (s: Spec) => {
@@ -558,6 +561,15 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     } else {
       const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(ROOFS[Math.floor(h2 * ROOFS.length)]);
       B(s.feat, 'roof', undefined, false).poly(p, h, rk, flatUV(48));
+      if (par > 0) { // the parapet: its inner face and a coping of pale tile or stone (1951 aerial)
+        const m = p.length, off = 1.1, q = p.map((b, i): P2 => {
+          const a = p[(i + m - 1) % m], c = p[(i + 1) % m], l1 = dist(a, b) || 1, l2 = dist(b, c) || 1, n1 = [-(b[1] - a[1]) / l1, (b[0] - a[0]) / l1], n2 = [-(c[1] - b[1]) / l2, (c[0] - b[0]) / l2], k = Math.max(0.4, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+          return [b[0] + (n1[0] + n2[0]) / k * off, b[1] + (n1[1] + n2[1]) / k * off]; });
+        const cb = B(s.feat, 'plain'), ck = K(modern ? 0x8b8d8d : 0xb5ac9c).multiplyScalar(modern ? 1 : soot), y1 = top + 0.12;
+        for (let i = 0; i < m; i++) { const j = (i + 1) % m; if (dist(p[i], p[j]) < 0.3) continue;
+          cb.quad([p[i][0], y1, -p[i][1]], [p[j][0], y1, -p[j][1]], [q[i][0], y1, -q[i][1]], [q[j][0], y1, -q[j][1]], [0, 0, dist(p[i], p[j]) / 14, 0.1], ck);
+          if (s.style === 'plain') cb.wall(q[j], q[i], h, y1, 0, 1, 0, 0.2, wallK); else B(s.feat, 'common').wall(q[j], q[i], h, y1, 0, dist(q[i], q[j]) / 24, 0, 0.12, tint); }
+      }
       const inside = (k: number, f: number): P2 => { const q = p[Math.floor(k * p.length) % p.length]; return [A.c[0] + (q[0] - A.c[0]) * f, A.c[1] + (q[1] - A.c[1]) * f]; };
       const pl = B(s.feat, 'plain');
       if (!modern && s.style !== 'plain' && A.area > 600) { // chimneys
