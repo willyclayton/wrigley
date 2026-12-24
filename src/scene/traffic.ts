@@ -18,7 +18,9 @@ import { Head, personGeometry } from './people';
 //  - vehicles go straight through: no turns, so a car never meets a walker crossing with the light.
 // ---------------------------------------------------------------------------------------------
 
-export interface StreetIn { name: string; p: P2[]; hw: number; w0: number; w1: number; main: boolean }
+export interface StreetIn { name: string; p: P2[]; hw: number; w0: number; w1: number; main: boolean;
+  /** The middle of the roadway where it does not follow `p` (a curb moved out on one side). */ lane?: P2[];
+  /** The walk line's distance from `p` near a place, where it is not the street's own. */ walk?: (q: P2) => number | null }
 export interface VehicleKind { style: CarStyle; len: number; wid: number; weight: number }
 export interface TransitSpec { street: RegExp; stopsAt: RegExp; offset: number; headway: number; first: number; len: number; wid: number; dwell: number; make: () => THREE.Object3D; tram: boolean }
 export interface TrafficOpts {
@@ -81,7 +83,7 @@ const idm = (v: number, v0: number, gap: number, dv: number) => {
 export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
   const R = rng(o.seed);
   const streets: Street[] = o.streets.filter(s => s.p.length > 1).map((s, i) => ({ ...s, path: new Path(s.p), i }));
-  const oW = (s: Street) => (s.w0 + s.w1) / 2, halfW = (s: Street) => Math.max(0.5, (s.w1 - s.w0) / 2);
+  const oW = (s: Street, q?: P2) => (q && s.walk?.(q)) ?? (s.w0 + s.w1) / 2, halfW = (s: Street) => Math.max(0.5, (s.w1 - s.w0) / 2);
 
   // ---- crossings ------------------------------------------------------------------------------
   const ixs: Ix[] = [];
@@ -126,8 +128,9 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
   for (const ix of ixs) {
     const ta = dirAt(ix.a, ix.sa), tb = dirAt(ix.b, ix.sb), na = nl(ix.a, ix.sa), nb = nl(ix.b, ix.sb);
     for (const sa of [1, -1]) for (const sb of [1, -1]) {
-      const r = sub([nb[0] * sb * oW(ix.b), nb[1] * sb * oW(ix.b)], [na[0] * sa * oW(ix.a), na[1] * sa * oW(ix.a)]), xy = solve(ta, [-tb[0], -tb[1]], r); if (!xy) continue;
-      corners.set(ix.id + ',' + sa + ',' + sb, node(add(add(ix.c, ta, xy[0]), na, sa * oW(ix.a))));
+      const meet = (wa: number, wb: number): P2 | null => { const r = sub([nb[0] * sb * wb, nb[1] * sb * wb], [na[0] * sa * wa, na[1] * sa * wa]), xy = solve(ta, [-tb[0], -tb[1]], r); return xy && add(add(ix.c, ta, xy[0]), na, sa * wa); };
+      const q = meet(oW(ix.a), oW(ix.b)), k = q && meet(oW(ix.a, q), oW(ix.b, q)); if (!k) continue;
+      corners.set(ix.id + ',' + sa + ',' + sb, node(k));
     }
   }
   const K = (ix: Ix, s: Street, ss: number, os: number) => corners.get(ix.id + ',' + (ix.a === s ? ss : os) + ',' + (ix.a === s ? os : ss));
@@ -142,7 +145,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
     for (const ix of ixs) { if (ix.a !== s && ix.b !== s) continue; for (const os of [1, -1]) { const n = K(ix, s, side, os); if (n) list.push({ n, at: s.path.project(n.p), ix }); } }
     // the street's two ends, where people come from and go to
     for (const at of [1, s.path.len - 1]) {
-      const q = s.path.at(at), n = nl(s, at), p = add(q.p, n, side * oW(s));
+      const q = s.path.at(at), n = nl(s, at), p = add(q.p, n, side * oW(s, add(q.p, n, side * oW(s))));
       if (list.some(x => Math.abs(x.at - at) < 25)) continue;
       const e = node(p); ends.push(e); list.push({ n: e, at, ix: null });
     }
@@ -152,7 +155,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
       if (dot(d0, d1) / (L0 * L1) > Math.cos((2.5 * Math.PI) / 180)) continue;
       const at = s.path.cum[i], n0: P2 = [-d0[1] / L0, d0[0] / L0], n1: P2 = [-d1[1] / L1, d1[0] / L1], nm = add(n0, n1), nl2 = Math.hypot(...nm) || 1;
       // the walk line's corner: along the mean normal, far enough that both offset segments meet there
-      const k = oW(s) / Math.max(0.5, dot(nm, n0) / nl2), p = add(s.p[i], nm, (side * k) / nl2);
+      const k = oW(s, add(s.p[i], n0, side * oW(s))) / Math.max(0.5, dot(nm, n0) / nl2), p = add(s.p[i], nm, (side * k) / nl2);
       if (list.some(x => Math.abs(x.at - at) < 8)) continue;
       // not inside a crossing (between its two corners on this side) nor in another street's roadway
       const ixs2 = list.filter(x => x.ix), inBox = ixs2.some(x => ixs2.some(y => y !== x && y.ix === x.ix && (x.at - at) * (y.at - at) < 0));
@@ -211,7 +214,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
   const lanes: Lane[] = [];
   const cwAcross = (ix: Ix, s: Street) => edges.filter(e => e.cross && e.cross.ix === ix && e.cross.street === s && e.a.id < e.b.id);
   const makeLane = (s: Street, dir: 1 | -1, off: number, tram: boolean, rate: number, v0: number, spec?: TransitSpec) => {
-    const base = dir === 1 ? s.p : s.p.slice().reverse(), path = new Path(offsetLine(base, -off));
+    const mid = s.lane ?? s.p, base = dir === 1 ? mid : mid.slice().reverse(), path = new Path(offsetLine(base, -off));
     // the stretch of this lane each crosswalk over it covers, for the widest vehicle on it, from samples across the band
     const vhw = (tram && spec ? spec.wid : Math.max(...o.cars.map(k => k.wid))) / 2 + 1.5, cw = new Map<number, [number, number]>();
     const span = (e: Edge): [number, number] | null => {

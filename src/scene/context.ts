@@ -239,6 +239,10 @@ export function modelEdge(): THREE.Plane[] {
 }
 const SHEFFIELD_E = 402, ADDISON_N = -251, BLOCK_E = 323.5, BLOCK_N = 656;
 const PARK: P2 = [150, 150];
+/** Curbs of the park's side of Sheffield (grid east) and Waveland (grid north) since the 2015 bleachers, whose walls took the old
+ *  sidewalks: read off the 2022 aerial by its solved camera (public/photos/aerial-from-center-field-2022.jpg; `streetLines` in park.ts),
+ *  within about 2 ft. They leave a roadway of some 22 to 24 ft and no parking (2018 and 2022 photographs). */
+const CURB15 = [400, 399.5];
 /** The ballpark's own block, between the property lines (1894 Sanborn: 588 ft by 593 ft, the south-west corner cut by Clark). */
 const PARK_BLOCK: P2[] = [[362, -218], [362, 365], [-226, 365], [-226, -142], [-183, -218]].map(q => fromGrid(q[0], q[1]));
 
@@ -247,6 +251,15 @@ interface Piece { r: Road; a: P2; b: P2; t: P2; n: P2; m: P2; L: number; s: numb
 interface Net { roads: Road[]; segs: { a: P2; b: P2; r: Road }[]; pieces: Piece[]; nodes: { p: P2; r: Road; t: P2; other: number; main: boolean }[]; bld: Map<string, Ana> }
 interface Ana { p: P2[]; face: boolean[]; front: number; rear: number; shop: boolean; area: number; c: P2 }
 const nets = new WeakMap<ContextData, Net>();
+
+/** On the park's block of Sheffield or Waveland since 2015: the distance from the street's centreline to the new curb, if `sg` is the
+ *  park's side of the piece; otherwise null. */
+const narrowed = (year: number, pc: Piece): boolean => { if (year < 2015) return false; const [e, n] = toGrid(pc.m); return /Sheffield/.test(pc.r.name) ? n > ADDISON_N && n < 405 : /Waveland/.test(pc.r.name) && e > clarkE(405) && e < SHEFFIELD_E; };
+const parkCurb = (year: number, pc: Piece, sg: number): number | null => {
+  if (!narrowed(year, pc)) return null;
+  const [e, n] = toGrid(pc.m), [e1, n1] = toGrid([pc.m[0] + pc.n[0] * sg, pc.m[1] + pc.n[1] * sg]);
+  return /Sheffield/.test(pc.r.name) ? (e1 < e ? e - CURB15[0] : null) : n1 < n ? n - CURB15[1] : null;
+};
 
 const segDist = (q: P2, a: P2, b: P2): [number, P2] => {
   const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2));
@@ -444,6 +457,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const parkSide = (pc: Piece, sg: number, d: number) => pointInPoly([pc.m[0] + pc.n[0] * sg * d, pc.m[1] + pc.n[1] * sg * d], PARK_BLOCK);
     const parkWalk = (pc: Piece, sg: number, d: number) => parkSide(pc, sg, d)
       && (/Waveland|Sheffield/.test(pc.r.name) ? year >= 2006 : /Clark|Addison/.test(pc.r.name) ? year >= 2015 : false);
+    // No grass on the park side of Waveland and Sheffield from 1923: the Tribune's photograph of the bombed ticket booths (October 1923,
+    // research/img/p2/early/) shows scored concrete right up to Sheffield's wall, and a 2003 photograph from the 'L' the same from
+    // wall to curb with no tree. Waveland is taken to match it (assumption). The grass of c.1900-14 is held to 1922.
     const walk = B('streets', 'walk', gWalk, false), grass = B('streets', 'grass', gGrass, false), conc = K(0xcfcdc6), curbK = K(year < 1950 ? 0xb9b4a8 : 0xc4c2bc), green = K(year < 1930 ? 0xd8d0a8 : 0xffffff);
     for (const pc of net.pieces) {
       const r = pc.r; if (r.service || !pc.inNear || !inNear(pc.m, 60)) continue;
@@ -451,19 +467,29 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         if (!pc.open[sg > 0 ? 0 : 1]) continue;
         const at = (q: P2, d: number, y: number) => [q[0] + pc.n[0] * sg * d, y, -(q[1] + pc.n[1] * sg * d)];
         const band = (gb: GB, d0: number, y0: number, d1: number, y1: number, k: THREE.Color, want = [0, 1, 0]) => ring(gb, [at(pc.a, d0, y0), at(pc.b, d0, y0), at(pc.b, d1, y1), at(pc.a, d1, y1)], k, 20, want);
-        const pw = r.green ? Math.min(8, r.walk * 0.42) : 0, d0 = r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = d0 + r.walk;
+        const out = parkCurb(year, pc, sg), bare = year >= 1923 && /Waveland|Sheffield/.test(r.name) && (out != null || parkSide(pc, sg, r.hw + r.walk + 4));
+        const pw = r.green && !bare ? Math.min(8, r.walk * 0.42) : 0, d0 = out ?? r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = r.hw + r.walk;
         band(walk, d0, Y_ROAD, d0, 0, curbK, [-pc.n[0] * sg, 0.2, pc.n[1] * sg]); band(walk, d0, 0, d1, 0, curbK);
         if (pw) band(grass, d1, 0, d2, 0, green);
-        if (parkWalk(pc, sg, d3 + 4)) band(pavers, d2, 0, d3, 0, WHITE); else band(walk, d2, 0, d3, 0, conc);
+        if (out != null || parkWalk(pc, sg, d3 + 4)) band(pavers, d2, 0, d3, 0, WHITE); else band(walk, d2, 0, d3, 0, conc);
         // the run-off beyond the sidewalk lies over the park's apron on the park side: brick with it from 2008
         if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pavers, d3, 0, d3 + 13, Y_BASE, WHITE);
-        else band(r.green ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green ? green : conc);
+        else band(r.green && !bare ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green && !bare ? green : conc);
       }
     }
     // the park's own corner at Clark and Addison, where the two sidewalks end short of each other: paved with them
     {
       const kite = [[-178, -219], [-185.9, -222.1], [-181.4, -230], [-178.6, -232.2], [-175, -232.2]].map(q => fromGrid(q[0], q[1])), gb = year >= 2015 ? pavers : walk, k = year >= 2015 ? WHITE : conc;
       gb.poly(kite, -0.015, k, flatUV(20)); for (let i = 1; i < 4; i++) gb.wall(kite[i], kite[i + 1], Y_ROAD, -0.015, 0, dist(kite[i], kite[i + 1]) / 20, 0, 0.03, curbK);
+    }
+    // 2015 on: the corners where the new curbs meet, in the same brick, the curb turning on about 14 ft (2022 aerial, 2021 photograph
+    // of the bleacher gate)
+    if (year >= 2015) {
+      const [E, N] = CURB15, A = ADDISON_N + 22, R = 14, arc = (e: number, n: number, a0: number): P2[] => Array.from({ length: 9 }, (_, i) => { const a = a0 + (i / 8) * Math.PI / 2; return [e + R * Math.cos(a), n + R * Math.sin(a)] as P2; });
+      const corner = (pts: P2[], c0: number, c1: number) => { const p = pts.map(q => fromGrid(q[0], q[1])); pavers.poly(p, -0.02, WHITE, flatUV(20)); for (let i = c0; i < c1; i++) curbs.wall(p[i], p[i + 1], Y_ROAD, -0.02, 0, dist(p[i], p[i + 1]) / 20, 0, 0.03, curbK); };
+      const curbs = walk;
+      corner([[364, 367], [E, 367], ...arc(E - R, N - R, 0), [364, N]], 1, 11);
+      corner([[364, A], ...arc(E - R, A + R, -Math.PI / 2), [E, -196], [364, -196]], 0, 10);
     }
     // paint: centre lines, parking and bicycle lanes, crosswalks
     const white = K(0xe6e4dc), yellow = K(0xd9a521), py = Y_ROAD + 0.03;
@@ -476,7 +502,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // white line, Sheffield and Racine none (both held from 1951 over 1935-70, an assumption), Clark after the streetcars a dashed
     // white line (no photograph). The 1935 start and the double yellow from 1971 are assumptions; no photograph dates them.
     if (year >= 1935) for (const pc of net.pieces) {
-      const r = pc.r; if (!r.main || !pc.clear || !pc.inNear) continue;
+      const r = pc.r; if (!r.main || !pc.clear || !pc.inNear || narrowed(year, pc)) continue; // no paint on the narrowed block (2022 aerial)
       const tracks = /Clark/.test(r.name) && year <= FEATURES.streetcar.to!;
       if (!tracks) {
         if (year >= 1971) { line(pc, -0.45, 0.35, yellow); line(pc, 0.45, 0.35, yellow); }
@@ -2015,6 +2041,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           // Addison kerb (2008, research/img/exterior/2008_addison_st_36298981171.jpg); Waveland beside the park with no car at
           // the park-side kerb and people across that half of the street (2009, research/img/1988-2025/Waveland_Avenue_2009.JPG)
           if (year >= 2008 && /Addison|Waveland/.test(r.name) && parkGap([pc.m[0] + pc.n[0] * sg * (r.hw + r.walk / 2), pc.m[1] + pc.n[1] * sg * (r.hw + r.walk / 2)]) < r.walk + 3) return;
+          // none at either curb of the blocks narrowed in 2015: Waveland in 2018 (streetwalls/2018_waveland_east_from_lf_gate), both in the 2022 aerial
+          if (narrowed(year, pc)) return;
           if (!pc.clear || !pc.open[si] || hash(seed * 7.7) > want) return;
           if (streetcar && /Clark/.test(r.name) && hash(seed) < 0.5) return;
           // parked with the traffic on its side: on the left of the piece (sg 1) facing back along it. The car model's front is
@@ -2079,11 +2107,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       };
       for (const pc of net.pieces) {
         const r = pc.r; if (r.service || !pc.inNear) continue;
-        const pw = r.green ? Math.min(8, r.walk * 0.42) : 0, w0 = r.hw + 0.6 + pw + 1.4, w1 = r.hw + r.walk - 1.2;
+        const pw = r.green ? Math.min(8, r.walk * 0.42) : 0;
         [1, -1].forEach((sg, si) => {
           if (!pc.open[si]) return;
+          // since 2015 the walk by the park lies between the new curb and the new wall
+          const out = parkCurb(year, pc, sg), w0 = out != null ? out + 2 : r.hw + 0.6 + pw + 1.4, w1 = out != null ? out + 9.5 : r.hw + r.walk - 1.2;
           const mid = (w0 + w1) / 2, probe: P2 = [pc.m[0] + pc.n[0] * sg * mid, pc.m[1] + pc.n[1] * sg * mid], gap = parkGap(probe);
-          const side = gap < r.walk + 3, gate = gates.some(q => dist(probe, q) < 110) ? 2 : 1;
+          const side = gap < (out != null ? 34 : r.walk + 3), gate = gates.some(q => dist(probe, q) < 110) ? 2 : 1;
           // by the park the walk ends at its wall, the property line: keep a foot clear of it
           let top = w1; if (side) while (top > w0 && pointInPoly([pc.m[0] + pc.n[0] * sg * (top + 1.2), pc.m[1] + pc.n[1] * sg * (top + 1.2)], PARK_BLOCK)) top -= 1;
           const perB = side ? 2.5 : gap < 250 ? 10 : gap < 600 ? 35 : 0, perA = side ? 32 : gap < 250 ? 80 : gap < 600 ? 220 : 0;
@@ -2091,7 +2121,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           if (perB) drop(pc, sg, 0.4 * pc.L * gate * kB / perB, w0 + 0.6 * (top - w0), top, 0, j => 1 + Math.floor(hash(j * 9.9) * 5));
           if (perA) drop(pc, sg, pc.L * kA / perA, w0, top, 0, () => 0);
           // 2008 on: the walk-in crowd spills off the walk into the park-side half of Waveland, its kerb kept clear (2009 photograph)
-          if (year >= 2008 && side && /Waveland/.test(r.name)) drop(pc, sg, pc.L * kB / 5, 2, r.hw - 1.5, Y_ROAD, j => 1 + Math.floor(hash(j * 9.9) * 5));
+          if (year >= 2008 && side && /Waveland/.test(r.name)) drop(pc, sg, pc.L * kB / 5, out != null ? -7 : 2, (out ?? r.hw) - 1.5, Y_ROAD, j => 1 + Math.floor(hash(j * 9.9) * 5));
         });
       }
       // 1914-22: the crowd waiting in the open ground between those cars and Addison, thickest toward Sheffield (the same
@@ -2116,9 +2146,17 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const bus = year < 1976 ? 'busGreen' : year < 2000 ? 'busWhite' : 'busModern';
       const byName = new Map<string, Road[]>(); for (const r of net.roads) if (!r.service) { if (!byName.has(r.name)) byName.set(r.name, []); byName.get(r.name)!.push(r); }
       const streetsIn: StreetIn[] = [];
+      /** A north-south line moved east by `by` between two grid norths, the change made within the crossings. */
+      const shifted = (p: P2[], by: number, n0: number, n1: number): P2[] => {
+        const o: P2[] = []; p.forEach((a, i) => { const b = p[i + 1], k = b ? Math.max(1, Math.round(dist(a, b) / 6)) : 1; for (let j = 0; j < k; j++) { const f = j / k, g = toGrid(b ? [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] : a), s = THREE.MathUtils.smoothstep; o.push(fromGrid(g[0] + by * s(g[1], n0 - 20, n0 + 20) * (1 - s(g[1], n1 - 18, n1 + 18)), g[1])); } });
+        return o;
+      };
       for (const [name, rs] of byName) for (const line of joinLines(rs.map(r => r.p))) for (const part of clipLine(line, toGrid, [NEAR.e0 + 6, NEAR.n0 + 6, NEAR.e1 - 6, NEAR.n1 - 6])) {
         const r = rs[0], pw = r.green ? Math.min(8, r.walk * 0.42) : 0;
-        streetsIn.push({ name, p: part, hw: r.hw, w0: r.hw + 0.6 + pw + 1.4, w1: r.hw + r.walk - 1.2, main: r.main });
+        streetsIn.push({ name, p: part, hw: r.hw, w0: r.hw + 0.6 + pw + 1.4, w1: r.hw + r.walk - 1.2, main: r.main,
+          // since 2015 the cars on Sheffield keep to what is left of the roadway by the park, and people to the new walks
+          lane: year >= 2015 && /Sheffield/.test(name) ? shifted(part, (CURB15[0] + SHEFFIELD_E + 20) / 2 - SHEFFIELD_E, ADDISON_N, 405) : undefined,
+          walk: year < 2015 ? undefined : q => { const [e, n] = toGrid(q); return e > SHEFFIELD_E || n > 405 ? null : /Sheffield/.test(name) && n > ADDISON_N ? SHEFFIELD_E - CURB15[0] + 5.8 : /Waveland/.test(name) && e > clarkE(405) ? 405 - CURB15[1] + 5.4 : null; } });
       }
       const era = year < 1920 ? 0.1 : year < 1930 ? 0.25 : year < 1946 ? 0.4 : year < 1960 ? 0.7 : 1;
       const shared = new Map<string, THREE.BufferGeometry[]>();
@@ -2135,7 +2173,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const fl = fleet(year), game0 = game.start ?? 800, dur = game.dur ?? gameLength(year);
       // the ways in: the place on the sidewalk, then the path from there through the gate (arrival.ts)
       const e2 = (x: number, y: number) => fromGrid(x + 66.1, y + 1.57), mainIn = walkFor(year).gateway;
-      const ways: P2[][] = year < 1923 ? [[fromGrid(-205, -180), ...mainIn], [e2(312, -152), e2(299, -152.6), e2(284, -166)], ...(year === 1914 ? [[e2(312, 162), e2(299.4, 162)]] : [])] : [[fromGrid(-205, -180), ...mainIn], [fromGrid(362, 365)]];
+      const ways: P2[][] = year < 1923 ? [[fromGrid(-205, -180), ...mainIn], [e2(312, -152), e2(299, -152.6), e2(284, -166)], ...(year === 1914 ? [[e2(312, 162), e2(299.4, 162)]] : [])] : [[fromGrid(-205, -180), ...mainIn], [year >= 2015 ? fromGrid(374, 377) : fromGrid(362, 365)]];
       const traffic = buildTraffic(g, {
         year, lite: LITE, seed: year * 7 + 3, streets: streetsIn,
         rate: st => /Waveland/.test(st.name) ? (year >= 2008 ? 0 : 0.02 * era) : st.main ? 0.05 * era : 0.006 * era,

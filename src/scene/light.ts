@@ -5,7 +5,8 @@ import * as THREE from 'three';
 //  1. HDR: the scene is drawn as linear light and tone-mapped once at the end (post.ts). Shaders that were matched to
 //     photographs as screen colours (sky, far city, land) turn them back into light with `toScene`.
 //  2. Sky light: each year carries a small volume that says how much of the sky every point can see (skyvis.ts). The sky's
-//     light and its reflections are cut by it, so it is dim under the decks and in the concourse and open on the field.
+//     light and its reflections are cut by it, so it is dim under the decks and in the concourse and open on the field. The
+//     sunlit ground lights what faces it, as far as the place is open.
 //  3. Sun shadows: a second, finer shadow map round the camera, blended into the one that covers the park.
 //  4. Haze brightens toward the sun.
 // Written against three r187 (the version in package-lock.json): `must` stops the build of the page if a chunk has changed.
@@ -89,6 +90,13 @@ float skyShare( vec4 s, vec3 n ) {
 		skySpecular = skyShare( skyS, normalize( mix( skyR, skyWN, 0.3 ) ) );
 		skySpecular *= skySpecular;
 		irradiance *= skyDiffuse;
+		#if NUM_DIR_LIGHTS > 0
+		{ // what the sunlit ground throws back up: a wall in open shade gets about as much from the street in front of it as from
+		  // the sky (pavement, turf and brick return a fifth of the light; bleacher-gate-2012.jpg: the shaded wall is plainly red)
+			float up = max( ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).y, 0.0 );
+			irradiance += directionalLights[ 0 ].color * vec3( 0.21, 0.195, 0.165 ) * ( up * ( 0.5 - 0.5 * skyWN.y ) * smoothstep( 0.0, 0.5, skyS.x ) );
+		}
+		#endif
 		#if NUM_LIGHT_PROBE_GRIDS > 1
 		{ // lamps (lampvol.ts): out of doors where the sky is open, indoors where it is not; they hang overhead
 			vec3 lq = ( skyWP + skyWN * 2.0 - probesMin[ 1 ] ) / ( probesMax[ 1 ] - probesMin[ 1 ] );
