@@ -9,7 +9,7 @@ A walkable 3D model of Wrigley Field and its block with a year slider from 1914 
 - **Known gaps:** no published height exists for the upper deck or roof (scaled from photographs, about ±15%); the 1923 and 1950 Sanborn sheets of the park are not online, so pre-1937 footprints come from written dimensions; construction years for most neighboring flats are unknown beyond "1895 or later"; no street-level photograph of the exterior was found for 1924–38 and only one for 1960–96 (1987), nor any view of the back of the scoreboard before 2003, so those years borrow the nearest documented state.
 - **Photo survey:** `research/catalog/` lists about 300 dated photographs by subject and era (file, year, viewpoint, what it shows, source), each with a written specification the exterior was rebuilt from: gates, ticket windows, signs, brick colour and bond. The images themselves are not in the repository; each entry carries its source link. Licence fields marked "see file page" or "verify" were not confirmed.
 - **History, tenants and schedule:** every year from 1914 to 2025.
-- **Viewer:** a guided walk from the street to a seat in any year, a row of preset views, walk mode, split-screen compare, accuracy overlay, view from any seat, photo pins, links that open a year and viewpoint, keyboard shortcuts (press `?`).
+- **Viewer:** a two-minute tour of everything from one button (`#tour` in the address), a guided walk from the street to a seat in any year, a row of preset views, walk mode, split-screen compare, accuracy overlay, view from any seat, photo pins, links that open a year and viewpoint, keyboard shortcuts (press `?`).
 
 The model is built in code from map outlines and published dimensions. It is not a scan, and it is not photoreal. Every object carries an accuracy tier (measured, documented, derived, inferred) and a source, visible by clicking it.
 
@@ -31,6 +31,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/parkEarly.ts` | Weeghman Park, 1914–22, in its own position and orientation |
 | `research/` | Era-by-era research notes and traced map data the model is built from |
 | `src/scene/context.ts` | Streets and everything around the park, by year |
+| `src/scene/shops.ts` | The rooms seen through the shop windows |
 | `src/scene/light.ts`, `skyvis.ts`, `lampvol.ts`, `sky.ts`, `post.ts` | Light: sky, sun, lamps, clouds, and what happens to the picture before it reaches the screen |
 | `src/scene/players.ts` | The men on the field, placed from a real line-up: who is where, the ball, dugouts and bullpens |
 | `src/scene/player*.ts` | One man: the body and his movement (`playerRig`, `playerAct`, `playerPoses`), and his uniform and gear by year (`playerFigure`, `playerCut`, `playerTextures`, `playerBodies`) |

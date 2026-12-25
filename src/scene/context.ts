@@ -1,3 +1,4 @@
+import { shopWindows } from './shops';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P2, dist, hash, pointInPoly, smooth } from './geom';
@@ -667,20 +668,25 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     for (let k = 0; k < 6; k++) zGlass(c, X(3 + k * 5.75), Y(14.5), X(5.25), X(13.2), k * 3.1);
     c.fillStyle = '#1b1d20'; c.fillRect(X(2.5), Y(11.6), X(35), X(0.4));
   };
+  // the panes of zShops, by the same numbers, open into rooms (shops.ts), two to the 40 ft
+  const zRooms = (key: string, h: number, m: THREE.MeshStandardMaterial) => shopWindows(m, key, 40, `
+    vec2 z = vec2(fract(vMapUv.x) * 40.0, vMapUv.y * ${h.toFixed(2)}); float b = fract((z.x - 3.0) / 5.75) * 5.75, e = clamp(du.x, 0.02, 0.5);
+    rm = smoothstep(0.0, e, b) * smoothstep(0.0, e, 5.25 - b) * step(3.0, z.x) * step(z.x, 37.5) * smoothstep(0.0, e, z.y - 1.3) * smoothstep(0.0, e, 14.5 - z.y) * (1.0 - smoothstep(-e, 0.0, z.y - 11.2) * smoothstep(-e, 0.0, 11.6 - z.y));
+    rw = 20.0; rh = 15.5; rn = floor(vMapUv.x * 2.0); rp = vec2(fract(z.x / 20.0) * 20.0, z.y); rk = 2.0;`);
   const zMat = {
     // two storeys of podium, 40 ft: the shop windows, a sign band, two big upper windows and a coping
-    pod2: () => zTex('pod2', 40, Z_POD, (c, X, Y) => {
+    pod2: () => zRooms('pod2', Z_POD, zTex('pod2', 40, Z_POD, (c, X, Y) => {
       zBrick(c, 0, 0, X(40), X(Z_POD), '#a96844'); zShops(c, X, Y);
       for (const x0 of [3, 21]) { c.fillStyle = '#1b1d20'; c.fillRect(X(x0), Y(28), X(16), X(8.5)); for (let k = 0; k < 4; k++) zGlass(c, X(x0 + 0.4 + k * 3.9), Y(27.6), X(3.5), X(7.7), x0 + k); }
       c.fillStyle = '#8a5236'; c.fillRect(0, Y(Z_POD), X(40), X(0.9));
-    }),
+    })),
     // one storey of podium under a terrace: the shop windows, brick to the deck, and the terrace's glass rail on the coping
-    pod1: () => zTex('pod1', 40, Z_DECK + 3.5, (c, X, Y) => {
+    pod1: () => zRooms('pod1', Z_DECK + 3.5, zTex('pod1', 40, Z_DECK + 3.5, (c, X, Y) => {
       zBrick(c, 0, 0, X(40), X(Z_DECK), '#a96844'); zShops(c, X, Y);
       c.fillStyle = '#8a5236'; c.fillRect(0, Y(Z_DECK), X(40), X(0.7));
       c.fillStyle = '#a9bcc0'; c.fillRect(0, Y(Z_DECK + 3.5), X(40), X(3.5)); c.fillStyle = '#2a2b2d'; c.fillRect(0, Y(Z_DECK + 3.5), X(40), X(0.25));
       for (let x = 0; x < 40; x += 5) c.fillRect(X(x), Y(Z_DECK + 3.5), X(0.15), X(3.5));
-    }),
+    })),
     // level 2 behind the terraces: tall glass in black frames, 30 ft
     l2: () => zTex('l2', 30, Z_POD - Z_DECK, (c, X, Y) => {
       c.fillStyle = '#1b1d20'; c.fillRect(0, 0, X(30), X(Z_POD - Z_DECK));

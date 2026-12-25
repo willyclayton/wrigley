@@ -91,14 +91,13 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5181/', only = new RegExp(pro
     await p.keyboard.press('Escape'); assert.equal(await p.evaluate(() => document.body.classList.contains('panel-open')), false); assert.equal(await lit(), 'plate');
     await p.keyboard.press('Escape'); assert.equal(await lit(), 'aerial'); assert.equal(await p.has('#comparebar'), true); await p.keyboard.press('Escape'); assert.equal(await p.has('#comparebar'), false);
   });
-  await check('a year picked from a spot, in the tour, or in the walk keeps the place', async o => {
+  await check('a year picked from a spot or in the walk keeps the place', async o => {
     const p = await o('#y=1945&v=plate'); await p.keyboard.down('w'); await p.waitForTimeout(500); await p.keyboard.up('w'); await p.waitForTimeout(100); assert.equal(await p.evaluate(() => document.querySelectorAll('#views .on').length), 0); const at = await p.cam();
     await p.press('#dock [data-y="1970"]'); await p.built(1970); assert.deepEqual(await p.cam(), at);
-    await p.press('#t-tour'); await p.press('#tour-next'); const t = await p.textContent('#tour-title'); await p.press('#tour .year-launch'); await p.press('#yearpick .jumps [data-y="1988"]'); await p.built(1988); await p.waitForFunction(() => document.querySelector('#tour-year').textContent === '1988'); assert.equal(await p.textContent('#tour-title'), t);
-    await p.press('#tour-exit'); await p.press('#walk-in'); await p.keyboard.press('4'); assert.equal(await p.has('#walk'), false); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'infield');
+    await p.press('#walk-in'); await p.keyboard.press('4'); assert.equal(await p.has('#walk'), false); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'infield');
   });
-  await check('leaving the demo goes back to where it began', async o => {
-    const p = await o('#y=1937&v=bleachers'); await p.press('#demo-launch'); await p.waitForSelector('#demo:not([aria-busy])'); await p.waitForTimeout(500); await p.press('#demo-exit'); await p.built(1937); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'bleachers'); assert.match(p.url(), /y=1937&v=bleachers/);
+  await check('leaving the tour goes back to where it began', async o => {
+    const p = await o('#y=1937&v=bleachers'); await p.press('#tour-launch'); await p.waitForSelector('#tour:not([aria-busy])'); await p.waitForTimeout(500); await p.press('#tour-exit'); await p.built(1937); assert.equal(await p.evaluate(() => document.querySelector('#views .on').dataset.view), 'bleachers'); assert.match(p.url(), /y=1937&v=bleachers/);
   });
   await check('history jumps show the view they name', async o => {
     const p = await o('#y=1945'), lit = () => p.evaluate(() => document.querySelector('#views .on')?.dataset.view);

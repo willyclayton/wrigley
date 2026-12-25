@@ -9,7 +9,8 @@ import { EXPOSURE, HDR, TO_SCENE } from './light';
 // is far too much work for every frame, so it is done once for a place of the sun, into a round map of the whole sky, a
 // strip a frame, and done again when the sun has moved 1.5 degrees. The map holds how much sunlight and skylight each cloud sends to the eye and
 // how much sky it hides; the colours are put on when it is drawn, so they follow the time of day at once.
-// How much cloud there is comes from Retrosheet's word for the game (DAY.cover); where the heaps stand is made up.
+// How much cloud there is comes from Retrosheet's word for the game (DAY.cover); where the heaps stand is made up, from the date of
+// the year's game: every year has its own sky, and the same one each time. (Until 25 Dec 2026 all 112 years had one and the same.)
 
 const NOISE = 64, STRIPS = 24, SPAN = 118000, HEAPS = 768;
 const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadScene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -102,7 +103,7 @@ const SKY_FRAG = /* glsl */`varying vec3 d; uniform vec3 sun, zen, low, haze, su
 export class Sky {
   readonly mesh: THREE.Mesh; private m: THREE.ShaderMaterial; private noise: THREE.WebGL3DRenderTarget | null = null; private heaps: THREE.WebGLRenderTarget | null = null;
   private maps: THREE.WebGLRenderTarget[] = []; private shown = 0; private strip = -1; private bake: THREE.ShaderMaterial | null = null;
-  private forSun = new THREE.Vector3(); private forCover = -1;
+  private forSun = new THREE.Vector3(); private forCover = -1; private at = new THREE.Vector2(0.13, 0.41); private forAt = new THREE.Vector2();
   constructor(private r: THREE.WebGLRenderer, private size: number) {
     this.m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { sun: DAY.sun, zen: DAY.zen, low: DAY.low, haze: DAY.haze, sunSky: DAY.sunSky, cloud: DAY.cloud, gnd: DAY.gnd, night: DAY.night, dusk: DAY.dusk, cover: DAY.cover, ovc: DAY.ovc, sceneExposure: EXPOSURE, forEnv: { value: 0 }, clouds: { value: null }, hasClouds: { value: 0 } },
@@ -114,13 +115,15 @@ export class Sky {
   /** Drawing the sky as a light (engine.ts env): without the sun itself, which is a light of its own. */
   set lighting(on: boolean) { this.m.uniforms.forEnv.value = on ? 1 : 0; }
 
+  /** Whose sky it is, by the date of the game: another part of the field of heaps overhead. Drawn at the next `ask`. */
+  day(date: string) { let h = 2166136261; for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; this.at.set((h & 1023) / 1024, (h >>> 10 & 1023) / 1024); }
   /** The sun or the weather may have moved: begin a new map if it has by enough. */
   ask(now = false) {
     const cover = skyNow() === 'cloudy' ? 1 : 0, sun = DAY.sun.value;
     if (DAY.cover.value > 0.99) return;
-    if (this.forCover === cover && this.forSun.dot(sun) > Math.cos(THREE.MathUtils.degToRad(1.5))) return;
+    if (this.forCover === cover && this.forAt.equals(this.at) && this.forSun.dot(sun) > Math.cos(THREE.MathUtils.degToRad(1.5))) return;
     if (this.strip >= 0 && !now) return; // one at a time; the last one asked for is picked up when it is done
-    this.forCover = cover; this.forSun.copy(sun); this.strip = 0; if (now) while (this.advance());
+    this.forCover = cover; this.forAt.copy(this.at); this.forSun.copy(sun); this.strip = 0; if (now) while (this.advance());
   }
   /** Draw the next strip. Returns true when a map has just been finished and shown (or while there is more, when looped). */
   advance(): boolean {
@@ -130,7 +133,7 @@ export class Sky {
     if (!this.maps.length) for (let i = 0; i < 2; i++) this.maps.push(new THREE.WebGLRenderTarget(this.size, this.size, { type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }));
     const b = this.bake ??= this.baker(), to = this.maps[1 - this.shown], S = this.size, y0 = Math.floor(this.strip * S / STRIPS), y1 = Math.floor((this.strip + 1) * S / STRIPS);
     b.uniforms.noise.value = this.noise.texture; b.uniforms.heaps.value = this.heaps.texture; b.uniforms.sun.value.copy(this.forSun); if (b.uniforms.sun.value.y < 0.03) { b.uniforms.sun.value.y = 0.03; b.uniforms.sun.value.normalize(); }
-    b.uniforms.cover.value = this.forCover;
+    b.uniforms.cover.value = this.forCover; b.uniforms.at.value.copy(this.forAt);
     to.scissorTest = true; to.scissor.set(0, y0, S, y1 - y0); to.viewport.set(0, 0, S, S);
     quad.material = b; r.setRenderTarget(to); r.render(quadScene, quadCam);
     r.setRenderTarget(rt0); r.autoClear = auto; r.shadowMap.needsUpdate = need; r.toneMapping = tm;
@@ -142,11 +145,11 @@ export class Sky {
   lost() { this.noise?.dispose(); this.noise = null; this.heaps?.dispose(); this.heaps = null; this.maps.forEach(m => m.dispose()); this.maps = []; this.m.uniforms.hasClouds.value = 0; this.forCover = -1; this.strip = -1; }
 
   private baker() {
-    return new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, uniforms: { noise: { value: null }, heaps: { value: null }, sun: { value: new THREE.Vector3() }, cover: { value: 0.4 }, size: { value: this.size } }, fragmentShader: /* glsl */`
-      precision highp sampler3D; uniform sampler3D noise; uniform sampler2D heaps; uniform vec3 sun; uniform float cover, size;
+    return new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, uniforms: { noise: { value: null }, heaps: { value: null }, sun: { value: new THREE.Vector3() }, cover: { value: 0.4 }, at: { value: new THREE.Vector2() }, size: { value: this.size } }, fragmentShader: /* glsl */`
+      precision highp sampler3D; uniform sampler3D noise; uniform sampler2D heaps; uniform vec3 sun; uniform vec2 at; uniform float cover, size;
       const float LO = 4000.0, HI = 9000.0, RE = 20900000.0;
       /** How deep inside a heap a point is, before the noise: a share of the layer, below zero outside. */
-      float heap(vec3 p) { vec4 t = textureLod(heaps, p.xz / ${SPAN}.0 + vec2(0.13, 0.41), 0.0); float f = mix(t.x, t.y, cover); return ${HDR ? 'f' : 'f * 2.0 - 1.0'}; }
+      float heap(vec3 p) { vec4 t = textureLod(heaps, p.xz / ${SPAN}.0 + at, 0.0); float f = mix(t.x, t.y, cover); return ${HDR ? 'f' : 'f * 2.0 - 1.0'}; }
       float dens(vec3 p, bool fine) {
         float h = (p.y - LO) / (HI - LO); if (h < -0.01 || h > 1.0) return 0.0;
         float f = heap(p), x = f - max(h, 0.0); if (x < -0.32) return 0.0;

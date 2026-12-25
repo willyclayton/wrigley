@@ -1,4 +1,4 @@
-// Run against a frozen build with BASE=http://127.0.0.1:5181/ node scripts/showcase-check.cjs
+// Run against a frozen build with BASE=http://127.0.0.1:5181/ node scripts/tour-check.cjs
 // Set CHROME for system Chromium. LAYOUT_ONLY=1 skips GPU draws for slow CI.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
     const issues = [];
     page.setDefaultTimeout(240000);
     page.on('pageerror',e=>issues.push(e.message));
-    page.on('console',m=>{ if (m.type()==='error') issues.push(m.text()); });
+    page.on('console',m=>{ if (m.type()==='error' && !/spotify/.test(m.location().url)) issues.push(m.text()); });
     if (process.env.LAYOUT_ONLY === '1') {
       await page.addInitScript(() => {
         for (const method of ['drawArrays','drawElements','drawElementsInstanced','drawArraysInstanced']) {
@@ -20,17 +20,17 @@ const assert = require('node:assert/strict');
     }
     const click = selector=>page.locator(selector).click();
     const ready = async () => {
-      await page.locator('#demo:not([aria-busy])').waitFor();
+      await page.locator('#tour:not([aria-busy])').waitFor();
       await page.waitForSelector('#building',{state:'hidden'});
     };
     await page.goto(process.env.BASE || 'http://127.0.0.1:5181/');
     await page.locator('#loading.done').waitFor({state:'attached'});
-    await click('#walk-demo');
+    await click('#walk-tour');
     await ready();
-    assert.equal(await page.innerText('#demo-pause'),'Play');
-    await click('#demo-chapters');
-    assert.equal(await page.locator('#chapter-list .chapter-thumb').count(),8);
-    for (let i=0;i<8;i++) {
+    assert.equal(await page.innerText('#tour-pause'),'Play');
+    await click('#tour-chapters');
+    assert.equal(await page.locator('#chapter-list .chapter-thumb').count(),13);
+    for (let i=0;i<13;i++) {
       await page.locator('.chapter-thumb').nth(i).click();
       await page.waitForFunction(()=>document.querySelector('#chapter-photo img')?.naturalWidth>0);
       assert.ok(await page.locator('#chapter-photo .photo-credit a').count());
@@ -38,20 +38,20 @@ const assert = require('node:assert/strict');
     }
     await page.keyboard.press('Escape');
     await page.locator('#chapter-list').waitFor({state:'hidden'});
-    assert.equal(await page.innerText('#demo-pause'),'Play');
-    await click('#demo-stops button:nth-child(7)');
+    assert.equal(await page.innerText('#tour-pause'),'Play');
+    await click('#tour-stops button:nth-child(11)');
     await ready();
     const sunset = page.locator('#sunset-time');
     assert.equal(await sunset.inputValue(),await sunset.getAttribute('max'));
     await sunset.press('Home');
     assert.equal(await sunset.inputValue(),await sunset.getAttribute('min'));
-    console.log('Eight archive images and twilight controls passed');
-    await click('#demo-stops button:nth-child(4)');
+    console.log('Every old photograph and twilight controls passed');
+    await click('#tour-stops button:nth-child(10)');
     await ready();
-    assert.equal(await page.innerText('#demo-title'),'1970 meets 2025');
+    assert.equal(await page.innerText('#tour-title'),'1970 meets 2025');
     await page.locator('#divider').press('ArrowRight');
     assert.equal(await page.getAttribute('#divider','aria-valuenow'),'55');
-    await click('#demo-take');
+    await click('#tour-take');
     assert.equal(await page.innerText('#year'),'1970');
     await click('#comparebar [data-side=b]');
     await click('#yearpick .jumps [data-y="1914"]');
@@ -70,14 +70,24 @@ const assert = require('node:assert/strict');
       await click('#dock .jumps [data-y="'+year+'"]');
       assert.equal(await page.innerText('#year'),year);
     }
-    await click('#demo-launch');
+    await click('#tour-launch');
     await ready();
-    await click('#demo-stops button:last-child');
+    await click('#tour-stops button:last-child');
     await ready();
-    await click('#demo-archive [data-archive=photos]');
-    await page.locator('#panel.open [data-tab=photos].on').waitFor();
+    assert.equal(await page.innerText('#tour-next'),'Start exploring');
+    await click('#tour-take'); // Watch again
+    await ready();
+    assert.equal(await page.innerText('#tour-title'),'Meet at the marquee');
+    await click('#tour-stops button:nth-child(12)');
+    await ready();
+    assert.equal(await page.evaluate(()=>engine.celebrating),true);
+    await click('#tour-take'); // Stay here, for the celebration with its own bar
+    await page.locator('#win').waitFor();
+    assert.equal(await page.evaluate(()=>engine.celebrating),true);
+    await click('#win-stop');
+    assert.equal(await page.evaluate(()=>engine.celebrating),false);
     assert.deepEqual(issues,[]);
-    console.log('Desktop shortcuts and archive handoff passed');
+    console.log('Desktop shortcuts and the end of the tour passed');
   } finally {
     await browser.close();
   }

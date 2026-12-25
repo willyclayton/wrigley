@@ -164,13 +164,14 @@ export class Engine {
     if (this.camera.aspect < 1) return at(440 + 40 * out, 430 - 110 * out);
     const k = THREE.MathUtils.clamp(0.63 / Math.max(0.1, 1 - 230 / this.vh), 1, 1.3); return at((590 + 40 * out) * k, (390 - 150 * out) * k);
   }
-  /** Start circling; `still` (less motion wanted): stand at once where the circle would show the W. Any drag, pinch or scroll takes over. */
-  circle(still = false) {
+  /** Start circling; `still` (less motion wanted): stand at once where the circle would show the W. Any drag, pinch or scroll takes over.
+   *  `cut`: be on the circle at once, for a picture that is changing anyway (the tour), so that a drag has it from the first moment. */
+  circle(still = false, cut = false) {
     if (this.show) { this.show = null; this.expose(); }
     const A = Math.PI / 4; if (still) { const [p, l] = this.ringAt(A); this.flyTo(p, l, true); return; }
     const c = this.camera, u = c.position.x - 140, v = -c.position.z - 140, d = Math.hypot(u, v), inside = c.position.y < 160 && d < (c.position.y > 30 ? 400 : 330); // from a seat it goes out over the field first, clear of the deck and the roof above
     this.tween = null; this.walking = this.strolled = false; this.controls.enabled = false; this.zoomK = this.zoomTo = 1; this.onMode(false);
-    this.ring = { t: 0, a: d > 40 ? Math.atan2(v, u) : A + Math.PI, p0: c.position.clone(), q0: c.quaternion.clone(), bump: inside ? new THREE.Vector3(-u, c.position.y < 10 ? d * 0.45 : 0, v).multiplyScalar(170 / Math.max(d, 1)) : new THREE.Vector3() };
+    this.ring = { t: cut ? 3.6 : 0, a: d > 40 ? Math.atan2(v, u) : A + Math.PI, p0: c.position.clone(), q0: c.quaternion.clone(), bump: inside ? new THREE.Vector3(-u, c.position.y < 10 ? d * 0.45 : 0, v).multiplyScalar(170 / Math.max(d, 1)) : new THREE.Vector3() };
     this.quality.scene(performance.now());
   }
   /** Where the visitor stands or what the camera turns about, to come back to. */
@@ -392,7 +393,7 @@ export class Engine {
   }
 
   /** Show a year. The sun moves to the date of its featured game (daylight.ts setSunDate); the clock is main.ts's to set. */
-  setYear(y: number) { this.yearA = y; this.world(y); setSunDate(this.lineupFor(y)?.date); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
+  setYear(y: number) { this.yearA = y; this.world(y); const date = this.lineupFor(y)?.date; setSunDate(date); this.dome.day(date ?? String(y)); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
   setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); else this.trim(); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
   setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
   setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }

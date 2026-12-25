@@ -1,3 +1,4 @@
+import { shopWindows } from './shops';
 import * as THREE from 'three';
 import { registerCache } from './cache';
 import { empty, painted } from './canvas';
@@ -273,6 +274,8 @@ class Duo {
   }
   set(col: string, relief = 0.7, rough = 0.92) { this.c.fillStyle = col; this.d.fillStyle = `rgb(${Math.round(relief * 255)},${Math.round(rough * 255)},0)`; return this; }
   r(x: number, y: number, w: number, h: number) { this.c.fillRect(x, y, w, h); this.d.fillRect(x, y, w, h); return this; }
+  /** Glass with a room behind it (shops.ts): marked in the relief picture's blue. */
+  room(x: number, y: number, w: number, h: number) { this.d.fillStyle = 'rgb(102,20,255)'; this.d.fillRect(x, y, w, h); return this; }
   /** Colour-only shade or tint. */
   tint(col: string, x: number, y: number, w: number, h: number) { this.c.fillStyle = col; this.c.fillRect(x, y, w, h); }
 }
@@ -373,7 +376,8 @@ function oldAtlas(): Duo {
       D.set(trim, 0.7, 0.6).r(x0 + 9, Y(1.6), 238, 1.6 * FTY); // bulkhead
       D.set('#1a2126', 0.4, 0.08).r(x0 + 13, y0 + 41, 86, Y(1.6) - y0 - 43).r(x0 + 157, y0 + 41, 86, Y(1.6) - y0 - 43);
       const g = D.c.createLinearGradient(0, y0 + 41, 0, Y(1.6)); g.addColorStop(0, 'rgba(160,180,195,0.35)'); g.addColorStop(1, 'rgba(90,80,60,0.25)'); D.c.fillStyle = g; D.c.fillRect(x0 + 13, y0 + 41, 86, Y(1.6) - y0 - 43); D.c.fillRect(x0 + 157, y0 + 41, 86, Y(1.6) - y0 - 43);
-      D.set('#0f1418', 0.25, 0.3).r(x0 + 103, y0 + 41, 50, ROW - 41); D.set(trim, 0.5, 0.5).r(x0 + 112, y0 + 50, 32, ROW - 52); D.set('#1a2126', 0.4, 0.1).r(x0 + 116, y0 + 54, 24, 44);
+      D.room(x0 + 13, y0 + 41, 86, Y(1.6) - y0 - 43).room(x0 + 157, y0 + 41, 86, Y(1.6) - y0 - 43);
+      D.set('#0f1418', 0.25, 0.3).r(x0 + 103, y0 + 41, 50, ROW - 41); D.set(trim, 0.5, 0.5).r(x0 + 112, y0 + 50, 32, ROW - 52); D.set('#1a2126', 0.4, 0.1).r(x0 + 116, y0 + 54, 24, 44).room(x0 + 116, y0 + 54, 24, 44);
       if (awn[s]) { // canvas awning
         for (let i = 0; i < 12; i++) D.set(i % 2 ? awn[s] : '#e6dfcc', 0.98, 0.95).r(x0 + 9 + i * 19.84, y0 + 36, 19.84, 20);
         D.tint('rgba(0,0,0,0.3)', x0 + 9, y0 + 56, 238, 5);
@@ -454,7 +458,7 @@ function newAtlas(): Duo {
     for (let i = 0; i < 3; i++) win(D, 20 + i * 170.6, y0 + 24, 130, 80, r, { frame: '#1f2326', panes: 4, lintel: '#2a2e31', blind: 0.25, sill: true });
     D.set('#c9c2b0', 0.92, 0.85).r(0, y0 + ROW - 3, 512, 3);
     const y1 = y0 + ROW; bricks(D, 0, y1, 512, ROW, ['#6b3d30', '#744436', '#62372b', '#7a4a3a'], '#4a3832', r);
-    for (let i = 0; i < 3; i++) { D.set('#1f2326', 0.5, 0.5).r(16 + i * 170.6, y1 + 26, 138, ROW - 26); D.set('#182026', 0.35, 0.06).r(20 + i * 170.6, y1 + 30, 130, ROW - 40); D.tint('rgba(170,150,100,0.18)', 20 + i * 170.6, y1 + 30, 130, ROW - 40); D.set('#1f2326', 0.5, 0.5).r(84 + i * 170.6, y1 + 30, 3, ROW - 40); }
+    for (let i = 0; i < 3; i++) { D.set('#1f2326', 0.5, 0.5).r(16 + i * 170.6, y1 + 26, 138, ROW - 26); D.set('#182026', 0.35, 0.06).r(20 + i * 170.6, y1 + 30, 130, ROW - 40); D.tint('rgba(170,150,100,0.18)', 20 + i * 170.6, y1 + 30, 130, ROW - 40); D.room(20 + i * 170.6, y1 + 30, 130, ROW - 40); D.set('#1f2326', 0.5, 0.5).r(84 + i * 170.6, y1 + 30, 3, ROW - 40); }
     D.set('#22262a', 1, 0.5).r(0, y1 + 6, 512, 14);
   }
   { // panel and glass apartments
@@ -462,7 +466,7 @@ function newAtlas(): Duo {
     for (let i = 0; i < 4; i++) { D.set(i === 1 ? '#4a4f55' : i === 3 ? '#8b5f45' : '#c2bdb1', 0.75, 0.75).r(i * 128 + 1, y0 + 1, 126, ROW - 2); win(D, i * 128 + 22, y0 + 22, 84, 84, r, { frame: '#2b2f33', panes: 2, lintel: null, sill: false, blind: 0.3 }); }
     D.set('#8f8b82', 0.6, 0.8).r(0, y0 + ROW - 2, 512, 2);
     const y1 = y0 + ROW; D.set('#2f3337', 0.8, 0.6).r(0, y1, 512, ROW); D.set('#c9c5ba', 0.9, 0.7).r(0, y1 + 4, 512, 20);
-    for (let i = 0; i < 4; i++) { D.set('#17222a', 0.4, 0.06).r(i * 128 + 8, y1 + 30, 112, ROW - 38); D.tint('rgba(190,170,120,0.2)', i * 128 + 8, y1 + 30, 112, ROW - 38); D.set('#2f3337', 0.6, 0.5).r(i * 128 + 62, y1 + 30, 3, ROW - 38); }
+    for (let i = 0; i < 4; i++) { D.set('#17222a', 0.4, 0.06).r(i * 128 + 8, y1 + 30, 112, ROW - 38); D.tint('rgba(190,170,120,0.2)', i * 128 + 8, y1 + 30, 112, ROW - 38); D.room(i * 128 + 8, y1 + 30, 112, ROW - 38); D.set('#2f3337', 0.6, 0.5).r(i * 128 + 62, y1 + 30, 3, ROW - 38); }
   }
   { // mid-century buff brick with ribbon windows
     const y0 = NEW.mid * ROW; bricks(D, 0, y0, 512, ROW, ['#bfa57c', '#b59a70', '#c7ad86', '#ad9268'], '#8f7e66', r);
@@ -489,6 +493,9 @@ function atlasMat(kind: 'old' | 'new'): THREE.MeshStandardMaterial {
   const key = 'atlas' + kind; const hit = mats.get(key); if (hit) return hit as THREE.MeshStandardMaterial;
   const [map, data] = pair(512, kind === 'old' ? 2048 : 1024, kind === 'old' ? oldAtlas : newAtlas);
   const m = new THREE.MeshStandardMaterial({ map, roughnessMap: data, bumpMap: data, bumpScale: 1.6, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  // the shops: two to a tile of 24 ft in the old rows, one across the tile in the new; the glass is what D.room marked
+  const W = kind === 'old' ? 12 : 24, rows = kind === 'old' ? OLD.rows : NEW.rows, n = (24 / W).toFixed(1);
+  shopWindows(m, kind, 24, `rm = texture2D(roughnessMap, vMapUv).b; rn = floor(vMapUv.x * ${n}); rw = ${W}.0; rp = vec2(fract(vMapUv.x * ${n}) * rw, fract(vMapUv.y * ${rows}.0) * 11.5); rk = ${kind === 'old' ? '0.0' : '1.0'};`);
   mats.set(key, m); return m;
 }
 

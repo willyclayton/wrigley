@@ -43,12 +43,12 @@ export interface WinDeps { engine: Engine; year: () => number; goYear: (y: numbe
   /** to a seat among the fans, the `n`th of those the year has (false where there is none); round the park again from it; whether the show still has the camera */ sit: (n: number) => boolean; show: () => void; ours: () => boolean }
 export function setupWin(d: WinDeps) {
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, box = $('#win'), btn = $('#q-win'), { engine } = d;
-  let ctx: AudioContext | null = null, tape: AudioBuffer | null = null, playing: { src: AudioBufferSourceNode; gain: GainNode } | null = null, timer = 0, quiet = false, on = false, began = 0, wasTime: number | null = null, player: SpotifyPlayer | null = null, song: { at: number; pos: number } | null = null, shown = 0, turn = 0, seated = false, seatN = 0, parkSince = 0, read = 0;
+  let ctx: AudioContext | null = null, tape: AudioBuffer | null = null, playing: { src: AudioBufferSourceNode; gain: GainNode } | null = null, timer = 0, quiet = false, on = false, began = 0, wasTime: number | null = null, player: SpotifyPlayer | null = null, song: { at: number; pos: number } | null = null, shown = 0, turn = 0, seated = false, seatN = 0, parkSince = 0, read = 0, lent = false;
   // under the song the crowd is a bed; on its own it carries the moment
-  const level = () => { if (ctx && playing) playing.gain.gain.setTargetAtTime(!on || quiet || d.year() === EMPTY ? 0 : song ? 0.42 : 0.9, ctx.currentTime, on ? 0.35 : 0.3); };
+  const level = () => { if (ctx && playing) playing.gain.gain.setTargetAtTime((!on && !lent) || quiet || d.year() === EMPTY ? 0 : song ? 0.42 : 0.9, ctx.currentTime, on || lent ? 0.35 : 0.3); };
   const crowd = async () => {
     try {
-      ctx ??= new AudioContext(); void ctx.resume(); tape ??= await ctx.decodeAudioData((await crowdFile()).slice(0)); if (!on || playing) return;
+      ctx ??= new AudioContext(); void ctx.resume(); tape ??= await ctx.decodeAudioData((await crowdFile()).slice(0)); if ((!on && !lent) || playing) return;
       const src = ctx.createBufferSource(), gain = ctx.createGain(); src.buffer = tape; src.loop = true; src.loopStart = CROWD.from; src.loopEnd = CROWD.to; gain.gain.value = 0; src.connect(gain).connect(ctx.destination); src.start(); playing = { src, gain }; level();
     } catch (e) { console.info('no crowd sound', e); }
   };
@@ -101,5 +101,5 @@ export function setupWin(d: WinDeps) {
   btn.addEventListener('click', () => (on ? stop() : start())); $('#win-stop').addEventListener('click', stop);
   $('#win-now').addEventListener('click', () => void d.goYear(2025));
   $('#win-sound').addEventListener('click', e => { quiet = !quiet; const b = e.currentTarget as HTMLElement; b.textContent = quiet ? 'Crowd off' : 'Crowd on'; b.setAttribute('aria-pressed', String(!quiet)); level(); });
-  return { start, stop, get on() { return on; }, /** for the renders: bring the bar up to date */ look: shots, /** for the checks: go to the stands or the park now; let so many seconds of the park's turn pass */ film, skip: (s: number) => { parkSince -= s * 1000; } };
+  return { start, stop, get on() { return on; }, /** the crowd alone, for the tour's look at the celebration */ hear: (want: boolean) => { if (want === lent) return; lent = want; if (lent) { quiet = false; void crowd(); } else if (!on) hush(); }, /** for the renders: bring the bar up to date */ look: shots, /** for the checks: go to the stands or the park now; let so many seconds of the park's turn pass */ film, skip: (s: number) => { parkSince -= s * 1000; } };
 }

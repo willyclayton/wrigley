@@ -34,7 +34,8 @@ const up: P3[] = [
   [-73, -63, 16.9], [-68.1, -67.9, 16.8], // cross-aisle to the radial aisle
   [-65, -65, 16.68], [-64.55, -64.45, 16.6], [-65.85, -62.55, 16.25], seat,
 ];
-const corner: P3[] = [[-211, -211, 5.8], [-199, -199, 5.8], [-177, -174, 5.8], [-158.77, -155.32, 5.8]]; // to the middle of bay 28 (Gate 3 today)
+// (It began five feet further out until 25 Dec 2026, where Clark's cars of 1937 passed within 18 inches of the visitor.)
+const corner: P3[] = [[-206, -206, 5.8], [-199, -199, 5.8], [-177, -174, 5.8], [-158.77, -155.32, 5.8]]; // to the middle of bay 28 (Gate 3 today)
 const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now', { gate: P3; pts: P3[] }> = {
   // 1914-22: through the open steel frame at the back of the stand, straight on to the stairs behind the old plate
   early: { gate: [-101.9, -111.5, 5.4], pts: [
@@ -44,7 +45,7 @@ const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now', { gate: P3; pt
     [-59.6, -60.6, 15.3], [-57.3, -57.3, 14.9], [-55.4, -55.2, 14.45], [-56.7, -52.9, 14.2], seatEarly] },
   // 1927-59: the bay under the middle of the marquee is a wall with ticket booths, so in by the open bay west of it
   booths: { gate: [-172.8, -142, 5.8], pts: [
-    [-211, -211, 5.8], [-204, -193, 5.8], [-189, -165, 5.8], [-172.8, -142, 5.8], [-164, -136, 5.8], [-141.9, -120.1, 5.8], [-119.5, -101.7, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up.slice(1)] },
+    [-206, -206, 5.8], [-203, -193, 5.8], [-189, -165, 5.8], [-172.8, -142, 5.8], [-164, -136, 5.8], [-141.9, -120.1, 5.8], [-119.5, -101.7, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up.slice(1)] },
   // 1923-26: the seats run further back than under the 1927 deck, so the cross-aisle and its stairs stand 7 ft further out
   cut: { gate: corner[3], pts: [...corner,
     [-142, -137, 5.8], [-131, -120, 5.8], [-127, -104, 5.8], [-125, -91, 5.8], [-119.3, -81.9, 5.8], [-113.4, -78.1, 5.8], // foot of the stairs

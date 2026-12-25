@@ -44,6 +44,8 @@ const BASE = 'public/';
 
 // ---- data -----------------------------------------------------------------------------------
 const rawHash = location.hash.slice(1);
+/** #tour in the address starts the tour, and so does its older name. */
+const tourLink = (h: string) => h === 'tour' || h === 'demo';
 const hash = new URLSearchParams(/^\d{4}$/.test(rawHash) ? 'y=' + rawHash : rawHash);
 const state = { year: clampYear(+(hash.get('y') ?? LAST_YEAR)), compare: null as number | null, tab: 'history', overlay: false, pins: false, film: false, view: 'aerial' };
 const PHONE = () => window.innerWidth <= 820;
@@ -218,7 +220,7 @@ function renderHead() {
   $('#year').setAttribute('aria-label', `Choose a year, currently ${y}`);
   ($('#year-prev') as HTMLButtonElement).disabled = y <= FIRST_YEAR; ($('#year-next') as HTMLButtonElement).disabled = y >= LAST_YEAR;
   document.title = `${y} · Wrigley Field Through Time`; // the tab, the history and a bookmark say which year
-  document.querySelectorAll('#walk .year-launch, #tour .year-launch').forEach(b => { b.textContent = String(y); });
+  document.querySelectorAll('#walk .year-launch').forEach(b => { b.textContent = String(y); });
   $('#walk .year-launch').setAttribute('aria-label', `Choose a year, currently ${y}`);
   $('#walk-in').title = `Walk in from ${y < MARQUEE ? 'Clark & Addison' : 'the marquee'} to a seat behind home plate in ${y} (G)`;
   $('#walk-park').textContent = parkName(y);
@@ -471,7 +473,7 @@ async function setCompare(y: number | null, fade = true) {
   clearMemory();
   state.compare = y === null ? null : Math.max(MODEL_FROM, clampYear(y));
   const c = state.compare;
-  if (c !== null) { await season(c); if (state.compare !== c || demoActive()) return; if (fade) await swapModel(c, () => engine.setCompare(c)); if (!pendingModel && engine.viewYear !== modelYear(state.year)) void loadModel(state.year); } // the left year was still waiting to be built
+  if (c !== null) { await season(c); if (state.compare !== c || touring()) return; if (fade) await swapModel(c, () => engine.setCompare(c)); if (!pendingModel && engine.viewYear !== modelYear(state.year)) void loadModel(state.year); } // the left year was still waiting to be built
   renderCompare(); if (!walkingIn()) followView(); fit(); writeHash();
 }
 /** The pair Compare opened with. While it still stands, closing goes back to the year the visitor came from. */
@@ -508,7 +510,7 @@ function moveSplit(fraction:number) {
 {
   const div = $('#divider');
   div.addEventListener('pointerdown', e => {
-    if (demoActive()) manualSplit = true;
+    if (touring()) manualSplit = true;
     div.setPointerCapture(e.pointerId); e.preventDefault();
   });
   div.addEventListener('pointermove', e => {
@@ -517,7 +519,7 @@ function moveSplit(fraction:number) {
   div.addEventListener('keydown', e => {
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
     e.stopPropagation(); e.preventDefault();
-    if (demoActive()) manualSplit = true;
+    if (touring()) manualSplit = true;
     moveSplit(e.key === 'Home' ? .05 : e.key === 'End' ? .95 : engine.split + (e.key === 'ArrowLeft' ? -.05 : .05));
   });
 }
@@ -558,7 +560,7 @@ async function loadModel(y: number) {
   const slow = window.setTimeout(() => { if (state.year === y) { $('#building span').textContent = `Loading ${y}`; $('#building').hidden = false; } }, 250);
   await Promise.all([season(y), season(modelYear(y))]);
   clearTimeout(slow); if (state.year === y) $('#building').hidden = true;
-  if (state.year !== y || demoActive()) return;
+  if (state.year !== y || touring()) return;
   const prev = engine.viewYear, my = modelYear(y);
   const after = () => { if (walkingIn()) syncWalk(true); renderPanel(); renderTime(); if (state.compare !== null) { engine.setCompare(state.compare); renderCompare(); } };
   if (prev === my) { ++swapping; $('#building').hidden = $('#fade').hidden = true; $('#fade').classList.remove('go', 'wait'); after(); return; } // drop a build still waiting for another year
@@ -568,7 +570,7 @@ async function loadModel(y: number) {
  *  once the page is up: the render scripts load a link with t=, g= and the like and reload it, and must get it back whole. */
 let hashLive = false;
 function writeHash() {
-  if (!hashLive || demoActive() || touring()) return;
+  if (!hashLive || touring()) return;
   if (walkingIn()) { try { history.replaceState(history.state, '', `#y=${state.year}&walk=0`); } catch { /* sandboxed frame */ } lastHref = location.href; return; }
   const v = state.view && state.view !== 'aerial' && VIEWS[state.view] ? state.view : '', at = v ? '' : spotInLink();
   // what the visitor set by hand goes into the link too: the hour, the sky, the tab that is open, and the spot stood on where no
@@ -641,7 +643,6 @@ function goView(id: string) { const y = standYear(); if (!engine.setView(id, RED
 /** Keep a standing view with the year: when the year moves to another era of the view (another stand, or the pre-1923 diamond),
  *  move to that era's station; where the view has no station, go back to the overview. Orbit and walking are left alone. */
 function followView() {
-  if (touring()) { route = tourStops.filter(([id]) => viewAt(id, modelYear(state.year))); visitStop(Math.max(0, route.findIndex(r => r[0] === state.view)), true); return; }
   if (walkingIn()) { retrace(engine.viewYear); return; }
   const id = state.view, y = standYear(); if (!id || VIEWS[id]?.orbit) return;
   const v = viewAt(id, y);
@@ -715,27 +716,27 @@ const besideControl = (e: PointerEvent) => {
 document.addEventListener('pointerdown', e => {
   const t = e.target as HTMLElement;
   // the press that puts something away must not also send the camera somewhere (engine.ts reads this when the press ends)
-  engine.tapToMove = !demoActive() && ['#menu', '#timebox', '#yearpick'].every(s => $(s).hidden) && !(PHONE() && panelOpen) && !(e.pointerType !== 'mouse' && t === $('#gl') && besideControl(e));
-  pressedOn = engine.tapToMove || demoActive() ? null : t;
+  engine.tapToMove = !touring() && ['#menu', '#timebox', '#yearpick'].every(s => $(s).hidden) && !(PHONE() && panelOpen) && !(e.pointerType !== 'mouse' && t === $('#gl') && besideControl(e));
+  pressedOn = engine.tapToMove || touring() ? null : t;
   if (!$('#menu').hidden && !t.closest('#menu, #more')) closeMenu();
   if (!$('#timebox').hidden && !t.closest('#timebox, #q-time')) closeTime();
 }, true);
-async function copyLink(demo:boolean) {
+async function copyLink(tour:boolean) {
   closeMenu();
-  if (!demo) { hashLive = true; writeHash(); }
+  if (!tour) { hashLive = true; writeHash(); }
   const link = new URL(location.href);
   link.searchParams.delete('fps'); link.searchParams.delete('q'); // the measuring settings stay with whoever set them
-  if (demo) link.hash = 'demo';
+  if (tour) link.hash = 'tour';
   try {
     await navigator.clipboard.writeText(link.href);
-    toast(demo ? 'Demo link copied' : 'View link copied', 2600);
+    toast(tour ? 'Tour link copied' : 'View link copied', 2600);
   } catch {
     toast(`<input class="linkbox" aria-label="Copy link" readonly value="${esc(link.href)}">`, 9000);
     $<HTMLInputElement>('#toast input').select();
   }
 }
 $('#t-link').onclick = () => void copyLink(false);
-$('#demo-link').onclick = () => void copyLink(true);
+$('#tour-link').onclick = () => void copyLink(true);
 $('#t-help').addEventListener('click', () => { closeMenu(); openHelp(true); });
 /** A photographic tint for the selected year: black-and-white plates, early colour, warm print film. */
 function applyFilm() { const y = state.year, c = $('#gl').classList; c.remove('film-a', 'film-b', 'film-c', 'film-d'); if (state.film) c.add(y < 1936 ? 'film-a' : y < 1958 ? 'film-b' : y < 1996 ? 'film-c' : 'film-d'); }
@@ -759,7 +760,6 @@ function jumpYear(y:number) {
   if (right) { void setCompare(y); $('#comparebar [data-side=b]')?.focus({ preventScroll: true }); return; }
   clearMemory(); closeTime(); showCard(null);
   if (panelOpen) setPanel(false);
-  if (touring()) { setYear(y, 0); $('#tour .year-launch').focus({ preventScroll: true }); return; } // the tour goes on (followView)
   if (walkingIn()) { // the walk goes on, in the year picked
     if (y !== state.year) setYear(y, 0); else if (resumeWalk) { resumeWalk = false; walkButton.click(); }
     walkButton.focus({ preventScroll: true });
@@ -801,7 +801,7 @@ function openYearPick(open: boolean, right = false) {
   $('#year').setAttribute('aria-expanded', String(open));
   if (!open) return;
   closeMenu(); closeTime(); clearMemory(); if (panelOpen) setPanel(false); renderYearPick(); ($('#yp-in') as HTMLInputElement).value = '';
-  if (!PHONE() && !walkingIn() && !touring()) p.style.top = Math.round($('#year').getBoundingClientRect().bottom + 6) + 'px'; else p.style.top = '';
+  if (!PHONE() && !walkingIn()) p.style.top = Math.round($('#year').getBoundingClientRect().bottom + 6) + 'px'; else p.style.top = '';
   requestAnimationFrame(() => { const on = p.querySelector('.yp-row button.on') as HTMLElement | null; on?.scrollIntoView({ block: 'center' }); if (!TOUCH && !PHONE() && !p.hidden) ($('#yp-in') as HTMLInputElement).focus(); });
 }
 /** Close the picker without choosing. A walk that it paused goes on. */
@@ -827,13 +827,13 @@ window.addEventListener('keydown', e => {
   const slider = (e.target as HTMLInputElement).type === 'range'; // a slider keeps its own keys and leaves the rest; a text box keeps all but Escape
   if ((slider ? /^(Arrow|Home|End|Page)/.test(e.key) : tag === 'INPUT' && e.key !== 'Escape') || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
   // the one key that works on every screen, but not under a dialog; while the park celebrates it is the caption's own crowd button
-  if (e.key.toLowerCase() === 'm' && !e.shiftKey && $('#help').hidden && $('#yearpick').hidden && !(demoActive() && chapterList.open)) { if (win.on) $('#win-sound').click(); else sound.toggle(); return; }
-  if (demoActive()) {
+  if (e.key.toLowerCase() === 'm' && !e.shiftKey && $('#help').hidden && $('#yearpick').hidden && !(touring() && chapterList.open)) { if (win.on) $('#win-sound').click(); else sound.toggle(); return; }
+  if (touring()) {
     if (chapterList.open) return;
-    if (e.key === 'Escape') endDemo();
-    if (e.key === 'ArrowRight') void demoStop(demoIndex+1);
-    if (e.key === 'ArrowLeft') void demoStop(Math.max(0,demoIndex-1));
-    if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); pauseDemo(!demoPaused); }
+    if (e.key === 'Escape') endTour();
+    if (e.key === 'ArrowRight') void tourStop(tourIndex+1);
+    if (e.key === 'ArrowLeft') void tourStop(Math.max(0,tourIndex-1));
+    if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); pauseTour(!tourPaused); }
     return;
   }
   if (!$('#yearpick').hidden) {
@@ -847,12 +847,6 @@ window.addEventListener('keydown', e => {
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault(); seekWalk(distance + (e.key === 'ArrowRight' ? 5 : -5));
     } else if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); walkButton.click(); }
-    return;
-  }
-  if (touring()) {
-    if (e.key === 'Escape') endTour();
-    if (e.key === 'ArrowRight') advanceTour();
-    if (e.key === 'ArrowLeft' && stopIndex) visitStop(stopIndex - 1);
     return;
   }
   // Escape closes the topmost thing open, and last of all brings a standing camera back to the overview
@@ -891,7 +885,7 @@ function openHelp(open: boolean) {
   $('#help-body').innerHTML = TOUCH
     ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Walk in', 'From the street to a seat, in any year')}${row('The row of views', 'Fly straight to any of them')}${row('The W', 'The Cubs win: flag, song and lights')}${row('The speaker', 'Ballpark sound on or off')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row('Tap the year', 'Pick any season, or slide along the timeline')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
-    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('M'), 'Ballpark sound on or off')}${row(kb('←') + ' ' + kb('→'), 'Turn, while standing')}${row(kb('Space'), 'Pause the walk in, or the demo')}${row(kb('Esc'), 'Close what is open, then back to the overview')}</dl></section>` +
+    : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('M'), 'Ballpark sound on or off')}${row(kb('←') + ' ' + kb('→'), 'Turn, while standing')}${row(kb('Space'), 'Pause the tour, or the walk in')}${row(kb('Esc'), 'Close what is open, then back to the overview')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after, from the overview; the arrows beside the year do it anywhere')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('Shift') + ' ' + kb('F'), 'Frame rate and drawing quality')}${row(kb('?'), 'This list')}</dl></section>`;
   ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
 }
@@ -982,65 +976,8 @@ $('#panel-body').addEventListener('click', e => {
   const ph = (e.target as HTMLElement).closest('.ph') as HTMLElement | null; if (ph) openPhoto(ph.dataset.photo!);
 });
 engine.canStep = e => !['#help', '#lightbox', '#erapic', '#yearpick'].some(s => !$(s).hidden) && !(e.target as HTMLElement).closest('#panel');
-engine.onPick = p => { if (!demoActive()) showCard(p); };
+engine.onPick = p => { if (!touring()) showCard(p); };
 
-// A tour uses the same dated camera stations and walking controls as free exploration.
-const tourStops = [
-  ['marquee', 'Marquee (Clark & Addison)', 'The marquee arrived in 1934. Its original color was light green.'],
-  ['concourse', 'Under the stands', 'In 1923, crews rolled sections of the steel grandstand apart and filled the gaps with new seats.'],
-  ['upper', 'The upper deck', 'The upper deck started on the third-base side in 1927 and reached first base the following year.'],
-  ['bleachers', 'The bleachers', 'In 1937 the Cubs rebuilt the bleachers in brick. That September, ivy went in along the wall.'],
-  ['plate', 'Home plate', 'The 1923 rebuild moved home plate about 60 feet west. The original spot is near the modern first-base coach’s box.'],
-];
-let route = tourStops, stopIndex = 0;
-const touring = () => !$('#tour').hidden;
-function visitStop(index: number, initial = false) {
-  stopIndex = index;
-  const [id, title, note] = route[index];
-  const year = modelYear(state.year);
-  const move = () => { engine.setView(id, true, year); };
-  if (initial || engine.viewYear !== year || REDUCED()) move();
-  else void swapModel(year, move);
-  station = viewAt(id, year)!.key;
-  setView(id);
-  $('#tour-park').textContent = parkName(year);
-  $('#tour-year').textContent = String(year);
-  $('#tour-count').textContent = `Ballpark tour   /   0${index + 1} of 0${route.length}`;
-  $('#tour-title').textContent = title;
-  $('#tour-note').textContent = year < 1937 && id === 'bleachers' ? 'The brick bleachers and ivy are still to come. Look across the outfield before the 1937 rebuild.'
-    : year < 1934 && id === 'marquee' ? 'The corner gate predates the marquee. The first sign above the entrance goes up in 1934.'
-    : year < 1923 && id === 'plate' ? 'Home plate is about 60 feet east of its future position. In 1923, crews will lower the field and turn the diamond.' : note;
-  $<HTMLButtonElement>('#tour-back').disabled = index === 0;
-  $('#tour-next').textContent = route[index + 1] ? 'Next stop' : 'Finish tour';
-}
-function startTour() { win.stop();
-  closeMenu(); closeTime(); hideToast(); showCard(null);
-  if (state.compare !== null) void setCompare(null);
-  if (panelOpen) setPanel(false);
-  route = tourStops.filter(([id]) => viewAt(id, modelYear(state.year)));
-  $('#tour').hidden = false;
-  document.body.classList.add('touring');
-  if (state.overlay) engine.setOverlay(false);
-  engine.setPins(false);
-  clearMemory(); fit(); visitStop(0, true);
-  if (location.hash) $('#tour-next').focus({ preventScroll: true });
-}
-function endTour() {
-  $('#tour').hidden = true;
-  document.body.classList.remove('touring');
-  if (state.overlay) engine.setOverlay(true);
-  engine.setPins(state.pins);
-  fit(); placeGameBar(); setView(state.view);
-  $('#walk-in').focus({ preventScroll: true });
-}
-function advanceTour() {
-  if (stopIndex + 1 === route.length) endTour();
-  else visitStop(stopIndex + 1);
-}
-$('#tour-back').onclick = () => visitStop(stopIndex - 1);
-$('#tour-next').onclick = advanceTour;
-$('#tour-reset').onclick = () => visitStop(stopIndex);
-$('#tour-exit').onclick = endTour;
 // One continuous walk from the street to a seat, in whatever year is on screen. The progress control can also be used as
 // a manual scrubber, including for visitors who prefer still views.
 const walkButton = $('#walk-toggle'), progress = $<HTMLInputElement>('#walk-progress');
@@ -1115,10 +1052,10 @@ function syncWalk(fresh = false) {
   if (!changed && playing && walkButton.textContent === 'Pause') return;
   progress.setAttribute('aria-valuetext', $('#walk-title').textContent! + ', ' + Math.round(distance / way.length * 100) + '%');
   walkButton.textContent = playing ? 'Pause' : chapter === 4 ? 'Explore from here' :
-    REDUCED() ? 'Next stop' : distance === 0 ? `Walk into ${state.year}` : 'Resume walk';
+    distance === 0 ? `Walk into ${state.year}` : REDUCED() ? 'Next stop' : 'Resume walk';
   $('#walk-skip').hidden = !playing && distance === 0;
   $('#walk-skip').textContent = chapter === 4 ? 'Start over' : 'Skip to seat';
-  $('#walk-demo').hidden = playing || distance !== 0;
+  $('#walk-tour').hidden = playing || distance !== 0;
   document.body.classList.toggle('in-motion', playing); document.body.classList.toggle('at-gate', !playing && distance === 0);
 }
 /** Feet per second at a distance from the seat: a brisk walk in, slower on the stairs, along the aisle and sitting down. */
@@ -1173,7 +1110,7 @@ function startWalk(go = false) { win.stop();
 }
 /** Leave the walk. With `keep` the camera stays where the walk stopped; without, the caller is about to move it. */
 /** Said once in a browser, the first time the visitor is free to move. */
-function firstLook() {
+function firstLook() { if (touring()) return;
   try { if (localStorage.getItem('wrigley-looked')) return; localStorage.setItem('wrigley-looked', '1'); } catch { return; }
   toast(`Drag to look around · ${TOUCH ? 'tap' : 'click'} a spot to stand there${TOUCH ? '' : ' · Esc for the overview'}`, 8000);
 }
@@ -1207,7 +1144,6 @@ $('#walk-skip').onclick = () => { seekWalk(chapter === 4 ? 0 : way.length); if (
 $('#walk-exit').onclick = () => finishWalk();
 $('#walk-in').onclick = () => startWalk(true);
 
-$('#t-tour').onclick = () => startTour();
 
 // What changed here: every dated change that shows from the spot the visitor stands at, one button a year, with the year before each
 // to compare. The row of views stays in reach, and the list goes with the view.
@@ -1253,47 +1189,55 @@ $('#return-year').onclick = leaveMemory;
 $('#mem-x').onclick = () => { clearMemory(); $('#rewind').focus({ preventScroll: true }); };
 new ResizeObserver(() => { if (memory) document.body.style.setProperty('--mem-h', `${$('#memory').offsetHeight}px`); }).observe($('#memory'));
 
-// The demo drives the same camera, clock and split renderer as the explorer.
-// The route excerpts are in feet. Let a loading chapter finish before timing it.
-type Chapter = { photo:string; view:string; title:string; note:string; seconds:number;
-  walk?:[number,number]; settle?:number; pan?:number; compare?:boolean; night?:boolean; archive?:boolean };
+// The tour: one button, and everything on the site goes by in about two minutes, a line of words to each stop. It drives the
+// same camera, clock and split renderer as the explorer, so at any stop the visitor can stay and look round. (There were three
+// guides, a walk, a "Ballpark tour" and a "Demo"; the owner asked for one: "Make it simple for people to get the full tour of
+// everything on the site. Simply", 24 Dec 2026. The walk in is still there for its own sake.)
+// The route excerpts are in feet along the walk; those inside are counted back from the seat. Let a loading stop finish before timing it.
+type Chapter = { photo:string; view:string; title:string; note:string; seconds:number; year?:number;
+  walk?:[number,number]; settle?:number; pan?:number; compare?:boolean; night?:boolean; win?:boolean; last?:boolean };
 const walk25 = walkFor(LAST_YEAR);
 const chapters: Chapter[] = [
-  {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start under the marquee at Clark and Addison. Drag to look around as you walk in.',seconds:6,walk:[0,34]},
-  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Cross the concourse and follow the light up the stairs.',seconds:7,walk:[135,177]},
-  {photo:'home-plate-action-1930',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[177,walk25.length],settle:5},
-  {photo:'cubs-reds-1970',view:'upper',title:'1970 meets 2025',note:'The two video boards arrived in 2015. Drag the divider to see the outfield change.',seconds:9,compare:true},
+  {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start at Clark and Addison. Drag at any time to look around.',seconds:6,walk:[0,27]},
+  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Cross the concourse and follow the light up the stairs.',seconds:7,walk:[walk25.length-99.7,walk25.length-57.7]},
+  {photo:'cubs-park-crowd-panorama-1929',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[walk25.length-57.7,walk25.length],settle:5},
+  {photo:'home-plate-action-1930',view:'plate',title:'On the field',note:'This is a real game from the season, play by play, with the real lineups on the boards.',seconds:8,pan:10},
+  {photo:'grandstand-from-right-1997',view:'bleachers',title:'In the bleachers',note:'Sit above the ivy in the outfield and look back at home plate.',seconds:7,pan:-16},
   {photo:'bleacher-gate-2007',view:'wavelandSt',title:'Beyond the ivy',note:'On Waveland Avenue, even a spot on the sidewalk comes with a chance to catch a home run.',seconds:6,pan:14},
   {photo:'left-field-rooftops-1978',view:'waveland',title:'A rooftop seat',note:'Look back over the left-field bleachers from across Waveland Avenue.',seconds:6,pan:-12},
+  {photo:'federal-league-park-panorama-1914',view:'aerial',title:'Where it began',note:'In 1914 this was Weeghman Park: one deck of seats, no ivy, no marquee.',seconds:8,year:1914},
+  {photo:'aerial-linen-postcard-1950',view:'marquee',title:'Before it was red',note:'The marquee went up in 1934. It was green at first.',seconds:7,year:1937},
+  {photo:'cubs-reds-1970',view:'upper',title:'1970 meets 2025',note:'Compare any two years. Drag the divider to see the outfield change.',seconds:9,compare:true},
   {photo:'night-from-rooftop-2004',view:'upper',title:'Under the lights',note:'Wrigley’s first night game began on August 8, 1988. Rain stopped it in the fourth inning.',seconds:11,night:true},
-  {photo:'federal-league-park-panorama-1914',view:'aerial',title:'Pick your season',note:'Jump to any year from 1914 to 2025. Open History for photos, home schedules and game results.',seconds:10,archive:true},
+  {photo:'marquee-cubs-win-2024',view:'aerial',title:'Cubs win!',note:'The crowd sings, the W flags go up and the lights flash. Press W any time to see it again.',seconds:14,win:true},
+  {photo:'aerial-clark-addison-2022',view:'aerial',title:'Now it’s yours',note:'Pick any year from 1914 to 2025, a view, or any spot in the park to stand on. History has the photos, the games and the stories.',seconds:7,last:true},
 ];
-const demoActive = () => !$('#demo').hidden;
-let demoIndex = 0, demoPaused = false, elapsed = 0, demoFrame = 0, demoToken = 0;
-let savedClock = 0, savedSplit = .5, savedYear = LAST_YEAR, savedView = 'aerial', demoBusy = false;
+const touring = () => !$('#tour').hidden;
+let tourIndex = 0, tourPaused = false, elapsed = 0, tourFrame = 0, tourToken = 0;
+let savedClock = 0, savedSplit = .5, savedYear = LAST_YEAR, savedView = 'aerial', tourBusy = false;
 // Hand off the individual control until the next chapter, never the playback clock.
 let manualSplit = false, manualLight = false;
-const stops = $('#demo-stops');
+const stops = $('#tour-stops');
 const chapterList = $<HTMLDialogElement>('#chapter-list');
 const sunsetTime = $<HTMLInputElement>('#sunset-time');
 let resumeAfterMenu = false;
-$('#demo-chapters').onclick = () => {
-  if (demoBusy) return;
-  resumeAfterMenu = !demoPaused;
-  pauseDemo(true);
+$('#tour-chapters').onclick = () => {
+  if (tourBusy) return;
+  resumeAfterMenu = !tourPaused;
+  pauseTour(true);
   closeChapterPhoto();
   chapterList.showModal();
   chapterList.querySelector<HTMLElement>('[aria-current=true]')?.focus();
 };
 $('#chapter-close').addEventListener('click', () => chapterList.close());
 chapterList.onclose = () => {
-  if (resumeAfterMenu && demoActive()) pauseDemo(false);
+  if (resumeAfterMenu && touring()) pauseTour(false);
   resumeAfterMenu = false;
 };
 chapterList.onclick = e => {
   if (e.target === chapterList) chapterList.close();
 };
-// Short captions for the tour. The Photos tab retains full catalog notes.
+// Short captions for the tour. The Photos tab retains full catalog notes, which the photographs not named here show.
 const captions: Record<string,string> = {
   'marquee-snapshot-1939': 'The marquee advertises two September dates against Cincinnati. The family album places this snapshot around 1939.',
   'aerial-postcard-tichnor': 'Trace the grandstand from the corner of Clark and Addison. The new center-field scoreboard dates this view to 1937 or later.',
@@ -1308,7 +1252,7 @@ const archiveBack = $('#archive-back');
 const chapterPhoto = $('#chapter-photo');
 function closeChapterPhoto() {
   archiveBack.hidden = chapterPhoto.hidden = true;
-  $('#chapter-heading').textContent = 'Explore Wrigley';
+  $('#chapter-heading').textContent = 'The tour';
 }
 function browsePhoto(p:Photo, from:HTMLButtonElement) {
   $('#chapter-heading').textContent = (p.yearApprox ? 'Circa ' : '') + p.year;
@@ -1346,15 +1290,15 @@ chapters.forEach((chapter,i) => {
   const button = document.createElement('button');
   button.title = chapter.title;
   button.setAttribute('aria-label',chapter.title);
-  button.onclick = () => void demoStop(i);
+  button.onclick = () => void tourStop(i);
   stops.append(button);
   const item = document.createElement('button');
-  item.innerHTML = `<span>0${i+1}</span><strong>${esc(chapter.title)}</strong><small>${chapter.seconds}s</small>`;
+  item.innerHTML = `<span>${i+1}</span><strong>${esc(chapter.title)}</strong><small>${chapter.seconds}s</small>`;
   item.onclick = () => {
     resumeAfterMenu = false;
     chapterList.close();
-    pauseDemo(REDUCED());
-    void demoStop(i);
+    pauseTour(REDUCED());
+    void tourStop(i);
   };
   const row = document.createElement('div');
   item.className = 'chapter-play';
@@ -1363,7 +1307,7 @@ chapters.forEach((chapter,i) => {
   if (p) {
     const card = document.createElement('button');
     card.className = 'chapter-thumb';
-    card.setAttribute('aria-label',`Open archive image, ${p.year}, ${p.title}`);
+    card.setAttribute('aria-label',`Open the old photograph, ${p.year}, ${p.title}`);
     card.title = p.title;
     card.innerHTML = `<img loading="lazy" src="${esc(p.thumb)}" alt=""><b>${p.year}</b>`;
     card.onclick = () => browsePhoto(p,card);
@@ -1371,49 +1315,50 @@ chapters.forEach((chapter,i) => {
   }
   chapterList.querySelector('nav')!.append(row);
 });
-function pauseDemo(pause:boolean) {
-  demoPaused = pause;
-  if (pause) $('#demo').classList.remove('clear-field');
-  $('#demo-pause').textContent = pause ? 'Play' : 'Pause';
+function pauseTour(pause:boolean) {
+  tourPaused = pause;
+  if (pause) $('#tour').classList.remove('clear-field');
+  $('#tour-pause').textContent = pause ? 'Play' : 'Pause';
 }
-function startDemo() { win.stop();
+function startTour() { win.stop();
+  $('#tour').hidden = false; // before the walk ends, so that its first hint waits until the tour is over
   if (walkingIn()) finishWalk();
   openYearPick(false); closeTime(); closeMenu(); clearMemory(); showCard(null); hideToast();
   if (panelOpen) setPanel(false);
   savedClock = engine.time; savedSplit = engine.split; savedYear = state.year; savedView = state.view || 'aerial';
-  demoIndex = 0;
+  tourIndex = 0;
   clearTimeout(modelTimer); pendingModel = null;
-  $('#demo').hidden = false;
   engine.tapToMove = false;
   document.body.classList.add('showcase');
   engine.setOverlay(false); engine.setPins(false);
   $('#gl').classList.remove('film-a','film-b','film-c','film-d');
-  pauseDemo(REDUCED());
+  pauseTour(REDUCED());
   fit();
-  $('#demo-pause').focus({preventScroll:true}); // not on Exit: Space presses the button that has the focus, and ended the demo
-  void demoStop(0);
+  $('#tour-pause').focus({preventScroll:true}); // not on Exit: Space presses the button that has the focus, and ended the tour
+  void tourStop(0);
 }
-async function demoStop(index:number) {
-  if (!demoActive() || demoBusy) return;
-  if (index >= chapters.length) return endDemo();
-  const chapter = chapters[index], year = chapter.compare ? 1970 : LAST_YEAR;
-  const token = ++demoToken;
-  cancelAnimationFrame(demoFrame);
-  demoBusy = true;
-  $('#demo').setAttribute('aria-busy','true');
+async function tourStop(index:number) {
+  if (!touring() || tourBusy) return;
+  if (index >= chapters.length) return endTour(true);
+  const chapter = chapters[index], year = chapter.compare ? 1970 : chapter.year ?? LAST_YEAR;
+  const token = ++tourToken;
+  cancelAnimationFrame(tourFrame);
+  tourBusy = true;
+  $('#tour').setAttribute('aria-busy','true');
   await Promise.all([season(year),season(LAST_YEAR)]);
-  if (token !== demoToken) return;
+  if (token !== tourToken) return;
   // A cut on the stairs breaks the field reveal. Continue the same camera
   // and head orientation only when the prior clip actually reached its end.
-  const joined = chapter.walk && chapters[demoIndex].walk?.[1] === chapter.walk[0]
-    && elapsed >= chapters[demoIndex].seconds && !REDUCED();
+  const joined = chapter.walk && chapters[tourIndex].walk?.[1] === chapter.walk[0]
+    && elapsed >= chapters[tourIndex].seconds && !REDUCED();
   const enter = () => {
-    if (token !== demoToken) return;
-    demoIndex = index; elapsed = 0;
+    if (token !== tourToken) return;
+    tourIndex = index; elapsed = 0;
     manualSplit = manualLight = false;
-    $('#demo').classList.remove('clear-field');
+    $('#tour').classList.remove('clear-field');
     if (!joined) engine.guideWalk(null);
-    state.year = year;
+    engine.celebrate(false);
+    state.year = year; if (!ownSky) engine.setSky(gameSky(year));
     state.compare = chapter.compare ? LAST_YEAR : null;
     engine.setCompare(null);
     if (engine.viewYear !== year) engine.setYear(year);
@@ -1424,7 +1369,7 @@ async function demoStop(index:number) {
       sunsetTime.min = String(dusk-68);
       sunsetTime.max = String(dusk+60);
       setSunset(REDUCED() ? +sunsetTime.max : +sunsetTime.min);
-    } else if (engine.time !== 800) engine.setTime(800);
+    } else { const m = chapter.win ? Math.round(sunsetMinute())+60 : 800; if (engine.time !== m) engine.setTime(m); }
     engine.split = .5;
     renderCompare();
     if (chapter.walk) {
@@ -1437,17 +1382,16 @@ async function demoStop(index:number) {
         return (a + (b-a)*u)/walk25.length;
       }, !!joined);
     } else engine.setView(chapter.view,true,year);
+    if (VIEWS[chapter.view].orbit && !REDUCED()) engine.circle(false, true); // from above it goes slowly round, until the visitor takes hold
     station = viewAt(chapter.view,year)!.key;
     setView(chapter.view);
-    $('#demo-title').textContent = chapter.title;
-    const stats = sums[String(year)];
-    $('#demo-archive').hidden = !chapter.archive;
-    $('#demo-note').textContent = chapter.archive && stats
-      ? `The Cubs went ${stats.w}–${stats.l} in ${year}. Browse that season or jump back as far as 1914.`
-      : chapter.note;
-    $('#demo-count').textContent = 'Demo   /   '+(index+1)+' of '+chapters.length+'   ·   '+(chapter.compare?'Compare years':year);
-    $('#demo-next').textContent = chapter.archive ? 'Explore' : 'Next';
-    $('#demo-take').textContent = chapter.archive ? 'History' : 'Explore here';
+    if (chapter.win) { engine.celebrate(true,REDUCED()); if (REDUCED()) engine.circle(true); } else win.hear(false);
+    $('#tour-title').textContent = chapter.title;
+    $('#tour-note').textContent = chapter.note;
+    $('#tour-count').textContent = 'Tour   /   '+(index+1)+' of '+chapters.length+'   ·   '+(chapter.compare?'Compare years':year);
+    $('#tour-pause').hidden = !!chapter.last;
+    $('#tour-next').textContent = chapter.last ? 'Start exploring' : 'Next';
+    $('#tour-take').textContent = chapter.last ? 'Watch again' : 'Stay here';
     chapterList.querySelectorAll('.chapter-play').forEach((b,i) => b.setAttribute('aria-current',String(i === index)));
     [...stops.children].forEach((b,i) => {
       b.setAttribute('aria-current',String(i === index));
@@ -1455,21 +1399,22 @@ async function demoStop(index:number) {
     });
   };
   if (joined) enter(); else await swapModel(year,enter);
-  if (token !== demoToken) return;
-  demoBusy = false;
-  $('#demo').removeAttribute('aria-busy');
+  if (token !== tourToken) return;
+  tourBusy = false;
+  $('#tour').removeAttribute('aria-busy');
   let last = performance.now();
   const tick = (now:number) => {
-    if (token !== demoToken) return;
+    if (token !== tourToken) return;
     const dt = THREE.MathUtils.clamp((now-last)/1000,0,.25);
     last = now;
-    if (!demoPaused && !document.hidden) {
+    if (!tourPaused && !document.hidden) {
       const prev = elapsed/chapter.seconds;
       elapsed = Math.min(chapter.seconds,elapsed+dt);
       const t = elapsed/chapter.seconds;
       (stops.children[index] as HTMLElement).style.setProperty('--fill', (t*100)+'%');
+      if (chapter.win) win.hear(sound.on);
       if (chapter.settle) {
-        $('#demo').classList.toggle('clear-field',elapsed > 3.4);
+        $('#tour').classList.toggle('clear-field',elapsed > 3.4);
       }
       if (chapter.pan && !REDUCED()) {
         const amount = THREE.MathUtils.smoothstep(t,.08,.94)-THREE.MathUtils.smoothstep(prev,.08,.94);
@@ -1484,35 +1429,35 @@ async function demoStop(index:number) {
         const phase = THREE.MathUtils.smoothstep(t,.05,.95);
         moveSplit(.5+.32*Math.sin(phase*Math.PI*2));
       }
-      if (t >= 1) { void demoStop((index+1) % chapters.length); return; }
+      if (t >= 1) { if (!chapter.last) void tourStop(index+1); return; } // at the end it rests
     }
-    demoFrame = requestAnimationFrame(tick);
+    tourFrame = requestAnimationFrame(tick);
   };
-  demoFrame = requestAnimationFrame(tick);
+  tourFrame = requestAnimationFrame(tick);
 }
-function endDemo(keep = false) {
-  if (!demoActive()) return;
-  ++demoToken; ++swapping;
-  cancelAnimationFrame(demoFrame);
-  demoBusy = false;
+function endTour(keep = false) {
+  if (!touring()) return;
+  ++tourToken; ++swapping;
+  cancelAnimationFrame(tourFrame);
+  tourBusy = false;
   if (chapterList.open) chapterList.close();
-  $('#demo').hidden = true;
+  $('#tour').hidden = true;
   engine.tapToMove = true;
-  $('#demo').removeAttribute('aria-busy');
+  $('#tour').removeAttribute('aria-busy');
   $('#building').hidden = $('#fade').hidden = true;
   $('#fade').classList.remove('go','wait');
   document.body.classList.remove('showcase');
-  engine.guideWalk(null);
+  engine.guideWalk(null); engine.celebrate(false); win.hear(false);
   if (!keep) {
     state.compare = null; engine.setCompare(null);
     engine.split = savedSplit;
-    if (engine.viewYear === 1970 && chapters[demoIndex].compare) {
+    if (engine.viewYear === 1970 && chapters[tourIndex].compare) {
       engine.setYear(LAST_YEAR);
       engine.setView('upper',true);
     }
     state.year = engine.viewYear;
   }
-  if (keep && chapters[demoIndex].night) ownClock = true;
+  if (keep && (chapters[tourIndex].night || chapters[tourIndex].win)) ownClock = true;
   else engine.setTime(ownClock ? savedClock : gameClock(state.year));
   if (!ownSky) engine.setSky(gameSky(state.year));
   engine.setPins(state.pins); engine.setOverlay(state.overlay);
@@ -1521,28 +1466,25 @@ function endDemo(keep = false) {
     setYear(savedYear, 0); const y = modelYear(savedYear), v = viewAt(savedView, y); if (!v) savedView = 'aerial';
     engine.setView(savedView, true, y); station = v?.key ?? ''; setView(savedView);
   }
-  $('#walk-in').focus({preventScroll:true});
+  else if (engine.circling) goView(chapters[tourIndex].view); // it was going round: the plain view from above, still
+  firstLook(); $('#tour-launch').focus({preventScroll:true});
 }
-$('#demo-archive').onclick = e => {
-  const tab = (e.target as HTMLElement).dataset.archive;
-  if (!tab || demoBusy) return;
-  endDemo(true); state.tab = tab; renderPanel(); setPanel(true);
-};
-$('#demo-launch').onclick = $('#walk-demo').onclick = startDemo;
-$('#demo-exit').onclick = () => endDemo();
-$('#demo-pause').onclick = () => pauseDemo(!demoPaused);
-$('#demo-next').onclick = () => void demoStop(demoIndex+1);
-$('#demo-take').onclick = () => {
-  if (demoBusy) return;
-  endDemo(true);
-  if (chapters[demoIndex].archive) { state.tab = 'history'; renderPanel(); setPanel(true); }
+$('#tour-launch').onclick = $('#walk-tour').onclick = startTour;
+$('#tour-exit').onclick = () => endTour();
+$('#tour-pause').onclick = () => pauseTour(!tourPaused);
+$('#tour-next').onclick = () => void tourStop(tourIndex+1);
+$('#tour-take').onclick = () => {
+  if (tourBusy) return; const { last, win: won } = chapters[tourIndex];
+  if (last) { pauseTour(REDUCED()); void tourStop(0); return; }
+  endTour(true);
+  if (won) win.start(); // stay for the celebration, with its own bar
 };
 
 // ---- go -------------------------------------------------------------------------------------
 function fit(ease = false) {
   // during the celebration: in the middle of what the year at the top and the bar at the foot leave free
   if (document.body.classList.contains('winning')) { const bar = $('#win-bar').getBoundingClientRect(), top = $('#year').getBoundingClientRect(); return engine.setPad(0, Math.max(0, innerHeight - bar.top - (top.height ? top.bottom : 0)), ease); }
-  if (demoActive()) return engine.setPad(0,94); if (walkingIn()) return engine.setPad(0, 58); if (touring()) return engine.setPad(0, 104); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 42 : 24, ease); }
+  if (touring()) return engine.setPad(0,94); if (walkingIn()) return engine.setPad(0, 58); const wide = !PHONE(); engine.setPad(wide && panelOpen ? 390 : 0, wide ? 42 : 24, ease); }
 fit(); window.addEventListener('resize', () => { fit(); placeGameBar(); centreView(false); });
 buildTimeline(); renderHead(); renderTimeline(); renderPanel();
 $('#load-msg').textContent = `Building the park as it stood in ${modelYear(state.year)}`; await paint();
@@ -1571,10 +1513,9 @@ void THREE;
 window.addEventListener('hashchange', () => {
   if (backSkip) { backSkip = false; return; } // a step back of our own (below), not a link
   const h = location.hash.slice(1), q = new URLSearchParams(/^\d{4}$/.test(h) ? 'y=' + h : h), v = q.get('v');
-  if (demoActive()) endDemo();
-  if (h === 'demo') { startDemo(); return; }
-  if (walkingIn() && !q.has('walk')) finishWalk();
   if (touring()) endTour();
+  if (tourLink(h)) { startTour(); return; }
+  if (walkingIn() && !q.has('walk')) finishWalk();
   if (q.get('y')) setYear(+q.get('y')!);
   if (q.has('walk')) { const at = +q.get('walk')! / 100; if (!walkingIn()) startWalk(); if (at > 0) seekWalk(at * way.length); return; }
   if (!q.get('y')) return;
@@ -1600,7 +1541,7 @@ window.addEventListener('popstate', () => {
 });
 for (const s of COVERS) new MutationObserver(holdBack).observe($(s), { attributeFilter: ['hidden'] });
 { // where the focus goes when something closes; what lies behind a full-screen dialog is out of reach meanwhile
-  const homes: Record<string, string> = { '#yearpick': '#walk:not([hidden]) .year-launch, #tour:not([hidden]) .year-launch, #year', '#menu': '#more', '#timebox': '#more', '#panel': '#q-info', '#help': '#more', '#lightbox': '#q-info', '#erapic': '#more' };
+  const homes: Record<string, string> = { '#yearpick': '#walk:not([hidden]) .year-launch, #year', '#menu': '#more', '#timebox': '#more', '#panel': '#q-info', '#help': '#more', '#lightbox': '#q-info', '#erapic': '#more' };
   const modal: Record<string, string> = { '#help': '.help-card', '#lightbox': '.x', '#erapic': '#ep-x' }, from: Record<string, HTMLElement | undefined> = {};
   const seen = (x: HTMLElement | undefined) => !!x?.isConnected && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== 'hidden';
   addEventListener('focusin', e => { for (const s in homes) if ($(s).hidden) from[s] = e.target as HTMLElement; });
@@ -1615,10 +1556,10 @@ $('#gl').addEventListener('webglcontextlost', () => toast('The picture was lost 
 requestAnimationFrame(() => {
   $('#loading').classList.add('done');
   // someone who came by a link never leaves the walk, where the first hint is given: they get it once the park is in sight
-  if (!mended && rawHash && rawHash !== 'demo' && !hash.has('walk') && !query.has('test')) setTimeout(() => { if (!walkingIn() && !demoActive() && !touring() && $('#toast').hidden) firstLook(); }, 1200);
+  if (!mended && rawHash && !tourLink(rawHash) && !hash.has('walk') && !query.has('test')) setTimeout(() => { if (!walkingIn() && !touring() && $('#toast').hidden) firstLook(); }, 1200);
 });
 hashLive = true;
 if (mended) writeHash();
 if (query.has('test')) setupTest({ engine, year: y => setYear(y, 0), view: goView, compare: y => { void setCompare(y); }, time: setTime, win: on => { if (on !== win.on) $('#q-win').click(); }, places: Object.keys(VIEWS).filter(k => viewAt(k, LAST_YEAR)), label: id => VIEWS[id].label.toLowerCase() });
 else if (device.died) toast('The page ran out of memory and closed. The park is now drawn a little more simply on this device.', 8000);
-if (rawHash === 'demo') startDemo();
+if (tourLink(rawHash)) startTour();
