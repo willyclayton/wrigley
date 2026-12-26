@@ -606,9 +606,9 @@ export class Crowd {
   }
   /** One spectator. Seated by default, hips at (x, y, z); with a standing pose, y is the hips too, 2.95 ft over the floor.
    *  `drink` is the share of standing people holding a cup (in the park; few carry one on the street). */
-  add(x: number, y: number, z: number, rot: number, h: number, standing = false, drink = 0.3) {
+  add(x: number, y: number, z: number, rot: number, h: number, standing = false, drink = 0.3, child = 1) {
     for (const a of this.avoid) if ((a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < this.clear * this.clear) return;
-    const d = this.dress(h);
+    const d = this.dress(h); d.s *= child; d.sy *= child;
     const pose: Pose = standing ? (hash(h * 23.7) < drink ? 'standDrink' : 'stand') : POSES[Math.floor(hash(h * 23.7) * POSES.length)];
     // Only split the few groups right beside the 2025 route, including on phones.
     const near = this.year === 2025 && y < 22 && (standing

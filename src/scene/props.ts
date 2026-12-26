@@ -71,9 +71,11 @@ const proto = (key: string, make: () => THREE.BufferGeometry) => { let g = proto
 /** A street tree in two parts, bark and leaves, about 34 ft tall at scale 1 (trunk base at the origin). The limbs branch three
  *  times; leaf clusters (crossed cards with a cut-out leaf texture) sit at the ends of the last limbs and along the ones before.
  *  `vase` gives the American elm: a short trunk that splits into steep limbs arching out into a high, wide crown with drooping
- *  edges. Otherwise the rounder crown of the lindens, honey locusts and maples planted since. */
-function treeParts(vase: boolean): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
-  const key = 'tree4' + vase, hit = protos.get(key);
+ *  edges, `round` the rounder crown of the lindens, honey locusts and maples planted since, `column` the narrow upright tree
+ *  in leaf almost to the ground that stands in the brick beds on Gallagher Way (2018, 2024 photographs; planting.ts). */
+export type TreeKind = 'round' | 'elm' | 'column';
+function treeParts(form: TreeKind): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
+  const vase = form === 'elm', column = form === 'column', key = 'tree5' + form, hit = protos.get(key);
   if (hit) return { wood: hit, leaves: protos.get(key + 'L')! };
   let sd = vase ? 1234567 : 7654321; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const V = THREE.Vector3, bark = C(0x463a30), wp: number[] = [], wc: number[] = [], wi: number[] = [];
@@ -112,10 +114,17 @@ function treeParts(vase: boolean): { wood: THREE.BufferGeometry; leaves: THREE.B
       else { tips.push({ p: end, s: 1, d: d2 }); tips.push({ p: mid.clone().lerp(end, 0.3), s: 0.85, d: d2 }); }
     }
   };
+  if (column) {
+    // one straight leader, 34 ft at scale 1, with short steep limbs all the way up it
+    tube(new V(0, -0.5, 0), new V(0.1, 16, 0.1), 0.5, 0.34, 6); tube(new V(0.1, 16, 0.1), new V(0, 31, 0), 0.34, 0.08, 5);
+    for (let y = 3; y < 31; y += 1.9) { const t = (y - 3) / 28, wide = 5.6 * Math.min(1, 0.5 + t * 2.6) * Math.pow(1 - t, 0.62) + 0.5, az0 = r() * 6.3;
+      for (let i = 0; i < 5; i++) { const az = az0 + i * 1.257 + (r() - 0.5) * 0.7, R = wide * (0.72 + 0.4 * r()), a = new V(0, y, 0), d = new V(Math.cos(az), 1.1 + r() * 0.5, Math.sin(az)).normalize(), b = new V(Math.cos(az) * R, y + R * (0.7 + 0.4 * r()), Math.sin(az) * R); tube(a, b, 0.12, 0.05, 3); tips.push({ p: b, s: 0.46 + 0.16 * r(), d }); if (i % 2) tips.push({ p: a.clone().lerp(b, 0.45), s: 0.5, d }); } }
+  } else {
   const trunkH = vase ? 11 : 8, top = new V(0.4, trunkH, -0.2);
   tube(new V(0, -0.5, 0), new V(0.15, trunkH * 0.5, -0.05), vase ? 1.25 : 0.85, vase ? 0.95 : 0.65, 7);
   tube(new V(0.15, trunkH * 0.5, -0.05), top, vase ? 0.95 : 0.65, vase ? 0.8 : 0.55, 7);
   grow(top, new V(0.04, 1, -0.02).normalize(), 0);
+  }
   const wood = new THREE.BufferGeometry();
   wood.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wood.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); wood.setIndex(wi); wood.computeVertexNormals();
   // leaves: three crossed cards per cluster; normals point out from the middle of the crown so the whole crown shades as one
@@ -173,6 +182,7 @@ function treeMats() {
   if (treeMatsV) return treeMatsV;
   const bark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, map: leafTex(), alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide });
+  leaf.defines = { ...leaf.defines, LEAFY: '' }; // the lamps after dark (light.ts)
   // keep the crown's own normals on both faces of a card
   leaf.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')
       // each card tips the crown's normal a little its own way, so that leaves catch the light one by one
@@ -191,8 +201,8 @@ function treeMats() {
   return (treeMatsV = { bark, leaf, depth });
 }
 /** Instanced street trees: bark and leaves, the leaves casting dappled shadows. */
-export function treeMeshes(vase: boolean, places: Place[], feature: string): THREE.InstancedMesh[] {
-  const p = treeParts(vase), m = treeMats(), out: THREE.InstancedMesh[] = [];
+export function treeMeshes(form: TreeKind, places: Place[], feature: string): THREE.InstancedMesh[] {
+  const p = treeParts(form), m = treeMats(), out: THREE.InstancedMesh[] = [];
   const w = instances(p.wood, m.bark, places, feature), l = instances(p.leaves, m.leaf, places, feature);
   if (w) out.push(w); if (l) { l.customDepthMaterial = m.depth; out.push(l); }
   return out;

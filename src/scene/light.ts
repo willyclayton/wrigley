@@ -117,6 +117,11 @@ float skyShare( vec4 s, vec3 n ) {
 			vec3 lq = ( skyWP + skyWN * 2.0 - probesMin[ 1 ] ) / ( probesMax[ 1 ] - probesMin[ 1 ] );
 			vec4 lt = textureLod( probesSH[ 1 ], clamp( lq.xzy, 0.0, 1.0 ), 0.0 ) * step( abs( lq.x - 0.5 ), 0.5 ) * step( abs( lq.z - 0.5 ), 0.5 );
 			float over = 0.64 + 0.36 * skyWN.y;
+			#ifdef LEAFY
+			// a crown shades itself: only the leaves turned to the lamp catch it, the lamp being where the volume grows brighter
+			{ float e = 0.013; vec3 q0 = clamp( lq.xzy, 0.0, 1.0 ), one = vec3( 1.0 ); vec2 up2 = vec2( dot( textureLod( probesSH[ 1 ], q0 + vec3( e, 0.0, 0.0 ), 0.0 ).rgb - textureLod( probesSH[ 1 ], q0 - vec3( e, 0.0, 0.0 ), 0.0 ).rgb, one ), dot( textureLod( probesSH[ 1 ], q0 + vec3( 0.0, e, 0.0 ), 0.0 ).rgb - textureLod( probesSH[ 1 ], q0 - vec3( 0.0, e, 0.0 ), 0.0 ).rgb, one ) );
+				vec3 to = normalize( vec3( up2.x, 0.10, up2.y ) + 1e-4 ); lt.rgb *= ( 0.10 + 0.90 * smoothstep( -0.25, 0.95, dot( skyWN, to ) ) ) * vec3( 0.62, 0.52, 0.50 ); }
+			#endif
 			irradiance += lt.rgb * ( ( 1.6 + 1.1 * nightOut ) * probesResolution[ 1 ].x * over * smoothstep( 0.02, 0.2, skyS.x ) * ( 1.0 - smoothstep( 0.85, 1.0, lq.y ) ) );
 			#ifndef USE_LIGHTMAP
 			irradiance += vec3( 1.0, 0.86, 0.68 ) * ( lt.a * 1.6 * probesResolution[ 1 ].y * over * ( 1.0 - smoothstep( 0.06, 0.26, skyS.x ) ) );
@@ -163,7 +168,10 @@ must('lights_fragment_maps', 'clearcoatRadiance += getIBLRadiance( geometryViewD
 // 2004_night-lights_w2004.jpg, scoreboard/2024_back_drone_night.jpg; how much spills is a judgement by eye).
 must('lights_fragment_begin', 'bool inSpotLightMap;', /* glsl */`bool inSpotLightMap;
 	vec3 floodP = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
-	float floodIn = 1.0 - smoothstep( 0.0, 36.0, pastWalls( floodP ) ) * ( 1.0 - mix( 0.015, 0.22, smoothstep( 24.0, 52.0, floodP.y ) ) );`);
+	float floodIn = 1.0 - smoothstep( 0.0, 36.0, pastWalls( floodP ) ) * ( 1.0 - mix( 0.015, 0.22, smoothstep( 24.0, 52.0, floodP.y ) ) );
+	#ifdef LEAFY
+		floodIn *= mix( 1.0, 0.4, smoothstep( -4.0, 10.0, pastWalls( floodP ) ) ); // a crown beside the wall shades itself
+	#endif`);
 must('lights_fragment_begin', 'getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight ); directLight.color *= floodIn;');
 
 // ---- 4. haze ------------------------------------------------------------------------------------------------------

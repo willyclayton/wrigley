@@ -1,0 +1,158 @@
+import * as THREE from 'three';
+import { registerCache } from './cache';
+import { DAY } from './daylight';
+import { ROOM } from './shops';
+import { RELIEF } from './textures';
+
+// The walls of the buildings put up round the park since the 1990s: the office on Gallagher Way, Hotel Zachary, Addison & Clark and
+// the newer infill. Until 26 Dec 2026 they were pictures 24 ft wide, repeated, with nothing behind the glass and no light after dark.
+// Now the surface is worked out in the shader in feet, as houses.ts does for the older houses, on the same geometry class (`Walls`):
+//  - what the wall is made of (`SKIN`): bronze panels with standing ribs, terracotta boards, brick, grey fascia;
+//  - what opens in it (`PANE`): panes in true sizes between thin bars, set back in the wall, each hung a hair out of true;
+//  - what is behind the glass: a room with a lit ceiling, desks, blinds, a hotel's curtains, a shop (shops.ts).
+// Photographs: the office from the plaza, June 2017 (research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg) and summer
+// 2018 (2018_plaza-office-banks-statue_42488187655.jpg), from Clark and Waveland, 2022 (research/img/p2/gallagher/51816013785.jpg);
+// the hotel, 2018 (research/img/p2/clark/42675599654.jpg) and 2022 (research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg).
+// Everything behind the glass, and which rooms are lit, is made up. No words are drawn here.
+
+/** What one storey of one stretch of wall carries. `curtain`: glass from edge to edge, floors showing as dark bands; `strip`: a window
+ *  filling the panel, set back; `room`: a hotel floor under a grey fascia, with curtains; `shop`: a shop front; `sash`: a window of
+ *  small panes in a wall; `ribbon`: a wide one with a louvre beside it; `slot`: a tall narrow one; `balcony`: a recess with a glass
+ *  rail; `crown`: pale glass with the sky behind it; `loft`: a wide window of large panes
+ *  in black frames. */
+export const PANE = { none: 0, curtain: 1, strip: 2, room: 3, shop: 4, sash: 5, ribbon: 6, slot: 7, balcony: 8, crown: 9, loft: 10 } as const;
+/** What a wall is made of. */
+export const SKIN = { bronze: 0, terra: 1, brick: 2, fascia: 3, charcoal: 4, groove: 5, dark: 6, rib: 7, precast: 8, buff: 9, black: 10, trim: 11 } as const;
+
+/** Darkest and lightest unit and the joint. Bronze, boards and brick are read from the summer 2018 photograph of the office in sun
+ *  (panels #4e4e4e to #4b4440, boards #a6745f, brick #9f6f55), taken down by the light on them; the hotel's from 2018 and 2022. */
+const KS: [string, string, string][] = [
+  ['#3b342f', '#49413b', '#1f1b18'], ['#8a4d3b', '#a3614c', '#4a2a20'], ['#8d4f34', '#b06c49', '#a08a78'], ['#868b8d', '#979c9e', '#5d6163'], ['#655d5c', '#847a78', '#8b8480'], ['#96543a', '#b57052', '#8b6a58'],
+  ['#5a3328', '#7a4a3a', '#5a4a42'], ['#393330', '#453e3a', '#1c1917'], ['#aaa598', '#c2bdb1', '#77736a'], ['#ad9268', '#c7ad86', '#8f7e66'], ['#191b1e', '#212428', '#0f1012'], ['#b9b3a2', '#cfc8b6', '#8d887b'],
+];
+const vec = (hex: string) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+const list = (name: string, i: number) => `const vec3 ${name}[${KS.length}] = vec3[${KS.length}](${KS.map(k => vec(k[i])).join(', ')});`;
+
+const GLSL = /* glsl */`
+  varying vec2 vHs; flat varying vec4 vWl, vWk; uniform vec3 houseSun;
+  ${list('MLO', 0)} ${list('MHI', 1)} ${list('MMO', 2)}
+  float hh(vec2 p) { p = fract(p * vec2(0.1031, 0.1131)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.17); }
+  float hn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+  /** How much of a pixel w wide at p lies in the box round c. */
+  float hbox(vec2 p, vec2 c, vec2 h, vec2 w) { vec2 a = clamp((h - abs(p - c)) / w + 0.5, 0.0, 1.0); return a.x * a.y; }
+  /** How much of a pixel w wide, d from its middle, a line h to each side covers. */
+  float hline(float d, float h, float w) { return clamp((h - abs(d)) / w + 0.5, 0.0, 1.0) * min(1.0, 2.0 * h / w); }
+  /** The wall itself at q (feet along and up); rel: how far it stands out, in feet; ro: how rough. */
+  vec3 skin(vec2 q, int m, vec2 w, float sd, out float rel, out float ro) {
+    rel = 0.0; ro = 0.92; vec3 lo = MLO[m], hi = MHI[m], mo = MMO[m], c; float px = max(w.x * 0.35, w.y);
+    if (m == 2 || m == 4 || m == 5 || m == 6 || m == 9) { // brick, 8 by 2 2/3 in; the hotel's band has a deep joint every fifteen inches
+      float r = floor(q.y / 0.2222), x = q.x / 0.6667 + 0.5 * mod(r, 2.0), i = floor(x); vec2 f = vec2(fract(x) * 0.6667, fract(q.y / 0.2222) * 0.2222), e = min(f, vec2(0.6667, 0.2222) - f), k = clamp((e - 0.016) / w + 0.5, 0.0, 1.0);
+      float fade = smoothstep(0.05, 0.17, px), b = hh(vec2(r + 5.3, i)); c = mix(mix(mo, mix(lo, hi, hh(vec2(i, r))) * (b > 0.93 ? 0.72 : 1.0), k.x * k.y), mix(mo, (lo + hi) * 0.485, 0.84), fade); rel = k.x * k.y * 0.02 * (1.0 - fade);
+      if (m == 5) { float g = hline(fract(q.y / 1.25) * 1.25 - 0.1, 0.09, w.y); c *= 1.0 - 0.62 * g; rel -= 0.05 * g; }
+    } else if (m == 1) { // boards of terracotta a foot high and five long, with open joints
+      float r = floor(q.y), x = q.x / 5.0 + 0.37 * mod(r, 3.0), i = floor(x), g = max(hline(fract(q.y) - 0.03, 0.03, w.y), hline(fract(x) * 5.0 - 0.02, 0.02, w.x)); c = mix(lo, hi, 0.3 + 0.5 * hh(vec2(i, r)) + 0.2 * hn(q * vec2(0.6, 7.0))); c = mix(c, mo, g); rel = -0.04 * g; ro = 0.8;
+    } else if (m == 0) { // bronze panels with a standing rib at each joint
+      float x = q.x / 3.25, i = floor(x), d = (fract(x) - 0.5) * 3.25; d = 1.625 - abs(d); float g = hline(d, 0.07, w.x); c = mix(lo, hi, 0.25 + 0.5 * hh(vec2(i, floor(vWl.z * 1.7))) + 0.25 * hn(q * vec2(0.8, 0.3))); c = mix(c, hi * 1.25, g * 0.6); c *= 1.0 - 0.45 * hline(d - 0.13, 0.05, w.x); rel = g * 0.1; ro = 0.46;
+    } else if (m == 7) { // the ribbed box on the roof
+      float f = fract(q.y / 0.95), fade = smoothstep(0.1, 0.5, w.y); c = mix(lo, hi, 0.5) * mix(mix(0.62, 1.18, smoothstep(0.08, 0.3, f) * (1.0 - smoothstep(0.86, 0.98, f))), 1.02, fade); rel = smoothstep(0.05, 0.2, f) * (1.0 - smoothstep(0.86, 0.98, f)) * 0.12 * (1.0 - fade); ro = 0.5;
+    } else if (m == 8) { float r = floor(q.y / 5.0), x = q.x / 8.0 + 0.5 * mod(r, 2.0), g = max(hline(fract(q.y / 5.0) * 5.0 - 0.04, 0.04, w.y), hline(fract(x) * 8.0 - 0.04, 0.04, w.x)); c = mix(mix(lo, hi, 0.6 * hh(vec2(floor(x), r)) + 0.4 * hn(q * 1.3)), mo, g); rel = -0.04 * g; ro = 0.85;
+    } else { c = mix(lo, hi, hn(q * vec2(0.7, 1.9))); float g = hline(fract(q.x / 10.0) * 10.0 - 0.03, 0.03, w.x); if (m == 3) c = mix(c, mo, g); ro = m == 11 ? 0.88 : 0.42; }
+    return c;
+  }
+  /** A room behind the glass, W wide and H high: seen from p on the glass along d. t: 0 office, 1 bedroom, 2 flat. a: how much is lamp. */
+  vec4 inside(vec2 p, vec3 d, float W, float H, float sd, float t) {
+    float DEEP = t < 0.5 ? 30.0 : 15.0; vec3 e = d + vec3(1e-4), o = vec3(p, 0.0), sz = vec3(W, H, DEEP), tt = vec3(((e.x > 0.0 ? W : 0.0) - o.x) / e.x, ((e.y > 0.0 ? H : 0.0) - o.y) / e.y, DEEP / max(e.z, 1e-3)); float tm = max(0.0, min(tt.x, min(tt.y, tt.z))), lamp = 0.0; vec3 h = o + e * tm, c;
+    if (tt.y <= min(tt.x, tt.z)) { if (e.y > 0.0) { c = vec3(0.52); vec2 g = t < 0.5 ? vec2(fract(h.x / 6.5 + 0.5 * sd) - 0.5, fract(h.z / 9.0) - 0.45) : vec2((h.x - W * 0.5) / 6.0, (h.z - 6.0) / 9.0); lamp = t < 0.5 ? step(abs(g.x), 0.055) * step(abs(g.y), 0.33) : step(length(g * vec2(6.0, 9.0)), 0.7); } else c = t < 0.5 ? vec3(0.10, 0.105, 0.115) : vec3(0.16, 0.11, 0.075); }
+    else { vec3 wall = t < 0.5 ? mix(vec3(0.44), vec3(0.22, 0.26, 0.33), step(0.72, hh(vec2(sd, 5.9)))) : mix(vec3(0.46, 0.42, 0.34), vec3(0.34, 0.36, 0.36), hh(vec2(sd, 5.9))); c = wall; if (tt.z < tt.x) c *= abs(h.x - W * (0.3 + 0.4 * hh(vec2(sd, 2.4)))) < 1.6 && h.y < 7.0 ? 0.4 : 1.0; }
+    // desks and screens, or a bed's head and a lamp, a few feet in
+    float r = (t < 0.5 ? 6.0 : 9.0) / max(e.z, 1e-3); if (r < tm) { vec3 b = o + e * r; float n = floor(b.x / (t < 0.5 ? 5.0 : 7.0)), k = hh(vec2(n, sd * 41.0)), x = fract(b.x / (t < 0.5 ? 5.0 : 7.0)) - 0.5; bool hit = t < 0.5 ? (b.y < 2.4 && k < 0.8) || (b.y < 3.9 && b.y > 2.5 && abs(x + 0.1) < 0.19 && k < 0.6) : b.y < 3.2 && k < 0.6 && abs(x) < 0.36; if (hit) { c = b.y > 2.45 ? vec3(0.03, 0.035, 0.045) : mix(vec3(0.11, 0.10, 0.09), vec3(0.30, 0.29, 0.27), k); lamp = 0.0; h = b; } }
+    return vec4(c * exp(-h.z * (t < 0.5 ? 0.028 : 0.055)), lamp);
+  }`;
+
+const MAIN = /* glsl */`
+  float hGlass = 0.0, hCoat = 0.04, hSun = 1.0, hSky = 1.0, reliefH = 0.0, hRough = 0.92; vec3 hEm = vec3(0.0), hN = vec3(0.0);
+  {
+    vec2 p = vHs, w = max(fwidth(vHs), vec2(1e-3)); int kind = int(vWk.x + 0.5), m = int(vWk.y + 0.5); float W = vWl.x, H = vWl.y, sd = vWl.w, bld = vWk.w;
+    vec3 P = -vViewPosition, U = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), N = normalize(vNormal), R = normalize(cross(U, N) + 1e-5), D = normalize(P), S = normalize((viewMatrix * vec4(houseSun, 0.0)).xyz);
+    vec3 d = vec3(dot(D, R), dot(D, U), max(-dot(D, N), 0.02)), s = vec3(dot(S, R), dot(S, U), dot(S, N));
+    vec2 q = vec2(p.x + vWk.z, p.y + vWl.z); float rel, ro; vec3 c = skin(q, m, w, bld, rel, ro); hRough = ro;
+    float st = hn(q * vec2(0.21, 0.17) + bld * 7.0) * 0.6 + hn(q * vec2(1.7, 0.11) + bld * 3.0) * 0.4; c *= 0.93 + 0.13 * st; c *= 1.0 - 0.16 * (1.0 - smoothstep(-0.6, 1.2, q.y + st));
+    if (kind > 0) {
+      // the opening, its panes, how deep it is set, the size of the rooms, how strongly the glass mirrors
+      vec2 lo = vec2(0.0), hi = vec2(W, H), cell = vec2(3.2, 4.4); float bar = 0.075, dep = 0.12, floorH = H / max(1.0, floor(H / 13.5 + 0.5)), roomW = 19.5, t = 0.0, coat = 0.20; vec3 frame = vec3(0.022, 0.024, 0.026);
+      if (kind == 2) { dep = 0.6; cell = vec2(3.2, H < 9.0 ? H * 0.5 : 5.0); }
+      else if (kind == 3) { hi.y = H - 1.7; cell = vec2(5.0, H); dep = 0.35; bar = 0.09; roomW = 15.0; t = 1.0; coat = 0.10; frame = vec3(0.19, 0.20, 0.205); floorH = H; }
+      else if (kind == 4) { lo = vec2(min(1.0, W * 0.06), 1.2); hi = vec2(W - lo.x, min(H - 2.6, 13.5)); cell = vec2(5.4, 20.0); dep = 0.7; bar = 0.11; coat = 0.055; floorH = H; }
+      else if (kind == 5) { float hx = min(4.6, W * 0.5 - 1.1); lo = vec2(W * 0.5 - hx, 2.7); hi = vec2(W * 0.5 + hx, H - 1.7); cell = vec2(3.0, 2.4); dep = 0.45; bar = 0.07; t = 2.0; coat = 0.08; floorH = H; roomW = W; }
+      else if (kind == 6) { lo = vec2(1.3, 3.0); hi = vec2(W - 1.3, H - 2.0); cell = vec2(2.9, 20.0); dep = 0.6; coat = 0.18; floorH = H; }
+      else if (kind == 7) { lo = vec2(W * 0.5 - 1.35, 2.6); hi = vec2(W * 0.5 + 1.35, H - 1.6); cell = vec2(9.0, 4.5); dep = 0.5; coat = 0.18; floorH = H; }
+      else if (kind == 8) { lo = vec2(0.6, 0.0); hi = vec2(W - 0.6, H - 1.0); dep = 5.0; t = 1.0; coat = 0.07; floorH = H; }
+      else if (kind == 9) { cell = vec2(3.2, 4.4); coat = 0.13; }
+      else if (kind == 10) { float hx = W * 0.5 - max(1.3, W * 0.08); lo = vec2(W * 0.5 - hx, 2.6); hi = vec2(W * 0.5 + hx, H - 2.4); cell = vec2(3.7, 3.4); dep = 0.5; bar = 0.1; coat = 0.10; floorH = H; t = m == 2 || m == 4 ? 0.0 : 2.0; }
+      vec2 oc = (lo + hi) * 0.5, oh = (hi - lo) * 0.5; float in1 = oh.x > 0.3 && oh.y > 0.3 ? hbox(p, oc, oh, w) : 0.0;
+      if (kind == 5 || kind == 7) { float b = hbox(p, vec2(oc.x, lo.y - 0.18), vec2(oh.x + 0.3, 0.18), w); c = mix(c, mix(MLO[11], MHI[11], st), b); rel = mix(rel, 0.15, b); }
+      if (kind == 3) { float b = hbox(p, vec2(W * 0.5, H - 0.85), vec2(W, 0.85), w); float r1, r2; c = mix(c, skin(q, 3, w, bld, r1, r2), b); hRough = mix(hRough, r2, b); rel = mix(rel, 0.1, b); }
+      if (in1 > 0.0) {
+        vec2 a = clamp(p, lo, hi); vec3 t3 = vec3((d.x > 0.0 ? hi.x - a.x : lo.x - a.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), (d.y > 0.0 ? hi.y - a.y : lo.y - a.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), dep / d.z);
+        float tm = max(0.0, min(t3.x, min(t3.y, t3.z))), g = 0.0, sky = 1.0, r0, r1 = 0.5; vec2 h = a + d.xy * tm; float z = d.z * tm; vec3 k = frame, em = vec3(0.0), nn = N; vec2 id = vec2(0.0); float far = 0.0;
+        if (t3.x <= min(t3.y, t3.z) && dep > 0.2) { k = kind == 2 || kind == 4 ? frame * 1.6 : skin(vec2(z, h.y + vWl.z), m, w, bld, r0, r1) * 0.9; nn = d.x > 0.0 ? -R : R; sky = 0.75; }
+        else if (t3.y <= t3.z && dep > 0.2) { k = d.y < 0.0 ? vec3(0.30, 0.29, 0.27) : c * 0.6; nn = d.y > 0.0 ? -U : U; sky = d.y > 0.0 ? 0.5 : 0.9; }
+        else {
+          vec2 b = h - lo, sz = hi - lo; bool vent = kind == 6 && b.x < sz.x * 0.24;
+          if (kind == 8) { k = skin(h + vec2(0.0, vWl.z), m, w, bld, r0, r1) * 0.9; float x0 = sz.x * 0.12; lo += vec2(x0, 0.0); sz = vec2(sz.x - 2.0 * x0, sz.y - 0.8); b.x -= x0; cell = vec2(sz.x * 0.25, 20.0); }
+          if (kind == 6) { lo.x += sz.x * 0.24; b.x -= sz.x * 0.24; sz.x *= 0.76; }
+          if (vent) k = frame * mix(0.7, 2.2, 1.0 - abs(fract(h.y / 0.45) * 2.0 - 1.0)); // louvres beside the window
+          else if (b.x > 0.0 && b.x < sz.x && b.y < sz.y) {
+            vec2 n = max(vec2(1.0), floor(sz / cell + 0.5)), u = sz / n; id = clamp(floor(b / u), vec2(0.0), n - 1.0); vec2 mid = (id + 0.5) * u; float cut = kind == 4 ? hbox(b, vec2(sz.x * 0.5, sz.y - 3.0), vec2(sz.x, 0.12), w) : 0.0;
+            far = smoothstep(0.3, 1.1, max(w.x / u.x, w.y / u.y)); g = mix(hbox(b, mid, u * 0.5 - bar, w), (1.0 - 2.0 * bar / u.x) * (1.0 - 2.0 * bar / u.y), far) * (1.0 - cut); if (kind == 9) g *= 0.999;
+            // behind it
+            float fl = kind == 1 || kind == 2 || kind == 9 ? floor(h.y / floorH) : 0.0, ly = h.y - fl * floorH, rx = (h.x + vWk.z) / roomW, ri = floor(rx), rid = hh(vec2(ri * 1.37 + bld * 91.0, (vWl.z + fl * floorH) * 0.173 + sd * 13.0)), dark = smoothstep(0.2, 0.85, shopNight); vec3 cl = vec3(0.0);
+            float ceil_ = kind == 1 || kind == 2 ? floorH - 2.4 : kind == 3 ? H - 2.0 : floorH - 1.2;
+            if (kind == 9) { cl = mix(vec3(0.30, 0.37, 0.37), vec3(0.46, 0.53, 0.52), hh(id + 3.0) * 0.4 + 0.6 * smoothstep(0.0, 1.0, p.y / H)); em = cl * dark * 0.10; }
+            else if (kind == 4) { float rn = fract(floor((h.x + vWk.z) / 27.0) * 0.3719 + bld * 0.713 + 0.17); vec4 rm = shopRoom(vec2(fract((h.x + vWk.z) / 27.0) * 27.0, h.y), d, 27.0, 14.5, rn, 1.0, w.x); float on = step(0.3, sh1(vec2(rn, 9.4))); cl = rm.rgb * 0.8; em = vec3(1.0, 0.86, 0.68) * mix(rm.rgb * 0.10 + rm.a * 0.45, rm.rgb * 1.0 + rm.a * 1.7, dark) * mix(1.0, on, dark); }
+            else if (ly > ceil_ && kind != 3) { cl = vec3(0.030, 0.036, 0.040); } // the edge of a floor behind dark glass
+            else {
+              vec4 rm = inside(vec2(fract(rx) * roomW, ly), d, roomW, ceil_, rid, t); float on = step(t < 0.5 ? 0.52 : 0.5, hh(vec2(rid, 4.1))); vec3 warm = t < 0.5 ? mix(vec3(1.0, 0.90, 0.76), vec3(0.90, 0.96, 1.0), hh(vec2(rid, 8.8))) : mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.80, 0.56), hh(vec2(rid, 8.8)));
+              cl = rm.rgb * 0.20; em = warm * mix(rm.rgb * 0.02 + rm.a * 0.10 * step(0.6, rid), (rm.rgb * (t < 0.5 ? 0.40 : 0.42) + rm.a * 1.2) * on, dark);
+              // blinds drawn part way, or a hotel's long curtains, green-blue and white by turns (2018)
+              float bk = hh(vec2(floor(id.x * (t < 0.5 ? 0.5 : 1.0)) + rid * 57.0, fl + bld * 9.0)); vec2 b1 = h + d.xy / d.z * 0.3;
+              if (t > 0.5 && t < 1.5) { float x = fract((b1.x - lo.x) / u.x), sh = step(bk, 0.68) * smoothstep(-0.02, 0.02, (bk < 0.40 ? 1.0 : 0.62) - (hh(vec2(bk, 1.0)) < 0.5 ? x : 1.0 - x)), fold = 0.80 + 0.20 * mix(sin(b1.x * 9.0 + 2.0 * hn(vec2(b1.x * 1.3, rid * 9.0))), 0.0, smoothstep(0.2, 0.7, w.x)); vec3 cloth = mix(vec3(0.13, 0.27, 0.25), vec3(0.42, 0.47, 0.43), step(0.34, hh(vec2(bk, 7.0)))); cl = mix(cl, cloth * fold * 0.8, sh); em = mix(em, warm * cloth * fold * 0.55 * on * dark, sh); }
+              else { float dr = bk < 0.42 ? (0.15 + 0.6 * hh(vec2(bk, 3.0))) : 0.0, sh = smoothstep(-0.03, 0.03, b1.y - fl * floorH - ceil_ * (1.0 - dr)) * step(0.01, dr); vec3 cloth = t < 0.5 ? vec3(0.30, 0.31, 0.31) : vec3(0.46, 0.43, 0.36); cl = mix(cl, cloth * 0.7, sh); em = mix(em, warm * cloth * 0.5 * on * dark, sh); }
+            }
+            k = mix(frame, cl, g); em *= g; sky = 0.9;
+          }
+        }
+        float sun = 1.0; if (s.z > 0.0) { vec2 b = h + s.xy / max(s.z, 0.02) * z; sun = hbox(b, oc, oh, max(w, vec2(0.02 + z * 0.02))); } if (kind == 1 || kind == 9) sun = 1.0;
+        if (kind == 8) { vec2 b = p - vec2(0.6, 0.0); float rail = hline(b.y - 3.5, 0.08, w.y) + hbox(b, vec2(W * 0.5, 0.35), vec2(W, 0.35), w), pane = step(b.y, 3.5) * 0.35; k = mix(k, vec3(0.30, 0.36, 0.36), pane); em *= 1.0 - pane * 0.5; k = mix(k, vec3(0.30), min(1.0, rail)); em *= 1.0 - min(1.0, rail); sun = mix(sun, 1.0, max(pane, min(1.0, rail))); }
+        c = mix(c, k, in1); rel = mix(rel, -0.03, in1); hSun = mix(hSun, sun, in1); hSky = mix(1.0, sky, in1); hEm = em * in1; hGlass = g * in1; hCoat = coat; hRough = mix(hRough, mix(max(r1, 0.4), 0.035, g), in1);
+        // each pane hangs a little out of true and is a little bowed, which breaks up what it mirrors (the tall windows in 2018)
+        if (in1 > 0.5) { if (g > 0.5) { float still = 1.0 - far; vec2 v = vec2(hh(id * 1.7 + sd * 7.0 + vWl.z) - 0.5, hh(id * 2.9 + sd * 3.0 + vWl.z + 9.0) - 0.5) * 0.016 + (vec2(hn(h * vec2(0.8, 1.5) + id * 3.0), hn(h * vec2(1.5, 0.8) + id * 5.0 + 40.0)) - 0.5) * 0.014; hN = normalize(N + (R * v.x + U * v.y) * still); } else hN = nn; }
+      }
+    }
+    diffuseColor.rgb *= c; reliefH = rel * (1.0 - smoothstep(0.03, 0.2, max(w.x, w.y)));
+  }`;
+
+const held = registerCache(new Map<string, THREE.Material>());
+/** The one material of every modern wall; use it with `Walls` (houses.ts), giving `PANE` and `SKIN` where a house has `OPEN` and `WALL`. */
+export function modernMat(): THREE.Material {
+  const hit = held.get('modern'); if (hit) return hit;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.houseSun = DAY.sun; sh.uniforms.shopNight = DAY.night;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wl, wk; varying vec2 vHs; flat varying vec4 vWl, vWk;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHs = uv; vWl = wl; vWk = wk;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + ROOM + GLSL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + MAIN)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = hRough;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif (dot(hN, hN) > 0.0) normal = hN; else ${RELIEF}`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hEm;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ vec3 mirror = vec3(hCoat) * vec3(0.90, 1.0, 1.06); material.specularColor = mix(material.specularColor, mirror, hGlass); material.specularColorBlended = mix(material.specularColorBlended, mirror, hGlass); }')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directDiffuse *= mix(hSun, hSun * 0.35, hGlass); reflectedLight.directSpecular *= hSun; reflectedLight.indirectDiffuse *= hSky;
+        // what the glass mirrors (hCoat: how much of it, coated glass two to four times as much as plain): the sky above the roofs across the way, and dark walls below
+        // them, less of those the higher the window (the office's upper floors are blue and its tall windows dark, 2018)
+        if (hGlass > 0.0) { vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); float az = atan(rw.z, rw.x) * 9.0, top = max(0.02, (58.0 - vHs.y - vWl.z) / 190.0) + 0.07 * hn(vec2(az, 1.5)) + 0.03 * hn(vec2(az * 5.0, 8.0));
+          reflectedLight.indirectSpecular *= mix(1.0, mix(0.16, 1.25, smoothstep(top - 0.015, top + 0.015, rw.y)), hGlass); }`);
+  };
+  m.customProgramCacheKey = () => 'modern-v1'; held.set('modern', m); return m;
+}

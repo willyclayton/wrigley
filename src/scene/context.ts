@@ -1,4 +1,8 @@
-import { shopWindows } from './shops';
+import { boardAt, CLOCKS, gallagherOffice, railGlass } from './office';
+import { modernMat, PANE, SKIN } from './modern';
+import { plazaPeople, plazaThings } from './plaza';
+import { Clump, PLANT, PLANT_SHEET, drawPlants, plantCards, plantMat } from './planting';
+import { roofKit } from './roofs';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P2, dist, hash, pointInPoly, smooth } from './geom';
@@ -423,12 +427,12 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const buckets = new Map<string, { gb: GB; feat: string; m: THREE.Material; cast: boolean }>();
   const B = (feat: string, key: string, m?: THREE.Material, cast = true): GB => {
     const k = feat + '|' + key; let b = buckets.get(k);
-    if (!b) { b = { gb: key === 'house' ? new Walls() : new GB(), feat, m: m ?? (key === 'house' ? houseMat() : CT.mat(key as Parameters<typeof CT.mat>[0])), cast }; buckets.set(k, b); }
+    if (!b) { b = { gb: key === 'house' || key === 'modern' ? new Walls() : new GB(), feat, m: m ?? (key === 'house' ? houseMat() : key === 'modern' ? modernMat() : CT.mat(key as Parameters<typeof CT.mat>[0])), cast }; buckets.set(k, b); }
     return b.gb;
   };
   const put = (o: THREE.Object3D | null) => { if (o) g.add(o); };
   /** Things that move on the city clock (engine.ts cityT): called with the time and the step, in seconds. */
-  const cityTicks: ((t: number, dt: number) => void)[] = [];
+  const cityTicks: ((t: number, dt: number) => void)[] = [], clumps: Clump[] = [], treesAt: P2[] = [];
   let trainArrivals = (_t0: number, _t1: number) => 0;
   /** A flat or sloping four-cornered face given as three.js points in ring order, turned to face `want`. */
   const ring = (gb: GB, q: number[][], k: THREE.Color, uvFt: number, want: number[] = [0, 1, 0], uv?: number[]) => {
@@ -568,7 +572,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   // 2022.jpg); the years 1975 and 2005 for that, and the 1951 mix before 1951, are assumptions.
   const ROOFS = [0xb0aba0, 0x57544f, 0xa39e94, 0xbab5aa, 0x4d4a46, 0x938e85, 0x6f6b63, 0xaaa59a].concat(year >= 1975 ? [0x9c9e9c, 0x4a4846, 0xa9aaa6] : [], year >= 2005 ? [0xc9cac6, 0xd6d7d2, 0xb7b9b6] : []);
   const FRAME_PAINT = [0xe8e4d8, 0xd9d2bc, 0xc9ccc0, 0xb7a98c, 0xa7b0a4, 0xe0d8c4, 0x8f8676, 0xd8c9a0];
-  interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; glassSouth?: boolean; paint?: number; roofK?: number; pitch?: number }
+  interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; paint?: number; roofK?: number; pitch?: number }
   /** Feet from the middle of a wall to the sidewalk in front of it. */
   const yardOf = (a: P2, b: P2) => { const q = nearest(net, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); return q.r ? q.d - q.r.hw - q.r.walk : 99; };
   const emit = (s: Spec) => {
@@ -578,13 +582,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const par = s.style === 'frame' || s.hip || s.gable ? 0 : s.style === 'plain' ? 1.2 : modern ? 3.4 : 2.6, top = h + par, y0 = -0.7;
     const t = (0.88 + 0.2 * h0) * (modern ? 1 : soot), tint = new THREE.Color(t, t * (0.97 + 0.04 * h1), t * (0.94 + 0.06 * h2));
     const wallK = s.style === 'frame' ? K(s.paint ?? FRAME_PAINT[Math.floor(h1 * FRAME_PAINT.length)]).multiplyScalar(soot) : s.style === 'plain' ? K(s.color ?? 0xb9b4a8).multiplyScalar(0.95 * (year < 1962 ? 0.92 : 1)) : tint;
-    const atlas = B(s.feat, modern ? 'atlasNew' : 'atlasOld'), rows = modern ? CT.NEW.rows : CT.OLD.rows, stripsRow = modern ? CT.NEW.strips : CT.OLD.strips;
+    const atlas = B(s.feat, 'atlasOld'), rows = CT.OLD.rows, stripsRow = CT.OLD.strips;
     let up = 0, gr = 0, strip = -1, baseStrip = -1;
     if (s.style === 'shop') gr = h0 < 0.5 ? CT.OLD.shopA : CT.OLD.shopB;
     else if (s.style === 'ware') { up = gr = CT.OLD.ware; strip = 0; }
     else if (s.style === 'inst') { up = gr = s.face === 'brown' ? CT.OLD.instTan : CT.OLD.inst; strip = s.face === 'brown' ? 1 : 0; baseStrip = 4; }
-    else if (s.style === 'mid') { up = gr = CT.NEW.mid; strip = 3; }
-    else if (modern) { up = CT.NEW[s.style as 'glass']; gr = up + 1; strip = s.style === 'panel' ? 1 : 0; }
     // the flats, the frame houses and the floors over the shops are built and shaded in houses.ts
     const hw = B(s.feat, 'house') as Walls, own = s.style === 'flat' || s.style === 'shop' || s.style === 'frame' || !!KNOWN[s.id], wall = s.id === 210328639 ? WALL.cream : s.style === 'frame' ? WALL.board : WALL[(s.style === 'shop' && s.face === 'stone' ? 'buff' : s.face ?? 'red')], bld = 0.05 + 0.9 * hash(s.id * 0.913 + 3), hk = s.style === 'frame' ? wallK : tint;
     const yard = p0.map((q, i) => yardOf(q, p0[(i + 1) % p0.length])), plan = own ? layout(p0, A.face, yard, s.id, s.style === 'flat' && !s.hip && !s.gable && !FLAT_FRONT.has(s.id)) : null, p = plan?.p ?? p0;
@@ -645,21 +647,38 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       if (wall === WALL.stone || wall === WALL.brown) { const mk = wall === WALL.stone ? WALL.trim : WALL.metal; hw.run(line, [[0, h - 0.9], [0.18, h - 0.8], [0.18, h + 0.4], [0.35, h + 0.5]], mk, tint, bld); hw.run(line, [[0.35, h + 0.5], [1.15, h + 0.75], [1.35, h + 1.3], [1.4, h + 1.6], [0, h + 1.85]], mk, tint, bld); }
       else { hw.run(line, [[0, h - 0.6], [0.16, h - 0.5], [0.16, h - 0.1], [0.36, h], [0.36, h + 0.5], [0, h + 0.62]], WALL.trim, tint, bld); hw.run(line, [[0, top - 0.75], [0.2, top - 0.7], [0.2, top + 0.02], [0, top + 0.02]], WALL.trim, tint, bld); }
     }
+    // a building of today (modern.ts): bays of equal width, shops or wide windows at the sidewalk, a coping
+    const anew = modern && !plan;
+    if (anew) {
+      const mw = B(s.feat, 'modern') as Walls, sk = { nbrick: SKIN.dark, panel: SKIN.precast, glass: SKIN.fascia, mid: SKIN.buff }[s.style as 'nbrick'], big = A.area > 9000, bw = s.style === 'glass' ? 22 : s.style === 'panel' ? 14 : big ? 15.5 : 12.5, cope = s.style === 'nbrick' || s.style === 'glass' ? SKIN.black : SKIN.trim;
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length], L = dist(a, b); if (L < 0.05) continue; const street = A.face[i], m = Math.max(1, Math.round(L / bw)), at = (q: number): P2 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q];
+        for (let j = 0; j < m; j++) {
+          const qa = at(j / m), qb = at((j + 1) / m), x = L * j / m, small = L / m < 5.5, hs = hash(s.id * 0.7 + i * 5.3 + j * 1.9);
+          for (let f = 0; f < n; f++) {
+            const kind = small ? PANE.none : !f ? street ? (big || A.shop || s.feat === 'newBuild' ? PANE.shop : PANE.loft) : hs < 0.6 ? PANE.none : PANE.sash : s.style === 'glass' ? PANE.curtain : s.style === 'mid' || (big ? j % 5 !== 2 : j % 2 === 0) ? PANE.loft : PANE.sash;
+            mw.panel(qa, qb, f ? base + f * sh : y0, base + (f + 1) * sh, kind, sk, tint, bld, hash(s.id * 1.3 + i * 3.7 + j * 11.9 + f * 5.3), x);
+          }
+          mw.panel(qa, qb, h, top, PANE.none, sk, tint, bld, 0.5, x);
+          if (street && big && s.style !== 'glass' && j % 2 === 0 && L > 40) mw.block(at((x - (j ? 0.8 : 0)) / L), at((x + (j ? 0.8 : 1.6)) / L), 0.5, y0, h, sk, tint, bld);
+        }
+      }
+      if (s.style !== 'glass' && n > 1) mw.run(p, [[0, base + sh - 0.8], [0.6, base + sh - 0.75], [0.6, base + sh], [0, base + sh + 0.15]], SKIN.trim, tint, bld, true);
+      mw.run(p, [[0, top - 0.6], [0.3, top - 0.6], [0.3, top + 0.12], [-1.1, top + 0.12], [-1.1, h]], cope, tint, bld, true);
+    }
     let run = h0 * 3;
-    if (!plan) for (let i = 0; i < p.length; i++) {
+    if (!plan && !anew) for (let i = 0; i < p.length; i++) {
       const a = p[i], b = p[(i + 1) % p.length], L = dist(a, b); if (L < 0.05) continue;
       if (s.style === 'plain') { B(s.feat, 'plain').wall(a, b, y0, top, run, run + L / 14, 0, top / 14, wallK); run += L / 14; continue; }
-      const faced = A.face[i] || modern || s.style === 'frame' || s.style === 'inst' || s.style === 'ware';
+      const faced = A.face[i] || s.style === 'frame' || s.style === 'inst' || s.style === 'ware';
       if (!faced || L < 5) {
         // party, side and rear walls in common brick, one window row per storey
         side(a, b, top, i); continue;
       }
       const reps = Math.max(0.5, Math.round(L / 12) / 2), k = s.style === 'frame' ? wallK : tint;
       const street = A.face[i];
-      // the office on Gallagher Way: glass toward the plaza (south), terracotta toward Clark and Waveland (2017-22 photographs)
-      let glassy = false; if (s.glassSouth) { const ga = toGrid(a), gb = toGrid(b), gc = toGrid(cen(p)); glassy = Math.abs(gb[0] - ga[0]) > Math.abs(gb[1] - ga[1]) && (ga[1] + gb[1]) / 2 < gc[1]; }
       for (let f = 0; f < n; f++) {
-        const row = glassy ? (f === 0 ? CT.NEW.glass + 1 : CT.NEW.glass) : f === 0 && street ? gr : up, [v0, v1] = CT.rowV(row, rows);
+        const row = f === 0 && street ? gr : up, [v0, v1] = CT.rowV(row, rows);
         const ya = f === 0 ? (baseStrip >= 0 ? base : y0) : base + f * sh, yb = base + (f + 1) * sh;
         atlas.wall(a, b, ya, yb, 0, reps, f === 0 && baseStrip < 0 ? v0 : v0, v1, k);
       }
@@ -685,7 +704,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     } else {
       const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(ROOFS[Math.floor(h2 * ROOFS.length)]);
       B(s.feat, 'roof', undefined, false).poly(p, h, rk, flatUV(48));
-      if (par > 0) { // the parapet: its inner face and a coping of pale tile or stone (1951 aerial)
+      if (par > 0 && !anew) { // the parapet: its inner face and a coping of pale tile or stone (1951 aerial)
         const m = p.length, off = 1.1, q = p.map((b, i): P2 => {
           const a = p[(i + m - 1) % m], c = p[(i + 1) % m], l1 = dist(a, b) || 1, l2 = dist(b, c) || 1, n1 = [-(b[1] - a[1]) / l1, (b[0] - a[0]) / l1], n2 = [-(c[1] - b[1]) / l2, (c[0] - b[0]) / l2], k = Math.max(0.4, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
           return [b[0] + (n1[0] + n2[0]) / k * off, b[1] + (n1[1] + n2[1]) / k * off]; });
@@ -701,7 +720,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         if (A.area > 2600) { const q = inside(h2, 0.3); if (pointInPoly(q, p) && nearestEdge(q, p) > 8) pl.box(q[0], q[1], h, 8, 7, 6, ANG_E, K(0x8f8676).multiplyScalar(soot)); } // stair bulkhead
         else if (h0 > 0.55) { const q = inside(h0, 0.25); pl.box(q[0], q[1], h, 5, 1.2, 3.5, ANG_E, K(0xaab4b8)); } // skylight
       }
-      if ((modern || year >= 1972) && A.area > 1500 && (modern || h0 > 0.4)) for (let c = 0; c < (modern ? Math.min(6, Math.ceil(A.area / 4000)) : 1); c++) { const q = inside(h2 + c * 0.31, 0.2 + 0.45 * hash(s.id + c)); if (pointInPoly(q, p) && nearestEdge(q, p) > 6) pl.box(q[0], q[1], h, 7, 3.6, 5, ANG_E, K(0xa9aeb0)); }
+      if (s.style !== 'plain') roofKit(pl, { p, ...o, y: h, area: A.area, year, modern, id: s.id, clear: q => nearestEdge(q, p) });
       // open timber back porches
       if (s.style === 'flat' && A.rear >= 0 && n >= 2 && A.area > 900) {
         const a = p0[A.rear], b = p0[(A.rear + 1) % p0.length], L = dist(a, b);
@@ -738,92 +757,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const ZACH = 424621447, Z_POD = 30, Z_DECK = 21, Z_FL = 10.6, Z_NF = 5, Z_LOW = Z_POD + Z_NF * Z_FL, Z_HIGH = Z_LOW + 15, Z_DRUMTOP = Z_HIGH + 0.8;
   // along the Clark face, feet north of its south end where the rounded corner starts; depth is feet in from the Clark wall
   const Z_SET = 26, Z_FRONT = 46, Z_TOPS = 200, Z_T1 = [100, 170], Z_TWR = [170, 194], Z_T2 = [204, 290], Z_BAY = [172, 196];
-  const zTex = (key: string, wFt: number, hFt: number, draw: (c: CanvasRenderingContext2D, X: (ft: number) => number, Y: (ft: number) => number) => void) => {
-    const ppf = 12, m = canvasMat('zach-' + key, Math.round(wFt * ppf), Math.round(hFt * ppf), (c, _w, h) => draw(c, ft => ft * ppf, ft => h - ft * ppf)) as THREE.MeshStandardMaterial;
+  const zGreen = () => { // the planted podium roof: low green with straw-coloured patches (2022 aerial)
+    const m = canvasMat('zach-green', 240, 240, c => { c.fillStyle = '#6c8a45'; c.fillRect(0, 0, 240, 240); for (let k = 0; k < 900; k++) { c.fillStyle = ['#7f9d50', '#5b7839', '#8f8a55'][k % 3]; c.fillRect(240 * hash(k * 1.3), 240 * hash(k * 2.7 + 5), 3, 3); } }) as THREE.MeshStandardMaterial;
     if (m.map!.wrapS !== THREE.RepeatWrapping) { m.map!.wrapS = m.map!.wrapT = THREE.RepeatWrapping; m.map!.needsUpdate = true; }
     return m;
-  };
-  const zBrick = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, col: string) => {
-    c.fillStyle = col; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(45,22,12,0.16)';
-    for (let yy = y, r = 0; yy < y + h; yy += 8, r++) { c.fillRect(x, yy, w, 1); for (let xx = x + (r % 2) * 12; xx < x + w; xx += 24) c.fillRect(xx, yy, 1, 8); }
-  };
-  const zGlass = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number) => {
-    const g = c.createLinearGradient(x, y, x + w * 0.7, y + h); g.addColorStop(0, '#879a9b'); g.addColorStop(0.5, '#5d6b6c'); g.addColorStop(1, '#3f4b4d');
-    c.fillStyle = g; c.fillRect(x, y, w, h);
-    if (hash(seed) < 0.45) { c.fillStyle = 'rgba(222,224,214,0.55)'; c.fillRect(x + w * hash(seed + 1) * 0.4, y, w * (0.3 + 0.4 * hash(seed + 2)), h); }   // drawn curtains
-  };
-  // shop windows in black frames between brick piers, 40 ft, up to 15 ft
-  const zShops = (c: CanvasRenderingContext2D, X: (ft: number) => number, Y: (ft: number) => number) => {
-    c.fillStyle = '#1b1d20'; c.fillRect(X(2.5), Y(15), X(35), X(14.2));
-    for (let k = 0; k < 6; k++) zGlass(c, X(3 + k * 5.75), Y(14.5), X(5.25), X(13.2), k * 3.1);
-    c.fillStyle = '#1b1d20'; c.fillRect(X(2.5), Y(11.6), X(35), X(0.4));
-  };
-  // the panes of zShops, by the same numbers, open into rooms (shops.ts), two to the 40 ft
-  const zRooms = (key: string, h: number, m: THREE.MeshStandardMaterial) => shopWindows(m, key, 40, `
-    vec2 z = vec2(fract(vMapUv.x) * 40.0, vMapUv.y * ${h.toFixed(2)}); float b = fract((z.x - 3.0) / 5.75) * 5.75, e = clamp(du.x, 0.02, 0.5);
-    rm = smoothstep(0.0, e, b) * smoothstep(0.0, e, 5.25 - b) * step(3.0, z.x) * step(z.x, 37.5) * smoothstep(0.0, e, z.y - 1.3) * smoothstep(0.0, e, 14.5 - z.y) * (1.0 - smoothstep(-e, 0.0, z.y - 11.2) * smoothstep(-e, 0.0, 11.6 - z.y));
-    rw = 20.0; rh = 15.5; rn = floor(vMapUv.x * 2.0); rp = vec2(fract(z.x / 20.0) * 20.0, z.y); rk = 2.0;`);
-  const zMat = {
-    // two storeys of podium, 40 ft: the shop windows, a sign band, two big upper windows and a coping
-    pod2: () => zRooms('pod2', Z_POD, zTex('pod2', 40, Z_POD, (c, X, Y) => {
-      zBrick(c, 0, 0, X(40), X(Z_POD), '#a96844'); zShops(c, X, Y);
-      for (const x0 of [3, 21]) { c.fillStyle = '#1b1d20'; c.fillRect(X(x0), Y(28), X(16), X(8.5)); for (let k = 0; k < 4; k++) zGlass(c, X(x0 + 0.4 + k * 3.9), Y(27.6), X(3.5), X(7.7), x0 + k); }
-      c.fillStyle = '#8a5236'; c.fillRect(0, Y(Z_POD), X(40), X(0.9));
-    })),
-    // one storey of podium under a terrace: the shop windows, brick to the deck, and the terrace's glass rail on the coping
-    pod1: () => zRooms('pod1', Z_DECK + 3.5, zTex('pod1', 40, Z_DECK + 3.5, (c, X, Y) => {
-      zBrick(c, 0, 0, X(40), X(Z_DECK), '#a96844'); zShops(c, X, Y);
-      c.fillStyle = '#8a5236'; c.fillRect(0, Y(Z_DECK), X(40), X(0.7));
-      c.fillStyle = '#a9bcc0'; c.fillRect(0, Y(Z_DECK + 3.5), X(40), X(3.5)); c.fillStyle = '#2a2b2d'; c.fillRect(0, Y(Z_DECK + 3.5), X(40), X(0.25));
-      for (let x = 0; x < 40; x += 5) c.fillRect(X(x), Y(Z_DECK + 3.5), X(0.15), X(3.5));
-    })),
-    // level 2 behind the terraces: tall glass in black frames, 30 ft
-    l2: () => zTex('l2', 30, Z_POD - Z_DECK, (c, X, Y) => {
-      c.fillStyle = '#1b1d20'; c.fillRect(0, 0, X(30), X(Z_POD - Z_DECK));
-      for (let k = 0; k < 6; k++) zGlass(c, X(k * 5 + 0.3), Y(Z_POD - Z_DECK - 0.6), X(4.4), X(Z_POD - Z_DECK - 1.2), k * 2.3 + 40);
-    }),
-    // one room floor of glass, 30 ft: a grey fascia at the slab, then panes about 5 ft wide
-    glass: () => zTex('glass', 30, Z_FL, (c, X, Y) => {
-      c.fillStyle = '#8f9497'; c.fillRect(0, 0, X(30), X(Z_FL));
-      for (let k = 0; k < 6; k++) zGlass(c, X(k * 5 + 0.15), Y(Z_FL), X(4.7), X(Z_FL - 1.9), k * 7.7 + 1);
-      c.fillStyle = '#7d8487'; for (let k = 0; k <= 6; k++) c.fillRect(X(k * 5) - 2, Y(Z_FL), 4, X(Z_FL - 1.9));
-    }),
-    // the recessed brick bay: a glazed door and window behind a balcony with a glass railing on a grey slab
-    bay: () => zTex('bay', 24, Z_FL, (c, X, Y) => {
-      zBrick(c, 0, 0, X(24), X(Z_FL), '#c48c6c');
-      c.fillStyle = '#5a5e60'; c.fillRect(X(4), Y(9.6), X(16), X(9)); zGlass(c, X(4.4), Y(9.3), X(7.4), X(8.5), 5); zGlass(c, X(12.2), Y(9.3), X(7.4), X(8.5), 9);
-      c.fillStyle = '#a7a9a6'; c.fillRect(X(2), Y(0.8), X(20), X(0.8));
-      c.fillStyle = 'rgba(184,204,208,0.55)'; c.fillRect(X(2), Y(4.3), X(20), X(3.5)); c.fillStyle = '#2a2b2d'; c.fillRect(X(2), Y(4.4), X(20), 2);
-    }),
-    // the band on top: red-tan brick with horizontal grooves
-    groove: () => zTex('groove', 30, Z_HIGH - Z_LOW, (c, X) => {
-      zBrick(c, 0, 0, X(30), X(Z_HIGH - Z_LOW), '#b36a4a'); c.fillStyle = 'rgba(60,28,16,0.35)'; for (let y = 0.6; y < Z_HIGH - Z_LOW; y += 1.25) c.fillRect(0, X(y), X(30), 2);
-      c.fillStyle = '#8f9497'; c.fillRect(0, 0, X(30), X(0.5));
-    }),
-    // the drum: a transom at each floor and mullions about 5 ft apart
-    drum: () => zTex('drum', 30, Z_FL, (c, X, Y) => {
-      c.fillStyle = '#8f9497'; c.fillRect(0, 0, X(30), X(Z_FL));
-      for (let k = 0; k < 6; k++) zGlass(c, X(k * 5 + 0.12), Y(Z_FL - 0.1), X(4.76), X(Z_FL - 0.7), k * 5.3 + 2);
-    }),
-    // unphotographed sides: brick with punched windows
-    back: () => zTex('back', 20, Z_FL, (c, X, Y) => {
-      zBrick(c, 0, 0, X(20), X(Z_FL), '#b0705a');
-      for (const x of [2.5, 12.5]) { c.fillStyle = '#6f7275'; c.fillRect(X(x), Y(8.6), X(5), X(6)); zGlass(c, X(x + 0.25), Y(8.35), X(4.5), X(5.5), x); }
-    }),
-    // the back block's face above the low roof: plain brick (2022 aerial)
-    plainb: () => zTex('plainb', 20, 10, (c, X) => zBrick(c, 0, 0, X(20), X(10), '#b0705a')),
-    // the planted podium roof: low green with straw-coloured patches (2022 aerial)
-    green: () => zTex('green', 20, 20, (c, X) => {
-      c.fillStyle = '#6c8a45'; c.fillRect(0, 0, X(20), X(20));
-      for (let k = 0; k < 900; k++) { c.fillStyle = ['#7f9d50', '#5b7839', '#8f8a55'][k % 3]; c.fillRect(X(20 * hash(k * 1.3)), X(20 * hash(k * 2.7 + 5)), 3, 3); }
-    }),
-    // the entrance tower: grey-brown brick with a tall window over the doors
-    tower: () => zTex('tower', 22, 40, (c, X, Y) => {
-      zBrick(c, 0, 0, X(22), X(40), '#857a78');
-      c.fillStyle = '#1b1d20'; c.fillRect(X(5), Y(37), X(12), X(19)); for (let k = 0; k < 3; k++) zGlass(c, X(5.4 + k * 3.8), Y(36.6), X(3.4), X(18.2), k + 20);
-      c.fillStyle = '#1b1d20'; c.fillRect(X(4), Y(14), X(14), X(14)); for (let k = 0; k < 2; k++) zGlass(c, X(4.5 + k * 6.6), Y(10.5), X(6.3), X(10.3), k + 30);
-      c.fillStyle = '#2a2b2d'; c.fillRect(X(3), Y(14.5), X(16), X(1.2));
-    }),
   };
   // a sign quad standing 0.4 ft off the wall from a to b (canvas left at a, which is on the viewer's left from outside)
   const zSign = (gb: GB, a: P2, b: P2, y0: number, y1: number) => {
@@ -843,14 +780,19 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   };
   const hotelZachary = (b: ContextData['buildings'][0]) => {
     const A = analyse(net, 'b' + b.id, b.p), p = A.p, F = 'hotel', n = p.length;
-    const W = (key: keyof typeof zMat) => B(F, 'zach-' + key, zMat[key]());
+    const mw = B(F, 'modern') as Walls, zb = 0.63;
+    /** Wall from a to c between two heights, cut in bays about w wide; s0: feet along the front so far. */
+    const Z = (a: P2, c: P2, y0: number, y1: number, pane: number, skin: number, w = 1e9, s0 = 0, k = WHITE) => { const l = dist(a, c), m = Math.max(1, Math.round(l / w)); for (let i = 0; i < m; i++) { const q = (t: number): P2 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; mw.panel(q(i / m), q((i + 1) / m), y0, y1, pane, skin, k, zb, hash(y0 * 1.7 + (s0 + l * i / m) * 0.31), s0 + l * i / m); } };
+    /** The podium's wall: shops in black frames between brick piers, a band for the signs, and over it wide windows or a terrace. */
+    const podium = (a: P2, c: P2, s0: number, two: boolean) => { Z(a, c, -0.7, 15.6, PANE.shop, SKIN.brick, 20, s0); if (two) { Z(a, c, 15.6, 18.6, PANE.none, SKIN.brick, 1e9, s0); Z(a, c, 18.6, Z_POD, PANE.loft, SKIN.brick, 20, s0); } else { Z(a, c, 15.6, Z_DECK, PANE.none, SKIN.brick, 1e9, s0); B(F, 'glassrail', railGlass(), false).wall(a, c, Z_DECK, Z_DECK + 3.5, 0, 1, 0, 1, WHITE); }
+      mw.run([a, c], [[0, (two ? Z_POD : Z_DECK) - 0.7], [0.25, (two ? Z_POD : Z_DECK) - 0.7], [0.25, (two ? Z_POD : Z_DECK) + 0.15], [-1, (two ? Z_POD : Z_DECK) + 0.2]], SKIN.brick, WHITE, zb); };
     const plain = B(F, 'plain');
     // the Clark face is the longest side; footprints run counter-clockwise, so it runs south to north with the inside on its left
     let ci = 0; for (let i = 0; i < n; i++) if (dist(p[i], p[(i + 1) % n]) > dist(p[ci], p[(ci + 1) % n])) ci = i;
     const a0 = p[ci], c0 = p[(ci + 1) % n], L = dist(a0, c0), dir: P2 = [(c0[0] - a0[0]) / L, (c0[1] - a0[1]) / L], nIn: P2 = [-dir[1], dir[0]], ang = Math.atan2(dir[1], dir[0]);
     const S = (q: P2) => (q[0] - a0[0]) * dir[0] + (q[1] - a0[1]) * dir[1], D = (q: P2) => (q[0] - a0[0]) * nIn[0] + (q[1] - a0[1]) * nIn[1];
     const pt = (s: number, d: number): P2 => [a0[0] + dir[0] * s + nIn[0] * d, a0[1] + dir[1] * s + nIn[1] * d];
-    const floors = (gb: GB, a: P2, c: P2, u0: number, u1: number, z0 = Z_POD, nf = Z_NF) => gb.wall(a, c, z0, z0 + nf * Z_FL, u0, u1, 0, nf, WHITE);
+    const floors = (pane: number, skin: number, a: P2, c: P2, s0: number, w = 1e9, z0 = Z_POD, z1 = Z_LOW) => { const nf = Math.max(1, Math.round((z1 - z0) / Z_FL)); for (let f = 0; f < nf; f++) Z(a, c, z0 + (z1 - z0) * f / nf, z0 + (z1 - z0) * (f + 1) / nf, pane, skin, w, s0); };
     // the drum: the circle that touches the Clark line and the Addison line, its radius about half the south end's width
     let j = ci; while (dist(p[(j - 1 + n) % n], p[j]) < 16) j = (j - 1 + n) % n;
     const s0 = p[(j - 2 + n) % n], sl = dist(s0, p[j]), sd: P2 = [(p[j][0] - s0[0]) / sl, (p[j][1] - s0[1]) / sl];
@@ -863,11 +805,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // ---- the podium
     for (let i = 0; i < n; i++) {
       const q0 = p[i], q1 = p[(i + 1) % n], l = dist(q0, q1); if (l < 0.05) continue;
-      if (i !== ci) { if (A.face[i] || S(q0) < sC) W('pod2').wall(q0, q1, -0.7, Z_POD, 0, l / 40, 0, 1, WHITE); else floors(W('back'), q0, q1, 0, l / 20, -0.7, (Z_POD + 0.7) / Z_FL); continue; }
+      if (i !== ci) { if (A.face[i] || S(q0) < sC) podium(q0, q1, 0, true); else floors(PANE.sash, SKIN.brick, q0, q1, 0, 11, -0.7, Z_POD); continue; }
       const cuts = cutAt(0, L, [Z_T1[0], Z_T1[1], Z_T2[0], Z_T2[1]]);
       for (let k = 0; k + 1 < cuts.length; k++) {
-        const x0 = pt(cuts[k], 0), x1 = pt(cuts[k + 1], 0), u0 = cuts[k] / 40, u1 = cuts[k + 1] / 40;
-        if (inT((cuts[k] + cuts[k + 1]) / 2)) W('pod1').wall(x0, x1, -0.7, Z_DECK + 3.5, u0, u1, 0, 1, WHITE); else W('pod2').wall(x0, x1, -0.7, Z_POD, u0, u1, 0, 1, WHITE);
+        const x0 = pt(cuts[k], 0), x1 = pt(cuts[k + 1], 0);
+        podium(x0, x1, cuts[k], !inT((cuts[k] + cuts[k + 1]) / 2));
       }
     }
     // the terraces: a deck one storey up, brick ends, and a pergola of timber beams on two girders
@@ -875,7 +817,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     for (const [ta, tb] of [Z_T1, Z_T2]) {
       const deck = clipF(clipF(strip, S, ta, true), S, tb, false);
       if (deck.length >= 3) plain.poly(deck, Z_DECK + 0.05, K(0x8d8478), flatUV(10));
-      plain.wall(pt(ta, 0), pt(ta, Z_SET), Z_DECK, Z_POD, 0, 1, 0, 1, K(0xa96844)); plain.wall(pt(tb, Z_SET), pt(tb, 0), Z_DECK, Z_POD, 0, 1, 0, 1, K(0xa96844));
+      Z(pt(ta, 0), pt(ta, Z_SET), Z_DECK, Z_POD, PANE.none, SKIN.brick); Z(pt(tb, Z_SET), pt(tb, 0), Z_DECK, Z_POD, PANE.none, SKIN.brick);
       for (let s = ta + 2; s < tb - 1; s += 3.5) { const m = pt(s, Z_SET / 2); plain.box(m[0], m[1], Z_POD - 1, 0.6, 0.9, Z_SET - 2, ang, timber); }
       for (const d of [2.5, Z_SET - 3]) {
         const m = pt((ta + tb) / 2, d); plain.box(m[0], m[1], Z_POD - 2, tb - ta - 2, 1, 0.8, ang, timber);
@@ -884,10 +826,12 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     }
     // the planted roof: the south end round the drum, and along Clark where there is no terrace
     for (const g of [clipF(p, S, sC, false), ...[[sC, Z_T1[0]], [Z_T1[1], Z_T2[0]], [Z_T2[1], 1e4]].map(([x, y]) => clipF(clipF(strip, S, x, true), S, y, false))])
-      if (g.length >= 3) W('green').poly(g, Z_POD + 0.2, WHITE, flatUV(20));
+      if (g.length >= 3) B(F, 'zach-green', zGreen()).poly(g, Z_POD + 0.2, WHITE, flatUV(20));
     // the entrance tower: a charcoal brick box standing 2 ft proud of the podium, 40 ft high, back to the slab
-    { const [ta, tb] = Z_TWR, f0 = pt(ta, -2), f1 = pt(tb, -2), r0 = pt(ta, Z_SET), r1 = pt(tb, Z_SET), tw = W('tower');
-      tw.wall(f0, f1, -0.7, 40, 0, 1, 0, 1, WHITE); tw.wall(r0, f0, -0.7, 40, 0, 0.12, 0, 1, WHITE); tw.wall(f1, r1, -0.7, 40, 0.88, 1, 0, 1, WHITE);
+    { const [ta, tb] = Z_TWR, f0 = pt(ta, -2), f1 = pt(tb, -2), r0 = pt(ta, Z_SET), r1 = pt(tb, Z_SET);
+      for (const [ya, yb, pn] of [[-0.7, 14.5, PANE.shop], [14.5, 17, PANE.none], [17, 38, PANE.loft], [38, 40, PANE.none]]) Z(f0, f1, ya, yb, pn, SKIN.charcoal);
+      Z(r0, f0, -0.7, 40, PANE.none, SKIN.charcoal); Z(f1, r1, -0.7, 40, PANE.none, SKIN.charcoal); mw.run([r0, f0, f1, r1], [[0, 39.4], [0.3, 39.4], [0.3, 40.4], [-1, 40.4], [-1, 40]], SKIN.black, WHITE, zb);
+      { const c0 = pt((ta + tb) / 2, -5); plain.box(c0[0], c0[1], 14.2, tb - ta - 5, 0.9, 6.5, ang, K(0x26231f)); } // the canopy over the doors (2018)
       plain.poly([f0, f1, r1, r0], 40, K(0x5f5856), flatUV(10)); }
 
     // ---- above the podium: the slab along Clark (low near the drum, under the band to the north) and the block behind it
@@ -901,26 +845,25 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const cuts = cutAt(S(q0), S(q1), [Z_T1[0], Z_T1[1], Z_T2[0], Z_T2[1], Z_BAY[0], Z_BAY[1]]);
       for (let k = 0; k + 1 < cuts.length; k++) {
         const sa = cuts[k], sb = cuts[k + 1], m = (sa + sb) / 2, x0 = pt(sa, Z_SET), x1 = pt(sb, Z_SET);
-        if (inT(m)) W('l2').wall(x0, x1, Z_DECK, Z_POD, sa / 30, sb / 30, 0, 1, WHITE);
-        if (m > Z_BAY[0] && m < Z_BAY[1]) floors(W('bay'), x0, x1, (sa - Z_BAY[0]) / 24, (sb - Z_BAY[0]) / 24); else floors(W('glass'), x0, x1, sa / 30, sb / 30);
-        if (band) W('groove').wall(x0, x1, Z_LOW, Z_HIGH, sa / 30, sb / 30, 0, 1, WHITE);
+        if (inT(m)) Z(x0, x1, Z_DECK, Z_POD, PANE.strip, SKIN.black, 25, sa);
+        if (m > Z_BAY[0] && m < Z_BAY[1]) floors(PANE.balcony, SKIN.brick, x0, x1, sa, 12); else floors(PANE.room, SKIN.fascia, x0, x1, sa);
+        if (band) Z(x0, x1, Z_LOW, Z_HIGH, PANE.none, SKIN.groove, 1e9, sa);
       }
     };
     const railK = K(0xa3a8aa);
-    edges(low, (q0, q1) => { if (on(q0, q1, D, Z_SET)) { face(q0, q1, false); plain.wall(q0, q1, Z_LOW, Z_LOW + 3.5, 0, 1, 0, 1, railK); } });
+    edges(low, (q0, q1) => { if (on(q0, q1, D, Z_SET)) { face(q0, q1, false); B(F, 'railing').wall(q0, q1, Z_LOW, Z_LOW + 3.5, 0, dist(q0, q1) / 3, 0, 1, railK); } });
     edges(high, (q0, q1) => {
-      const l = dist(q0, q1);
       if (on(q0, q1, D, Z_SET)) face(q0, q1, true);
-      else if (on(q0, q1, S, Z_TOPS)) W('groove').wall(q0, q1, Z_LOW, Z_HIGH, 0, l / 30, 0, 1, WHITE);
-      else if (!on(q0, q1, D, Z_SET + Z_FRONT)) { floors(W('glass'), q0, q1, 0, l / 30); W('groove').wall(q0, q1, Z_LOW, Z_HIGH, 0, l / 30, 0, 1, WHITE); }
+      else if (on(q0, q1, S, Z_TOPS)) Z(q0, q1, Z_LOW, Z_HIGH, PANE.none, SKIN.groove);
+      else if (!on(q0, q1, D, Z_SET + Z_FRONT)) { floors(PANE.room, SKIN.fascia, q0, q1, 0); Z(q0, q1, Z_LOW, Z_HIGH, PANE.none, SKIN.groove); }
     });
     edges(back, (q0, q1) => {
-      const l = dist(q0, q1);
-      if (on(q0, q1, D, Z_SET + Z_FRONT)) { const sb = Math.min(S(q1), Z_TOPS); if (sb > S(q0) + 0.05) W('plainb').wall(q0, pt(sb, Z_SET + Z_FRONT), Z_LOW, Z_HIGH, 0, (sb - S(q0)) / 20, 0, (Z_HIGH - Z_LOW) / 10, WHITE); }
-      else floors(W('back'), q0, q1, 0, l / 20, Z_POD, (Z_HIGH - Z_POD) / Z_FL);
+      if (on(q0, q1, D, Z_SET + Z_FRONT)) { const sb = Math.min(S(q1), Z_TOPS); if (sb > S(q0) + 0.05) Z(q0, pt(sb, Z_SET + Z_FRONT), Z_LOW, Z_HIGH, PANE.none, SKIN.brick, 1e9, 0, K(0xf0dcd4)); }
+      else floors(PANE.sash, SKIN.brick, q0, q1, 0, 11, Z_POD, Z_HIGH);
     });
     if (low.length >= 3) B(F, 'roof', undefined, false).poly(low, Z_LOW + 0.3, K(0xb4b5b0), flatUV(48));
     for (const r of [high, back]) if (r.length >= 3) B(F, 'roof', undefined, false).poly(r, Z_HIGH - 1.4, K(0xd3d5d1), flatUV(48));
+    for (const r of [high, back]) if (r.length >= 3) { const o = obb(r); roofKit(plain, { p: r, ...o, y: Z_HIGH - 1.4, area: o.hl * o.hs * 4, year, modern: true, id: 7 + r.length, clear: q => nearestEdge(q, r) }); } // machines in rows on its roof (2022 aerial); which and where is made up
     // the louvred box over the machinery on the main roof (2022 aerial)
     { const m = pt(280, Z_SET + 36); plain.box(m[0], m[1], Z_HIGH - 1.4, 44, 9, 28, ang, K(0x56595c)); }
 
@@ -928,8 +871,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const NS = 64, ring: P2[] = [], circ = 2 * Math.PI * R;
     for (let k = 0; k < NS; k++) { const t = k / NS * Math.PI * 2; ring.push([C[0] + Math.cos(t) * R, C[1] + Math.sin(t) * R]); }
     for (let k = 0; k < NS; k++) {
-      const q0 = ring[k], q1 = ring[(k + 1) % NS], u0 = k / NS * circ / 30, u1 = (k + 1) / NS * circ / 30;
-      floors(W('drum'), q0, q1, u0, u1); W('drum').wall(q0, q1, Z_LOW, Z_DRUMTOP - 1.2, u0, u1, 0, 1, WHITE);
+      const q0 = ring[k], q1 = ring[(k + 1) % NS], s0 = k / NS * circ;
+      floors(PANE.room, SKIN.fascia, q0, q1, s0); Z(q0, q1, Z_LOW, Z_DRUMTOP - 1.2, PANE.room, SKIN.fascia, 1e9, s0);
       plain.wall(q0, q1, Z_DRUMTOP - 1.2, Z_DRUMTOP + 0.6, 0, 1, 0, 1, K(0x9aa0a3));
     }
     const dm = canvasMat('zach-drumroof', 840, 840, (cx, w, h) => {
@@ -976,13 +919,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (b.p.length < 3) continue;
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
     if (b.id === ZACH) { heights.set(b.id, hotelZachary(b)); continue; }
+    if (feat === 'gallagher') { heights.set(b.id, 72); continue; } // built whole, in office.ts
     let lv = STOREYS[b.id] || b.levels || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
     if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
     if (b.id === 31136054 && year >= 2007) lv = 3; // three storeys of buff brick on Waveland in the 2007 and 2018 photographs (research/catalog/bars.md)
     const hh = hash(b.id * 2.3 + 1), o = obb(A.p), boxy = A.area > o.rect * 0.82;
     let style: Style, face: Spec['face'] = hh < 0.34 ? 'red' : hh < 0.56 ? 'brown' : hh < 0.82 ? 'stone' : 'buff', hip = false, gable = false, color: number | undefined, paint: number | undefined;
     if (feat === 'hotel') style = 'nbrick';
-    else if (feat === 'gallagher') { style = 'nbrick'; face = 'red'; }
     else if (feat === 'newBuild') style = b.id === 445947686 ? 'nbrick' : b.id % 2 ? 'panel' : 'glass'; // Addison & Clark: brick-clad (2018 descriptions)
     else if (b.id === 210331426) { style = 'mid'; } // Sports Corner: cream banded masonry (2010 and 2016 photographs)
     else if (b.id === 210328639) { style = 'panel'; } // 1044 W Waveland (W6, "BRIXEN IVY"): a cream precast frame with full-width recessed balconies (June 2006 photograph research/img/p2/outfield/ov_169954834.jpg)
@@ -999,7 +942,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (b.id === W2_ID && year >= 2006) { style = 'frame'; hip = true; paint = W2_SIDING; } // sided from 2006 (2006-08, 2022 photographs)
     if (b.id === 31136054 && year >= 2007) face = 'buff'; // Murphy's: buff brick on Waveland (2007, 2018 photographs)
     if (b.id === 445947685) face = year <= 1972 ? 'stone' : year < 2018 ? 'buff' : 'brown'; // E2: light stucco in 1935, tan brick in 2010, brown in 2018 (research/catalog/clark.md E2); the stucco is held to 1972 with its gables, an assumption
-    heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, gable, color, paint, glassSouth: feat === 'gallagher' }));
+    heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, gable, color, paint }));
   }
   // ---- fronts of the buildings across Waveland and Sheffield (research/catalog/outfield.md B6, B12, B15) ----
   {
@@ -1834,6 +1777,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const flatLayer = (feature: string, p: P2[], key: string, map: () => THREE.CanvasTexture, uv: (q: P2) => P2, k = WHITE, layer = 3, y = Y_FLAT) => B(feature, 'flat' + key + layer, CT.groundMat(key, map, layer, 0.6), false).poly(p, y, k, uv);
   const gridUV = (fe: number, fn: number) => (q: P2): P2 => { const e = toGrid(q); return [e[0] / fe, e[1] / fn]; };
   const gp = (q: number[][]): P2[] => q.map(([e, n]) => fromGrid(e, n));
+  /** How much of Clark's sidewalks the terracotta boxes at the curb take (2018 on). */
+  const boxes = (name: string) => (year >= 2018 && /Clark/.test(name) ? 2.6 : 0);
   /** East edge of Clark's east sidewalk for a grid north. */
   const clarkEdge = (n: number) => clarkE(n) + 34;
   const WAVE_S = 366; // south edge of Waveland's sidewalk
@@ -2019,12 +1964,12 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     }
     // grey setts round the old brick building at the north end of the park's west wall (2022 aerial; #54555a)
     flatLayer('gallagher', gp([[-257, 245], [-226, 245], [-226, 362], [-257, 362]]), 'setts', () => CT.paving('setts'), flatUV(30), K(0x8a8b90), 4, Y_FLAT + 0.03);
-    // the clock tower at Clark and Waveland: glass, about 20 ft square and 108 ft high, a clock on its plaza and street faces
-    { const q = fromGrid(-490, 370), gl = B('gallagher', 'glass'); gl.box(q[0], q[1], Y_BASE, 20, 108, 20, ANG_E, K(0x4f5b60)); B('gallagher', 'steel').box(q[0], q[1], 108, 21, 1.2, 21, ANG_E, K(0x2a2a2c));
-      for (const [dx, dy, ry] of [[0, -10.3, 0], [-10.3, 0, -Math.PI / 2]] as number[][]) { const c = fromGrid(-490 + dx, 370 + dy), m = new THREE.Mesh(new THREE.CircleGeometry(6.5, 40), clockMat()); m.position.set(c[0], 92, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]) + ry; /* facing grid south, and west */ m.userData.feature = 'gallagher'; g.add(m); } }
+    gallagherOffice({ year, B: B as Parameters<typeof gallagherOffice>[0]['B'], at: fromGrid, plate: (c, nrm, y0, w, h, key) => plate('gallagher', c, nrm, y0, w, h, officeSign(key), false) });
+    // the clocks on the glass tower at Clark and Waveland: white marks and hands on the glass itself (2018), on its plaza and street faces
+    for (const k of CLOCKS) { const c = fromGrid(k.c[0], k.c[1]), a = fromGrid(0, 0), d = fromGrid(k.n[0], k.n[1]); plate('gallagher', c, [d[0] - a[0], d[1] - a[1]], k.y - 4.3, 8.6, 8.6, clockMat(), false); }
     // the video board on the plaza face and the "Gallagher" name on the penthouse band (2018, 2022)
-    { const c = fromGrid(-330, 255.5), m = new THREE.Mesh(new THREE.PlaneGeometry(40, 23), plazaBoardMat(year)); m.position.set(c[0], 22 + 11.5, -c[1]); m.rotation.y = Math.atan2(-GN[0], GN[1]); m.userData.feature = 'gallagher'; g.add(m);
-      const fr = fromGrid(-330, 256.5); B('gallagher', 'steel').box(fr[0], fr[1], 21, 42, 25, 1.4, ANG_E, K(0x1c1d1f)); }
+    { const { c: bc, nrm } = boardAt(), c = fromGrid(bc[0], bc[1]), nr = fromGrid(nrm[0], nrm[1]), m = new THREE.Mesh(new THREE.PlaneGeometry(46, 25.5), plazaBoardMat(year)), ry = Math.atan2(nr[0], -nr[1]); m.position.set(c[0] + nr[0] * 0.1, 43, -(c[1] + nr[1] * 0.1)); m.rotation.y = ry; m.userData.feature = 'gallagher'; g.add(m);
+      B('gallagher', 'steel').box(c[0] - nr[0] * 0.75, c[1] - nr[1] * 0.75, 29.6, 47, 26.8, 1.4, Math.atan2(nr[0], -nr[1]), K(0x1c1d1f)); }
     // Ernie Banks on the plaza from 2018, facing south, on a black plinth about 5 ft high lettered ERNIE BANKS / "MR. CUB" over a
     // small DEDICATED MARCH 31, 2008 (photograph research/img/p2/gallagher/42488184315.jpg). In 2022 the four players' statues were
     // set in a row on the north side of the plaza (mlb.com, May 20, 2022: Fergie Jenkins's unveiled, beside Banks, Williams and
@@ -2050,18 +1995,18 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
       const m = new THREE.Mesh(mergeGeometries(cards)!, grass); m.castShadow = m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m);
     }
-    // "Gallagher Way" and the globe on the terrace fascia, centred west of the board, about 28 ft long (summer 2018,
-    // research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg), on the chord of the curved south face
-    if (year >= 2018) { const A = fromGrid(-384, 234), Bq = fromGrid(-356, 242.5), L = dist(A, Bq), t: P2 = [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L], nr: P2 = [t[1], -t[0]]; plate('gallagher', [(A[0] + Bq[0]) / 2 + nr[0] * 1.2, (A[1] + Bq[1]) / 2 + nr[1] * 1.2], nr, 19.4, 28, 4.4, gwFasciaMat(), false); }
     // The Clark edge (research/catalog/gallagher.md row 5; 2018 photographs 43344242442 and 42488187655): raised planters of red
     // brick, about 3 ft, on a grey plinth under a red-brown stone cap, planted; black picket gates about 3.8 ft between the two
     // of each pair (2018 on, first photographed then). Planter places are read from the photographs, not measured.
     const CA = ANG_E + Math.atan(0.569), wv: P2 = [Math.cos(CA), Math.sin(CA)], tv: P2 = [-wv[1], wv[0]]; // across Clark toward the plaza; along Clark northward
     {
-      const pb = B('gallagher', 'planterBrick', CT.groundMat('planterBrick', CT.planterBrick, 0, 0.4)), pk = B('gallagher', 'plain'), capK = K(0x9b5a3f), soilK = K(0x56663a);
+      const pb = B('gallagher', 'planterBrick', CT.groundMat('planterBrick', CT.planterBrick, 0, 0.4)), pk = B('gallagher', 'plain'), capK = K(0x9b5a3f), soilK = K(0x3b3f26);
       const BU = (w: number, h: number, d: number) => ({ side: [0, 0, w / 2.67, h / 2.67], end: [0, 0, d / 2.67, h / 2.67], roof: [0, 0, w / 2.67, d / 2.67] });
       const cen = (n: number) => fromGrid(clarkEdge(n) + 7, n + 12);
-      for (const n of [-80, -50, 10, 40, 100, 130, 190, 230]) { const q = cen(n); pk.box(q[0], q[1], Y_BASE, 6.3, 0.4, 24.3, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.4, 6, 2.3, 24, CA, WHITE, BU(6, 2.3, 24)); pk.box(q[0], q[1], Y_BASE + 2.7, 6.5, 0.4, 24.5, CA, capK); pk.box(q[0], q[1], Y_BASE + 3.1, 5.2, 0.7, 23.2, CA, soilK); }
+      for (const n of [-80, -50, 10, 40, 100, 130, 190, 230]) { const q = cen(n); pk.box(q[0], q[1], Y_BASE, 6.3, 0.4, 24.3, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.4, 6, 2.3, 24, CA, WHITE, BU(6, 2.3, 24)); pk.box(q[0], q[1], Y_BASE + 2.7, 6.5, 0.4, 24.5, CA, capK); pk.box(q[0], q[1], Y_BASE + 3.1, 5.2, 0.3, 23.2, CA, soilK);
+        // daylilies in bloom, hostas and grass, in patches (planting.ts)
+        for (let i = 0; i < 17; i++) for (let j = 0; j < 4; j++) { const h = hash(n * 1.7 + i * 5.3 + j * 11.9), t = -10.9 + i * 1.36 + (h - 0.5) * 0.7, x = -1.95 + j * 1.3 + (hash(n + i * 2.9 + j * 7.1) - 0.5) * 0.6, patch = hash(n * 0.31 + Math.floor(i / 4) * 3.7 + (j > 1 ? 9 : 0)), kind = patch < 0.42 ? PLANT.lily : patch < 0.75 ? PLANT.hosta : PLANT.sedge, big = 0.85 + h * 0.35;
+          clumps.push({ u: q[0] + tv[0] * t + wv[0] * x, v: q[1] + tv[1] * t + wv[1] * x, y: Y_BASE + 3.3, kind, w: 2.5 * big, h: (kind === PLANT.lily ? 2.2 : 1.6) * big, rot: h * 6 }); } }
       if (year >= 2018) {
         const rl = B('gallagher', 'railing'), fk = K(0x1a1a1a);
         for (const [n0, n1] of [[-80, -50], [10, 40], [100, 130], [190, 230]]) { const a0 = cen(n0), b0 = cen(n1), a: P2 = [a0[0] + tv[0] * 12.2, a0[1] + tv[1] * 12.2], b: P2 = [b0[0] - tv[0] * 12.2, b0[1] - tv[1] * 12.2], L = dist(a, b); rl.wall(a, b, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); rl.wall(b, a, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); }
@@ -2080,13 +2025,12 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         plate('gallagher', at(0, -1.85), neg(tv), 3.7, 3.1, 13.6, gwPylonMat(year === 2018 ? 'led2018' : year >= 2024 ? 'led2024' : 'led'), false);
         for (const [nr, a, b, w] of [[wv, 1.55, 0, 3.4], [neg(wv), -1.55, 0, 3.4], [tv, 0, 1.75, 3], [neg(tv), 0, -1.75, 3]] as [P2, number, number, number][]) plate('gallagher', at(a, b), nr, 17.8, w, 6, gwPylonMat('top'), false);
       }
-      // terracotta planters on the Clark kerb about every 24 ft, from the marquee corner to Waveland (45819183211, summer 2018 by
-      // the pylon it shows; 2019 research/img/p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg; 2022; 2024)
-      if (year >= 2018) for (let n = -212; n <= 340; n += 21) { const r = fromGrid(clarkE(n) + 23 + 2.6, n); pk.box(r[0], r[1], Y_BASE, 2.5, 2.4, 5.6, CA, K(0xbc7a59)); pk.box(r[0], r[1], Y_BASE + 2.4, 2.1, 0.9, 5, CA, K(0x5d6b3a)); }
     }
     // five slim black lamp masts about 34 ft high along the park side of the plaza, about 60 ft apart (June 2017 photograph
     // research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg; 2018; 2022 aerial; 2024)
     { const st = B('gallagher', 'steel'), mk = K(0x1b1c1e); for (const n of [-20, 40, 100, 160, 220]) { const q = fromGrid(-252, n); st.box(q[0], q[1], Y_BASE, 0.8, 34, 0.8, ANG_E, mk); st.box(q[0], q[1], 34, 1.5, 0.9, 1.5, ANG_E, mk); } }
+    { const heads = [-20, 40, 100, 160, 220].map(n => { const q = fromGrid(-252, n); return new THREE.Vector3(q[0], 33.6, -q[1]); }), gl = lampGlows(heads, 0xfff0dc, 8); if (gl) g.add(gl); } // twin floodlights on each (2024); that they are lit at night is an assumption
+    plazaThings({ year, B: B as Parameters<typeof plazaThings>[0]['B'], at: fromGrid, ground: Y_FLAT, put, ticks: cityTicks, pad: q => flatLayer('gallagher', q.map(p => fromGrid(p[0], p[1])), 'setts', () => CT.paving('setts'), flatUV(30), K(0x7d8188), 5, Y_FLAT + 0.035) });
     // the Toyota kiosk against the park-side walkway, about level with the Banks statue (its place is read from the 2017-18
     // photographs and the 2022 aerial, about +-20 ft); its faces in toyotaKioskMat
     {
@@ -2224,7 +2168,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         [1, -1].forEach((sg, si) => {
           if (!pc.open[si]) return;
           // since 2015 the walk by the park lies between the new curb and the new wall
-          const out = parkCurb(year, pc, sg), w0 = out != null ? out + 2 : r.hw + 0.6 + pw + 1.4, w1 = out != null ? out + 9.5 : r.hw + r.walk - 1.2;
+          const out = parkCurb(year, pc, sg), w0 = out != null ? out + 2 : r.hw + 0.6 + pw + 1.4 + boxes(r.name), w1 = out != null ? out + 9.5 : r.hw + r.walk - 1.2;
           const mid = (w0 + w1) / 2, probe: P2 = [pc.m[0] + pc.n[0] * sg * mid, pc.m[1] + pc.n[1] * sg * mid], gap = parkGap(probe);
           const side = gap < (out != null ? 34 : r.walk + 3), gate = gates.some(q => dist(probe, q) < 110) ? 2 : 1;
           // by the park the walk ends at its wall, the property line: keep a foot clear of it
@@ -2243,6 +2187,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         ph += 0.7311; const x = -70 + 345 * Math.pow(hash(ph * 1.7), 0.75), q = fromGrid(x + 66.1, -218 + 13 * hash(ph * 2.9) + 1.57); if (year === 1916 && Math.abs(x - 60) < 14 || hawkers.some(s => dist(s, q) < 7) || !room(q)) continue;
         stood(q);
         const to = fromGrid(x + 66.1 - 10, -160); tiers[1 + Math.floor(hash(ph * 9.9) * 5)].add(q[0], 2.93, -q[1], hash(ph * 5.1) < 0.6 ? Math.atan2(to[0] - q[0], to[1] - q[1]) + (hash(ph * 7.7) - 0.5) : hash(ph * 3.3) * 6.28, ph, true, 0.05);
+      }
+      // Gallagher Way on a game day (plaza.ts)
+      for (const p of plazaPeople(year, full, LITE)) {
+        const q = fromGrid(p.at[0], p.at[1]), o = fromGrid(0, 0), d = fromGrid(p.to[0], p.to[1]); ph += 0.7311; if (!room(q) || hawkers.some(s => dist(s, q) < 7)) continue; stood(q);
+        tiers[p.stays ? 0 : 1 + Math.floor(hash(ph * 9.9) * 5)].add(q[0], p.seat ? Y_FLAT + p.seat + 0.42 : Y_FLAT + 2.95, -q[1], Math.atan2(d[0] - o[0], -(d[1] - o[1])), ph, !p.seat, p.k < 0.9 ? 0 : 0.22, p.k);
       }
       const walkers: THREE.Object3D[] = [];
       tiers.forEach((c, k) => { const grp = new THREE.Group(); grp.name = 'walkers'; grp.userData.walk = k - 1; c.flush(grp, 'streets'); g.add(grp); walkers.push(grp); });
@@ -2266,7 +2215,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       };
       for (const [name, rs] of byName) for (const line of joinLines(rs.map(r => r.p))) for (const part of clipLine(line, toGrid, [NEAR.e0 + 6, NEAR.n0 + 6, NEAR.e1 - 6, NEAR.n1 - 6])) {
         const r = rs[0], pw = r.green ? Math.min(8, r.walk * 0.42) : 0;
-        streetsIn.push({ name, p: part, hw: r.hw, w0: r.hw + 0.6 + pw + 1.4, w1: r.hw + r.walk - 1.2, main: r.main,
+        streetsIn.push({ name, p: part, hw: r.hw, w0: r.hw + 0.6 + pw + 1.4 + boxes(name), w1: r.hw + r.walk - 1.2, main: r.main,
           // since 2015 the cars on Sheffield keep to what is left of the roadway by the park, and people to the new walks
           lane: year >= 2015 && /Sheffield/.test(name) ? shifted(part, (CURB15[0] + SHEFFIELD_E + 20) / 2 - SHEFFIELD_E, ADDISON_N, 405)
             // a street that ends at Waveland opposite the new curb: its cars leave the model 12 ft short of the middle, clear of the walk
@@ -2317,7 +2266,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const tScale = year < 1920 ? 0.42 : year < 1932 ? 0.7 : year < 1968 ? 1.08 : year < 1992 ? 0.72 : year < 2008 ? 0.88 : 1;
     const tDens = year < 1920 ? 0.55 : year < 1968 ? 0.85 : year < 1992 ? 0.45 : 0.8, vase = year < 1975;
     const trees: Place[] = [], tk = [0xffffff, 0xe6f0d8, 0xd8e8c8, 0xf2f2e0, 0xcfe0c0];
-    const tree = (q: P2, sd: number, s = 1) => trees.push({ u: q[0], v: q[1], ang: sd * 2.4, s: tScale * s * (0.75 + 0.5 * hash(sd * 1.9)), y: -0.3, color: tk[Math.floor(hash(sd * 4.1) * tk.length)] });
+    const tree = (q: P2, sd: number, s = 1) => treesAt.push(q) && trees.push({ u: q[0], v: q[1], ang: sd * 2.4, s: tScale * s * (0.75 + 0.5 * hash(sd * 1.9)), y: -0.3, color: tk[Math.floor(hash(sd * 4.1) * tk.length)] });
     let ts = 0;
     for (const r of net.roads) {
       if (r.service) continue; const next = [10, 24];
@@ -2345,8 +2294,12 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       if (data.buildings.some(b => pointInPoly(q, b.p))) continue;
       tree(q, i + 900, 0.85);
     }
-    if (year >= 2017) for (const n of [-70, -40, 20, 50, 110, 140]) tree(fromGrid(clarkEdge(n) + 7, n), n * 3.1, 0.5); // columnar trees in the brick planters on the Clark edge (2018, 2022)
-    for (const m of treeMeshes(vase, trees, 'streets')) put(m);
+    // A narrow upright tree in the middle of each brick bed on the Clark edge: about 17 ft in the 2018 photograph (43344242442),
+    // well over the wall by September 2024 (54288845330); the growth between is an assumption. They stood beside the beds until 26 Dec 2026.
+    if (year >= 2017) { const cols = [-80, -50, 10, 40, 100, 130].map((n, i): Place => { const q = fromGrid(clarkEdge(n) + 7, n + 12); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)), y: 2.6, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher')) put(m); }
+    // three small trees on the office's roof terrace, behind the rail (2018 photograph; held after)
+    if (year >= 2018) for (const [e, n, s] of [[-372, 293, 0.24], [-326, 294, 0.32], [-316, 296, 0.2]]) { const q = fromGrid(e, n); trees.push({ u: q[0], v: q[1], ang: e, s, y: 72, color: tk[2] }); }
+    for (const m of treeMeshes(vase ? 'elm' : 'round', trees, 'streets')) put(m);
 
     // street lamps and line poles
     const lamps = new Map<LampKind, Place[]>(), poles: Place[] = [];
@@ -2371,6 +2324,19 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
     }
     for (const [kind, places] of lamps) put(instances(lampGeo(kind), CT.mat('props'), places, 'streets'));
+    // terracotta planters on the Clark curb about every 24 ft, from the marquee corner to Waveland (45819183211, summer 2018 by
+    // the pylon it shows; 2019 research/img/p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg; 2022; 2024): on the
+    // sidewalk just behind the curb, and none where a lamp stands. They stood in the gutter, in the parked cars, until 26 Dec 2026.
+    if (year >= 2018) {
+      // a box on a wider foot with a rolled lip, about 5 by 2.7 ft and 2.8 ft high (2019), gold flowers in 2018, red ones after
+      const pk = B('gallagher', 'plain'), CA = ANG_E + Math.atan(0.569), posts = [...lamps.values()].flat(), clay = K(0xa9674a), wv: P2 = [Math.cos(CA), Math.sin(CA)];
+      for (let n = -212; n <= 340; n += 21) {
+        const q = fromGrid(clarkE(n) + 28.9, n); if (posts.some(p => dist([p.u, p.v], q) < 4.6) || treesAt.some(t => dist(t, q) < 4.2)) continue;
+        pk.box(q[0], q[1], Y_BASE, 2.7, 0.75, 5, CA, clay); pk.box(q[0], q[1], Y_BASE + 0.75, 2.4, 1.8, 4.7, CA, clay); pk.box(q[0], q[1], Y_BASE + 2.5, 2.8, 0.32, 5.1, CA, clay); pk.box(q[0], q[1], Y_BASE + 2.82, 2.3, 0.08, 4.6, CA, K(0x3b3f26));
+        for (let i = 0; i < 8; i++) { const h = hash(n * 3.1 + i * 7.7), t = -1.8 + (i % 4) * 1.2 + (h - 0.5) * 0.3, x = i < 4 ? -0.55 : 0.55; clumps.push({ u: q[0] - wv[1] * t + wv[0] * x, v: q[1] + wv[0] * t + wv[1] * x, y: Y_BASE + 2.8, kind: year === 2018 ? PLANT.gold : PLANT.red, w: 1.7 + h * 0.4, h: 0.95 + h * 0.4, rot: h * 6 }); }
+      }
+    }
+    if (clumps.length) { const m = new THREE.Mesh(plantCards(clumps), plantMat(canvasMat('bedPlants', ...PLANT_SHEET, drawPlants, 0, true) as THREE.MeshStandardMaterial)); m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m); }
     { // the lamps' glow after dark
       // Their colour: plain bulbs, then mercury vapour (blue-white, 1950s-60s), orange sodium from the 1970s (Chicago Public Library,
       // "Streetlights: photos from the archives") until the city's white LEDs, begun in September 2017 (City of Chicago press release).
@@ -2516,7 +2482,7 @@ const plumeMat = () => Object.assign(canvasMat('plumes', 192, 256, (c, w, h) => 
   for (let i = 0; i < 70; i++) { const x = w * (0.5 + (hash(i * 3.1) - 0.5) * 0.34), l = hash(i * 7.7), dx = (hash(i * 5.3) - 0.5) * w * 0.8, top = h * (0.34 + l * 0.3); c.strokeStyle = ['#5d7a35', '#6f8b42', '#4c662c', '#8b9350'][i % 4]; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + dx * 0.15, h * 0.6, x + dx, top); c.stroke(); }
   for (let i = 0; i < 20; i++) { const x = w * (0.5 + (hash(i * 9.1) - 0.5) * 0.3), dx = (hash(i * 2.3) - 0.5) * w * 0.52, top = h * (0.03 + hash(i * 4.9) * 0.16); c.strokeStyle = '#a59a62'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + dx * 0.2, h * 0.5, x + dx, top + h * 0.1); c.stroke(); c.strokeStyle = i % 2 ? '#cdb583' : '#bfa470'; c.lineWidth = 6.5; c.beginPath(); c.moveTo(x + dx * 0.93, top + h * 0.17); c.lineTo(x + dx, top); c.stroke(); }
 }, 0, true), { side: THREE.DoubleSide, transparent: false, roughness: 1 });
-const clockMat = () => canvasMat('clock', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#20282c'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 2, 0, 7); c.fill(); c.fillStyle = '#ffffff';
+const clockMat = () => canvasMat('clock', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#ffffff';
   for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(w / 2 + Math.cos(a) * w * 0.4, h / 2 + Math.sin(a) * h * 0.4, k % 3 ? 5 : 8, 0, 7); c.fill(); }
   c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + w * 0.2, h / 2 - h * 0.12); c.stroke(); c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 - w * 0.05, h / 2 - h * 0.33); c.stroke(); }, 0.3, true);
 /** Gallagher's globe, simplified: a blue disc shaded light at the top right, white meridians and a dark "G" (2018 photographs). */
@@ -2591,15 +2557,28 @@ const gwFasciaMat = () => canvasMat('gwFascia', 1024, 160, (c, w, h) => {
   c.clearRect(0, 0, w, h); gwGlobe(c, 84, h / 2, 62); c.fillStyle = '#ffffff'; c.strokeStyle = '#1a2233'; c.lineWidth = 5; c.font = '700 112px Georgia, serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
   c.strokeText('Gallagher Way', 170, h / 2 + 4, w - 180); c.fillText('Gallagher Way', 170, h / 2 + 4, w - 180);
 }, 0.25, true);
+/** The office's signs, as the summer 2018 photograph shows them (42488187655): white letters by the globe on the bronze band over the
+ *  terrace and on the box on the roof, the Cubs' emblem in white outline (there in June 2017 too), STARBUCKS over the brick corner,
+ *  and CUBS STORE in blue at the park end of the shops. The store's stands in the 2022 aerial; the others are held after 2018. */
+const officeSign = (key: 'way' | 'gallagher' | 'roundel' | 'starbucks' | 'store') => key === 'way' ? gwFasciaMat() : canvasMat('officeSign-' + key, key === 'roundel' ? 256 : 1024, { gallagher: 210, roundel: 256, starbucks: 144, store: 112 }[key], (c, w, h) => {
+  c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'left';
+  if (key === 'gallagher') { gwGlobe(c, 100, h / 2, 88); c.fillStyle = '#ffffff'; c.font = '700 170px Georgia, serif'; c.fillText('Gallagher', 225, h / 2 + 4, w - 235); }
+  else if (key === 'roundel') { c.strokeStyle = '#eef0f0'; c.lineWidth = 14; c.beginPath(); c.arc(128, 128, 118, 0, 7); c.stroke(); c.lineWidth = 26; c.beginPath(); c.arc(128, 128, 78, 0.62, 2 * Math.PI - 0.62); c.stroke(); c.fillStyle = '#eef0f0'; c.textAlign = 'center'; c.font = '900 62px Arial, sans-serif'; c.fillText('UBS', 146, 132, 104); }
+  else if (key === 'starbucks') { c.fillStyle = '#1b1c1e'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = '700 108px Arial, sans-serif'; c.fillText('STARBUCKS', w / 2, h / 2 + 5, w * 0.82); }
+  else { cubsRoundel(c, 62, h / 2, 48); c.fillStyle = '#2f63d8'; c.font = '700 92px Arial, sans-serif'; c.fillText('CUBS STORE', 135, h / 2 + 5, w - 150); }
+}, key === 'starbucks' ? 0.5 : 0.7, key !== 'starbucks');
 /** The plaza's video board. A screen whose picture changes by the minute, so it shows words only in the years a dated
  *  photograph reads it (research/catalog/facade-new.md section 10):
  *   2017: black, the Toyota emblem, red "TOYOTA", "OFFICIAL VEHICLE OF THE" and a Cubs roundel (June 2017,
  *         research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg);
  *   2018: Wintrust "CHEER FOR YOUR TEAM WITH / CUBS / CHECKING", "OPEN AN ACCOUNT / ACROSS THE STREET AT / WINTRUST BANK"
  *         and a debit card (summer 2018, research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg).
- *  Other years: a plain lit board. The 2022 aerial shows a photo panel and a small-print Gallagher panel too blurred to read. */
+ *   2022: on the right third the Cubs' emblem, "Community. / Confidence. / Competitive Spirit.", the globe and "Gallagher" on bright
+ *         blue, a line under it too small to read; the rest a picture of the park and its crowd whose words run out of the photograph
+ *         (Wrigley_Field_NE_(Gallagher_Way_1).jpg), painted here without them.
+ *  2018's stands to 2021 and 2022's to 2025: the last ones seen, held. */
 const plazaBoardMat = (year: number) => {
-  const face = year === 2017 ? 2017 : year === 2018 ? 2018 : 0;
+  const face = year === 2017 ? 2017 : year < 2022 ? 2018 : 2022;
   return canvasMat('plazaBoard' + face, 768, 444, (c, w, h) => {
     c.textBaseline = 'middle';
     if (face === 2017) {
@@ -2621,8 +2600,14 @@ const plazaBoardMat = (year: number) => {
       c.font = '700 26px Arial, sans-serif'; c.fillText('OPEN AN ACCOUNT', 30, h * 0.83, w * 0.4); c.fillText('ACROSS THE STREET AT', 30, h * 0.91, w * 0.4);
       c.font = '700 46px Georgia, serif'; c.fillText('WINTRUST', w * 0.53, h * 0.86, w * 0.3); c.font = '700 16px Georgia, serif'; c.fillText('BANK', w * 0.78, h * 0.93);
     } else {
-      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1a2c52'); g.addColorStop(1, '#122040'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.fillStyle = 'rgba(0,0,0,0.18)'; for (let x = 0; x < w; x += 6) c.fillRect(x, 0, 1, h); for (let y = 0; y < h; y += 6) c.fillRect(0, y, w, 1);
+      const L = w * 0.635, sky = c.createLinearGradient(0, 0, 0, h * 0.5); sky.addColorStop(0, '#5b8fc6'); sky.addColorStop(1, '#c9d6e2'); c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(255,255,255,0.16)'; c.beginPath(); c.ellipse(L * hash(i * 1.7), h * (0.12 + 0.2 * hash(i * 2.9)), 50 + 60 * hash(i * 4.1), 12 + 16 * hash(i * 5.3), 0, 0, 7); c.fill(); }
+      const poly = (k: string, p: number[]) => { c.fillStyle = k; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i] * L, p[i + 1] * h); c.fill(); };
+      poly('#3c4246', [0.2, 0.52, 1, 0.3, 1, 0.37, 0.2, 0.56]); poly('#6d7175', [0.2, 0.56, 1, 0.37, 1, 0.5, 0.2, 0.62]); poly('#2f5b3a', [0, 0.6, 1, 0.5, 1, 0.56, 0, 0.66]); poly('#a77a55', [0, 0.66, 1, 0.56, 1, 0.6, 0, 0.7]); poly('#4a5a4c', [0, 0.7, 1, 0.6, 1, 1, 0, 1]);
+      for (let i = 0; i < 420; i++) { const y = Math.sqrt(hash(i * 0.73)), r = 2 + 15 * y * y; c.fillStyle = ['#23408e', '#e8e8e4', '#2b4da0', '#b5303a', '#2a2d33', '#c99a7c'][i % 6]; c.beginPath(); c.arc(L * hash(i * 1.31), h * (0.68 + 0.36 * y), r, 0, 7); c.fill(); }
+      const b = c.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#1583cf'); b.addColorStop(1, '#1488d6'); c.fillStyle = b; c.fillRect(L, 0, w - L, h); const m = (L + w) / 2, W = (w - L) * 0.86;
+      cubsRoundel(c, m, h * 0.2, 46); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = '700 27px Arial, sans-serif'; ['Community.', 'Confidence.', 'Competitive Spirit.'].forEach((t, i) => c.fillText(t, m, h * (0.42 + 0.078 * i), W));
+      gwGlobe(c, m, h * 0.755, 30); c.fillStyle = '#ffffff'; c.font = '700 40px Georgia, serif'; c.fillText('Gallagher', m, h * 0.88, W);
     }
   }, 0.9);
 };

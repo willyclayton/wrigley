@@ -8,7 +8,7 @@ import { DAY } from './daylight';
 // The glass itself mirrors the sky above and the dark street below, as the cars' does (cars.ts).
 // The rooms and the goods are made up: no photograph looks into one of these shops. Nothing in them carries words.
 
-const ROOM = /* glsl */`
+export const ROOM = /* glsl */`
   uniform float shopNight;
   float sh1(vec2 p) { p = fract(p * vec2(0.1031, 0.1131)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.17); }
   const vec3 WARES[7] = vec3[7](vec3(0.40, 0.09, 0.06), vec3(0.50, 0.32, 0.09), vec3(0.09, 0.22, 0.13), vec3(0.52, 0.47, 0.35), vec3(0.10, 0.15, 0.27), vec3(0.23, 0.13, 0.07), vec3(0.50, 0.49, 0.46));

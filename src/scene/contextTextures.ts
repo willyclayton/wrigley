@@ -2,6 +2,7 @@ import { shopWindows } from './shops';
 import * as THREE from 'three';
 import { registerCache } from './cache';
 import { empty, painted } from './canvas';
+import { roofDetail } from './roofs';
 import { detailTexture, RELIEF } from './textures';
 
 /**
@@ -143,10 +144,7 @@ export function roofTarTex(): THREE.CanvasTexture {
   return tex('rooftar', 512, 512, (c, w, h) => {
     const r = rng(41);
     c.fillStyle = '#bdbdbb'; c.fillRect(0, 0, w, h);
-    blotch(c, w, h, 30, 30, 120, '70,70,70', 0.22, r); blotch(c, w, h, 22, 20, 90, '255,255,255', 0.16, r);
-    c.strokeStyle = 'rgba(40,40,40,0.28)'; c.lineWidth = 1; for (let y = 0; y < h; y += 32) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(w, y + 0.5); c.stroke(); }
-    for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(${r() > 0.5 ? '40,40,40' : '235,235,235'},0.2)`; c.fillRect(r() * w, r() * h, 20 + r() * 60, 12 + r() * 40); }
-    blotch(c, w, h, 8, 12, 36, '50,46,40', 0.3, r); grain(c, w, h, 12000, 0.1, r);
+    blotch(c, w, h, 40, 12, 40, '70,70,70', 0.05, r); grain(c, w, h, 12000, 0.1, r); // the laps, patches and stains are roofs.ts's
   });
 }
 
@@ -321,7 +319,6 @@ const PAL: Record<string, { b: string[]; m: string }> = {
 /** Row numbers in the pre-war façade atlas. Each row is one storey of a 24-ft-wide front. */
 /** The flats and houses are not here: their walls are drawn in houses.ts. */
 export const OLD = { shopA: 0, shopB: 1, ware: 2, inst: 3, instTan: 4, strips: 5, rows: 6 } as const;
-export const NEW = { glass: 0, nbrick: 2, panel: 4, mid: 6, strips: 7, rows: 8 } as const;
 /** v range (bottom, top) of an atlas row, or of a strip inside the last row. */
 export function rowV(row: number, rows: number, strip = -1): [number, number] {
   const px = rows * ROW;
@@ -398,62 +395,18 @@ function oldAtlas(): Duo {
   return D;
 }
 
-function newAtlas(): Duo {
-  const D = new Duo(512, 1024), r = rng(2018);
-  { // curtain wall
-    const y0 = 0;
-    D.set('#3b4a55', 0.5, 0.08).r(0, y0, 512, ROW);
-    for (let i = 0; i < 6; i++) { const g = D.c.createLinearGradient(0, y0, 0, y0 + ROW); const a = 0.25 + r() * 0.3; g.addColorStop(0, `rgba(150,185,210,${a})`); g.addColorStop(1, `rgba(30,45,60,${a * 0.6})`); D.c.fillStyle = g; D.c.fillRect(i * 85.33, y0, 85.33, ROW - 26); }
-    D.set('#566068', 0.62, 0.3).r(0, y0 + ROW - 26, 512, 26); D.set('#c4c8ca', 0.8, 0.4).r(0, y0 + ROW - 28, 512, 3);
-    for (let i = 0; i < 6; i++) D.set('#c9cdcf', 0.85, 0.35).r(i * 85.33 - 1.5, y0, 3, ROW);
-    D.set('#1c2a34', 0.4, 0.06).r(0, ROW, 512, ROW); // ground floor: tall glazing under a canopy
-    const g = D.c.createLinearGradient(0, ROW, 0, 2 * ROW); g.addColorStop(0, 'rgba(120,150,170,0.3)'); g.addColorStop(1, 'rgba(160,140,100,0.22)'); D.c.fillStyle = g; D.c.fillRect(0, ROW, 512, ROW);
-    D.set('#2b2f33', 0.95, 0.5).r(0, ROW, 512, 16); for (let i = 0; i < 4; i++) D.set('#3a3f44', 0.8, 0.4).r(i * 128 - 2, ROW + 16, 4, ROW - 16);
-    D.set('#4a4f54', 0.7, 0.6).r(0, 2 * ROW - 6, 512, 6);
-  }
-  { // new dark brick with factory-sash windows (the hotel, the purpose-built rooftop building)
-    const y0 = NEW.nbrick * ROW; bricks(D, 0, y0, 512, ROW, ['#6b3d30', '#744436', '#62372b', '#7a4a3a', '#5a3328'], '#4a3832', r);
-    for (let i = 0; i < 3; i++) win(D, 20 + i * 170.6, y0 + 24, 130, 80, r, { frame: '#1f2326', panes: 4, lintel: '#2a2e31', blind: 0.25, sill: true });
-    D.set('#c9c2b0', 0.92, 0.85).r(0, y0 + ROW - 3, 512, 3);
-    const y1 = y0 + ROW; bricks(D, 0, y1, 512, ROW, ['#6b3d30', '#744436', '#62372b', '#7a4a3a'], '#4a3832', r);
-    for (let i = 0; i < 3; i++) { D.set('#1f2326', 0.5, 0.5).r(16 + i * 170.6, y1 + 26, 138, ROW - 26); D.set('#182026', 0.35, 0.06).r(20 + i * 170.6, y1 + 30, 130, ROW - 40); D.tint('rgba(170,150,100,0.18)', 20 + i * 170.6, y1 + 30, 130, ROW - 40); D.room(20 + i * 170.6, y1 + 30, 130, ROW - 40); D.set('#1f2326', 0.5, 0.5).r(84 + i * 170.6, y1 + 30, 3, ROW - 40); }
-    D.set('#22262a', 1, 0.5).r(0, y1 + 6, 512, 14);
-  }
-  { // panel and glass apartments
-    const y0 = NEW.panel * ROW; D.set('#b9b4a8', 0.75, 0.8).r(0, y0, 512, ROW);
-    for (let i = 0; i < 4; i++) { D.set(i === 1 ? '#4a4f55' : i === 3 ? '#8b5f45' : '#c2bdb1', 0.75, 0.75).r(i * 128 + 1, y0 + 1, 126, ROW - 2); win(D, i * 128 + 22, y0 + 22, 84, 84, r, { frame: '#2b2f33', panes: 2, lintel: null, sill: false, blind: 0.3 }); }
-    D.set('#8f8b82', 0.6, 0.8).r(0, y0 + ROW - 2, 512, 2);
-    const y1 = y0 + ROW; D.set('#2f3337', 0.8, 0.6).r(0, y1, 512, ROW); D.set('#c9c5ba', 0.9, 0.7).r(0, y1 + 4, 512, 20);
-    for (let i = 0; i < 4; i++) { D.set('#17222a', 0.4, 0.06).r(i * 128 + 8, y1 + 30, 112, ROW - 38); D.tint('rgba(190,170,120,0.2)', i * 128 + 8, y1 + 30, 112, ROW - 38); D.room(i * 128 + 8, y1 + 30, 112, ROW - 38); D.set('#2f3337', 0.6, 0.5).r(i * 128 + 62, y1 + 30, 3, ROW - 38); }
-  }
-  { // mid-century buff brick with ribbon windows
-    const y0 = NEW.mid * ROW; bricks(D, 0, y0, 512, ROW, ['#bfa57c', '#b59a70', '#c7ad86', '#ad9268'], '#8f7e66', r);
-    for (let i = 0; i < 2; i++) win(D, 34 + i * 256, y0 + 34, 188, 54, r, { frame: '#9aa0a2', panes: 4, lintel: '#c9c5ba', blind: 0.5 });
-  }
-  { // strips: 0 dark metal coping, 1 light coping, 2 concrete base, 3 buff parapet
-    const y = (i: number) => NEW.strips * ROW + i * 25;
-    D.set('#2a2e31', 0.9, 0.5).r(0, y(0), 512, 25); D.set('#3a3f44', 1, 0.4).r(0, y(0), 512, 5);
-    D.set('#b9b4a8', 0.8, 0.8).r(0, y(1), 512, 25); D.set('#d4d2cb', 1, 0.45).r(0, y(1), 512, 5);
-    D.set('#8d8a84', 0.8, 0.9).r(0, y(2), 512, 25);
-    bricks(D, 0, y(3), 512, 25, ['#bfa57c', '#b59a70', '#c7ad86'], '#8f7e66', r); D.set('#d2ccba', 1, 0.85).r(0, y(3), 512, 5);
-  }
-  grain(D.c, 512, 1024, 9000, 0.04, r, 1);
-  return D;
-}
-
 /** The two pictures of a wall drawn together, colour and relief, as two textures. The drawing is shared by the two and then let go. */
 function pair(w: number, h: number, make: () => Duo): [THREE.CanvasTexture, THREE.CanvasTexture] {
   let open: Duo | null = null; const shut = () => { if (open) { empty(open.cv); empty(open.dv); open = null; } };
   const half = (relief: boolean) => (c: Ctx) => { const had = open, D = open ??= make(); c.drawImage(relief ? D.dv : D.cv, 0, 0); if (had) shut(); else setTimeout(shut, 2000); };
   return [wrap(painted(w, h, half(false)), true), wrap(painted(w, h, half(true)), false)];
 }
-function atlasMat(kind: 'old' | 'new'): THREE.MeshStandardMaterial {
-  const key = 'atlas' + kind; const hit = mats.get(key); if (hit) return hit as THREE.MeshStandardMaterial;
-  const [map, data] = pair(512, kind === 'old' ? OLD.rows * ROW : 1024, kind === 'old' ? oldAtlas : newAtlas);
+function atlasMat(): THREE.MeshStandardMaterial {
+  const key = 'atlasold'; const hit = mats.get(key); if (hit) return hit as THREE.MeshStandardMaterial;
+  const [map, data] = pair(512, OLD.rows * ROW, oldAtlas);
   const m = new THREE.MeshStandardMaterial({ map, roughnessMap: data, bumpMap: data, bumpScale: 1.6, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
-  // the shops: two to a tile of 24 ft in the old rows, one across the tile in the new; the glass is what D.room marked
-  const W = kind === 'old' ? 12 : 24, rows = kind === 'old' ? OLD.rows : NEW.rows, n = (24 / W).toFixed(1);
-  shopWindows(m, kind, 24, `rm = texture2D(roughnessMap, vMapUv).b; rn = floor(vMapUv.x * ${n}); rw = ${W}.0; rp = vec2(fract(vMapUv.x * ${n}) * rw, fract(vMapUv.y * ${rows}.0) * 11.5); rk = ${kind === 'old' ? '0.0' : '1.0'};`);
+  // the shops: two to a tile of 24 ft; the glass is what D.room marked
+  shopWindows(m, 'old', 24, `rm = texture2D(roughnessMap, vMapUv).b; rn = floor(vMapUv.x * 2.0); rw = 12.0; rp = vec2(fract(vMapUv.x * 2.0) * rw, fract(vMapUv.y * ${OLD.rows}.0) * 11.5); rk = 0.0;`);
   mats.set(key, m); return m;
 }
 
@@ -617,19 +570,18 @@ function farWallTex(): THREE.CanvasTexture {
 
 // ---------------------------------------------------------------- materials
 
-type MatKey = 'atlasOld' | 'atlasNew' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
+type MatKey = 'atlasOld' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
 export function mat(key: MatKey): THREE.Material {
   const hit = mats.get(key); if (hit) return hit;
   let m: THREE.Material;
   const S = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, ...o });
   const cut = (map: THREE.Texture, o: THREE.MeshStandardMaterialParameters = {}) => S({ map, alphaTest: 0.5, side: THREE.DoubleSide, ...o });
   switch (key) {
-    case 'atlasOld': return atlasMat('old');
-    case 'atlasNew': return atlasMat('new');
+    case 'atlasOld': return atlasMat();
     case 'plain': m = S({ map: plainTex(), side: THREE.DoubleSide }); break;
     case 'plank': m = S({ map: plankTex(), bumpMap: bumpOf(plankTex()), bumpScale: 1, side: THREE.DoubleSide }); break;
     case 'corr': m = S({ map: corrugatedTex(), bumpMap: bumpOf(corrugatedTex()), bumpScale: 1.5, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide }); break;
-    case 'roof': m = S({ map: roofTarTex(), bumpMap: bumpOf(roofTarTex()), bumpScale: 0.6 }); break;
+    case 'roof': m = roofDetail(S({ map: roofTarTex(), bumpMap: bumpOf(roofTarTex()), bumpScale: 0.6 })); break;
     case 'shingle': m = S({ map: shingleTex(), bumpMap: bumpOf(shingleTex()), bumpScale: 1, side: THREE.DoubleSide }); break;
     case 'porch': m = cut(porchTex()); break;
     case 'truss': m = cut(trussTex(), { roughness: 0.6, metalness: 0.5 }); break;

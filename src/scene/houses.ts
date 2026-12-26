@@ -177,6 +177,10 @@ export class Walls extends GB {
   panel(a: P2, b: P2, y0: number, y1: number, open: number, wall: number, k: THREE.Color, bld: number, seed = 0.5, x = 0) {
     const L = dist(a, b); super.wall(a, b, y0, y1, 0, L, 0, y1 - y0, k); this.tag(L, y1 - y0, y0, seed, open, wall, x, bld);
   }
+  /** A stretch of wall whose top slopes from ya over a to yb over b. */
+  slope(a: P2, b: P2, y0: number, ya: number, yb: number, open: number, wall: number, k: THREE.Color, bld: number, seed = 0.5) {
+    const L = dist(a, b), H = Math.max(ya, yb) - y0, n = this.pos.length / 3; this.quad([a[0], y0, -a[1]], [b[0], y0, -b[1]], [a[0], ya, -a[1]], [b[0], yb, -b[1]], [0, 0, L, H], k); this.uv[(n + 2) * 2 + 1] = ya - y0; this.uv[(n + 3) * 2 + 1] = yb - y0; this.tag(L, H, y0, seed, open, wall, 0, bld);
+  }
   /** A ledge, cornice or step running along a line of field points: `prof` gives its section as [out from the wall, height], from the
    *  wall's foot of it round to the top. The ends are closed. */
   run(line: P2[], prof: [number, number][], wall: number, k: THREE.Color, bld: number, closed = false) {

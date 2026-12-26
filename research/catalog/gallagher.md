@@ -137,3 +137,24 @@ Clark wall is 339 ft long), and depth, feet in from it.
   https://www.ksl.com/article/sports/mlb/cubs-unveil-statue-depicting-hall-of-famer-ryne-sandberg-in-a-familiar-defensive-crouch/51050493
 - Jenkins, May 20, 2022: https://www.mlb.com/news/cubs-honor-fergie-jenkins-wrigley-statue (read only as a search summary). No photograph
   on disk, so his pose is taken from the words and his plinth is left plain.
+
+## Added 26 December 2026: the office's fronts, and the plaza on a game day
+Places on the plaza are grid feet (east, north), read by eye from `1988-2025/Wrigley_Field_NE_(Gallagher_Way_1).jpg` (2022) by a flat fit on the
+lawn's south-east corner: about 10 ft near there, 20 ft at the tents.
+
+| Thing | Seen in | Place and look | Drawn |
+| --- | --- | --- | --- |
+| Front of the office | 2017_plaza-office-videoboard_185029, 2018_plaza-office-banks-statue_42488187655 | Bronze panels in seven bays, glass for the first 20 ft at the west; tall windows y 32-54, low ones 59-67; set-back glass floor to 84, ribbed box to 100 | 2017 on |
+| Clark and Waveland sides | 51816013785 (2022) | Two storeys of brick with tall windows under three of terracotta boards with wide windows, a louver beside each; glass tower with a sloping top | 2017 on |
+| Terrace | 2018, 2022 | Deck at about 18 ft, umbrellas red and tan by turns, strings of bulbs on posts in front | 2017 on |
+| Signs | 2018 | Globe and "Gallagher" on the box; Cubs emblem in white outline (June 2017 too); STARBUCKS white on black at the brick corner; CUBS STORE in blue (a blue sign there in 2022). A sign partly read as "motorola ... room" and one read as "Jostens" are left out | 2017/2018 on, held |
+| Video board | 2022 | Right third: emblem, "Community. / Confidence. / Competitive Spirit.", globe, "Gallagher", one line too small. Left: a picture of the park, words cut off by the edge ("2", "GINS") | 2022 on, held |
+| Bar tables | 2022 | High brown tables in a row 8 ft south of the lawn, 14 ft apart; the first four seen, a fifth assumed | 2022 on |
+| Picnic tables | 2022 | Four brown ones: -262/103, -277/105, -299/106, -320/102 | 2022 on |
+| Water jets | 2022 | A strip of dark paving e -327..-255, n 81..95, a child in swimming trunks on it; number and height of the jets assumed | 2022 on |
+| White tent | 2022; two in 2024_west-north-end-sandberg_54288845405 | North-east of the lawn, open sided | 2022 on; second and a blue and black striped one 2024 on |
+| Cornhole boards, round tables under shut navy umbrellas, red cooler | same, 28 Sep 2024 | On the lawn; between it and the park | 2024 on |
+| People | 2022, 2024 | About a hundred in each picture; in 2022 one knot south-east of the lawn | 2018 on, none in 2020 |
+| Hot dog cart | 2024_plaza-hotdog-cart_54288845330 | Beside a brick planter, the park's curve behind it to the left | moved to -350/112 |
+| Brick beds | 2018_gallagher-way-pylon-zachary_43344242442; 2024_plaza-hotdog-cart_54288845330 | One narrow upright tree in the middle, about 17 ft in 2018, in leaf almost to the ground; yellow daylilies over broad leaves; hostas and grass in 2024 | 2017 on; growth to 2025 assumed |
+| Curb boxes | p2/gallagher/45819183211 (2018), 2019_marquee-corner-from-clark_47996783347 | Terracotta, about 5 ft long and 2.8 ft high, wider foot, rolled lip, behind the curb on the sidewalk; gold flowers in 2018, red over dark leaves in 2019 | 2018 on; red held |

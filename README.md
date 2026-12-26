@@ -32,6 +32,8 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `research/` | Era-by-era research notes and traced map data the model is built from |
 | `src/scene/context.ts` | Streets and everything around the park, by year |
 | `src/scene/houses.ts` | The walls of the flats and houses: brick, boards, windows, bays, steps and cornices |
+| `src/scene/modern.ts`, `office.ts`, `roofs.ts` | Today's buildings: glass, panels and brick; the office on Gallagher Way; flat roofs and what stands on them |
+| `src/scene/plaza.ts`, `planting.ts` | Gallagher Way on a game day: tables, tents, water jets and people; the flowers in the planters |
 | `src/scene/shops.ts` | The rooms seen through the shop windows |
 | `src/scene/light.ts`, `skyvis.ts`, `lampvol.ts`, `sky.ts`, `post.ts` | Light: sky, sun, lamps, clouds, and what happens to the picture before it reaches the screen |
 | `src/scene/players.ts` | The men on the field, placed from a real line-up: who is where, the ball, dugouts and bullpens |
