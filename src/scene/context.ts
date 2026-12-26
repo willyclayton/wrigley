@@ -6,6 +6,7 @@ import { painted, renew } from './canvas';
 import { FEATURES } from '../data/features';
 import * as CT from './contextTextures';
 import { GB, Place, LAMP_HEAD, LampKind, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
+import { OPEN, WALL, Walls, houseMat, layout, type Plan } from './houses';
 import { CAR_LEN, carColors, fleet, parkedCars } from './cars';
 import { viewer } from './humans';
 import { lampGlows, nightGlow } from './daylight';
@@ -95,6 +96,27 @@ const LOOK: Record<number, { style?: Style; face?: 'red' | 'brown' | 'stone' | '
   210329826: { style: 'flat', face: 'stone' }, 210329811: { style: 'shop', face: 'buff' }, 210328599: { style: 'shop', face: 'buff' }, 210328542: { style: 'shop', face: 'buff' }, 445947685: { style: 'shop', face: 'brown' },
 };
 
+/** Flats whose photographs show a flat front, with no bays: 3700-06 and 3708-14 N Sheffield (2022, research/img/p2/flickr/51816012305.jpg)
+ *  and 1032-34 W Waveland (1978, research/img/neighborhood/wc_Wrigley_Rooftops_780819b.jpg). */
+type Row = [number, number, number?][];
+/** Fronts photographed closely enough to draw window by window, west to east or south to north; `south`: the side on Waveland.
+ *  1050 W Waveland (W8), June 2006 (research/img/p2/outfield/ov_169954834.jpg): a stack of balconies between rough stone piers, glazed
+ *  doors behind; in 2017 (ov_34097114982.jpg) deep brick porches in their place, drawn from 2017, the first year seen.
+ *  1048 (W7), 2006: a door on the left under a white hood, windows, and across the top floor an open porch under a cream parapet.
+ *  1044 (W6), 2006: a cream frame, every floor an open porch the width of the front.
+ *  1038 (W4), 2006 (ov_169955121.jpg): a cream ground floor, two floors of open porches, wide glazing at the top.
+ *  3700-06 N Sheffield (W1), 2022 (research/img/p2/flickr/51816012305.jpg): three stacks of recessed porches with black rails, wide
+ *  windows of three lights between them, a door in a stone surround. Its Waveland side has no close photograph: windows by turns. */
+const KNOWN: Record<number, (year: number, south: boolean) => { floors: Row[]; low: [number, number]; top?: number } | undefined> = {
+  158622288: (y, south) => south ? { floors: [[[1, OPEN.porch, y < 2017 ? WALL.base : WALL.red]]], low: [OPEN.cellar, y < 2017 ? WALL.base : WALL.red] } : undefined,
+  210328647: (_, south) => south ? { floors: [[[6.5, OPEN.door], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[2, OPEN.none], [15, OPEN.porch], [2, OPEN.none]]], low: [OPEN.cellar, WALL.base], top: WALL.cream } : undefined,
+  210328639: (_, south) => south ? { floors: [[[1, OPEN.porch]]], low: [OPEN.none, WALL.base] } : undefined,
+  210328617: (_, south) => south ? { floors: [[[7, OPEN.door, WALL.cream], [14, OPEN.wide, WALL.cream]], [[1, OPEN.porch]], [[1, OPEN.porch]], [[1, OPEN.loft]]], low: [OPEN.cellar, WALL.base] } : undefined,
+  210329976: (_, south) => south ? undefined : { floors: [
+    [[2.4, OPEN.none], [9, OPEN.two], [13, OPEN.wide], [9, OPEN.door], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.door], [8, OPEN.wide], [6, OPEN.one], [3.1, OPEN.none]],
+    [[2.4, OPEN.none], [9, OPEN.porch], [13, OPEN.wide], [9, OPEN.one], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.porch], [8, OPEN.wide], [6, OPEN.porch], [3.1, OPEN.none]]], low: [OPEN.cellar, WALL.base] },
+};
+const FLAT_FRONT = new Set([210329976, 210330000, 1058679139, 1058679140]);
 type Style = 'flat' | 'shop' | 'frame' | 'plain' | 'ware' | 'inst' | 'glass' | 'nbrick' | 'panel' | 'mid';
 /** Mean brick colour of each face, for gable ends drawn without the atlas. */
 const FACE_K = { red: 0x8f3f2f, brown: 0x6a4334, stone: 0xb9b2a2, buff: 0xc2a676 } as const;
@@ -212,6 +234,14 @@ function clipNear(poly: P2[], pad: number): P2[] {
   cut(q => q[0] >= NEAR.e0 + pad, X(NEAR.e0 + pad)); cut(q => q[0] <= NEAR.e1 - pad, X(NEAR.e1 - pad)); cut(q => q[1] >= NEAR.n0 + pad, Y(NEAR.n0 + pad)); cut(q => q[1] <= NEAR.n1 - pad, Y(NEAR.n1 - pad));
   return g.map(q => fromGrid(q[0], q[1]));
 }
+/** The corners of a square with sides 2r long round q, squared to the street grid. */
+const gridBoxAt = (q: P2, r: number): P2[] => { const [e, n] = toGrid(q); return gridBox(e - r, n - r, e + r, n + r); };
+/** The unbroken runs of front in a plan, as lines. */
+const fronts = (plan: Plan): P2[][] => {
+  const n = plan.p.length, out: P2[][] = [], st = plan.sides.findIndex((s, i) => s && !plan.sides[(i + n - 1) % n]); if (st < 0) return plan.sides[0] ? [[...plan.p, plan.p[0]]] : [];
+  let line: P2[] | null = null; for (let k = 0; k <= n; k++) { const i = (st + k) % n; if (k < n && plan.sides[i]) { line ??= [plan.p[i]]; line.push(plan.p[(i + 1) % n]); } else if (line) { out.push(line); line = null; } }
+  return out;
+};
 const cen = (p: P2[]): P2 => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length] as P2, [0, 0] as P2);
 const area = (p: P2[]) => Math.abs(p.reduce((a, q, i) => a + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0)) / 2;
 /** Clark Street runs diagonally; this is its east curb line as u for a given v. */
@@ -351,7 +381,6 @@ function obb(p: P2[]) {
 
 const K = (hex: number) => new THREE.Color(hex);
 const nearestEdge = (q: P2, p: P2[]) => Math.min(...p.map((a, i) => segDist(q, a, p[(i + 1) % p.length])[0]));
-const CHIM = { side: [0, 0.52, 0.12, 0.62], end: [0, 0.52, 0.12, 0.62], roof: [0, 0.52, 0.02, 0.54] };
 const WHITE = K(0xffffff);
 
 /** The game a context is built for: how full the park is (0-1, main.ts crowdShare), its first pitch (minutes after midnight)
@@ -394,7 +423,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const buckets = new Map<string, { gb: GB; feat: string; m: THREE.Material; cast: boolean }>();
   const B = (feat: string, key: string, m?: THREE.Material, cast = true): GB => {
     const k = feat + '|' + key; let b = buckets.get(k);
-    if (!b) { b = { gb: new GB(), feat, m: m ?? CT.mat(key as Parameters<typeof CT.mat>[0]), cast }; buckets.set(k, b); }
+    if (!b) { b = { gb: key === 'house' ? new Walls() : new GB(), feat, m: m ?? (key === 'house' ? houseMat() : CT.mat(key as Parameters<typeof CT.mat>[0])), cast }; buckets.set(k, b); }
     return b.gb;
   };
   const put = (o: THREE.Object3D | null) => { if (o) g.add(o); };
@@ -540,33 +569,90 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const ROOFS = [0xb0aba0, 0x57544f, 0xa39e94, 0xbab5aa, 0x4d4a46, 0x938e85, 0x6f6b63, 0xaaa59a].concat(year >= 1975 ? [0x9c9e9c, 0x4a4846, 0xa9aaa6] : [], year >= 2005 ? [0xc9cac6, 0xd6d7d2, 0xb7b9b6] : []);
   const FRAME_PAINT = [0xe8e4d8, 0xd9d2bc, 0xc9ccc0, 0xb7a98c, 0xa7b0a4, 0xe0d8c4, 0x8f8676, 0xd8c9a0];
   interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; glassSouth?: boolean; paint?: number; roofK?: number; pitch?: number }
+  /** Feet from the middle of a wall to the sidewalk in front of it. */
+  const yardOf = (a: P2, b: P2) => { const q = nearest(net, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); return q.r ? q.d - q.r.hw - q.r.walk : 99; };
   const emit = (s: Spec) => {
-    const A = analyse(net, s.key, s.p), p = A.p, h0 = hash(s.id * 1.7), h1 = hash(s.id * 3.1 + 7), h2 = hash(s.id * 5.3 + 2);
+    const A = analyse(net, s.key, s.p), p0 = A.p, h0 = hash(s.id * 1.7), h1 = hash(s.id * 3.1 + 7), h2 = hash(s.id * 5.3 + 2);
     const n = Math.max(1, Math.round(s.storeys)), modern = s.style === 'glass' || s.style === 'nbrick' || s.style === 'panel' || s.style === 'mid';
-    const base = s.style === 'flat' || s.style === 'inst' || s.style === 'frame' ? 3 : 0, h = s.storeys * 11.5 + 3, sh = (h - base) / n;
+    const base = s.style === 'flat' || s.style === 'inst' || s.style === 'frame' || KNOWN[s.id] ? 3 : 0, h = s.storeys * 11.5 + 3, sh = (h - base) / n;
     const par = s.style === 'frame' || s.hip || s.gable ? 0 : s.style === 'plain' ? 1.2 : modern ? 3.4 : 2.6, top = h + par, y0 = -0.7;
     const t = (0.88 + 0.2 * h0) * (modern ? 1 : soot), tint = new THREE.Color(t, t * (0.97 + 0.04 * h1), t * (0.94 + 0.06 * h2));
     const wallK = s.style === 'frame' ? K(s.paint ?? FRAME_PAINT[Math.floor(h1 * FRAME_PAINT.length)]).multiplyScalar(soot) : s.style === 'plain' ? K(s.color ?? 0xb9b4a8).multiplyScalar(0.95 * (year < 1962 ? 0.92 : 1)) : tint;
     const atlas = B(s.feat, modern ? 'atlasNew' : 'atlasOld'), rows = modern ? CT.NEW.rows : CT.OLD.rows, stripsRow = modern ? CT.NEW.strips : CT.OLD.strips;
-    const face = s.face ?? 'red', fi = ['red', 'brown', 'stone', 'buff'].indexOf(face);
-    let up: number, gr: number, strip: number, baseStrip = -1;
-    if (s.style === 'flat') { up = CT.OLD[face]; gr = up + 1; strip = fi; baseStrip = 4; }
-    else if (s.style === 'shop') { up = CT.OLD[face === 'stone' ? 'buff' : face]; gr = h0 < 0.5 ? CT.OLD.shopA : CT.OLD.shopB; strip = face === 'stone' ? 3 : fi; }
+    let up = 0, gr = 0, strip = -1, baseStrip = -1;
+    if (s.style === 'shop') gr = h0 < 0.5 ? CT.OLD.shopA : CT.OLD.shopB;
     else if (s.style === 'ware') { up = gr = CT.OLD.ware; strip = 0; }
     else if (s.style === 'inst') { up = gr = s.face === 'brown' ? CT.OLD.instTan : CT.OLD.inst; strip = s.face === 'brown' ? 1 : 0; baseStrip = 4; }
-    else if (s.style === 'frame') { up = CT.OLD.frame; gr = up + 1; strip = -1; }
     else if (s.style === 'mid') { up = gr = CT.NEW.mid; strip = 3; }
     else if (modern) { up = CT.NEW[s.style as 'glass']; gr = up + 1; strip = s.style === 'panel' ? 1 : 0; }
-    else { up = gr = 0; strip = -1; }
+    // the flats, the frame houses and the floors over the shops are built and shaded in houses.ts
+    const hw = B(s.feat, 'house') as Walls, own = s.style === 'flat' || s.style === 'shop' || s.style === 'frame' || !!KNOWN[s.id], wall = s.id === 210328639 ? WALL.cream : s.style === 'frame' ? WALL.board : WALL[(s.style === 'shop' && s.face === 'stone' ? 'buff' : s.face ?? 'red')], bld = 0.05 + 0.9 * hash(s.id * 0.913 + 3), hk = s.style === 'frame' ? wallK : tint;
+    const yard = p0.map((q, i) => yardOf(q, p0[(i + 1) % p0.length])), plan = own ? layout(p0, A.face, yard, s.id, s.style === 'flat' && !s.hip && !s.gable && !FLAT_FRONT.has(s.id)) : null, p = plan?.p ?? p0;
+    const side = (a: P2, b: P2, y1: number, i: number) => { // party, side and rear walls: common brick, or boards on a frame house, its windows here and there
+      const m = s.style === 'frame' ? WALL.board : modern && KNOWN[s.id] ? wall : WALL.common; let y = base; if (base) hw.panel(a, b, y0, base, OPEN.none, s.style === 'frame' ? WALL.base : m, s.style === 'frame' ? tint : hk, bld);
+      for (let f = 0; f < n; f++, y += sh) hw.panel(a, b, f || base ? y : y0, y + sh, dist(a, b) < 5 ? OPEN.none : OPEN.side, m, hk, bld, hash(s.id + i * 7.3 + f * 1.9)); if (y1 > y) hw.panel(a, b, y, y1, OPEN.none, m, hk, bld);
+    };
+    const doors: [number, number, number][] = []; // middle and half width
+    /** A door's surround in the wall from a to b, and the steps up to it unless it is at the sidewalk. */
+    const doorway = (a: P2, b: P2, grade: boolean) => {
+          const w = dist(a, b), tx = (b[0] - a[0]) / w, ty = (b[1] - a[1]) / w, at = (q: number, o = 0): P2 => [a[0] + tx * (w / 2 + q) + ty * o, a[1] + ty * (w / 2 + q) - tx * o], yd = grade ? y0 : base, hx = Math.min(2.1, w * 0.5 - 0.6), tm = s.style === 'frame' ? WALL.board : WALL.trim, tk = s.style === 'frame' ? wallK : tint;
+          if (grade) { const q = at(0); doors.push([q[0], q[1], hx + 0.8]); }
+          if (hx > 0.8) {
+            for (const sg of [-1, 1]) hw.block(at(sg * (hx + 0.4) - 0.4), at(sg * (hx + 0.4) + 0.4), 0.4, yd, yd + 9.1, tm, tk, bld);
+            hw.run([at(-hx - 0.95), at(hx + 0.95)], [[0, yd + 9], [0.5, yd + 9], [0.55, yd + 9.8], [0.95, yd + 10.1], [0.95, yd + 10.4], [0, yd + 10.6]], tm, tk, bld);
+            if (!grade) {
+              const N = 6, rise = (base - y0 - 0.2) / N, tread = 0.92, land = 1.2, sw = hx + 0.5, wood = s.style === 'frame', sm = wood ? WALL.board : WALL.base, sk = wood ? K(0x9a958a).multiplyScalar(soot) : tint, iron = K(0x1b1d1c), rl = B(s.feat, 'plain');
+              for (let q = 0; q < N; q++) hw.block(at(-sw), at(sw), land + (N - 1 - q) * tread, y0, y0 + 0.2 + (q + 1) * rise, sm, sk, bld);
+              for (const sg of [-1, 1]) { // a hand rail each side, on thin posts
+                const foot = at(sg * sw, land + (N - 1) * tread), head = at(sg * sw, land), yf = y0 + 0.2 + rise, ang = Math.atan2(-(tx), ty);
+                for (let q = 0; q <= 5; q++) { const f = q / 5, o: P2 = [foot[0] + (head[0] - foot[0]) * f, foot[1] + (head[1] - foot[1]) * f]; rl.box(o[0], o[1], yf + (base - yf) * f - 0.1, 0.09, 3.0, 0.09, ang, iron); }
+                const e = 0.07, wx = tx * e, wy = ty * e, A3 = (q: P2, y: number, g: number) => [q[0] + wx * g, y, -(q[1] + wy * g)];
+                for (const g of [-1, 1]) { const q = [A3(foot, yf + 2.85, g), A3(head, base + 2.85, g), A3(foot, yf + 3.0, g), A3(head, base + 3.0, g)]; if (g * sg < 0 === true) rl.quad(q[0], q[1], q[2], q[3], [0, 0, 0.2, 0.02], iron); else rl.quad(q[1], q[0], q[3], q[2], [0, 0, 0.2, 0.02], iron); }
+                rl.quad(A3(foot, yf + 3.0, -1), A3(foot, yf + 3.0, 1), A3(head, base + 3.0, -1), A3(head, base + 3.0, 1), [0, 0, 0.02, 0.2], iron); rl.quad(A3(foot, yf + 3.0, 1), A3(foot, yf + 3.0, -1), A3(head, base + 3.0, 1), A3(head, base + 3.0, -1), [0, 0, 0.02, 0.2], iron);
+              }
+            }
+          }
+        };
+    if (plan) for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length], bays = plan.sides[i]; if (!bays) { side(a, b, top, i); continue; }
+      const L = dist(a, b), shop = s.style === 'shop' && L >= 5; let x = 0;
+      const known = L > 15 ? KNOWN[s.id]?.(year, Math.abs(toGrid(b)[0] - toGrid(a)[0]) > Math.abs(toGrid(b)[1] - toGrid(a)[1])) : undefined;
+      if (known) { // a front drawn from its own photographs: floor by floor from the ground, each a row of [feet, opening, wall]; low: the basement
+        const at = (q: number): P2 => [a[0] + (b[0] - a[0]) * q / L, a[1] + (b[1] - a[1]) * q / L];
+        const grade = yardOf(a, b) < 6.5;
+        for (let f = 0; f < n; f++) { const row = known.floors[Math.min(f, known.floors.length - 1)], sum = row.reduce((t, q) => t + q[0], 0); let q0 = 0;
+          row.forEach(([w, o, m], j) => { const q1 = q0 + w / sum * L, c = at(q0), d = at(q1), door = o === OPEN.door, walk = door && grade; hw.panel(c, d, f ? base + f * sh : walk ? y0 : base, base + (f + 1) * sh, o, m ?? wall, tint, bld, hash(s.id * 1.3 + j * 11.9 + f * 5.3), q0);
+            if (!f && !walk) hw.panel(c, d, y0, base, door || w < 5 ? OPEN.none : known.low[0], known.low[1], tint, bld, hash(s.id + j), q0); if (door) doorway(c, d, grade); q0 = q1; }); }
+        if (par) hw.panel(a, b, h, top, OPEN.none, known.top ?? wall, tint, bld); continue;
+      }
+      if (shop) { const [v0, v1] = CT.rowV(gr, rows); atlas.wall(a, b, y0, base + sh, 0, Math.max(0.5, Math.round(L / 12) / 2), v0, v1, tint); } // the shop front, from the atlas
+      bays.forEach((c, j) => {
+        const grade = c.door && (yardOf(c.a, c.b) < 6.5 || base === 0), sd = (f: number) => hash(s.id * 1.3 + i * 3.7 + j * 11.9 + f * 5.3);
+        for (let f = shop ? 1 : 0; f < n; f++) { const ya = f ? base + f * sh : grade ? y0 : base; hw.panel(c.a, c.b, ya, base + (f + 1) * sh, f ? c.up : c.gr, wall, hk, bld, sd(f), x); }
+        if (base && !grade) hw.panel(c.a, c.b, y0, base, c.low, WALL.base, tint, bld, sd(9), x);
+        if (par) hw.panel(c.a, c.b, h, top, OPEN.none, wall, hk, bld, 0.5, x);
+        if (c.door && !shop) doorway(c.a, c.b, grade);
+        x += dist(c.a, c.b);
+      });
+    }
+    // along each unbroken front: the ledge over the basement, broken where a door stands at the sidewalk, and the cornice
+    const open = (line: P2[]) => { // the parts of a front between its doors at the sidewalk
+      const parts: P2[][] = [[line[0]]]; for (let i = 0; i < line.length - 1; i++) { const a = line[i], L = dist(a, line[i + 1]) || 1; for (const d of doors) { const t = ((d[0] - a[0]) * (line[i + 1][0] - a[0]) + (d[1] - a[1]) * (line[i + 1][1] - a[1])) / L; const q = (x: number): P2 => [a[0] + (line[i + 1][0] - a[0]) * x / L, a[1] + (line[i + 1][1] - a[1]) * x / L]; if (t > 0 && t < L && dist(q(t), [d[0], d[1]]) < 0.5) { parts[parts.length - 1].push(q(Math.max(0.01, t - d[2]))); parts.push([q(Math.min(L - 0.01, t + d[2]))]); } } parts[parts.length - 1].push(line[i + 1]); }
+      return parts; };
+    if (plan && (s.style === 'flat' || s.style === 'shop')) for (const line of fronts(plan)) {
+      if (base) for (const part of open(line)) hw.run(part, [[0, base - 0.25], [0.22, base - 0.25], [0.22, base], [0, base + 0.12]], WALL.trim, tint, bld);
+      if (!par) continue;
+      if (wall === WALL.stone || wall === WALL.brown) { const mk = wall === WALL.stone ? WALL.trim : WALL.metal; hw.run(line, [[0, h - 0.9], [0.18, h - 0.8], [0.18, h + 0.4], [0.35, h + 0.5]], mk, tint, bld); hw.run(line, [[0.35, h + 0.5], [1.15, h + 0.75], [1.35, h + 1.3], [1.4, h + 1.6], [0, h + 1.85]], mk, tint, bld); }
+      else { hw.run(line, [[0, h - 0.6], [0.16, h - 0.5], [0.16, h - 0.1], [0.36, h], [0.36, h + 0.5], [0, h + 0.62]], WALL.trim, tint, bld); hw.run(line, [[0, top - 0.75], [0.2, top - 0.7], [0.2, top + 0.02], [0, top + 0.02]], WALL.trim, tint, bld); }
+    }
     let run = h0 * 3;
-    for (let i = 0; i < p.length; i++) {
+    if (!plan) for (let i = 0; i < p.length; i++) {
       const a = p[i], b = p[(i + 1) % p.length], L = dist(a, b); if (L < 0.05) continue;
       if (s.style === 'plain') { B(s.feat, 'plain').wall(a, b, y0, top, run, run + L / 14, 0, top / 14, wallK); run += L / 14; continue; }
       const faced = A.face[i] || modern || s.style === 'frame' || s.style === 'inst' || s.style === 'ware';
       if (!faced || L < 5) {
         // party, side and rear walls in common brick, one window row per storey
-        const u1 = run + Math.max(0.25, Math.round(L / 6) / 4);
-        B(s.feat, 'common').wall(a, b, y0, top, run, u1, (y0 - base) / (2 * sh) + (s.id % 2) * 0.5, (top - base) / (2 * sh) + (s.id % 2) * 0.5, tint); run = u1; continue;
+        side(a, b, top, i); continue;
       }
       const reps = Math.max(0.5, Math.round(L / 12) / 2), k = s.style === 'frame' ? wallK : tint;
       const street = A.face[i];
@@ -581,7 +667,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       if (par > 0 && strip >= 0) { const [v0, v1] = CT.rowV(stripsRow, rows, strip); atlas.wall(a, b, h, top, 0, reps, v0, v1, k); }
     }
     // roof
-    const o = obb(p);
+    const o = obb(p0);
     if (s.style === 'frame' || s.hip || s.gable) {
       const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
       const P = (ka: number, kb: number, y: number) => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, y, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
@@ -589,6 +675,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const c00 = P(-o.hl - ov, -o.hs - ov, h - 0.6), c01 = P(-o.hl - ov, o.hs + ov, h - 0.6), c10 = P(o.hl + ov, -o.hs - ov, h - 0.6), c11 = P(o.hl + ov, o.hs + ov, h - 0.6);
       ring(sg, [T3(c00), T3(c10), T3(r2), T3(r1)], sk, 1, [0, 1, 0], [0, 0, L2, 0, L2, 2, 0, 2]); ring(sg, [T3(c11), T3(c01), T3(r1), T3(r2)], sk, 1, [0, 1, 0], [0, 0, L2, 0, L2, 2, 0, 2]);
       if (inset) { sg.tri(c01, c00, r1, sk, [0, 0, 2, 0, 1, 2]); sg.tri(c10, c11, r2, sk, [0, 0, 2, 0, 1, 2]); }
+      else if (own) for (const e of [-1, 1]) {
+        const q = [1, -1].map(j => P(e * o.hl, j * o.hs, h)).map(c => [c[0], c[2]] as P2), dx = q[1][0] - q[0][0], dy = q[1][1] - q[0][1], out = (dy * o.ax[0] - dx * o.ax[1]) * e > 0; // the foot of the gable, its outer side on the right
+        hw.gable(out ? q[0] : q[1], out ? q[1] : q[0], h, h + rise * o.hs / (o.hs + ov), s.style === 'frame' ? WALL.board : wall, hk, bld);
+      }
       else { const gk = s.style === 'frame' ? wallK : K(FACE_K[s.face ?? 'red']).multiply(tint), pl = B(s.feat, 'plain'); pl.tri(P(-o.hl, o.hs, h), P(-o.hl, -o.hs, h), P(-o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); pl.tri(P(o.hl, -o.hs, h), P(o.hl, o.hs, h), P(o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); }
       B(s.feat, 'plain').poly(p, h - 0.2, K(0x55504a), flatUV(20));
       if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
@@ -602,19 +692,19 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const cb = B(s.feat, 'plain'), ck = K(modern ? 0x8b8d8d : 0xb5ac9c).multiplyScalar(modern ? 1 : soot), y1 = top + 0.12;
         for (let i = 0; i < m; i++) { const j = (i + 1) % m; if (dist(p[i], p[j]) < 0.3) continue;
           cb.quad([p[i][0], y1, -p[i][1]], [p[j][0], y1, -p[j][1]], [q[i][0], y1, -q[i][1]], [q[j][0], y1, -q[j][1]], [0, 0, dist(p[i], p[j]) / 14, 0.1], ck);
-          if (s.style === 'plain') cb.wall(q[j], q[i], h, y1, 0, 1, 0, 0.2, wallK); else B(s.feat, 'common').wall(q[j], q[i], h, y1, 0, dist(q[i], q[j]) / 24, 0, 0.12, tint); }
+          if (s.style === 'plain') cb.wall(q[j], q[i], h, y1, 0, 1, 0, 0.2, wallK); else hw.panel(q[j], q[i], h, y1, OPEN.none, modern ? wall : WALL.common, tint, bld); }
       }
       const inside = (k: number, f: number): P2 => { const q = p[Math.floor(k * p.length) % p.length]; return [A.c[0] + (q[0] - A.c[0]) * f, A.c[1] + (q[1] - A.c[1]) * f]; };
       const pl = B(s.feat, 'plain');
       if (!modern && s.style !== 'plain' && A.area > 600) { // chimneys
-        for (let c = 0; c < (A.area > 2200 ? 2 : 1); c++) { const q = inside(h1 + c * 0.47, 0.74); if (pointInPoly(q, p)) B(s.feat, 'common').box(q[0], q[1], h, 2, 5.5, 2, ANG_E, tint, CHIM); }
+        for (let c = 0; c < (A.area > 2200 ? 2 : 1); c++) { const q = inside(h1 + c * 0.47, 0.74); if (pointInPoly(q, p)) hw.run(gridBoxAt(q, 1), [[0, h], [0, h + 4.7], [0.2, h + 4.9], [0.2, h + 5.5], [-0.35, h + 5.5], [-0.35, h + 5]], WALL.common, tint, bld, true); }
         if (A.area > 2600) { const q = inside(h2, 0.3); if (pointInPoly(q, p) && nearestEdge(q, p) > 8) pl.box(q[0], q[1], h, 8, 7, 6, ANG_E, K(0x8f8676).multiplyScalar(soot)); } // stair bulkhead
         else if (h0 > 0.55) { const q = inside(h0, 0.25); pl.box(q[0], q[1], h, 5, 1.2, 3.5, ANG_E, K(0xaab4b8)); } // skylight
       }
       if ((modern || year >= 1972) && A.area > 1500 && (modern || h0 > 0.4)) for (let c = 0; c < (modern ? Math.min(6, Math.ceil(A.area / 4000)) : 1); c++) { const q = inside(h2 + c * 0.31, 0.2 + 0.45 * hash(s.id + c)); if (pointInPoly(q, p) && nearestEdge(q, p) > 6) pl.box(q[0], q[1], h, 7, 3.6, 5, ANG_E, K(0xa9aeb0)); }
       // open timber back porches
       if (s.style === 'flat' && A.rear >= 0 && n >= 2 && A.area > 900) {
-        const a = p[A.rear], b = p[(A.rear + 1) % p.length], L = dist(a, b);
+        const a = p0[A.rear], b = p0[(A.rear + 1) % p0.length], L = dist(a, b);
         if (L > 14) {
           const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = ty, ny = -tx, w = Math.min(L * 0.8, 26), m0 = (L - w) / 2, dp = 7.5;
           const q0: P2 = [a[0] + tx * m0, a[1] + ty * m0], q1: P2 = [a[0] + tx * (m0 + w), a[1] + ty * (m0 + w)], q2: P2 = [q1[0] + nx * dp, q1[1] + ny * dp], q3: P2 = [q0[0] + nx * dp, q0[1] + ny * dp];
@@ -919,18 +1009,20 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // W5, 1040-42 W Waveland: the map's footprint already has the two projecting end bays and the recessed centre. Over each bay a
     // pediment gable, its apex about at the parapet top (1978 photograph research/img/p2/interior/1978_lf-bleachers-rooftops_
     // 780819a.jpg); drawn as a gable 16 ft wide running back over the bay, its apex 1.5 ft above the parapet. Brick with light
-    // trim; the gable faces painted red under brown shingles from 2006 (2006 and 2010 photographs, catalog B12).
+    // trim along the slopes; the gable faces painted red from 2006, under brown shingles (2006 and 2010 photographs, catalog B12), which
+    // are held for the years before (an assumption: the 1978 photograph shows only the trim).
     const w5 = bld(826048746);
     if (w5) {
       const pl = B(classify(w5), 'plain'), h = 3 * 11.5 + 3, y0 = h - 2, ya = h + 2.6 + 1.5;
-      const faceK = year >= 2006 ? K(0x9a3328) : K(0x6a3328).multiplyScalar(soot1), roofK = year >= 2006 ? K(0x5a4434) : K(0xcfc6b2).multiplyScalar(soot1);
+      const faceK = year >= 2006 ? K(0x9a3328) : K(0x6a3328).multiplyScalar(soot1), roofK = K(0x5a4434), trimK = (year >= 2006 ? K(0x5a4434) : K(0xcfc6b2)).multiplyScalar(soot1), sg5 = B(classify(w5), 'shingle');
       for (const [e0, e1, n0] of [[-87, -71, 446], [-53, -37, 447]]) {
         const em = (e0 + e1) / 2, nf = n0 - 0.3, nb = n0 + 9.5;
         pl.tri(P3g(e0, nf, y0), P3g(e1, nf, y0), P3g(em, nf, ya), faceK);
         pl.tri(P3g(e1, nb, y0), P3g(e0, nb, y0), P3g(em, nb, ya), faceK);
         for (const [ea, eb] of [[e0 - 0.4, em], [em, e1 + 0.4]]) {
           const yA = ea < em ? y0 - 0.3 : ya + 0.2, yB = ea < em ? ya + 0.2 : y0 - 0.3;
-          pl.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nf - 0.4, yB), P3g(eb, nb, yB), roofK); pl.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nb, yB), P3g(ea, nb, yA), roofK);
+          sg5.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nf - 0.4, yB), P3g(eb, nb, yB), roofK, [0, 0, 0, 0.8, 0.8, 0.8]); sg5.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nb, yB), P3g(ea, nb, yA), roofK, [0, 0, 0.8, 0.8, 0.8, 0]);
+          pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB - 0.7), P3g(eb, nf - 0.45, yB), trimK); pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB), P3g(ea, nf - 0.45, yA), trimK);
         }
       }
     }
@@ -949,23 +1041,6 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const r1 = P3g((ea + eb) / 2, nm - ri / 2, yc), r2 = P3g((ea + eb) / 2, nm + ri / 2, yc);
         const A = P3g(ea, na, yt), Bq = P3g(eb, na, yt), C = P3g(eb, nb, yt), D = P3g(ea, nb, yt);
         pl.tri(A, D, r2, capK); pl.tri(A, r2, r1, capK); pl.tri(C, Bq, r1, capK); pl.tri(C, r1, r2, capK); pl.tri(Bq, A, r1, capK); pl.tri(D, C, r2, capK);
-      }
-    }
-    // W1, 3700-06 N Sheffield: stacks of recessed porches with black railings on the Sheffield front, at its south end, past the
-    // middle and at the north end, on the second and third floors (2022 photograph research/img/p2/flickr/51816012305.jpg,
-    // catalog B6). The recesses are drawn as panels of the buff brick in shade, each with its back door, and a slab with a dark
-    // fascia and a black rail at each floor, as the photograph shows them. Held for every year the building stands, an
-    // assumption: no older photograph shows this face closely.
-    const w1 = bld(210329976);
-    if (w1) {
-      const pl = B(classify(w1), 'plain'), backK = K(0x5c4f3c).multiplyScalar(soot1), doorK = K(0x1c1d1c), slabK = K(0x2c2c2a), railK = K(0x151615), E = 357.06;
-      for (const [n0, n1] of [[446, 455], [497, 505], [513, 519]]) for (const y of [14.5, 26]) {
-        const nm = (n0 + n1) / 2, c = fromGrid(E, nm), w = n1 - n0;
-        pl.box(c[0], c[1], y + 0.6, 0.06, 10.6, w, aE, backK);
-        const dr = fromGrid(E + 0.05, nm + w * 0.18); pl.box(dr[0], dr[1], y + 0.6, 0.06, 7.4, Math.min(3.2, w * 0.4), aE, doorK);
-        const sl = fromGrid(E + 0.75, nm); pl.box(sl[0], sl[1], y, 1.5, 0.6, w + 0.6, aE, slabK);
-        const rl = fromGrid(E + 1.4, nm); pl.box(rl[0], rl[1], y + 3.5, 0.2, 0.25, w + 0.4, aE, railK); pl.box(rl[0], rl[1], y + 0.9, 0.12, 0.15, w + 0.4, aE, railK);
-        for (let k = 0; k <= Math.round(w / 0.6); k++) { const pk = fromGrid(E + 1.4, n0 - 0.2 + (w + 0.4) * k / Math.round(w / 0.6)); pl.box(pk[0], pk[1], y + 0.6, 0.1, 2.9, 0.1, aE, railK); }
       }
     }
   }
@@ -2297,9 +2372,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     }
     for (const [kind, places] of lamps) put(instances(lampGeo(kind), CT.mat('props'), places, 'streets'));
     { // the lamps' glow after dark
-      const heads: THREE.Vector3[] = [], up = new THREE.Vector3(0, 1, 0);
-      for (const [kind, places] of lamps) for (const p of places) heads.push(new THREE.Vector3(LAMP_HEAD[kind][0], LAMP_HEAD[kind][1], 0).applyAxisAngle(up, p.ang).add(new THREE.Vector3(p.u, p.y ?? 0, -p.v)));
-      const gl = lampGlows(heads, year < 1956 ? 0xfff0d0 : year < 2008 ? 0xffc98a : 0xfff4e6, 9); if (gl) g.add(gl);
+      // Their colour: plain bulbs, then mercury vapour (blue-white, 1950s-60s), orange sodium from the 1970s (Chicago Public Library,
+      // "Streetlights: photos from the archives") until the city's white LEDs, begun in September 2017 (City of Chicago press release).
+      // The years here are 1976 and 2018; when these blocks were changed is not known. The acorn lanterns of 2008 on are held white: an assumption.
+      const byColor = new Map<number, THREE.Vector3[]>(), up = new THREE.Vector3(0, 1, 0);
+      const hue = (k: LampKind) => k === 'acorn' ? 0xfff0dc : year < 1956 ? 0xffdca8 : year < 1976 ? 0xd4e8e2 : year < 2018 ? 0xffa856 : 0xfff0dc;
+      for (const [kind, places] of lamps) for (const p of places) { let heads = byColor.get(hue(kind)); if (!heads) byColor.set(hue(kind), heads = []); heads.push(new THREE.Vector3(LAMP_HEAD[kind][0], LAMP_HEAD[kind][1], 0).applyAxisAngle(up, p.ang).add(new THREE.Vector3(p.u, p.y ?? 0, -p.v))); }
+      for (const [color, heads] of byColor) { const gl = lampGlows(heads, color, 9); if (gl) g.add(gl); }
     }
     put(instances(poleGeo('utility'), CT.mat('props'), poles, 'streets')); put(instances(poleGeo('trolley'), CT.mat('props'), spanPoles, 'streetcar'));
 

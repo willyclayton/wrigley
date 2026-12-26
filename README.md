@@ -31,6 +31,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/scene/parkEarly.ts` | Weeghman Park, 1914–22, in its own position and orientation |
 | `research/` | Era-by-era research notes and traced map data the model is built from |
 | `src/scene/context.ts` | Streets and everything around the park, by year |
+| `src/scene/houses.ts` | The walls of the flats and houses: brick, boards, windows, bays, steps and cornices |
 | `src/scene/shops.ts` | The rooms seen through the shop windows |
 | `src/scene/light.ts`, `skyvis.ts`, `lampvol.ts`, `sky.ts`, `post.ts` | Light: sky, sun, lamps, clouds, and what happens to the picture before it reaches the screen |
 | `src/scene/players.ts` | The men on the field, placed from a real line-up: who is where, the ball, dugouts and bullpens |

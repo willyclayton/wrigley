@@ -8,6 +8,7 @@ import * as THREE from 'three';
 //     light and its reflections are cut by it, so it is dim under the decks and in the concourse and open on the field. The
 //     sunlit ground lights what faces it, as far as the place is open.
 //  3. Sun shadows: a second, finer shadow map round the camera, blended into the one that covers the park.
+//     The floodlights, which have no shadow map, stop at the park's walls.
 //  4. Haze brightens toward the sun.
 // Written against three r187 (the version in package-lock.json): `must` stops the build of the page if a chunk has changed.
 
@@ -45,6 +46,14 @@ function must(name: string, from: string, to: string) {
   if (!chunk[name].includes(from)) throw new Error('light.ts: three.js chunk changed: ' + name);
   chunk[name] = chunk[name].replace(from, () => to);
 }
+
+// How far outside the park's walls a point lies, feet (three.js frame: u, height, -v): Sheffield, Waveland (park.ts
+// streetLines) and the backs of the stands. Straight lines, near enough for light.
+chunk.lights_pars_begin = /* glsl */`
+float pastWalls( vec3 p ) {
+	return max( max( p.x + 0.084 * p.z - 388.0, - p.z + 0.084 * p.x - 390.0 ), max( max( p.z - 224.0, - p.x - 222.0 ), ( p.z - p.x ) * 0.7071 - 226.0 ) );
+}
+` + chunk.lights_pars_begin;
 
 // ---- 2. sky light -------------------------------------------------------------------------------------------------
 // The volume rides in the slot three.js keeps for light-probe grids, which reaches every lit material (skyvis.ts makes an
@@ -89,6 +98,12 @@ float skyShare( vec4 s, vec3 n ) {
 		vec3 skyR = transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
 		skySpecular = skyShare( skyS, normalize( mix( skyR, skyWN, 0.3 ) ) );
 		skySpecular *= skySpecular;
+		#if NUM_LIGHT_PROBE_GRIDS > 1
+			// at night the streets have only their lamps: what is left of the sky's light, which keeps the shade under the decks
+			// readable, is cut down out there, so that the lamps stand in pools (2024_back_drone_night.jpg)
+			float street = smoothstep( -16.0, 2.0, pastWalls( skyWP ) ), nightOut = street * probesResolution[ 1 ].z;
+			skyDiffuse *= 1.0 - 0.66 * nightOut; skySpecular *= 1.0 - 0.5 * nightOut;
+		#endif
 		irradiance *= skyDiffuse;
 		#if NUM_DIR_LIGHTS > 0
 		{ // what the sunlit ground throws back up: a wall in open shade gets about as much from the street in front of it as from
@@ -102,7 +117,7 @@ float skyShare( vec4 s, vec3 n ) {
 			vec3 lq = ( skyWP + skyWN * 2.0 - probesMin[ 1 ] ) / ( probesMax[ 1 ] - probesMin[ 1 ] );
 			vec4 lt = textureLod( probesSH[ 1 ], clamp( lq.xzy, 0.0, 1.0 ), 0.0 ) * step( abs( lq.x - 0.5 ), 0.5 ) * step( abs( lq.z - 0.5 ), 0.5 );
 			float over = 0.64 + 0.36 * skyWN.y;
-			irradiance += lt.rgb * ( 1.6 * probesResolution[ 1 ].x * over * smoothstep( 0.02, 0.2, skyS.x ) * ( 1.0 - smoothstep( 0.85, 1.0, lq.y ) ) );
+			irradiance += lt.rgb * ( ( 1.6 + 1.1 * nightOut ) * probesResolution[ 1 ].x * over * smoothstep( 0.02, 0.2, skyS.x ) * ( 1.0 - smoothstep( 0.85, 1.0, lq.y ) ) );
 			#ifndef USE_LIGHTMAP
 			irradiance += vec3( 1.0, 0.86, 0.68 ) * ( lt.a * 1.6 * probesResolution[ 1 ].y * over * ( 1.0 - smoothstep( 0.06, 0.26, skyS.x ) ) );
 			#endif
@@ -141,6 +156,15 @@ must('lights_fragment_maps', 'clearcoatRadiance += getIBLRadiance( geometryViewD
 #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
 ` + src.slice(a + '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'.length);
 }
+
+// The floodlights throw no shadow map, so their light went through the stands and lit the houses across the street like day.
+// It stops at the park's outline (park.ts streetLines and the backs of the stands): the streets are left to their own lamps,
+// and a little spills over the wall onto the top floors and the roofs (night photographs research/img/p2/interior/
+// 2004_night-lights_w2004.jpg, scoreboard/2024_back_drone_night.jpg; how much spills is a judgement by eye).
+must('lights_fragment_begin', 'bool inSpotLightMap;', /* glsl */`bool inSpotLightMap;
+	vec3 floodP = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
+	float floodIn = 1.0 - smoothstep( 0.0, 36.0, pastWalls( floodP ) ) * ( 1.0 - mix( 0.015, 0.22, smoothstep( 24.0, 52.0, floodP.y ) ) );`);
+must('lights_fragment_begin', 'getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight ); directLight.color *= floodIn;');
 
 // ---- 4. haze ------------------------------------------------------------------------------------------------------
 // The plain exponential of real haze (three squares the distance), warmer and brighter looking toward the sun.

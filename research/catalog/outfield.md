@@ -126,7 +126,7 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
 - **2025.** S7-S9 gone at some point in 2025-26 (B19).
 
 ### Waveland north side (W1-W9)
-- **W1** (all years): buff brick #ceb182, stone base #c2b79c, 3 storeys over a raised basement, U-plan, recessed porch stacks. 2004 on: steel stand. By 2022: large 2-level, blue seats.
+- **W1** (all years): buff brick #ceb182, stone base #c2b79c, 3 storeys over a raised basement, U-plan, recessed porch stacks. 2004 on: steel stand. By 2022: large 2-level, blue seats. **Model, 26 Dec 2026:** the Sheffield front is drawn window by window from the 2022 photograph; its Waveland side has no close photograph, so its windows are made up.
 - **W2**:
   - 1951: turret at the west end; two roof billboards ("CLARK").
   - 2006-08: white walls, red turret roof, red Budweiser roof. Measured: the siding is a light greige, about 85% of the white
@@ -148,7 +148,12 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
   - 2016-2022: green WRIGLEYROOFTOPS.COM sign along the parapet.
 - **W4**: front-gabled white frame house until 1998; red brick 4-storey from 1999; railed deck in 2006; "773-248-ROOF" in 2016.
 - **W5**: twin-bay, twin-pediment red brick 3-storey (B12) in all years; blue stand by 2006; steel stand by 2010.
-- **W6, W7, W8**: frame houses (grey-white, front-gabled), then 4-storey rooftop buildings: W7 1996, W8 1999 (model), W6 by 2006. Railed decks in 2006; stands and signs by 2010-2016 (B11). **Model, Dec 2026 (batch 2E):** W4, W6, W7 and W8 are 4 storeys (OSM gave 3); W6 is the cream precast front (`ov_169954834`, `ov_169955121`, `ov_34097114982`). The old 'panel' override had been put on W7, which is red brick.
+- **W6, W7, W8**: frame houses (grey-white, front-gabled), then 4-storey rooftop buildings: W7 1996, W8 1999 (model), W6 by 2006. Railed decks in 2006; stands and signs by 2010-2016 (B11). **Model, Dec 2026 (batch 2E):** W4, W6, W7 and W8 are 4 storeys (OSM gave 3); W6 is the cream precast front (`ov_169954834`, `ov_169955121`, `ov_34097114982`). The old 'panel' override had been put on W7, which is red brick. **Model, 26 Dec 2026:** the four fronts are drawn window by window (`KNOWN` in `context.ts`):
+  - W8 2006: a stack of balconies between rough stone piers, glazed doors behind; 2017: brick porches in their place (drawn from 2017).
+  - W7 2006: door on the left under a white hood, a wide window beside single ones, the top floor an open porch, a cream parapet.
+  - W6 2006: a cream frame, each floor an open porch the width of the front.
+  - W4 2006: a cream ground floor, two floors of open porches, wide glazing at the top.
+  - The rough stone and the hood are simplified: stone courses and the common door surround.
 - **W9**: firehouse, tan-brown brick, red door frame (B16).
 
 ### Signs not to build

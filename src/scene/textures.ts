@@ -537,31 +537,39 @@ export function marqueeTexture(year: number, glow = false, win = false): THREE.C
   // Every other year before 1982 the board is left empty: no photograph reads it.
   const msg: [string, string] | null = year === 1939 ? ['PLAYING HERE', 'CINCINNATI SEPT. 9-10'] : year === 1951 ? ['BUY YOUR TICKETS EARLY', 'PITTSBURGH APRIL 23-24'] : null;
   const board = win ? (era === 5 ? WIN_LED : BOARD_MSG[1997]) : era >= 4 ? BOARD_MSG[year] ?? (era === 5 ? WELCOME_LED : WELCOME_LAMP) : null;
-  // glow: the night map, black but for what is lit. 1982-2015 the letters, stripes and border are red-orange neon tubes and the
-  // board burns in its own colour (2010 night photograph, research/img/p2/facade-old/2010_marquee_night_neon_4784636571.jpg)
-  const neon = glow && era === 4, c100 = year === 2014;
+  // glow: the night map, black but for what is lit. From 1982 the letters, stripes and border are red-orange neon tubes and the
+  // board burns in its own colour (2010 night photograph, research/img/p2/facade-old/2010_marquee_night_neon_4784636571.jpg).
+  // The sign went back up in 2016 with its tubes; no night photograph after 2010 was found, so the neon is held (an assumption) with the
+  // new board burning in its middle and the panel under it dark
+  const neon = glow && era >= 4, c100 = year === 2014;
+  // a neon tube along the path or letter that `draw` strokes: the wide red spill on the painted sign, the red glow close to the tube, and
+  // the tube itself, near yellow where the camera burns out. Each letter is outlined, not filled (2010 and 2003 night photographs)
   const v5 = era === 5 ? (year >= 2024 ? 'c' : year >= 2019 ? 'b' : 'a') : '';
-  return canvasTex('marquee3' + era + v5 + (msg || BOARD_MSG[year] || c100 ? '-' + year : '') + (neon ? 'N' : '') + (win ? 'W' : ''), 1440, 916, (c, w, h) => {
+  return canvasTex('marquee4' + era + v5 + (msg || BOARD_MSG[year] || c100 ? '-' + year : '') + (neon ? 'N' : '') + (win ? 'W' : ''), 1440, 916, (c, w, h) => {
     const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
     // 2024-25 the red has faded to a salmon (2024 and November 2025 photographs, research/img/p2/facade-new/
     // 2024_marquee-cubs-win_54300316640.jpg, 2025_marquee-corner-front_nov25.jpg)
     const body = neon ? '#000000' : era === 5 && year >= 2024 ? '#e8605c' : ['', '#8fb79a', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = neon ? '#ff4f24' : '#f5f4f7';
     c.fillStyle = body; c.fillRect(0, 0, w, h);
+    const tube = (draw: () => void) => { c.lineJoin = c.lineCap = 'round'; for (const [lw, col] of [[34, 'rgba(120,6,2,0.16)'], [20, 'rgba(190,14,4,0.30)'], [11, 'rgba(255,34,10,0.75)'], [4.5, '#ffa444']] as [number, string][]) { c.lineWidth = lw; c.strokeStyle = col; draw(); } };
+    const letters = (s: string, x: number, y: number, mw?: number) => { if (neon) tube(() => c.strokeText(s, x, y, mw)); else c.fillText(s, x, y, mw); };
+    const line = (y: number) => { if (neon) tube(() => { c.beginPath(); c.moveTo(X(-17.8), Y(y)); c.lineTo(X(17.8), Y(y)); c.stroke(); }); else c.fillRect(X(-18), Y(y), 36 * F, 6); };
     // speed-line stripes on the stepped shoulders
-    c.fillStyle = ink; for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) c.fillRect(X(side * x0) - (side < 0 ? 44 : 0), Y(y + i * 0.45), 44, 5);
+    c.fillStyle = ink; if (neon) tube(() => { c.beginPath(); for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) { c.moveTo(X(side * x0), Y(y + i * 0.45)); c.lineTo(X(side * (x0 + 1.1)), Y(y + i * 0.45)); } c.stroke(); });
+    else for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) c.fillRect(X(side * x0) - (side < 0 ? 44 : 0), Y(y + i * 0.45), 44, 5);
     // outline tube, a few inches inside the edge
     c.strokeStyle = ink; c.lineWidth = 5; c.beginPath();
     const half: [number, number][] = [[17.5, 11.9], [16.9, 12.9], [15.9, 14.3], [14.7, 16.5], [14.7, 20.5], [13.2, 20.5], [12.6, 19.5], [11, 20.1], [8, 21.1], [4, 22.1], [0, 22.4]];
-    half.slice().reverse().forEach((p, i) => i ? c.lineTo(X(-p[0]), Y(p[1])) : c.moveTo(X(-p[0]), Y(p[1]))); half.slice(0, -1).forEach(p => c.lineTo(X(p[0]), Y(p[1]))); c.stroke();
+    half.slice().reverse().forEach((p, i) => i ? c.lineTo(X(-p[0]), Y(p[1])) : c.moveTo(X(-p[0]), Y(p[1]))); half.slice(0, -1).forEach(p => c.lineTo(X(p[0]), Y(p[1]))); if (neon) { c.strokeStyle = 'rgba(200,16,6,0.55)'; c.stroke(); } else c.stroke(); // (the edge shows only a dull red in 2010)
     // lettering: hand-drawn bold sans capitals; the top line follows the arch
     c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
     const top = 'WRIGLEY FIELD'; c.font = '900 128px "Arial Black", Arial, sans-serif';
     const R = 74 * F, cy = Y(19.3) + R; // circle the top line sits on
     const adv = top.split('').map(ch => c.measureText(ch).width * 0.93), tot = adv.reduce((a, b) => a + b, 0) * (27 * F / (adv.reduce((a, b) => a + b, 0)));
     let x = -tot / 2; const k = tot / adv.reduce((a, b) => a + b, 0);
-    top.split('').forEach((ch, i) => { const ww = adv[i] * k, ang = (x + ww / 2) / R; c.save(); c.translate(w / 2 + Math.sin(ang) * R, cy - Math.cos(ang) * R); c.rotate(ang); c.scale(k * 0.93, 1); c.fillText(ch, 0, 0); c.restore(); x += ww; });
-    c.font = '900 64px "Arial Black", Arial, sans-serif'; c.fillText('H O M E   O F', w / 2, Y(16.2), 12 * F);
-    c.font = '900 120px "Arial Black", Arial, sans-serif'; c.fillText(era === 1 ? 'THE CUBS' : 'CHICAGO CUBS', w / 2, Y(13.3), (era === 1 ? 19 : 28) * F);
+    top.split('').forEach((ch, i) => { const ww = adv[i] * k, ang = (x + ww / 2) / R; c.save(); c.translate(w / 2 + Math.sin(ang) * R, cy - Math.cos(ang) * R); c.rotate(ang); c.scale(k * 0.93, 1); letters(ch, 0, 0); c.restore(); x += ww; });
+    c.font = '900 64px "Arial Black", Arial, sans-serif'; letters('H O M E   O F', w / 2, Y(16.2), 12 * F);
+    c.font = '900 120px "Arial Black", Arial, sans-serif'; letters(era === 1 ? 'THE CUBS' : 'CHICAGO CUBS', w / 2, Y(13.3), (era === 1 ? 19 : 28) * F);
     // message board, 31.2 x 6.6 ft
     c.fillStyle = neon ? '#000000' : era >= 4 ? '#111216' : '#1a1d22'; c.fillRect(X(-15.6), Y(11.4), 31.2 * F, 6.6 * F);
     // 2014: the panel under the board reads "CELEBRATING 100 YEARS" in white capitals (research/img/p2/facade-old/
@@ -569,7 +577,7 @@ export function marqueeTexture(year: number, glow = false, win = false): THREE.C
     // 2016 on, the panel under the board carries Toyota: the oval emblem in white line and "TOYOTA" in white capitals in August
     // 2016 (research/img/exterior/2017_marquee_grandstand_IMG_2339.jpg); the emblem red on a white square from 2019 (handoff 3C.9;
     // 2024 and 2025 photographs). 2017-18 held as 2016 (an assumption).
-    if (era === 5) {
+    if (era === 5 && !neon) {
       const ex = X(-5.6), ey = Y(2.3), sq = year >= 2019;
       if (sq) { c.fillStyle = '#f7f6f2'; c.fillRect(ex - 1.5 * F, ey - 1.5 * F, 3 * F, 3 * F); }
       c.strokeStyle = sq ? body : ink; c.lineWidth = 0.17 * F;
@@ -581,8 +589,8 @@ export function marqueeTexture(year: number, glow = false, win = false): THREE.C
       c.fillStyle = board.ink;
       for (const [s, x, y, px, mw] of board.rows) { c.font = board.font.replace('#', String(px)); c.fillText(s, X(x), Y(y), mw * F); }
       if (era === 4) { c.fillStyle = 'rgba(17,18,22,0.35)'; for (let i = 0; i < 80; i++) c.fillRect(X(-15.6) + i * 15.6, Y(11.4), 4, 6.6 * F); for (let j = 0; j < 17; j++) c.fillRect(X(-15.6), Y(11.4) + j * 15.6, 31.2 * F, 4); }
-      c.fillStyle = ink; c.fillRect(X(-18), Y(4.7), 36 * F, 6); c.fillRect(X(-18), Y(4.3), 36 * F, 6); // two neon tubes
-      if (neon) { c.fillRect(X(-18), Y(0.5), 36 * F, 6); c.fillRect(X(-18), Y(0.9), 36 * F, 6); } // and two more along the foot (2010 night)
+      c.fillStyle = ink; line(4.7); line(4.3); // two neon tubes
+      if (neon && era === 4) { line(0.5); line(0.9); } // and two more along the foot (2010 night)
     } else {
       // two rows of changeable letters: each row a pair of thin rails the letter plates hang on
       c.fillStyle = 'rgba(245,244,247,0.13)'; for (const y of [11.0, 8.5, 7.8, 5.3]) c.fillRect(X(-15.2), Y(y), 30.4 * F, 3);

@@ -267,7 +267,7 @@ export class Engine {
   /** 0 to 1: a visitor sits among the fans while they celebrate. The lamps light the field and the faces turned to it; the backs in
    *  the next rows, which are what a seat looks at, were black, so the light from all round is raised as the visitor sits down. */
   private amongFans = 0;
-  private rig: THREE.SpotLight[] = []; private flood = 0; private street = 0; private envTimer = 0;
+  private rig: THREE.SpotLight[] = []; private flood = 0; private street = 0; private nightK = 0; private envTimer = 0;
   /** At a night game the seats are lit too: the banks spill across onto the far stands, and lamps under the upper deck light
    *  the rows beneath it. Three wide, soft lamps high over the infield stand in for both, aimed at the lower deck behind the
    *  plate and down each line; no shadows, so the upper deck does not hide the rows under it. */
@@ -305,7 +305,7 @@ export class Engine {
     d.position.copy(sunUp ? L.sunDir : MOON).multiplyScalar(1400).add(new THREE.Vector3(150, 0, -150));
     d.intensity = sunUp ? L.sunI : L.moonI; d.color.copy(sunUp ? L.sunColor : new THREE.Color(0.62, 0.72, 1.0));
     this.hemiI = L.hemiI; this.hemi.intensity = this.hemiI * (1 + 7 * this.amongFans * L.flood); this.hemi.color.copy(L.hemiSky); this.hemi.groundColor.copy(L.hemiGnd);
-    this.exposure = L.exposure; this.expose(); this.flood = L.flood; this.street = L.street; if (this.post) this.post.night = L.night;
+    this.exposure = L.exposure; this.expose(); this.flood = L.flood; this.street = L.street; this.nightK = L.night; if (this.post) this.post.night = L.night;
     this.nearAt.x = 1e9; this.dome.ask(now || navigator.webdriver);
     const fog = this.scene.fog as THREE.FogExp2; fog.color.copy(hazeLight(L.exposure, DAY.hazeL.value)); fog.density = DAY.fogD.value;
     this.scene.environmentIntensity = L.envI;
@@ -779,7 +779,7 @@ export class Engine {
   private draw() {
     const size = this.renderer.getSize(new THREE.Vector2()), info = this.renderer.info; info.reset();
     if (this.post) this.post.camera = this.camera;
-    for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; } w.pins.visible = this.pinsVisible && !this.overlay; }
+    for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; w.lamps!.resolution.z = this.nightK; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     for (const w of [a, b]) if (w) { w.outer ??= w.root.getObjectByName('outer-city'); if (w.outer) w.outer.visible = this.camera.position.y > 45; }
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)

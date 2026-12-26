@@ -14,7 +14,7 @@ const volume = (d: Uint8Array, n: number, l: number) => { const t = new THREE.Da
 export class LampVol extends THREE.Light {
   readonly isLightProbeGrid = true;
   texture: THREE.Data3DTexture; boundingBox = AREA; priority = 1;
-  /** What light.ts reads: strength of the street lamps, and of the lamps indoors. */
+  /** What light.ts reads: strength of the street lamps, and of the lamps indoors; how far it is night. */
   resolution = new THREE.Vector3(0, 1.15, 0);
   constructor(root: THREE.Object3D) { super(0xffffff, 1); this.texture = this.bake(root) ?? (dark ??= volume(new Uint8Array(4), 1, 1)); }
 

@@ -293,10 +293,6 @@ function ashlar(D: Duo, x: number, y: number, w: number, h: number, pal: string[
   for (let yy = y; yy < y + h; yy += 11) for (let xx = x - r() * 30; xx < x + w;) { const bw = 26 + r() * 34; D.set(pal[Math.floor(r() * pal.length)], 0.78 + r() * 0.1, 0.86).r(xx + 0.8, yy + 0.8, bw - 1.2, 10); xx += bw; }
   D.c.restore(); D.d.restore();
 }
-function clapboard(D: Duo, x: number, y: number, w: number, h: number, r: () => number) {
-  D.set('#e6e4de', 0.7, 0.8).r(x, y, w, h);
-  for (let yy = y; yy < y + h; yy += 5) { D.set(`rgb(${222 + Math.floor(r() * 16)},${220 + Math.floor(r() * 16)},${214 + Math.floor(r() * 16)})`, 0.72, 0.8).r(x, yy, w, 4); D.set('#8f8d88', 0.5, 0.9).r(x, yy + 4, w, 1); }
-}
 interface WinOpt { frame?: string; lintel?: string | null; sill?: boolean; blind?: number; panes?: number; arch?: boolean; glass?: string }
 function win(D: Duo, x: number, y: number, w: number, h: number, r: () => number, o: WinOpt = {}) {
   const frame = o.frame ?? '#d9d3c4';
@@ -323,7 +319,8 @@ const PAL: Record<string, { b: string[]; m: string }> = {
 };
 
 /** Row numbers in the pre-war façade atlas. Each row is one storey of a 24-ft-wide front. */
-export const OLD = { red: 0, brown: 2, stone: 4, buff: 6, shopA: 8, shopB: 9, ware: 10, frame: 11, inst: 13, instTan: 14, strips: 15, rows: 16 } as const;
+/** The flats and houses are not here: their walls are drawn in houses.ts. */
+export const OLD = { shopA: 0, shopB: 1, ware: 2, inst: 3, instTan: 4, strips: 5, rows: 6 } as const;
 export const NEW = { glass: 0, nbrick: 2, panel: 4, mid: 6, strips: 7, rows: 8 } as const;
 /** v range (bottom, top) of an atlas row, or of a strip inside the last row. */
 export function rowV(row: number, rows: number, strip = -1): [number, number] {
@@ -333,33 +330,7 @@ export function rowV(row: number, rows: number, strip = -1): [number, number] {
 }
 
 function oldAtlas(): Duo {
-  const D = new Duo(512, 2048), r = rng(1914), X = (f: number) => f * FTX;
-  const flatRow = (row: number, key: string, ground: boolean) => {
-    const y0 = row * ROW, Y = (ft: number) => y0 + ROW - ft * FTY, stone = key === 'stone';
-    if (stone) ashlar(D, 0, y0, 512, ROW, PAL.stone.b, r); else bricks(D, 0, y0, 512, ROW, PAL[key].b, PAL[key].m, r);
-    // belt course at the floor line
-    D.set(stone ? '#a9a393' : '#c9c2b0', 0.95, 0.85).r(0, y0 + ROW - 5, 512, 5); D.tint('rgba(0,0,0,0.25)', 0, y0 + ROW - 6.5, 512, 1.5);
-    // three-sided bay on the left half
-    const bx = X(1.2), bw = X(11.6);
-    D.tint('rgba(255,245,225,0.08)', bx, y0, bw, ROW); D.tint('rgba(0,0,0,0.22)', bx, y0, X(2.4), ROW); D.tint('rgba(0,0,0,0.1)', bx + bw - X(2.4), y0, X(2.4), ROW);
-    D.tint('rgba(0,0,0,0.3)', bx - 1.5, y0, 1.5, ROW); D.tint('rgba(0,0,0,0.3)', bx + bw, y0, 3, ROW);
-    const wy = Y(8.9), wh = 6.3 * FTY, lin = stone ? null : undefined;
-    win(D, bx + X(0.4), wy, X(1.6), wh, r, { lintel: lin });
-    win(D, bx + X(3.3), wy, X(5), wh, r, { lintel: lin, panes: 2 });
-    win(D, bx + bw - X(2), wy, X(1.6), wh, r, { lintel: lin });
-    if (stone) { D.set('#9c9685', 0.95, 0.85).r(bx, wy - 8, bw, 6); D.set('#a39d8c', 0.9, 0.85).r(bx, wy + wh + 3, bw, 4); }
-    if (!ground) win(D, X(17), wy, X(3.4), wh, r, { lintel: lin });
-    else {
-      // stoop and entrance
-      const dx = X(16.4), dw = X(4.4);
-      D.set(stone ? '#a9a393' : '#cfc8b6', 0.92, 0.85).r(dx - 5, Y(9.6), dw + 10, 9.6 * FTY);
-      D.set('#3a2a20', 0.5, 0.5).r(dx, Y(8.9), dw, 8.9 * FTY); D.set('#1d252c', 0.4, 0.12).r(dx + 8, Y(8.4), dw - 16, 1.6 * FTY).r(dx + dw / 2 - 16, Y(6.2), 32, 3 * FTY);
-      D.set('#4a3528', 0.55, 0.5).r(dx + dw / 2 - 1, Y(6.6), 2, 6.6 * FTY);
-      D.set('#b3ad9e', 0.98, 0.9).r(dx - 9, Y(0.9), dw + 18, 0.9 * FTY);
-    }
-  };
-  (['red', 'brown', 'stone', 'buff'] as const).forEach((k, i) => { flatRow(i * 2, k, false); flatRow(i * 2 + 1, k, true); });
-
+  const D = new Duo(512, OLD.rows * ROW), r = rng(1914), X = (f: number) => f * FTX;
   // storefronts: two 12-ft shops per tile
   const shopRow = (row: number, signs: [string, string, string, string][], awn: string[]) => {
     const y0 = row * ROW, Y = (ft: number) => y0 + ROW - ft * FTY;
@@ -393,19 +364,6 @@ function oldAtlas(): Duo {
     for (let i = 0; i < 3; i++) win(D, 22 + i * 170.6, y0 + 22, 126, 74, r, { frame: '#3d4a44', panes: 5, blind: 0, lintel: '#b7b0a0' });
     for (let i = 0; i < 3; i++) { D.set('#3d4a44', 0.55, 0.7).r(24 + i * 170.6, y0 + 44, 122, 2).r(24 + i * 170.6, y0 + 76, 122, 2); }
   }
-  { // frame houses: clapboard, upper and ground
-    for (let k = 0; k < 2; k++) {
-      const y0 = (OLD.frame + k) * ROW, Y = (ft: number) => y0 + ROW - ft * FTY; clapboard(D, 0, y0, 512, ROW, r);
-      D.set('#f4f2ec', 0.85, 0.8).r(0, y0, 7, ROW).r(505, y0, 7, ROW);
-      const o: WinOpt = { frame: '#f4f2ec', lintel: '#f4f2ec', blind: 0.6 };
-      if (k === 0) { win(D, X(3), Y(8.4), X(3), 5.6 * FTY, r, o); win(D, X(10.5), Y(8.4), X(3), 5.6 * FTY, r, o); win(D, X(18), Y(8.4), X(3), 5.6 * FTY, r, o); }
-      else {
-        win(D, X(3), Y(8.4), X(3), 5.6 * FTY, r, o); win(D, X(9), Y(8.4), X(3), 5.6 * FTY, r, o);
-        D.set('#f4f2ec', 0.9, 0.8).r(X(16) - 5, Y(8.6), X(3.6) + 10, 8.6 * FTY); D.set('#4a3a30', 0.5, 0.55).r(X(16), Y(8.2), X(3.6), 8.2 * FTY); D.set('#1d252c', 0.4, 0.12).r(X(16) + 16, Y(7.4), X(3.6) - 32, 3 * FTY);
-        D.set('#9a968c', 0.98, 0.9).r(X(14.5), Y(1), X(6.6), FTY); // porch steps
-      }
-    }
-  }
   // institutional brick with tall arched windows: red (the seminary), tan-brown (the firehouse)
   for (const [row, pal] of [[OLD.inst, PAL.red], [OLD.instTan, PAL.tan]] as const) {
     const y0 = row * ROW; bricks(D, 0, y0, 512, ROW, pal.b, pal.m, r);
@@ -435,8 +393,8 @@ function oldAtlas(): Duo {
     for (const fx of [4.5, 17]) { D.set('#d9d3c4', 0.6, 0.7).r(X(fx), y(4) + 8, X(3), 12); D.set('#171d22', 0.4, 0.15).r(X(fx) + 2, y(4) + 10, X(3) - 4, 8); }
   }
   // soot and rain streaks over everything, colour only
-  blotch(D.c, 512, 2048, 150, 20, 90, '30,26,22', 0.1, r); blotch(D.c, 512, 2048, 70, 20, 80, '255,240,220', 0.05, r);
-  grain(D.c, 512, 2048, 22000, 0.05, r, 1);
+  blotch(D.c, 512, OLD.rows * ROW, 56, 20, 90, '30,26,22', 0.1, r); blotch(D.c, 512, OLD.rows * ROW, 26, 20, 80, '255,240,220', 0.05, r);
+  grain(D.c, 512, OLD.rows * ROW, 8200, 0.05, r, 1);
   return D;
 }
 
@@ -491,31 +449,12 @@ function pair(w: number, h: number, make: () => Duo): [THREE.CanvasTexture, THRE
 }
 function atlasMat(kind: 'old' | 'new'): THREE.MeshStandardMaterial {
   const key = 'atlas' + kind; const hit = mats.get(key); if (hit) return hit as THREE.MeshStandardMaterial;
-  const [map, data] = pair(512, kind === 'old' ? 2048 : 1024, kind === 'old' ? oldAtlas : newAtlas);
+  const [map, data] = pair(512, kind === 'old' ? OLD.rows * ROW : 1024, kind === 'old' ? oldAtlas : newAtlas);
   const m = new THREE.MeshStandardMaterial({ map, roughnessMap: data, bumpMap: data, bumpScale: 1.6, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   // the shops: two to a tile of 24 ft in the old rows, one across the tile in the new; the glass is what D.room marked
   const W = kind === 'old' ? 12 : 24, rows = kind === 'old' ? OLD.rows : NEW.rows, n = (24 / W).toFixed(1);
   shopWindows(m, kind, 24, `rm = texture2D(roughnessMap, vMapUv).b; rn = floor(vMapUv.x * ${n}); rw = ${W}.0; rp = vec2(fract(vMapUv.x * ${n}) * rw, fract(vMapUv.y * ${rows}.0) * 11.5); rk = ${kind === 'old' ? '0.0' : '1.0'};`);
   mats.set(key, m); return m;
-}
-
-/** Chicago common brick for side and rear walls: 24 ft by two storeys, one row of windows per storey. */
-function commonTex(): THREE.CanvasTexture {
-  const key = 'commonBrick'; const hit = cache.get(key); if (hit) return hit;
-  const [t, d] = pair(512, 512, commonWall); cache.set(key, t); cache.set(key + ':d', d); return t;
-}
-function commonWall(): Duo {
-  const D = new Duo(512, 512), r = rng(77);
-  bricks(D, 0, 0, 512, 512, PAL.common.b, PAL.common.m, r, 14, 5);
-  blotch(D.c, 512, 512, 40, 20, 100, '60,40,30', 0.14, r); blotch(D.c, 512, 512, 30, 20, 80, '240,220,190', 0.1, r);
-  for (let s = 0; s < 2; s++) for (const fx of s ? [5, 15.5] : [3.2, 13.6, 19.6]) {
-    const x = fx * FTX, y = s * 256 + 62, w = 2.7 * FTX, h = 118;
-    D.set('#9c6a54', 0.85, 0.9); D.c.beginPath(); D.c.ellipse(x + w / 2, y + 2, w / 2 + 4, 11, 0, Math.PI, 0); D.c.fill(); D.d.beginPath(); D.d.ellipse(x + w / 2, y + 2, w / 2 + 4, 11, 0, Math.PI, 0); D.d.fill();
-    win(D, x, y, w, h, r, { lintel: null, frame: '#cfc9ba' });
-  }
-  for (let i = 0; i < 60; i++) { const x = r() * 512, len = 40 + r() * 160, y = r() * 512; const g = D.c.createLinearGradient(0, y, 0, y + len); g.addColorStop(0, 'rgba(40,30,26,0.16)'); g.addColorStop(1, 'rgba(40,30,26,0)'); D.c.fillStyle = g; D.c.fillRect(x, y, 3 + r() * 8, len); }
-  grain(D.c, 512, 512, 8000, 0.05, r, 1);
-  return D;
 }
 
 // ---------------------------------------------------------------- cut-out textures (alpha tested)
@@ -678,7 +617,7 @@ function farWallTex(): THREE.CanvasTexture {
 
 // ---------------------------------------------------------------- materials
 
-type MatKey = 'atlasOld' | 'atlasNew' | 'common' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
+type MatKey = 'atlasOld' | 'atlasNew' | 'plain' | 'plank' | 'corr' | 'roof' | 'shingle' | 'porch' | 'truss' | 'railing' | 'ties' | 'track' | 'silo' | 'coal' | 'steel' | 'farWall' | 'paint' | 'glass' | 'water' | 'props' | 'car' | 'leaf' | 'bleacher';
 export function mat(key: MatKey): THREE.Material {
   const hit = mats.get(key); if (hit) return hit;
   let m: THREE.Material;
@@ -687,7 +626,6 @@ export function mat(key: MatKey): THREE.Material {
   switch (key) {
     case 'atlasOld': return atlasMat('old');
     case 'atlasNew': return atlasMat('new');
-    case 'common': { const map = commonTex(), d = cache.get('commonBrick:d')!; m = S({ map, roughnessMap: d, bumpMap: d, bumpScale: 1.6, roughness: 1, side: THREE.DoubleSide }); break; }
     case 'plain': m = S({ map: plainTex(), side: THREE.DoubleSide }); break;
     case 'plank': m = S({ map: plankTex(), bumpMap: bumpOf(plankTex()), bumpScale: 1, side: THREE.DoubleSide }); break;
     case 'corr': m = S({ map: corrugatedTex(), bumpMap: bumpOf(corrugatedTex()), bumpScale: 1.5, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide }); break;

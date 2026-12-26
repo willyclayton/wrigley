@@ -234,8 +234,10 @@ export function lampGeo(kind: LampKind): THREE.BufferGeometry {
       return fuse(g);
     }
     if (kind === 'cobra') {
-      const k = C(0x8d9396); const arm = bx(8.5, 0.35, 0.35, 4, 29.2, 0, k); arm.rotateZ(0.1);
-      return fuse([cyl(0.28, 0.42, 28, 0, k), arm, bx(2.6, 0.5, 1.1, 8.6, 29.9, 0, C(0x9ea4a6)), bx(1.8, 0.12, 0.8, 8.7, 29.6, 0, C(0xf2efdc)), cyl(0.6, 0.7, 2.4, 0, C(0x6e7477))]);
+      // the arm leaves the top of the pole and bends out over the street (2006, 2017 photographs research/img/p2/outfield/
+      // ov_169955121.jpg, ov_34097114982.jpg); until 26 Dec 2026 it hung a foot clear of the pole
+      const k = C(0x8d9396), a1 = bx(5.4, 0.3, 0.3, 2.6, 0, 0, k), a2 = bx(3.2, 0.28, 0.28, 1.5, 0, 0, k); a1.rotateZ(0.32); a1.translate(0, 27.8, 0); a2.rotateZ(0.08); a2.translate(4.95, 29.45, 0);
+      return fuse([cyl(0.28, 0.42, 28, 0, k), a1, a2, bx(2.6, 0.45, 1.0, 8.6, 29.72, 0, C(0x9ea4a6)), bx(1.8, 0.12, 0.8, 8.7, 29.46, 0, C(0xf2efdc)), cyl(0.6, 0.7, 2.4, 0, C(0x6e7477))]);
     }
     const k = kind === 'post' ? C(0x1f2a24) : C(0x17191b), g: THREE.BufferGeometry[] = [cyl(0.22, 0.34, 12.5, 0, k), cyl(0.5, 0.62, 2.2, 0, k), cyl(0.42, 0.22, 0.6, 12.5, k)];
     const globe = new THREE.SphereGeometry(kind === 'post' ? 0.95 : 0.8, 16, 10); globe.scale(1, kind === 'post' ? 1 : 1.35, 1); globe.translate(0, 13.9, 0); g.push(paint(globe, C(0xf4eed8)));
