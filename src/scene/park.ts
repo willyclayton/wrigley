@@ -18,10 +18,12 @@ import { Crowd, Span, buildSeating, strollers } from './seating';
 import { staff } from './staff';
 import { buildScoreboard } from './scoreboard';
 import { Path } from './exterior';
-import { BAYS, bayOf, bayYear, buildFacade, facadeEra } from './facade';
+import { BAYS, bayLine, bayOf, bayYear, buildFacade, facadeEra } from './facade';
 import { bleacherGateSpec, bleacherStreet, carayStatue, endPanelTex, statue, streetEnds2006 } from './bleacherStreet';
 import { brickBond, brickBondNormal } from './texturesExt';
 import { registerCache } from './cache';
+import { buildLightTowers } from './lightTowers';
+import { DORMERS, REAR_NEW, STEEL16, angledPoles, buildUpperRear, elevator, rearWall, teamFlags } from './upperRear';
 
 /** The video boards give their own light: brighter than paper in the scene's light, so that they stay readable by day. */
 const BOARD_GAIN = new THREE.Color().setScalar(HDR ? 1.7 : 1);
@@ -930,7 +932,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   add('lowerDeck', ribbon(st, (D, s) => [[lowL(D, s), lowTop(D, s)], [lowL(D, s), lowTop(D, s) + 0.4], [D, lowTop(D, s) + 0.4]], [10, 10]), concreteMat('#9d988c'), { cast: false });
   /** Segments of the stand that open on a street gate (the facade's bays run along the back of the stand). */
   const gateSeg = (() => { const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + dist(st[i - 1].b, st[i].b)); const bw = cum[cum.length - 1] / BAYS;
-    return (i: number) => { const k = Math.min(BAYS - 1, Math.floor((cum[i] + cum[i + 1]) / 2 / bw)), g = bayOf(bayYear(year, k), k).ground; return year >= 1923 && (g === 'gate' || g === 'open' || k === walkBay(year)); }; })();
+    return (i: number) => { const k = Math.min(BAYS - 1, Math.floor((cum[i] + cum[i + 1]) / 2 / bw - bayLine(28) + 28)), g = bayOf(bayYear(year, k), k).ground; return year >= 1923 && (g === 'gate' || g === 'open' || k === walkBay(year)); }; })();
   // street wall
   // The stand ends a few feet short of both streets. The street walls run on from the foul poles to the back corners of
   // the stand, so the corners are sealed; since 2015 a low building with a roof deck fills each wedge.
@@ -1063,7 +1065,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   }
   {
     const fe = facadeEra(year);
-    if (fe === 'r' || fe === 'p') add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
+    if ((fe === 'r' && year < REAR_NEW) || fe === 'p') add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
     // a plain backing a few feet inside, so nothing shows through the open levels
     // (open below the lintel at the gates, which lead into the concourse)
     const backM = sharedMat('facadeBack', () => mat({ color: 0x141a19, roughness: 1 }));
@@ -1766,21 +1768,28 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     crowd.flush(park, 'upperDeck');
     add('upperDeck', ribbon(up, (D, s) => [[upF(D, s) - 1.5, upY0 - 6], [upB(D, s), upTop(D, s) - 7]], [20, 20], true), dark, { cast: false });
     // rear wall of the upper deck: cream, with blind segmental arches
-    fixFacadeUV(add('upperDeck', ribbon(up, (D, s) => [[upB(D, s), roofB(D, s)], [upB(D, s), CONC + 4]], [13, 9999]), sharedMat('arch' + T.archWallKey(year) + T.archWallEra(year), () => mat({ map: T.archWallTexture(year) }))));
+// (plain stucco from the 2016 rebuild, new walls and terraces from 2019: upperRear.ts)
+    const rear = { year, up, path: fPath, upB, roofB, CONC, roofMat, add, fixUV: fixFacadeUV };
+    if (year >= 2016) rearWall(rear);
+    else fixFacadeUV(add('upperDeck', ribbon(up, (D, s) => [[upB(D, s), roofB(D, s)], [upB(D, s), CONC + 4]], [13, 9999]), sharedMat('arch' + T.archWallKey(year) + T.archWallEra(year), () => mat({ map: T.archWallTexture(year) }))));
     add('upperDeck', ribbon(up, (D, s) => [[upB(D, s) - 0.6, upTop(D, s)], [upB(D, s) - 0.6, roofB(D, s)]], [20, 20]), sharedMat('deckRear', () => mat({ color: 0x3a4a44, roughness: 1 })));
     const rf = (D: number, s?: Station) => upF(D, s) - 2;
     add('roof', ribbon(up, (D, s) => [[rf(D, s), roofY(D, s) - 1.6], [rf(D, s), roofY(D, s)], [upB(D, s) + 1.5, roofB(D, s) + 1.2], [upB(D, s) + 1.5, roofB(D, s)], [rf(D, s), roofY(D, s) - 1.6]], [28, 40]), roofMat);
     add('roof', ribbon(up, (D, s) => [[rf(D, s) - 0.15, roofY(D, s) - 1.75], [rf(D, s) - 0.15, roofY(D, s) + 0.2]], [20, 2]), fasciaM, { cast: false });
-    // behind the deck: until the 2016-19 work a pitched roof over the ramps; since then open terraces
-    // (2022 drone photographs: the terraces run from first base round to third; the outfield ends keep their roofs)
-    const terrace = (s: Station) => year >= 2016 && s.t > 0.2 && s.t < 0.8;
+    // Behind the deck a pitched roof covers the ramps until 2018; from 2019 the terraces and the Catalina Club (upperRear.ts).
+    // No photograph of 2016-18 shows the roof itself: the west side has no terrace in 2018, so the roof is held (an assumption).
+    // The plain elevator tower near the left-field end is there in 2018 (2018_west-from-plaza-lawn_43344192702.jpg).
     // 1988-2015, over the corner, the roof behind the deck is a flat terrace (2007 photograph research/img/p2/facade-old/
     // 2007_upperdeck_rearwall_terrace_highsm64239.jpg; research/catalog/facade-old.md 7.7): along the street edge a white steel
     // railing about 4.5 ft high, square balusters at 6 in under a frieze of X-in-square panels; a white flagpole about 12 ft
     // high at every bay; a dark green boarded shed against the wall. Its span (the corner bays, 22-34) and its years (from the
     // 1988 roof works to the 2016 rebuild) are assumptions: the 2007 photograph is the only one read.
     const cornerTer = (s: Station) => year >= 1988 && year <= 2015 && s.t > 0.4 && s.t < 0.58;
-    for (const run of splitRuns(up, s => !terrace(s) && !cornerTer(s))) add('roof', ribbon(run, (D, s) => [[upB(D, s), CONC + 9], [D + 1.5, CONC + 0.5], [D + 1.5, CONC - 0.5]], [28, 40]), roofMat);
+    for (const run of splitRuns(up, s => year < REAR_NEW && !cornerTer(s))) add('roof', ribbon(run, (D, s) => [[upB(D, s), CONC + 9], [D + 1.5, CONC + 0.5], [D + 1.5, CONC - 0.5]], [28, 40]), roofMat);
+    if (year >= REAR_NEW) buildUpperRear(rear);
+    if (year === 2018) teamFlags(rear);
+    if (year >= 2018) elevator(rear, 'lf');
+    angledPoles(year, fPath, add);
     if (year >= 1988 && year <= 2015) {
       for (const run of splitRuns(up, cornerTer)) {
         add('roof', ribbon(run, (D, s) => [[upB(D, s), CONC + 0.55], [D - 0.2, CONC + 0.55]], [10, 10]), concreteMat('#bdb9b0'));
@@ -1799,60 +1808,69 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const fp = new THREE.CylinderGeometry(0.1, 0.13, 12, 6), q = fPath.pos(k * bw, -0.4, CONC + 0.55 + 6); fp.translate(q.x, q.y, q.z); add('facade', fp, pole);
       }
       // the shed, about 12 ft long, 8 high and 6 deep, against the wall near the Addison end of the corner (2007 photograph)
-      const sh = up.reduce((a, b2) => Math.abs(b2.t - 0.54) < Math.abs(a.t - 0.54) ? b2 : a), { D, dir } = sdir(sh), d = upB(D, sh) + 3.2;
+      const sh = up.reduce((a, b2) => Math.abs(b2.t - 0.53) < Math.abs(a.t - 0.53) ? b2 : a), { D, dir } = sdir(sh), d = upB(D, sh) + 3.2;
       const shed = new THREE.BoxGeometry(12, 8, 6); shed.rotateY(Math.atan2(dir[0], -dir[1])); shed.translate(sh.a[0] + dir[0] * d, CONC + 0.55 + 4, -(sh.a[1] + dir[1] * d));
       add('roof', shed, sharedMat('terShed', () => mat({ map: T.canvasTex('terShed', 64, 64, (c, w, h) => { c.fillStyle = '#2e4a39'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 0; x < w; x += 6) c.fillRect(x, 0, 1, h); }), roughness: 0.85 })));
     }
     {
       // Dormers over the ramp heads. The 1951 aerial (research/img/p2/facade-old/1951_aerial_grandstand_grogan.jpg) shows
       // eight: four along the west side, one just east of the marquee and three along Addison, the last near the right-field
-      // end (the catalog counted seven). Two on Addison still stand in 2007; the set is held for every year to 2015 (an
-      // assumption between the photos). The rebuild kept four, refinished cream with the same parapet and a chain-link
-      // opening, standing on the new terraces: one over the west ticket bays in August 2016 (research/img/exterior/
-      // 2017_grandstand_exterior_2326.jpg), two on the west side, one at the east end of the curve and one midway along
-      // Addison in the 2022 aerials (research/img/p2/facade-new/2022_aerial-crop-*.jpg). Their places match four of the
-      // older eight within about a bay, so those four are kept; the other four go in 2016 (the year of their removal is not
-      // photographed).
-      // Each is a stucco box about 20 ft wide and 16 ft high over the fascia with a bell-curved parapet under a dark green
-      // coping, and a segmental-arched opening about 12 x 9 ft: open in 1951, chain-link with pipe rails in 2007
-      // (2007_addison_chainlink_fascia_dormer_highsm64239.jpg, 2007_addison_side_bands_dormer_highsm64239.jpg).
+      // end (the catalog counted seven). The 17 June 2022 aerial (Wrigley_Field_NE.jpg) shows eight in the same order, so
+      // their places are measured there and held for every year from 1927 (an assumption between the photos).
+      // From 2019 a grey barrel roof runs back into a lower pitched one, with a small window in each side (2019 corner,
+      // 2022 aerial, 2024 west side photographs).
+      // Each is a stucco box about 20 ft wide: plain walls to a short shoulder about 10.7 ft up, then a low arch to about 14 ft,
+      // all under a heavy green moulding (2007_addison_chainlink_fascia_dormer_highsm64239.jpg, the 2018 west side, 2024
+      // 2024_west-elevation-tickets-grilles_8506.jpg). The opening is a segmental arch about 16 ft wide: open in 1951,
+      // chain-link with pipe rails in 2007. Until 2018 the side walls sweep down to the deck's wall in a curve (2018 west side).
       const fronts: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = [], copes: THREE.BufferGeometry[] = [];
-      const bell = new THREE.CurvePath<THREE.Vector2>(), V2 = (x: number, y: number) => new THREE.Vector2(x, y);
-      bell.add(new THREE.CubicBezierCurve(V2(10, 11.6), V2(8.2, 11.7), V2(6.6, 12.4), V2(5.6, 13.6)));
-      bell.add(new THREE.CubicBezierCurve(V2(5.6, 13.6), V2(4.4, 15.6), V2(2.2, 16), V2(0, 16)));
-      bell.add(new THREE.CubicBezierCurve(V2(0, 16), V2(-2.2, 16), V2(-4.4, 15.6), V2(-5.6, 13.6)));
-      bell.add(new THREE.CubicBezierCurve(V2(-5.6, 13.6), V2(-6.6, 12.4), V2(-8.2, 11.7), V2(-10, 11.6)));
-      const top = bell.getPoints(10);
-      const sh = new THREE.Shape(); sh.moveTo(-10, 0); sh.lineTo(10, 0); for (const p of top) sh.lineTo(p.x, p.y); sh.lineTo(-10, 0);
+      const V2 = (x: number, y: number) => new THREE.Vector2(x, y);
+      const top = [V2(10.4, 10.3), V2(8.9, 10.7)]; for (let q = 0; q <= 14; q++) { const x = 8.9 - q * 17.8 / 14; top.push(V2(x, 10.7 + 3.4 * (1 - (x / 8.9) ** 2))); } top.push(V2(-10.4, 10.3)); top.splice(2, 1);
+      const sh = new THREE.Shape(); sh.moveTo(-10, 0); sh.lineTo(10, 0); for (const p of top) sh.lineTo(Math.max(-10, Math.min(10, p.x)), p.y); sh.lineTo(-10, 0);
       /** a strip following the parapet line, from z0 to z1, lifted by dy */
       const strip = (z0: number, z1: number, dy: number, out: number) => {
         const pos: number[] = [], idx: number[] = [];
         top.forEach((p, i) => { const n = i < top.length - 1 ? top[i + 1].clone().sub(p) : p.clone().sub(top[i - 1]), q = V2(-n.y, n.x).normalize().multiplyScalar(out); pos.push(p.x + q.x, p.y + dy + q.y, z0, p.x + q.x, p.y + dy + q.y, z1); if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
       };
-      for (const t of year >= 2016 ? [0.27, 0.38, 0.62, 0.76] : [0.07, 0.17, 0.27, 0.38, 0.53, 0.62, 0.76, 0.9]) {
+      const NEW = year >= REAR_NEW, panes: THREE.BufferGeometry[] = [];
+      for (const t of DORMERS) {
         const s = up.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a); if (Math.abs(s.t - t) > 0.03) continue;
-        const { D, dir } = sdir(s), d0 = terrace(s) ? D - 15 : upB(D, s) + 6, len = D - d0 + 1, rot = Math.atan2(dir[0], -dir[1]);
+        const { D, dir } = sdir(s), d0 = upB(D, s) + 6, len = NEW ? 15 : 3, back = D - d0 + 7, rot = Math.atan2(dir[0], -dir[1]);
         const place = (g: THREE.BufferGeometry) => { g.rotateY(rot); g.translate(s.a[0] + dir[0] * (D + 1), CONC + 0.4, -(s.a[1] + dir[1] * (D + 1))); return g; };
         const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -len);
         const pos = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
         for (let i = 0; i < uv.count; i++) if (Math.abs(nor.getZ(i)) > 0.9) uv.setXY(i, (pos.getX(i) + 10) / 20, pos.getY(i) / 16); else uv.setXY(i, 0.1, 0.97); // sides: plain wall, above the arch
         fronts.push(place(g));
         roofs.push(place(strip(0.3, -len, 0.12, 0)));                                  // tar roof over the box
-        copes.push(place(strip(0.45, -0.9, 0.3, 0.25)));                               // green coping along the front
+        // the moulding along the front: a deep face with a thin lip over it
+        { const face = new THREE.Shape(); top.forEach((p, i) => i ? face.lineTo(p.x, p.y + 0.35) : face.moveTo(p.x, p.y + 0.35)); for (const p of [...top].reverse()) face.lineTo(p.x, p.y - 0.75); const f = new THREE.ExtrudeGeometry(face, { depth: 0.6, bevelEnabled: false }); f.translate(0, 0, 0.02); copes.push(place(f)); }
+        copes.push(place(strip(1.1, -0.9, 0.36, 0).toNonIndexed()));
+        if (!NEW) {
+          // side walls sweeping down to the deck's wall, a tar roof between them and a green coping along each
+          const n = 10, hz = (q: number) => 10.4 - 5.4 * Math.sin(Math.PI / 2 * q / n) ** 1.3, zq = (q: number) => -len - (back - len) * q / n, side = new THREE.Shape(); side.moveTo(len, 0);
+          for (let q = 0; q <= n; q++) side.lineTo(-zq(q), hz(q)); side.lineTo(-zq(n), 0);
+          for (const x of [-10, 9.4]) { const w = new THREE.ExtrudeGeometry(side, { depth: 0.6, bevelEnabled: false }); w.rotateY(Math.PI / 2); w.translate(x, 0, 0); const wu = w.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < wu.count; i++) wu.setXY(i, 0.1, 0.97); fronts.push(place(w)); }
+          const grid = (x0: number, x1: number, dy: number, arch: boolean) => { const g = new THREE.PlaneGeometry(1, 1, 8, n), a = g.attributes.position as THREE.BufferAttribute; for (let r = 0, i = 0; r <= n; r++) for (let k = 0; k <= 8; k++, i++) { const u = k / 8; a.setXYZ(i, x0 + (x1 - x0) * u, hz(r) + dy + (arch ? 3.4 * (1 - (2 * u - 1) ** 2) * (1 - r / n) : 0), zq(r)); } g.computeVertexNormals(); return place(g); };
+          roofs.push(grid(-9.6, 9.6, -0.1, true)); for (const x of [-10.5, 9.1]) copes.push(grid(x, x + 1.4, 0.3, false).toNonIndexed());
+        }
+        if (NEW) {
+          // the pitched roof from the box back to the deck's wall, over plain walls
+          const L = D + 1 - upB(D, s) - len, gable = new THREE.Shape([V2(-7.5, 0), V2(7.5, 0), V2(7.5, 9.5), V2(0, 12.6), V2(-7.5, 9.5)]);
+          const c = new THREE.ExtrudeGeometry(gable, { depth: L, bevelEnabled: false }); c.translate(0, 0, -len - L); const cu = c.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < cu.count; i++) cu.setXY(i, 0.1, 0.97); fronts.push(place(c));
+          const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute([-8.3, 9.4, -len, -8.3, 9.4, -len - L, 0, 12.9, -len, 0, 12.9, -len - L, 8.3, 9.4, -len, 8.3, 9.4, -len - L], 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2)); r.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]); r.computeVertexNormals(); roofs.push(place(r));
+          for (const x of [-10, 10]) { const w = new THREE.BoxGeometry(0.3, 4.6, 4); w.translate(x, 7.6, -7); panes.push(place(w)); }
+        }
       }
       if (fronts.length) {
         // chain-link by 2007; open in 1951 (the change year is not known; placed with the 1959-60 recladding). Grey pipe rails
         // across the opening in 2007, green from the rebuild (August 2016 photograph)
-        const wire = year >= 1960, rail = year >= 2016 ? '#1f3a2c' : '#9c9f9a';
-        add('roof', mergeGeometries(fronts)!, sharedMat('dormer2' + T.archWallKey(year) + wire + rail, () => mat({ map: T.dormerTexture(T.archWallKey(year), year >= 1960 ? '#1f3a2c' : '#3a5a48', wire, rail), roughness: 0.9 })));
-        add('roof', mergeGeometries(roofs)!, sharedMat('dormerRoof', () => mat({ color: 0x2c2c2a, roughness: 0.95, side: THREE.DoubleSide })));
-        add('roof', mergeGeometries(copes)!, sharedMat('dormerCope' + (year >= 1960), () => mat({ color: year >= 1960 ? 0x1f3a2c : 0x3a5a48, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide })));
+        const wire = year >= 1960, rail = year >= 2016 ? STEEL16 : '#9c9f9a', trim = year >= 2016 ? STEEL16 : year >= 1960 ? '#1f3a2c' : '#3a5a48';
+        add('roof', mergeGeometries(fronts)!, sharedMat('dormer3' + T.archWallKey(year) + wire + rail, () => mat({ map: T.dormerTexture(T.archWallKey(year), trim, wire, rail), roughness: 0.9 })));
+        add('roof', mergeGeometries(roofs)!, sharedMat('dormerRoof' + NEW, () => mat({ color: NEW ? 0x8b8d8a : 0x2c2c2a, roughness: 0.95, side: THREE.DoubleSide })));
+        if (panes.length) add('roof', mergeGeometries(panes)!, sharedMat('dormerPane', () => mat({ color: 0x18211f, roughness: 0.3, metalness: 0.2 })), { cast: false });
+        add('roof', mergeGeometries(copes)!, sharedMat('dormerCope' + trim, () => mat({ color: trim, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide })));
       }
-    }
-    for (const run of splitRuns(up, terrace)) {
-      add('upperDeck', ribbon(run, (D, s) => [[upB(D, s), CONC], [D, CONC]], [10, 10]), concreteMat('#aaa598'));
-      add('upperDeck', ribbon(run, D => [[D - 0.3, CONC], [D - 0.3, CONC + 3.6]], [6, 3.6]), alphaMat('rail-terrace', T.railTexture('#1f3a2c')), { cast: false });
     }
     // columns: roof posts every other bay standing in the upper seats, deck posts through the lower stand at each bay
     for (let i = 1; i < up.length - 1; i++) {
@@ -1972,64 +1990,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       add('pressBox', ribbon(behind, (D, s) => [[upF(D, s) + 6, upY0 - 14], [upF(D, s) - 4, upY0 - 14], [upF(D, s) - 4, upY0 - 6], [upF(D, s) - 1.5, upY0 - 6]], [8, 7]), sharedMat('pressOld', () => mat({ color: 0x33483d, roughness: 0.8 })));
       add('pressBox', ribbon(behind, (D, s) => [[upF(D, s) - 4.05, upY0 - 11.5], [upF(D, s) - 4.05, upY0 - 7.5]], [6, 4]), sharedMat('pressWin', () => mat({ map: T.glassTexture(), roughness: 0.25, metalness: 0.4 })), { cast: false });
     }
-    // lights (1988): six banks standing on the rear edge of the roof
+    // lights (1988): six banks standing on the roof (lightTowers.ts)
     if (year >= 1988) {
-      // the lamps glow when the time of day brings the lights up (daylight.ts); the rig of spotlights that lights the field
-      // stands at each bank (userData.lamp, read by the engine)
-      // the whole bank blooms in the night air (night-from-rooftop-2004.jpg: each rack a blown-out white bar with a halo)
-      const legM = sharedMat('lightsteel2', () => mat({ color: 0xd3d6d2, metalness: 0.3, roughness: 0.5 }));
-      const railM2 = alphaMat('rail-light', T.railTexture('#d3d6d2'));
-      const banks: [number, number, number][] = [[0, 78, 62], [0, 201, 97], [0, 322, 84], [1, 49, 62], [1, 145, 80], [1, 278, 96]];
-      for (const [side, at0, len0] of banks) {
-        // only on the roof: keep each bank between the ends of the roof on its side, so none overhangs the end of the stand
-        const pool = up.filter(s => side === 0 ? s.t < 0.42 : s.t > 0.58); if (!pool.length) continue;
-        const rear = pool.map(s => { const D = dist(s.a, s.b), q = lerp2(s.a, s.b, (upB(D, s) - 2) / D); return side === 0 ? q[1] : q[0]; });
-        const lo = Math.min(...rear) + 5, hi = Math.max(...rear) - 5, a0 = Math.max(at0 - len0 / 2, lo), a1 = Math.min(at0 + len0 / 2, hi);
-        if (a1 - a0 < 20) continue; const at = (a0 + a1) / 2, len = a1 - a0;
-        const s = pool.reduce((a, b) => Math.abs(b.a[side === 0 ? 1 : 0] - at) < Math.abs(a.a[side === 0 ? 1 : 0] - at) ? b : a);
-        const D = dist(s.a, s.b), dir: P2 = [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D];
-        const g = new THREE.Group(); g.position.copy(V(s.a[0] + dir[0] * (upB(D, s) - 2), s.a[1] + dir[1] * (upB(D, s) - 2), roofB(D, s) + 1.5)); g.rotation.y = Math.atan2(-dir[0], dir[1]);
-        // A vertical portal frame standing on footings on the roof deck (1997, 2016, 2018, 2024 photographs): posts 20-25 ft
-        // apart, a round arch in each bay under the rack beam, V braces, a catwalk a third of the way up and another under
-        // the lamps, and the rack of round lamps (three rows) across the top, tipped a little toward the field. Solid light
-        // grey steel, about 40 ft above the roof.
-        const TOP = 40, RACK = 11, BEAM = TOP - RACK - 1, FWD = 0, TILT = 0.2;
-        const rY = (d: number) => { const f = (d - rf(D, s)) / (upB(D, s) + 1.5 - rf(D, s)); return roofY(D, s) + (roofB(D, s) + 1.2 - roofY(D, s)) * f; };
-        g.position.y = rY(upB(D, s) - 2);
-        const parts: THREE.BufferGeometry[] = [], bx = (w: number, h: number, d: number, x: number, y: number, z: number, rz = 0, rx = 0) => { const b = new THREE.BoxGeometry(w, h, d); if (rx) b.rotateX(rx); if (rz) b.rotateZ(rz); b.translate(x, y, z); parts.push(b); };
-        const strut = (x0: number, y0: number, x1: number, y1: number, t = 0.7) => bx(Math.hypot(x1 - x0, y1 - y0), t, t, (x0 + x1) / 2, (y0 + y1) / 2, 0, Math.atan2(y1 - y0, x1 - x0));
-        const nB = Math.max(2, Math.round(len / 22)), bay = len / nB;
-        for (let k = 0; k <= nB; k++) { const x = -len / 2 + k * bay; bx(1.3, TOP, 1.3, x, TOP / 2, 0); bx(2.4, 0.8, 2.4, x, 0.4, 0); }  // posts and footings
-        bx(len + 1.3, 1.2, 1.4, 0, BEAM, 0);                                                                                       // rack beam
-        for (let k = 0; k < nB; k++) {
-          const x0 = -len / 2 + k * bay, r = bay / 2, cx = x0 + r, cy = BEAM - 0.6 - r, seg = 10;
-          for (let q = 0; q < seg; q++) { const a0 = Math.PI * q / seg, a1 = Math.PI * (q + 1) / seg; strut(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, 0.6); }
-          strut(x0, 1, cx, cy, 0.5); strut(x0 + bay, 1, cx, cy, 0.5);                                                             // V braces
-        }
-        for (const [y, w] of [[TOP * 0.33, 3.4], [BEAM - 1.2, 4]] as [number, number][]) bx(len + 2, 0.35, w, 0, y, w / 2 - 0.3);   // catwalks
-        bx(len - 1, RACK, 0.8, 0, BEAM + 0.6 + RACK / 2, -0.7, 0, TILT);                                                          // back of the rack
-        const fg = mergeGeometries(parts)!; const frame = new THREE.Mesh(fg, legM);
-        for (const [y, w] of [[TOP * 0.33, 3.4], [BEAM - 1.2, 4]] as [number, number][]) { const rl = new THREE.Mesh(new THREE.PlaneGeometry(len + 2, 3.5), railM2); rl.position.set(0, y + 1.9, w - 0.3); g.add(rl); }
-        // each bank has materials of its own, so that the light show after a win can flash them apart (win.ts)
-        const nB6 = banks.findIndex(b => b[0] === side && b[1] === at0), lampM = sharedMat('lampbank3' + nB6, () => { const t = T.lampBankTexture(24, 3); return nightGlow(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xfff4e0, emissiveIntensity: 0.12, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.3, metalness: 0.2 }), 0.12, 9, 'emissiveIntensity', 'flood', nB6); }), glowM = sharedMat('lampGlow' + nB6, () => nightGlow(new THREE.PointsMaterial({ map: glowTexture(), color: 0xfff0d6, size: 22, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), 0, 0.95, 'opacity', 'flood', nB6)), haloM = sharedMat('lampHalo' + nB6, () => nightGlow(new THREE.PointsMaterial({ map: glowTexture(), color: 0xfff3e2, size: 150, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), 0, 0.32, 'opacity', 'flood', nB6));
-        const pg = new THREE.PlaneGeometry(len - 1.5, RACK - 0.4); const bank = new THREE.Mesh(pg, lampM); bank.position.set(0, BEAM + 0.6 + RACK / 2, 0); bank.rotation.x = TILT; bank.name = 'lampBank';
-        { const uvA = pg.attributes.uv as THREE.BufferAttribute, rp = len / 84; for (let i = 0; i < uvA.count; i++) uvA.setX(i, uvA.getX(i) * rp); }
-        g.add(frame, bank);
-        g.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'lights'; m.castShadow = true; } });
-        { // glare from the lamps after dark, and where the bank's beam falls on the field
-          const yc = BEAM + 0.6 + RACK / 2, pts: THREE.Vector3[] = []; for (let x = -len / 2 + 4; x <= len / 2 - 4; x += 7) for (const r of [-3.3, 0, 3.3]) pts.push(new THREE.Vector3(x, yc + r * Math.cos(TILT), FWD + 1.2 + r * Math.sin(TILT)));
-          const gp = new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts), glowM); gp.raycast = () => {}; gp.renderOrder = 5; g.add(gp);
-          const halo: THREE.Vector3[] = []; for (let x = -len / 2 + len / 6; x < len / 2; x += len / 3) halo.push(new THREE.Vector3(x, yc, FWD + 2));
-          const hp = new THREE.Points(new THREE.BufferGeometry().setFromPoints(halo), haloM); hp.raycast = () => {}; hp.renderOrder = 6; g.add(hp);
-          const at = new THREE.Vector3(0, yc, FWD + 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position);
-          g.userData.lamp = { bank: nB6, pos: at.toArray(), aim: V(s.a[0] - dir[0] * 170, s.a[1] - dir[1] * 170, 0).toArray() };
-        }
-        if (year >= WIN.lights) { // the W the racks make in the show: over the lamps, on their own grid
-          const pitch = 3.5 * (len - 1.5) / len, i0 = Math.round((len / 3.5 - 9) / 2);
-          g.userData.win = winExtra(g, () => { const w = rackW(pitch, RACK - 0.4); w.position.set(-(len - 1.5) / 2 + pitch * (i0 + 4.5), BEAM + 0.6 + RACK / 2, 0.3); w.rotation.x = TILT; return w; }, (o, f) => { ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = f.w; o.visible = f.w > 0.01; });
-        }
-        park.add(g);
-      }
+      buildLightTowers(park, year, up, upB, (s, d) => { const D = dist(s.a, s.b), f = (d - rf(D, s)) / (upB(D, s) + 1.5 - rf(D, s)); return roofY(D, s) + (roofB(D, s) + 1.2 - roofY(D, s)) * f; });
       // Lamps under the upper deck and under the roof, lighting the seats below them: rows of small bright points along both
       // in night-from-rooftop-2004.jpg. About every 25 ft, a few feet in from each front edge. That they came with the 1988
       // lights is an assumption; 2004 is the photograph.
@@ -2157,7 +2120,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
 
   // ---- marquee (1934) ----------------------------------------------------------------------------
   if (year >= 1934) {
-    const g = marquee(year, steel); g.position.copy(V(-162, -162, 0)); g.rotation.y = -Math.PI / 4; // on the chord of the corner, facing Clark & Addison
+    const g = marquee(year, steel); g.position.copy(V(-162, -162, 0)); g.rotation.y = -Math.PI / 4; g.translateX(-7.9); // on the chord of the corner, over bays 27 and 28, which it covers exactly in the 2007, 2019 and November 2025 photographs (placed on the 2022 aerial)
     park.add(g);
   } else {
     // Before the marquee: an open-letter sign on the roof at the corner. The January 1923 photograph
@@ -2451,11 +2414,11 @@ function oldOutfield(park: THREE.Group, year: number, o: ParkOpts, add: Adder, c
 }
 
 /** The Clark and Addison sign: a flat single-faced board with an arched head and stepped sides, about 36 ft wide.
- *  Outline measured from a 2007 Library of Congress photograph (about ±8%). */
+ *  Size from a 2007 Library of Congress photograph (about ±8%); outline from the straightened 2025 and 1939 ones (textures.ts, marqueeOutline). */
 function marquee(year: number, steel: THREE.Material): THREE.Group {
   const g = new THREE.Group();
-  const y0 = year >= 1982 ? 0 : 4.8; // the advertising panel at the bottom dates from 1982
-  const half: P2[] = [[18, y0], [18, 11.4], [17.4, 12.5], [16.4, 13.9], [15.2, 16.2], [15.2, 21], [12.8, 21], [12.8, 20], [11, 20.6], [8, 21.6], [4, 22.6], [0, 22.9]];
+  const y0 = year >= 1982 ? 0 : 4.1; // the advertising panel at the bottom dates from 1982 (1939 photograph: the face ends just under its second line)
+  const half: P2[] = T.marqueeOutline(year, y0);
   const sh = new THREE.Shape(); sh.moveTo(-18, y0);
   half.forEach(p => sh.lineTo(p[0], p[1])); half.slice(0, -1).reverse().forEach(p => sh.lineTo(-p[0], p[1])); sh.closePath();
   const body = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: false });
@@ -2473,11 +2436,14 @@ function marquee(year: number, steel: THREE.Material): THREE.Group {
   // what the lit sign throws on the wall, the canopy and the walk: red-orange from the neon (2010 night photograph,
   // research/img/p2/facade-old/2010_marquee_night_neon_4784636571.jpg; held after 2015, an assumption)
   if (year >= 1982) g.userData.signLight = { at: [-11, 0, 11].map(x => [x, 27, 5]), color: new THREE.Color(0.5, 0.16, 0.07), reach: 62 };
-  // steel outriggers back to the building columns, with diagonal braces
-  for (const x of [-10, 10]) for (const y of [26, 38]) {
-    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 5.5), steel); rod.position.set(x, y, -4.2); g.add(rod);
-    const br = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 6.6), steel); br.position.set(x, y - 2, -4.2); br.rotation.x = 0.62; g.add(br);
-  }
+  // the steel it hangs on: rails standing out past both ends of the sign on uprights, tied back to the building columns. Pale in the 2005-08
+  // photographs, green in 2019 and November 2025 (repainted with the wall in 2016). Held pale before 2005: an assumption.
+  const frame = year >= 2016 ? steel : sharedMat('mqFrame', () => mat({ color: 0xd8d4c6, roughness: 0.8 })), bars: THREE.BufferGeometry[] = [];
+  const bar = (w: number, h: number, d: number, x: number, y: number, z: number) => bars.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
+  for (const y of [y0 + 1.2, 6.6, 10.8, 13.2, 16, 19.4]) for (const k of [-1, 1]) bar(5.2, 0.4, 0.4, k * 17, 19 + y, -2.1);
+  for (const x of [-18.4, 18.4]) bar(0.45, 20 - y0, 0.5, x, 19 + (20 + y0) / 2, -2.4);
+  for (const x of [-18.4, -10, 10, 18.4]) for (const y of [y0 + 1.2, 10.8, 19.2]) bar(0.4, 0.4, 5.2, x, 19 + y, -4.4);
+  g.add(new THREE.Mesh(mergeGeometries(bars)!, frame));
   g.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'marquee'; m.castShadow = true; } });
   return g;
 }

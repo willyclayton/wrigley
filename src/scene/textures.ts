@@ -260,25 +260,16 @@ export function facadeTexture(year: number): THREE.CanvasTexture {
 }
 
 /** Rear wall of the upper deck: light, with a blind segmental arch in each bay. */
-export const archWallKey = (year: number) => (year >= 2016 ? '#d9d2bc' : year >= 1959 ? '#c4c1ba' : year >= 1938 ? '#d9d6cc' : '#e9dfc2');
-/** Which finish the upper deck's rear wall has: 'r' since the 2016 rebuild, 'b' blind arches under a window strip as in 2007,
+export const archWallKey = (year: number) => (year >= 2016 ? '#c9c5b5' : year >= 1959 ? '#c4c1ba' : year >= 1938 ? '#d9d6cc' : '#e9dfc2');
+/** Which finish the upper deck's rear wall has: 'b' blind arches under a window strip as in 2007 (from 2016 see upperRear.ts),
  *  'a' blind arches with paired windows as in 1951. The 'a'-'b' change is put at the 1988 roof works, an assumption. */
-export const archWallEra = (year: number) => (year >= 2016 ? 'r' : year >= 1988 ? 'b' : 'a');
+export const archWallEra = (year: number) => (year >= 1988 ? 'b' : 'a');
 export function archWallTexture(year: number): THREE.CanvasTexture {
   const wall = archWallKey(year), era = archWallEra(year);
   return canvasTex('arch' + wall + era, 256, 256, (c, w, h) => {
     c.fillStyle = wall; c.fillRect(0, 0, w, h);
     const arch = () => { c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 110); c.quadraticCurveTo(w / 2, 40, w - 48, 110); c.lineTo(w - 48, h - 30); c.closePath(); };
-    if (year >= 2016) {
-      // since the rebuild the arches are glazed in dark green frames, a ribbon of green-framed windows runs along the top
-      // and a green steel post stands at each bay (2022 aerial research/img/p2/facade-new/2022_aerial-crop-addison.jpg;
-      // 2018 photograph research/img/p2/facade-new/2018_west-from-plaza-lawn_43344192702.jpg)
-      const green = '#1f3a2c', glass = (y0: number, y1: number) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#6f8790'); g.addColorStop(0.5, '#33444b'); g.addColorStop(1, '#1c2629'); return g; };
-      c.fillStyle = glass(50, h - 30); arch(); c.fill(); c.strokeStyle = green; c.lineWidth = 9; arch(); c.stroke();
-      c.lineWidth = 5; c.beginPath(); for (const x of [101, 155]) { c.moveTo(x, 70); c.lineTo(x, h - 30); } c.moveTo(48, 110); c.lineTo(w - 48, 110); c.moveTo(48, 170); c.lineTo(w - 48, 170); c.stroke();
-      c.fillStyle = green; c.fillRect(0, 14, w, 30); c.fillStyle = glass(18, 40); for (let x = 4; x < w; x += 64) c.fillRect(x + 6, 18, 52, 22);
-      c.fillStyle = green; c.fillRect(0, 0, 12, h); c.fillRect(0, h - 30, w, 6);
-    } else if (era === 'b') {
+    if (era === 'b') {
       // 2007 photograph (research/img/p2/facade-old/2007_upperdeck_rearwall_terrace_highsm64239.jpg; research/catalog/facade-old.md
       // 7.7): blind segmental arches, the stucco carried across them under a dark green hood line, and over them a strip of
       // sliding aluminium windows, two lights a bay and about 4.5 ft high, under a dark green eave
@@ -510,6 +501,8 @@ const BOARD_MSG: Record<number, BoardMsg> = {
   // research/img/exterior/2017_marquee_grandstand_IMG_2339.jpg (August 2016). Retrosheet: Angels at Wrigley 9 and 10 Aug. 2016,
   // night games. (In October 2016 it read "MADE IN CHICAGO SINCE 1893": exterior/2016_marquee_1022.jpg.)
   2016: { ink: '#f4f4f0', font: SANS, rows: [['ANGELS VS. CUBS', 0, 9.6, 120, 25], ['7:05 P.M.', 0, 6.9, 120, 25]] },
+  // p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg: three lines of white serif capitals
+  2019: { ink: '#f3f1ea', font: '400 #px "Times New Roman", Times, serif', rows: [['CHOOSE MITEL AND CONVERGED TECHNOLOGY PROFESSIONALS', 0, 9.9, 58, 29], ['FOR YOUR BUSINESS COMMUNICATIONS', 0, 8.1, 58, 19.5], ['VISIT WWW.VOIPSWAMI.COM', 0, 6.3, 58, 14.5]] },
   // research/img/exterior/2024_marquee_july4_8461A.jpg. Retrosheet: Phillies at Wrigley 4 July 2024, a day game.
   // (Another 2024 photograph reads "CUBS WIN!": p2/facade-new/2024_marquee-cubs-win_54300316640.jpg.)
   2024: { ink: '#f4f4f0', font: SANS, rows: [['PHILLIES VS. CUBS', 0, 9.6, 120, 25], ['1:20 P.M.', 0, 6.9, 120, 25]] },
@@ -517,7 +510,47 @@ const BOARD_MSG: Record<number, BoardMsg> = {
 // research/img/exterior/loc_2007_highsmith_crop_marquee.jpg (LoC, Highsmith, 2007): small "WELCOME TO", larger "WRIGLEY FIELD"
 const WELCOME_LAMP: BoardMsg = { ink: AMBER, font: LAMP, rows: [['WELCOME TO', 0, 9.6, 80, 12], ['WRIGLEY FIELD', 0, 6.9, 118, 23]] };
 // research/img/p2/facade-new/2025_marquee-corner-front_nov25.jpg: white serif letters
-const WELCOME_LED: BoardMsg = { ink: '#f3f1ea', font: SERIF, rows: [['WELCOME TO', 0, 9.2, 70, 13.5], ['WRIGLEY FIELD', 0, 6.6, 110, 23.4]] };
+const WELCOME_LED: BoardMsg = { ink: '#f3f1ea', font: '400 #px "Times New Roman", Times, serif', rows: [['WELCOME TO', 0, 9.5, 87, 10.8], ['WRIGLEY FIELD', 0, 6.9, 130, 20]] };
+
+// ---- the Clark and Addison sign's outline and lettering, measured off straightened photographs ----
+// November 2025 (research/img/p2/facade-new/2025_marquee-corner-front_nov25.jpg) and 1939 (p2/facade-old/1939_marquee_corner_52358841455.jpg),
+// checked against 2008 (2008_marquee_addison_2705598522.jpg) and 2019 (2019_marquee-corner-from-clark_47996783347.jpg). Heights below are as
+// read off the 2025 rectification and are stretched by MQ to the 22.9 ft crown.
+const MQ = 22.9 / 20.5;
+/** Rounded steps with scrolls are seen from 2005 to 2025; 1939 has square steps filled with short stripes, on the same arch. The year it
+ *  changed is not known: placed with the repainting in red, 1960 (an assumption). */
+export const marqueeScrolls = (year: number) => year >= 1960;
+const MQ_ARCH: [number, number][] = [[14.4, 17.4], [13.2, 17.25], [12, 17.5], [10, 18.1], [8, 18.9], [6, 19.6], [4, 20.1], [2, 20.4], [0, 20.5]];
+/** Half the outline in feet, from the foot at the edge up to the crown. */
+export function marqueeOutline(year: number, y0: number): [number, number][] {
+  const step: [number, number][] = marqueeScrolls(year)
+    ? [[18, 11.6], [17, 11.6], [17, 12.9], [16.9, 13.35], [16.6, 13.7], [16, 13.9], [16, 14.8], [15.9, 15.2], [15.7, 15.5], [15.3, 15.7], [15.3, 17.6]]
+    : [[18, 11.6], [17, 11.6], [17, 13.4], [16.2, 13.4], [16.2, 15.7], [15.3, 15.7], [15.3, 17.6]];
+  return [[18, y0], ...[...step, ...MQ_ARCH].map(([x, y]) => [x, y * MQ] as [number, number])];
+}
+type Pt = [number, number];
+const arcPts = (cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n = 16): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+/** The sign's own sans capitals as single strokes in a unit box, y up (no installed typeface matches them). */
+const STROKES: Record<string, Pt[][]> = {
+  W: [[[0, 1], [0.24, 0], [0.5, 0.86], [0.76, 0], [1, 1]]], I: [[[0.5, 0], [0.5, 1]]], L: [[[0, 1], [0, 0], [1, 0]]],
+  E: [[[1, 1], [0, 1], [0, 0], [1, 0]], [[0, 0.52], [0.85, 0.52]]], F: [[[1, 1], [0, 1], [0, 0]], [[0, 0.48], [0.85, 0.48]]],
+  Y: [[[0, 1], [0.5, 0.45], [1, 1]], [[0.5, 0.5], [0.5, 0]]], H: [[[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 0.5], [1, 0.5]]],
+  T: [[[0, 1], [1, 1]], [[0.5, 1], [0.5, 0]]], M: [[[0, 0], [0, 1], [0.5, 0.3], [1, 1], [1, 0]]], A: [[[0, 0], [0.5, 1], [1, 0]], [[0.2, 0.3], [0.8, 0.3]]],
+  R: [[[0, 0], [0, 1], ...arcPts(0.55, 0.72, 0.42, 0.28, 90, -90), [0, 0.44]], [[0.5, 0.44], [1, 0]]],
+  B: [[[0, 0.5], [0, 1], ...arcPts(0.55, 0.76, 0.38, 0.24, 90, -90), [0, 0.52], [0, 0], ...arcPts(0.58, 0.26, 0.42, 0.26, -90, 90)]],
+  D: [[[0, 0], [0, 1], ...arcPts(0.4, 0.5, 0.6, 0.5, 90, -90), [0, 0]]], O: [arcPts(0.5, 0.5, 0.5, 0.5, 90, 460, 32)],
+  C: [arcPts(0.52, 0.5, 0.52, 0.5, 42, 318, 26)], G: [[...arcPts(0.5, 0.5, 0.5, 0.5, 42, 360, 28), [1, 0.44], [0.58, 0.44]]],
+  U: [[[0, 1], ...arcPts(0.5, 0.4, 0.5, 0.4, 180, 360), [1, 1]]], S: [[...arcPts(0.5, 0.75, 0.47, 0.25, 35, 270), ...arcPts(0.5, 0.25, 0.5, 0.25, 90, -145)]],
+};
+/** Each letter's left and right edge in feet, as straightened from the 2025 photograph (1939's fall in the same places). */
+const MQ_TOP: [string, number, number][] = [['W', -13.85, -10.9], ['R', -10.5, -8.45], ['I', -8, -7.2], ['G', -6.8, -4.75], ['L', -4.2, -2.6], ['E', -2.25, -0.4], ['Y', -0.1, 2.25], ['F', 4, 5.75], ['I', 6.1, 6.9], ['E', 7.6, 9.3], ['L', 9.9, 11.55], ['D', 12.05, 14.05]];
+const MQ_HOME: [string, number, number][] = [['H', -6, -4.7], ['O', -4.35, -2.7], ['M', -2.35, -0.4], ['E', 0, 1.2], ['O', 3.1, 4.8], ['F', 5.2, 6.5]];
+const MQ_CUBS: [string, number, number][] = [['C', -14, -11.95], ['H', -11.35, -9.5], ['I', -8.7, -7.95], ['C', -7.55, -5.5], ['A', -5.25, -2.8], ['G', -2.65, -0.6], ['O', 0.05, 2.2], ['C', 4.1, 6.1], ['U', 6.7, 8.6], ['B', 9.45, 11.45], ['S', 12, 14.05]];
+// 1934's "THE CUBS" (Pathy): the same letters centred, no photograph
+const MQ_THE: [string, number, number][] = [['T', -9.2, -7.2], ['H', -6.7, -4.8], ['E', -4.2, -2.5], ['C', -0.6, 1.45], ['U', 2.05, 3.95], ['B', 4.75, 6.75], ['S', 7.2, 9.25]];
+const along1 = (t: Pt[]) => (x: number) => { let i = 0; while (i < t.length - 2 && t[i + 1][0] < x) i++; const [p, q] = [t[i], t[i + 1]]; return p[1] + (q[1] - p[1]) * Math.min(1.2, Math.max(-0.2, (x - p[0]) / (q[0] - p[0]))); };
+const TOP_HI = along1([[-13.9, 16.0], [-12, 16.4], [-10, 17.0], [-7, 18.05], [-4, 18.8], [-1, 19.15], [2, 19.15], [5, 18.75], [8, 17.85], [11, 16.8], [14, 15.95]]);
+const TOP_LO = along1([[-13.9, 13.6], [-12, 13.95], [-10, 14.55], [-7, 15.6], [-4, 16.45], [-1, 16.85], [2, 16.85], [5, 16.4], [8, 15.4], [11, 14.45], [14, 13.7]]);
 
 /** Face of the Clark and Addison sign, drawn at 40 px per foot on a 36 x 22.9 ft field (see `marquee()` for the outline).
  *  1934: light green, "Home of the Cubs"; about 1938: dark blue; 1960: red; 1982: lamp message board and a panel
@@ -545,59 +578,77 @@ export function marqueeTexture(year: number, glow = false, win = false): THREE.C
   // a neon tube along the path or letter that `draw` strokes: the wide red spill on the painted sign, the red glow close to the tube, and
   // the tube itself, near yellow where the camera burns out. Each letter is outlined, not filled (2010 and 2003 night photographs)
   const v5 = era === 5 ? (year >= 2024 ? 'c' : year >= 2019 ? 'b' : 'a') : '';
-  return canvasTex('marquee4' + era + v5 + (msg || BOARD_MSG[year] || c100 ? '-' + year : '') + (neon ? 'N' : '') + (win ? 'W' : ''), 1440, 916, (c, w, h) => {
-    const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F;
+  const scrolls = marqueeScrolls(year);
+  return canvasTex('marquee6' + era + v5 + (scrolls ? '' : 's') + (msg || BOARD_MSG[year] || c100 ? '-' + year : '') + (neon ? 'N' : '') + (win ? 'W' : ''), 1440, 916, (c, w, h) => {
+    const F = 40, Y = (ft: number) => h - ft * F, X = (ft: number) => w / 2 + ft * F, Q = (y: number) => Y(y * MQ);
     // 2024-25 the red has faded to a salmon (2024 and November 2025 photographs, research/img/p2/facade-new/
     // 2024_marquee-cubs-win_54300316640.jpg, 2025_marquee-corner-front_nov25.jpg)
     const body = neon ? '#000000' : era === 5 && year >= 2024 ? '#e8605c' : ['', '#8fb79a', '#2b3a55', '#b01525', '#b01525', '#d8352a'][era], ink = neon ? '#ff4f24' : '#f5f4f7';
     c.fillStyle = body; c.fillRect(0, 0, w, h);
     const tube = (draw: () => void) => { c.lineJoin = c.lineCap = 'round'; for (const [lw, col] of [[34, 'rgba(120,6,2,0.16)'], [20, 'rgba(190,14,4,0.30)'], [11, 'rgba(255,34,10,0.75)'], [4.5, '#ffa444']] as [number, string][]) { c.lineWidth = lw; c.strokeStyle = col; draw(); } };
-    const letters = (s: string, x: number, y: number, mw?: number) => { if (neon) tube(() => c.strokeText(s, x, y, mw)); else c.fillText(s, x, y, mw); };
-    const line = (y: number) => { if (neon) tube(() => { c.beginPath(); c.moveTo(X(-17.8), Y(y)); c.lineTo(X(17.8), Y(y)); c.stroke(); }); else c.fillRect(X(-18), Y(y), 36 * F, 6); };
-    // speed-line stripes on the stepped shoulders
-    c.fillStyle = ink; if (neon) tube(() => { c.beginPath(); for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) { c.moveTo(X(side * x0), Y(y + i * 0.45)); c.lineTo(X(side * (x0 + 1.1)), Y(y + i * 0.45)); } c.stroke(); });
-    else for (const side of [-1, 1]) for (let i = 0; i < 3; i++) for (const [x0, y] of [[15.3, 14.2], [16.5, 12.8]] as number[][]) c.fillRect(X(side * x0) - (side < 0 ? 44 : 0), Y(y + i * 0.45), 44, 5);
-    // outline tube, a few inches inside the edge
-    c.strokeStyle = ink; c.lineWidth = 5; c.beginPath();
-    const half: [number, number][] = [[17.5, 11.9], [16.9, 12.9], [15.9, 14.3], [14.7, 16.5], [14.7, 20.5], [13.2, 20.5], [12.6, 19.5], [11, 20.1], [8, 21.1], [4, 22.1], [0, 22.4]];
-    half.slice().reverse().forEach((p, i) => i ? c.lineTo(X(-p[0]), Y(p[1])) : c.moveTo(X(-p[0]), Y(p[1]))); half.slice(0, -1).forEach(p => c.lineTo(X(p[0]), Y(p[1]))); if (neon) { c.strokeStyle = 'rgba(200,16,6,0.55)'; c.stroke(); } else c.stroke(); // (the edge shows only a dull red in 2010)
-    // lettering: hand-drawn bold sans capitals; the top line follows the arch
-    c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const top = 'WRIGLEY FIELD'; c.font = '900 128px "Arial Black", Arial, sans-serif';
-    const R = 74 * F, cy = Y(19.3) + R; // circle the top line sits on
-    const adv = top.split('').map(ch => c.measureText(ch).width * 0.93), tot = adv.reduce((a, b) => a + b, 0) * (27 * F / (adv.reduce((a, b) => a + b, 0)));
-    let x = -tot / 2; const k = tot / adv.reduce((a, b) => a + b, 0);
-    top.split('').forEach((ch, i) => { const ww = adv[i] * k, ang = (x + ww / 2) / R; c.save(); c.translate(w / 2 + Math.sin(ang) * R, cy - Math.cos(ang) * R); c.rotate(ang); c.scale(k * 0.93, 1); letters(ch, 0, 0); c.restore(); x += ww; });
-    c.font = '900 64px "Arial Black", Arial, sans-serif'; letters('H O M E   O F', w / 2, Y(16.2), 12 * F);
-    c.font = '900 120px "Arial Black", Arial, sans-serif'; letters(era === 1 ? 'THE CUBS' : 'CHICAGO CUBS', w / 2, Y(13.3), (era === 1 ? 19 : 28) * F);
-    // message board, 31.2 x 6.6 ft
-    c.fillStyle = neon ? '#000000' : era >= 4 ? '#111216' : '#1a1d22'; c.fillRect(X(-15.6), Y(11.4), 31.2 * F, 6.6 * F);
+    const path = (g: CanvasRenderingContext2D, pts: Pt[]) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); };
+    const run = (pts: Pt[]) => { const q = pts.map(([x, y]) => [X(x), Q(y)] as Pt); if (neon) tube(() => { path(c, q); c.stroke(); }); else { c.lineJoin = 'round'; c.lineCap = 'butt'; c.strokeStyle = ink; c.lineWidth = 8; path(c, q); c.stroke(); } };
+    const line = (y: number) => { if (neon) tube(() => { path(c, [[X(-17.8), Y(y)], [X(17.8), Y(y)]]); c.stroke(); }); else c.fillRect(X(-18), Y(y) - 4, 36 * F, 8); };
+    // the white line inside the edge: over the arch, down both sides of the head to the shoulder. In 2010 the arch shows only a dull red at night
+    const arch = MQ_ARCH.map(([x, y]) => [x * 0.985, y - 0.42] as Pt), top: Pt[] = [[-14.8, 17.05], ...arch.map(([x, y]) => [-x, y] as Pt), ...arch.slice(0, -1).reverse(), [14.8, 17.05]];
+    if (neon) { c.strokeStyle = 'rgba(200,16,6,0.55)'; c.lineWidth = 6; path(c, top.map(([x, y]) => [X(x), Q(y)] as Pt)); c.stroke(); } else run(top);
+    for (const k of [-1, 1]) {
+      const m = (pts: Pt[]) => run(pts.map(([x, y]) => [k * x, y] as Pt));
+      if (scrolls) {
+        m([[14.8, 17.05], [14.8, 10.75], [18, 10.75]]); m([[14.8, 10], [18, 10]]);
+        // a crook over each step, its end curled in on itself
+        const curl = (cx: number, cy: number, r: number): Pt[] => Array.from({ length: 31 }, (_, i) => { const a = i / 30 * 2.9 * Math.PI, q = r * (1 - 0.72 * i / 30); return [cx + q * Math.cos(a), cy + q * Math.sin(a) / MQ]; });
+        m([[15.65, 13.75], ...curl(15, 15.05, 0.65)]); m([[16.6, 11.4], ...curl(15.9, 13.05, 0.7)]); m([[15.7, 12.65], [15.7, 11.4], [18, 11.4]]);
+      } else {
+        // stacks of stripes, each as wide as the step it crosses (1939)
+        m([[14.8, 17.05], [14.8, 15.9]]);
+        for (const [y, x] of [[15.4, 16], [14.85, 16], [14.3, 16], [13.75, 16], [13.05, 16.8], [12.35, 16.8], [11.45, 17.8], [10.95, 17.8], [10.45, 17.8], [9.9, 17.8]] as Pt[]) m([[14.9, y], [x, y]]);
+      }
+    }
+    // lettering: each stroke set in its measured box; at night only the letters' edges burn, a tube round each (2010 and 2003 photographs)
+    const word = (g: CanvasRenderingContext2D, ls: [string, number, number][], lo: (x: number) => number, hi: (x: number) => number, sw: number) => {
+      g.lineJoin = 'miter'; g.miterLimit = 2.2; g.lineCap = 'square'; g.lineWidth = sw * F; const s = sw / 2, sy = s / MQ;
+      for (const [ch, x0, x1] of ls) for (const st of STROKES[ch]) { path(g, st.map(([px, py]) => { const x = x0 + s + (x1 - x0 - sw) * px, a = lo(x) + sy, b = hi(x) - sy; return [X(x), Q(a + (b - a) * py)] as Pt; })); g.stroke(); }
+    };
+    const words = (g: CanvasRenderingContext2D) => { word(g, MQ_TOP, TOP_LO, TOP_HI, 0.58); word(g, MQ_HOME, () => 13.8, () => 15.25, 0.42); word(g, era === 1 ? MQ_THE : MQ_CUBS, () => 10.15, () => 12.5, 0.58); };
+    if (!neon) { c.strokeStyle = ink; words(c); }
+    else {
+      const layer = () => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv.getContext('2d')!; };
+      const full = layer(), inner = layer(); full.strokeStyle = '#ffa444'; words(full);
+      inner.drawImage(full.canvas, 0, 0); inner.globalCompositeOperation = 'destination-in';
+      for (let i = 0; i < 8; i++) inner.drawImage(full.canvas, Math.round(5 * Math.cos(i * Math.PI / 4)), Math.round(5 * Math.sin(i * Math.PI / 4)));
+      full.globalCompositeOperation = 'destination-out'; full.drawImage(inner.canvas, 0, 0);
+      c.save(); for (const [blur, col] of [[30, 'rgba(190,14,4,0.8)'], [12, 'rgba(255,34,10,0.95)'], [4, '#ff5a20']] as [number, string][]) { c.shadowBlur = blur; c.shadowColor = col; c.drawImage(full.canvas, 0, 0); } c.restore();
+    }
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink;
+    // the message board, 31 x 5.1 ft. Before 1982 the lower face is the sign's own colour, with no separate board (1939)
+    const B0 = 5.3, B1 = 10.45;
+    if (era >= 4) { c.fillStyle = neon ? '#000000' : era === 5 ? '#1b1a1d' : '#111216'; c.fillRect(X(-15.55), Y(B1), 31.1 * F, (B1 - B0) * F); }
     // 2014: the panel under the board reads "CELEBRATING 100 YEARS" in white capitals (research/img/p2/facade-old/
     // 2014_marquee_100years_14667520656.jpg and 2014_marquee_wraps_wide_14503890848.jpg); unlit at night (no photograph)
     // 2016 on, the panel under the board carries Toyota: the oval emblem in white line and "TOYOTA" in white capitals in August
     // 2016 (research/img/exterior/2017_marquee_grandstand_IMG_2339.jpg); the emblem red on a white square from 2019 (handoff 3C.9;
     // 2024 and 2025 photographs). 2017-18 held as 2016 (an assumption).
+    if (era >= 4 && !neon) { c.fillStyle = 'rgba(40,0,4,0.45)'; c.fillRect(0, Y(4.18), w, 4); }
     if (era === 5 && !neon) {
-      const ex = X(-5.6), ey = Y(2.3), sq = year >= 2019;
-      if (sq) { c.fillStyle = '#f7f6f2'; c.fillRect(ex - 1.5 * F, ey - 1.5 * F, 3 * F, 3 * F); }
-      c.strokeStyle = sq ? body : ink; c.lineWidth = 0.17 * F;
-      for (const [rx, ry, oy] of [[1.15, 0.75, 0], [0.42, 0.68, 0.03], [0.85, 0.3, -0.32]]) { c.beginPath(); c.ellipse(ex, ey + oy * F, rx * F, ry * F, 0, 0, Math.PI * 2); c.stroke(); }
-      c.fillStyle = ink; c.font = '700 70px Arial, sans-serif'; c.fillText('TOYOTA', X(1.4), Y(2.25), 9 * F);
+      const ex = X(-4.55), ey = Y(2.02), sq = year >= 2019;
+      if (sq) { c.fillStyle = '#f7f6f2'; c.fillRect(ex - 1.73 * F, ey - 1.7 * F, 3.46 * F, 3.4 * F); }
+      c.strokeStyle = sq ? '#c8323a' : ink; c.lineWidth = 0.15 * F;
+      for (const [rx, ry, oy] of [[1.12, 0.74, 0], [0.38, 0.7, 0], [0.8, 0.28, -0.4]]) { c.beginPath(); c.ellipse(ex, ey + oy * F, rx * F, ry * F, 0, 0, Math.PI * 2); c.stroke(); }
+      c.save(); c.fillStyle = ink; c.font = '700 74px Arial, sans-serif'; c.translate(X(2.05), Y(1.98)); c.scale(8.1 * F / c.measureText('TOYOTA').width, 1); c.fillText('TOYOTA', 0, 0); c.restore();
     }
-    if (c100 && !neon) { c.font = '800 92px "Arial Narrow", Arial, sans-serif'; c.fillStyle = ink; c.fillText('CELEBRATING 100 YEARS', w / 2, Y(2.2), 30 * F); }
+    if (c100 && !neon) { c.font = '800 92px "Arial Narrow", Arial, sans-serif'; c.fillStyle = ink; c.fillText('CELEBRATING 100 YEARS', w / 2, Y(2.05), 30 * F); }
     if (board) {
-      c.fillStyle = board.ink;
-      for (const [s, x, y, px, mw] of board.rows) { c.font = board.font.replace('#', String(px)); c.fillText(s, X(x), Y(y), mw * F); }
-      if (era === 4) { c.fillStyle = 'rgba(17,18,22,0.35)'; for (let i = 0; i < 80; i++) c.fillRect(X(-15.6) + i * 15.6, Y(11.4), 4, 6.6 * F); for (let j = 0; j < 17; j++) c.fillRect(X(-15.6), Y(11.4) + j * 15.6, 31.2 * F, 4); }
-      c.fillStyle = ink; line(4.7); line(4.3); // two neon tubes
+      // the rows are laid out on a 6.6 ft board centred at 8.1 ft: fitted here to the board as measured
+      c.save(); c.translate(0, Y((B0 + B1) / 2)); c.scale(1, (B1 - B0) / 6.6); c.fillStyle = board.ink;
+      for (const [s, x, y, px, mw] of board.rows) { c.font = board.font.replace('#', String(px)); c.fillText(s, X(x), (8.1 - y) * F, mw * F); }
+      c.restore();
+      if (era === 4) { c.fillStyle = 'rgba(17,18,22,0.35)'; for (let i = 0; i < 80; i++) c.fillRect(X(-15.55) + i * 15.6, Y(B1), 4, (B1 - B0) * F); for (let j = 0; j < 14; j++) c.fillRect(X(-15.55), Y(B1) + j * 15.6, 31.1 * F, 4); }
+      c.fillStyle = ink; line(4.85); line(4.35); // two neon tubes
       if (neon && era === 4) { line(0.5); line(0.9); } // and two more along the foot (2010 night)
-    } else {
-      // two rows of changeable letters: each row a pair of thin rails the letter plates hang on
-      c.fillStyle = 'rgba(245,244,247,0.13)'; for (const y of [11.0, 8.5, 7.8, 5.3]) c.fillRect(X(-15.2), Y(y), 30.4 * F, 3);
-      if (msg) {
-        c.fillStyle = '#f5f4f7'; c.font = '700 96px Arial, sans-serif'; c.fillText(msg[0], w / 2, Y(9.7), 29 * F);
-        c.font = '700 80px Arial, sans-serif'; c.fillText(msg[1], w / 2, Y(6.5), 27 * F);
-      }
+    } else if (msg) {
+      c.fillStyle = '#f5f4f7'; c.font = '700 110px Arial, sans-serif'; c.fillText(msg[0], X(-0.1), Y(8.95), 19.4 * F);
+      c.font = '700 92px Arial, sans-serif'; c.fillText(msg[1], X(-0.5), Y(6), 21.8 * F);
     }
     if (!neon) speckle(c, w, h, 3000, 0.03);
   }, false);
@@ -1004,8 +1055,6 @@ export function lampBankTexture(cols: number, rows: number): THREE.CanvasTexture
   return canvasTex('lampBank' + cols + 'x' + rows, 1024, 256, (c, w, h) => {
     c.clearRect(0, 0, w, h);
     const sx = w / cols, sy = h / rows, r = Math.min(sx, sy) * 0.42;
-    c.fillStyle = '#6f7572'; for (let j = 0; j <= rows; j++) c.fillRect(0, Math.min(h - 4, j * sy), w, 4);
-    for (let i = 0; i <= cols; i += 3) c.fillRect(Math.min(w - 4, i * sx), 0, 4, h);
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const x = (i + 0.5) * sx, y = (j + 0.5) * sy;
       c.fillStyle = '#2c3032'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
@@ -1039,15 +1088,15 @@ export function tileTexture(base: string): THREE.CanvasTexture {
 /** Street end of a ramp dormer, 20 x 16 ft: stucco with a segmental-arched opening about 12 x 9 ft - dark and open, or
  *  (`wire`) filled with chain-link and three pipe rails as in 2007 - and a trim line at the foot and the corners. */
 export function dormerTexture(wall: string, trim: string, wire = false, rail = '#9c9f9a'): THREE.CanvasTexture {
-  return canvasTex('dormer2' + wall + trim + wire + rail, 320, 256, (c, w, h) => {
+  return canvasTex('dormer3' + wall + trim + wire + rail, 320, 256, (c, w, h) => {
     const X = (ft: number) => (ft + 10) / 20 * w, Y = (ft: number) => h - ft / 16 * h;
     c.fillStyle = wall; c.fillRect(0, 0, w, h);
-    const arch = () => { c.beginPath(); c.moveTo(X(-6), Y(2.4)); c.lineTo(X(-6), Y(9.6)); c.quadraticCurveTo(X(0), Y(13.4), X(6), Y(9.6)); c.lineTo(X(6), Y(2.4)); c.closePath(); };
+    const arch = () => { c.beginPath(); c.moveTo(X(-7.9), Y(1.6)); c.lineTo(X(-7.9), Y(8.6)); c.quadraticCurveTo(X(0), Y(14), X(7.9), Y(8.6)); c.lineTo(X(7.9), Y(1.6)); c.closePath(); };
     c.fillStyle = '#161c1b'; arch(); c.fill();
     if (wire) {
-      c.save(); arch(); c.clip(); c.strokeStyle = 'rgba(150,156,150,0.55)'; c.lineWidth = 1;
+      c.save(); arch(); c.clip(); c.strokeStyle = 'rgba(150,156,150,0.4)'; c.lineWidth = 1;
       for (let x = -h; x < w; x += 6) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.stroke(); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + h, h); c.stroke(); }
-      c.fillStyle = rail; for (const ft of [4.2, 6.6, 9]) c.fillRect(X(-6), Y(ft), X(6) - X(-6), 3); c.fillRect(X(0) - 1.5, Y(11.5), 3, Y(2.4) - Y(11.5));
+      c.fillStyle = rail; for (const ft of [3.6, 5.8, 8]) c.fillRect(X(-7.9), Y(ft), X(7.9) - X(-7.9), 3); for (const x of [-4, 0, 4]) c.fillRect(X(x) - 1.5, Y(8), 3, Y(1.6) - Y(8));
       c.restore();
     }
     c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 3; arch(); c.stroke();

@@ -16,7 +16,7 @@ export type FacadeEra = 'o' | 'c' | 'g' | 'p' | 'r';
  *  2016 the restoration (stucco, brick band, clay tile, ornamental gates). */
 export const facadeEra = (year: number): FacadeEra => (year >= 2016 ? 'r' : year >= 1960 ? 'p' : year >= 1938 ? 'g' : year >= 1927 ? 'c' : 'o');
 
-export type Ground = 'gate' | 'tix' | 'wall' | 'store' | 'roll' | 'open' | 'door' | 'base' | 'slit' | 'recess' | 'roundel';
+export type Ground = 'gate' | 'tix' | 'wall' | 'store' | 'roll' | 'open' | 'door' | 'base' | 'slit' | 'recess' | 'roundel' | 'glass';
 export type Mezz = 'win' | 'grille' | 'blank' | 'open' | 'chain' | 'three' | 'six' | 'precast';
 export type Upper = 'open' | 'panel' | 'chain';
 /** `canopy` is the depth in feet of a clay-tile roof over the sidewalk; `skirt` a steep tile band on the wall face;
@@ -24,7 +24,11 @@ export type Upper = 'open' | 'panel' | 'chain';
 export interface Bay { ground: Ground; mezz: Mezz; upper: Upper; sign?: string; beam?: string; booth?: number; lamp?: boolean; canopy?: number; /** height of the ground storey where it differs from the era's */ gy?: number; skirt?: boolean; /** the canopy is a separate hipped one in front of a 3.2 ft lean-to */ hip?: boolean; awning?: boolean; /** ticket window numbers, left to right from the street */ tix?: number[] }
 
 export const BAYS = 56;
-/** Bay numbers of the places that matter: 0 is at Waveland, the marquee hangs over bays 28 and 29, 55 is at Sheffield.
+/** How far column line k stands along the wall, in bays. The columns are not quite evenly spaced from end to end: measured on the 2022
+ *  aerial with its fitted camera (public/photos/aerial-clark-addison-2022.jpg), lines 26-35 stand 0.16-0.26 bay on. The ends were not
+ *  measured, so the shift runs out to nothing over the last ten bays: an assumption. Same frame since the 1920s, so every year. */
+export const bayLine = (k: number) => k + 0.22 * Math.max(0, Math.min(1, k / 10, (BAYS - k) / 10));
+/** Bay numbers of the places that matter: 0 is at Waveland, the marquee hangs over bays 27 and 28 (2022 aerial), 55 is at Sheffield.
  *  The layouts below are read from the photographs catalogued in research/catalog/facade-old.md and facade-new.md. */
 const WEST_END = 21, CORNER_END = 34;
 /** The year whose state bay k shows: in 2016 the Addison straight still stands as in 2015 (see buildFacade). */
@@ -37,39 +41,48 @@ export function bayOf(year: number, k: number): Bay {
     // 2016 on. Curved corner: Gate 3 under hipped tile canopies, cream stucco and paired windows above. West side and
     // Addison: a steep tile skirt on the wall and a sunburst grille in every bay (2017, 2019, 2024 and 2025 photographs).
     const b: Bay = { ground: 'recess', mezz: 'grille', upper: 'open', skirt: true };
-    if (k >= 24 && k <= 34) {
+    if (k >= 23 && k <= 33) {
       b.skirt = false; b.mezz = 'win'; b.canopy = 3.2; b.ground = 'wall';
-      // six gate bays; the three middle ones (under the marquee and the next east) each under a hipped canopy, the rest under
-      // the lean-to (November 2025 photograph; which bays exactly is read from one oblique view, an estimate)
-      if (k >= 26 && k <= 31) { b.ground = 'gate'; if (k >= 28 && k <= 30) { b.canopy = 5.5; b.hip = true; } }
+      // hipped canopies on every other bay round the curve, stepping forward of the lean-to between them (counted from the
+      // marquee, which covers bays 27 and 28, in the June 2019 and November 2025 photographs: p2/facade-new/2019_marquee-
+      // corner-from-clark_47996783347.jpg, 2025_marquee-corner-front_nov25.jpg)
+      if (k >= 25 && k % 2 === 1) { b.canopy = 5.5; b.hip = true; }
+      // iron gates from the marquee's west edge eastward; west of it a bay of four glazed green doors (3A) and two shop
+      // windows, both in 2019 and 2025. 2016-18 hold gates in those bays, as in August 2016. At the Addison end glazed doors
+      // and a shop window again (2022 aerial)
+      if (k >= 27 && k <= 31) b.ground = 'gate';
+      else if (k === 26 || k === 32) b.ground = year >= 2019 ? 'glass' : k === 26 ? 'gate' : 'wall';
+      else if (k === 25) b.ground = year >= 2019 ? 'store' : 'gate';
       // the fifth ticket bay, west of the Gate 3 doors, in August 2016 (B16: research/img/exterior/2017_grandstand_exterior_
       // 2326.jpg); storefront glazing by 2019 (2019_marquee-corner-from-clark_47996783347.jpg), 2017-18 held as in 2016
-      else if (k === 24) b.ground = 'tix'; else if (k === 25) b.ground = year >= 2019 ? 'store' : 'tix'; else if (k === 34) b.ground = 'door';
-      // GATE 3 plaques on the piers, one each side of the marquee and a third two bays east: none in the August 2016
+      else if (k === 23) b.ground = 'tix'; else if (k === 24) b.ground = year >= 2019 ? 'store' : 'tix'; else if (k === 33) b.ground = year >= 2019 ? 'store' : 'door';
+      // GATE 3 boards between the windows of the bay under the marquee's west half, the first bay east of it and the third: none in the August 2016
       // photographs, all three in 2019 (2019_marquee-corner-from-clark_47996783347.jpg); 2017-18 held without (an assumption)
-      if ((k === 28 || k === 30 || k === 32) && year >= 2019) b.sign = '3';
-    } else if (k <= 23) {
-      // four ticket bays: these three and the first bay of the curve, above (2024 photograph research/img/p2/facade-new/
-      // 2024_west-elevation-tickets-grilles_8506.jpg); the two bays before the curve are west-side bays, not Addison ones
-      if (k >= 21) b.ground = 'tix';
+      if ((k === 27 || k === 29 || k === 31) && year >= 2019) b.sign = '3';
+    } else if (k <= 22) {
+      // four ticket bays under grilles, next to the brick and paired windows of the curve (2024 photograph research/img/p2/
+      // facade-new/2024_west-elevation-tickets-grilles_8506.jpg); the curve's first bay is a fifth, above
+      if (k >= 19) b.ground = 'tix';
       else if (k === 13 || k === 14) { b.ground = 'gate'; b.mezz = 'open'; b.skirt = false; }   // gate on the plaza
-      else if (k === 12) b.mezz = 'six';                                           // the one solid bay, six small windows
-      else if (k === 11) b.mezz = 'open';                                          // outside stair
-      else if (k <= 1) { b.ground = 'gate'; b.mezz = 'open'; b.skirt = false; }
+      // north end, counted from the left-field end (2024_west-north-end-sandberg_54288845405.jpg; three solid bays in 2018 too): open
+      // steel, a plain wall, two grilles, then three solid bays with three dark windows each. 2016-17 held the same: an assumption
+      else if (k >= 6 && k <= 8) b.mezz = 'three';
+      else if (k === 3) b.mezz = 'blank';
+      else if (k <= 2) { b.mezz = 'open'; if (k <= 1) { b.ground = 'gate'; b.skirt = false; } }
     } else {
       // Addison: the stucco wall runs up to about 16 ft with a row of small windows high in it, the red tile band with its
       // pier caps over that to about 18.5 ft, the grilles above (2021 photograph research/img/exterior/
       // 2021_addison_sheffield_51484052613.jpg, scaled from people; 2022 aerial research/img/p2/facade-new/2022_aerial-crop-
       // addison.jpg). The two bays next to the curve keep the paired windows of the curve.
       b.ground = 'slit';
-      if (k <= 36) b.mezz = 'win'; else b.gy = 16;
+      if (k <= 35) b.mezz = 'win'; else b.gy = 16;
       if (k >= 52 && k <= 54) { if (year < 2022) { b.ground = 'gate'; b.skirt = false; if (k === 53 && year >= 2019) b.sign = '1'; } else b.ground = 'store'; }
     }
     return b;
   }
   if (era === 'p') {
     // 1960-2015, as photographed 2003-2014: ticket windows 10-27 in four bays on the Clark side of the corner, Gate G under
-    // the west edge of the marquee, Gate F in roll-grille openings east of it, Gate D at the right-field end; stucco
+    // the middle of the marquee, Gate F in roll-grille openings east of it, Gate D at the right-field end; stucco
     // infill above on the Clark side, chain-link over the ramps elsewhere, ribbed precast at the ends.
     const b: Bay = { ground: 'base', mezz: 'chain', upper: 'chain' };
     // Gates J and K are photographed on Waveland east of the grandstand end (2007, 2009; bleacherStreet.ts streetEnds2006),
@@ -78,8 +91,8 @@ export function bayOf(year: number, k: number): Bay {
     else if (side === 'west') { if (k >= 16 && k <= 19) b.upper = 'panel'; }
     else if (k >= 22 && k <= 36) {
       b.mezz = 'win'; b.lamp = true; b.ground = 'wall';
-      if (k <= 26) b.upper = 'panel';
-      if (k === 22) b.ground = year >= 1988 ? 'roundel' : 'wall';
+      if (k >= 24 && k <= 26) b.upper = 'panel';
+      if (k === 23) b.ground = year >= 1988 ? 'roundel' : 'wall';
       // the beam over the windows: 1987 "...BS TICKETS" in white, the first letters out of the photo's frame (Flickr 30124670243),
       // so only "TICKETS" is drawn; gold serif script "Advance Tickets" in 2007 (research/img/p2/facade-old/
       // 2007_clark_groundstorey_cubslogo_tickets22-27_highsm64239.jpg). The change year, 1990, is an assumption.
@@ -87,9 +100,10 @@ export function bayOf(year: number, k: number): Bay {
       // under the beam, then 23-19, 18-14 and 13-10 (2007 photographs research/img/p2/facade-old/2007_clark_ticketwindows10-21_
       // highsm64239.jpg and 2007_clark_groundstorey_cubslogo_tickets22-27_highsm64239.jpg); held for 1960-2015, an assumption
       // before 2007
-      else if (k <= 26) { b.ground = 'tix'; b.tix = [[27, 26, 25, 24], [23, 22, 21, 20, 19], [18, 17, 16, 15, 14], [13, 12, 11, 10]][k - 23]; if (k === 23) b.beam = year < 1990 ? 'TICKETS' : 'Advance Tickets'; }
-      else if (k === 27) { b.ground = 'open'; b.beam = 'G'; }
-      else if (k <= 32) { b.ground = 'roll'; if (year < 1990) { b.ground = 'gate'; if (k === 29) b.beam = 'CLARK STREET - GATE F'; } else if (k === 29 || k === 32) b.beam = 'GATE F'; }
+      else if (k >= 24 && k <= 27) { b.ground = 'tix'; b.tix = [[27, 26, 25, 24], [23, 22, 21, 20, 19], [18, 17, 16, 15, 14], [13, 12, 11, 10]][k - 24]; if (k === 24) b.beam = year < 1990 ? 'TICKETS' : 'Advance Tickets'; }
+      // (the marquee covers the last ticket bay and the first grille; Gate G is the narrow opening between them, in buildFacade:
+      // 2007_clark_addison_overall_highsm64239.jpg)
+      else if (k >= 28 && k <= 32) { b.ground = 'roll'; if (year < 1990) { b.ground = 'gate'; if (k === 29) b.beam = 'CLARK STREET - GATE F'; } else if (k === 30 || k === 32) b.beam = 'GATE F'; }
       else if (k >= 35) { b.mezz = 'precast'; b.upper = 'panel'; }
     } else if (k >= 50) {
       b.mezz = 'precast'; b.upper = year >= 2010 ? 'chain' : 'panel';
@@ -124,7 +138,7 @@ function lookOf(era: FacadeEra, year = 2000): Look {
   // the ground storey. Green by the 1990 photograph of the grandstand end; the change date is not known more closely.
   if (era === 'p' && year < 1990) return { band: 0x1d2c4a, stucco: '#dddbd4', steel: 0x8fb0c2, frame: '#f2f1ec', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
   switch (era) {
-    case 'r': return { stucco: '#ddd5bd', steel: 0x1d4630, frame: '#1f3a2c', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#b4502f' };
+    case 'r': return { stucco: '#cfcbbb', steel: 0x4b6659, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#b4502f' };
     case 'p': return { stucco: '#b9b6b0', steel: 0x1f3a2c, frame: '#eeeeea', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
     case 'g': return { stucco: '#cfccc2', steel: 0x3a4a44, frame: '#e6e2d6', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#8f4a34' };
     case 'c': return { stucco: '#e9dfc2', steel: 0x2f5a40, frame: '#2f5a40', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#9c4a2e' };
@@ -168,10 +182,12 @@ function mezzTex(era: FacadeEra, L: Look, wFt: number, hFt: number, kind: Mezz =
 }
 /** Top band: one long pale panel in a steel frame (1960-2015), or cream panels between green rails (2016). */
 function fasciaTex(era: FacadeEra, L: Look): THREE.CanvasTexture {
-  return T.canvasTex('fFascia' + era + L.steel, 512, 104, (c, w, h) => {
+  return T.canvasTex('fFascia2' + era + L.steel, 512, 104, (c, w, h) => {
     const fr = '#' + L.steel.toString(16).padStart(6, '0');
     c.fillStyle = fr; c.fillRect(0, 0, w, h);
-    stuccoRect(c, 8, 12, w - 16, h - 24, era === 'p' ? '#d6d6d8' : era === 'r' ? '#e4dcc4' : L.stucco);
+    if (era === 'r') { // cream panels in a green frame: a cornice over them, a deeper beam under them (2019, 2024 and 2025 photographs)
+      stuccoRect(c, 16, 14, w - 32, h - 38, '#ebe7da');
+    } else stuccoRect(c, 8, 12, w - 16, h - 24, era === 'p' ? '#d6d6d8' : L.stucco);
     c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(0, h - 5, w, 5);
   }, false);
 }
@@ -215,6 +231,14 @@ function groundTex(era: FacadeEra, L: Look, kind: Ground, wFt: number, hFt: numb
       const g = c.createLinearGradient(0, Y(8.6), 0, Y(0.4)); g.addColorStop(0, 'rgba(120,150,165,0.75)'); g.addColorStop(0.45, 'rgba(40,52,58,0.9)'); g.addColorStop(1, 'rgba(18,24,26,0.95)'); c.fillStyle = g; c.fillRect(w * 0.06 + 6, Y(8.6) + 6, w * 0.88 - 12, Y(0.4) - Y(8.6) - 12);
       c.strokeStyle = green; c.lineWidth = 6; for (let i = 0; i <= 4; i++) { const x = w * 0.06 + 3 + i * (w * 0.88 - 6) / 4; c.beginPath(); c.moveTo(x, Y(8.6)); c.lineTo(x, Y(0.4)); c.stroke(); }
       c.beginPath(); c.moveTo(w * 0.06, Y(6.9)); c.lineTo(w * 0.94, Y(6.9)); c.stroke();
+    } else if (kind === 'glass') {
+      // four glazed doors in dark green frames, a long steel pull on each (November 2025)
+      c.fillStyle = green; c.fillRect(w * 0.04, Y(8.4), w * 0.92, Y(0) - Y(8.4));
+      for (let i = 0; i < 4; i++) {
+        const lw = w * 0.92 / 4, x = w * 0.04 + i * lw + 0.28 * PX, ww = lw - 0.56 * PX, g = c.createLinearGradient(0, Y(8), 0, Y(0.7));
+        g.addColorStop(0, '#33443f'); g.addColorStop(0.5, '#1c2725'); g.addColorStop(1, '#121817'); c.fillStyle = g; c.fillRect(x, Y(8), ww, Y(0.8) - Y(8));
+        c.fillStyle = '#c4c8c6'; c.fillRect(i % 2 ? x + 0.3 * PX : x + ww - 0.45 * PX, Y(6.4), 0.13 * PX, 4.6 * PX);
+      }
     } else if (kind === 'door') {
       c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(w / 2 - 2.1 * PX, Y(7.4), 4.2 * PX, 7.4 * PX); c.fillStyle = green; c.fillRect(w / 2 - 1.9 * PX, Y(7.2), 3.8 * PX, 7.2 * PX);
       c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2; c.strokeRect(w / 2 - 1.9 * PX, Y(7.2), 1.9 * PX, 7.2 * PX); c.strokeRect(w / 2, Y(7.2), 1.9 * PX, 7.2 * PX);
@@ -252,15 +276,26 @@ function precastTex(): THREE.CanvasTexture {
     T.speckle(c, w, h, 4000, 0.05, 4);
   }, false);
 }
-/** Gate sign. 2016: a green board lettered GATE over a large numeral. Before: a white board lettered GATE and a letter. */
+/** White roman capitals of the 2019 boards, drawn `sx` times as wide as the typeface. */
+function boardText(c: CanvasRenderingContext2D, t: string, x: number, y: number, px: number, width: number, col = '#f1f0ea') {
+  c.save(); c.font = `700 ${px}px Georgia, "Times New Roman", serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = col;
+  c.translate(x, y); c.scale(width / c.measureText(t).width, 1); c.fillText(t, 0, 0); c.restore();
+}
+/** Gate sign. 2016: a plain green board, GATE in small roman capitals over a tall numeral and an arrowhead pointing down at the gate
+ *  (November 2025 photograph, p2/facade-new/2025_marquee-corner-front_nov25.jpg). Before: a white board lettered GATE and a letter. */
 function gateSignTex(era: FacadeEra, id: string): THREE.CanvasTexture {
   return era === 'r'
-    ? signTex('fGateR' + id, { w: 160, h: 200, bg: '#1d3f2c', border: '#e9e6da', borderW: 4, lines: [], extra: (c, w, h) => { blockText(c, 'GATE', w / 2, h * 0.2, h * 0.14, { gap: 0.3 }); blockText(c, id, w / 2, h * 0.6, h * 0.46, { weight: 0.2 }); } })
+    ? signTex('fGateS' + id, { w: 224, h: 280, bg: '#1d4630', lines: [], extra: (c, w, h) => { boardText(c, 'GATE', w / 2, h * 0.24, h * 0.2, w * 0.72); boardText(c, id === '3' ? '3' : id, w / 2, h * 0.76, h * 0.62, w * (id === '1' ? 0.4 : 0.56)); c.fillStyle = '#f1f0ea'; c.beginPath(); c.moveTo(w * 0.38, h * 0.85); c.lineTo(w * 0.62, h * 0.85); c.lineTo(w * 0.5, h * 0.94); c.fill(); } })
     : signTex('fGateP' + id, { w: 256, h: 96, bg: '#ecebe4', border: '#1f3a2c', borderW: 5, lines: [], extra: (c, w, h) => { blockText(c, 'GATE ' + id, w / 2, h / 2, h * 0.5, { gap: 0.3, weight: 0.18, color: '#1f3a2c' }); } });
 }
-/** Wall sign pointing to the other gates (2016 on). */
-function wayTex(a: string, b: string): THREE.CanvasTexture {
-  return signTex('fWay' + a, { w: 512, h: 112, bg: '#1d3f2c', border: '#e9e6da', borderW: 4, lines: [], extra: (c, w, h) => { blockText(c, a, w / 2, h * 0.36, h * 0.34, { gap: 0.25, weight: 0.17, maxW: w * 0.9 }); blockText(c, b, w / 2, h * 0.76, h * 0.17, { gap: 0.4, weight: 0.16, maxW: w * 0.86 }); } });
+/** Board pointing to the other gates (2019 on): roman capitals over a white arrow with the street names cut out of it in green. */
+function wayTex(a: string, b: string, right: boolean): THREE.CanvasTexture {
+  return signTex('fWayS' + a, { w: 1024, h: 210, bg: '#1d4630', lines: [], extra: (c, w, h) => {
+    boardText(c, a, w / 2, h * 0.5, h * 0.54, w * 0.8);
+    const y0 = h * 0.58, y1 = h * 0.9, m = (y0 + y1) / 2; c.save(); if (!right) { c.translate(w, 0); c.scale(-1, 1); }
+    c.fillStyle = '#f1f0ea'; c.beginPath(); c.moveTo(w * 0.05, y0 + 6); c.lineTo(w * 0.9, y0 + 6); c.lineTo(w * 0.9, y0 - 6); c.lineTo(w * 0.965, m); c.lineTo(w * 0.9, y1 + 6); c.lineTo(w * 0.9, y1 - 6); c.lineTo(w * 0.05, y1 - 6); c.lineTo(w * 0.075, m); c.fill(); c.restore();
+    boardText(c, b, w * (right ? 0.485 : 0.515), y1 - h * 0.065, h * 0.24, w * 0.78, '#1d4630');
+  } });
 }
 /** Rail of the open level: posts, top rail and a mesh panel. One tile is about 6.5 ft. */
 /** TICKETS in separate dark green steel letters about 14 in high, widely spaced, for a 10 x 1.25 ft panel (2017 photograph). */
@@ -353,7 +388,7 @@ export function buildFacade(x: Ctx): Path {
     const cano = (k: number) => { if (k < k0 || k > k1) return 0; const q = bayOf(year, k); return q.hip ? 3.2 : q.canopy ?? 0; }; // depth of the lean-to
 
     for (let k = k0; k <= k1; k++) {
-      const s0 = k * bw, s1 = s0 + bw, sm = s0 + bw / 2, b = bayOf(year, k), a = s0 + colW / 2, z = s1 - colW / 2;
+      const s0 = bayLine(k) * bw, s1 = bayLine(k + 1) * bw, sm = (s0 + s1) / 2, b = bayOf(year, k), a = s0 + colW / 2, z = s1 - colW / 2;
       const steel = westG(k) ? creamSteel : steelAll, railM = westG(k) ? railCream : railAll, G = b.gy ?? L.ground;
       // 1923-26, over the Sheffield entrance: a band of diagonal lattice grillwork between the posts above the pent roof
       // (October 1923 photograph research/img/p2/early/1923_sheffield-ticket-booths-bomb_wpbomb.png). The photograph cuts it
@@ -420,6 +455,12 @@ export function buildFacade(x: Ctx): Path {
           const shade = new THREE.ConeGeometry(0.42, 0.45, 10, 1, true); kit.put(path, p, shade, lampM, 1.2, ty - 0.7);
         }
       }
+      // Gate G, 1990-2015: a white picket gate about 3 ft wide between the last ticket bay and the first grille, a white G over it on
+      // the beam (2007_clark_addison_overall_highsm64239.jpg)
+      if (era === 'p' && year >= 1990 && k === 27) {
+        kit.panel(path, z - 1.8, 3.4, 8, 0, darkOutM, 0.06); kit.panel(path, z - 1.8, 3, 7, 0.2, alphaMat('fGateG', ironTex('#dcdad2', 'picket'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), 0.12);
+        kit.panel(path, z - 1.8, 1.6, 1.15, L.ground - 1.25, beamText('G'), 0.25);
+      }
       // ---- mezzanine ----
       if (L.mezz > L.ground) {
         const top = L.brick ? L.brick[0] : L.mezz;
@@ -469,12 +510,20 @@ export function buildFacade(x: Ctx): Path {
       if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, b.mezz === 'precast' ? lit('M' + era + 'precast', mezzTex(era, L, inner, top0 - L.ground, 'precast')) : lit('precast', precastTex()), 0.02); kit.wall(path, a, z, L.open - 4, L.open, darkM, -5); kit.wall(path, a, z, L.open - 4, L.open, alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 }), 0, [0, 0, inner / 1.5, 4 / 1.5]); }
       else {
         kit.wall(path, s0, s1, u0, L.open, darkM, -9); kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false);
-        // the ramp crossing behind: a sloping slab with its rail, rising one way on alternate bays
-        const mid = (u0 + beam + L.open) / 2, r0 = mid + (k % 2 ? -2.2 : 2.2), r1 = mid + (k % 2 ? 2.2 : -2.2);
-        { const p = [path.pos(s0, -6, r0), path.pos(s1, -6, r1), path.pos(s0, -6, r0 - 0.9), path.pos(s1, -6, r1 - 0.9)], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap(q => [q.x, q.y, q.z]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.computeVertexNormals(); kit.raw(g, slabM); }
+        // Round the corner since 2016 there is no ramp in view: a deep girder and a green main under the ceiling, and pale braces
+        // running down and back from the column heads (2019 and November 2025 photographs, above).
+        if (era === 'r' && k >= 21 && k <= 29) {
+          kit.box(path, sm, bw, 1.5, 0.8, L.open - 2.6, steel, -4.5); kit.box(path, sm, bw, 0.7, 0.7, L.open - 1.9, steel, -2);
+          const br = steelMat(0xb9b3a2); quad([[s0 - 0.35, -2.5, L.open - 0.5], [s0 + 0.35, -2.5, L.open - 0.5], [s0 + 0.35, -8.8, u0 + beam + 3], [s0 - 0.35, -8.8, u0 + beam + 3]], br); quad([[s0, -2.5, L.open - 0.5], [s0, -2.5, L.open - 1.4], [s0, -8.8, u0 + beam + 2.1], [s0, -8.8, u0 + beam + 3]], br);
+        } else {
+          // the ramps behind: long flights climbing four bays one way and four back, each with its rail (the lengths are an estimate from
+          // the 1951 and 2024 photographs, which show long even slopes)
+          const lo = u0 + beam + 1.2, hi = L.open - 4.2, up = (q: number) => { const m = ((q % 8) + 8) % 8; return lo + (hi - lo) * (m < 4 ? m / 4 : 2 - m / 4); }, r0 = up(k), r1 = up(k + 1);
+          quad([[s0, -5.6, r0 - 0.9], [s1, -5.6, r1 - 0.9], [s1, -5.6, r1], [s0, -5.6, r0]], era === 'r' ? steel : slabM); quad([[s0, -5.6, r0 - 0.9], [s1, -5.6, r1 - 0.9], [s1, -9, r1 - 0.9], [s0, -9, r0 - 0.9]], slabM);
+          quad([[s0, -5.6, r0], [s1, -5.6, r1], [s1, -5.6, r1 + 3.6], [s0, -5.6, r0 + 3.6]], railM, [0, 0, 3, 0, 3, 1, 0, 1]);
+        }
         if (b.upper === 'chain') kit.wall(path, a, z, u0 + beam, L.open, alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 }), 0, [0, 0, inner / 1.5, (L.open - u0 - beam) / 1.5]);
         else kit.wall(path, a, z, u0 + beam, u0 + beam + 4, railM, 0, [0, 0, 3, 1]);
-        if (era === 'r' && k % 3 === 1) kit.wall(path, a, z, L.open - 4.2, L.open - 0.4, alphaMat('fLat', latticeTex('#e4dcc4'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), -0.3, [0, 0, 3, 1]);
       }
       // ---- top band ----
       // 2016-18 the bare diamond-lattice truss, cream, with the roof structure dark behind it (August and October 2016,
@@ -483,14 +532,18 @@ export function buildFacade(x: Ctx): Path {
       // panels in green frames on the corner in 2019 (2019_marquee-corner-from-clark_47996783347.jpg) and on the west side
       // by 2024; the west side is given them from 2019 too (not photographed between 2018 and 2024: an assumption)
       if (era === 'r' && year <= 2018) { kit.wall(path, s0, s1, L.open, L.top, darkM, -3); kit.wall(path, s0, s1, L.open + 0.2, L.top, alphaMat('fLatF', latticeTex('#e4dcc4'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), 0.05); }
-      else kit.wall(path, s0, s1, L.open, L.top, lit('F' + era, fasciaTex(era, L)), 0.05);
+      else {
+        kit.wall(path, s0, s1, L.open, L.top, lit('F' + era, fasciaTex(era, L)), 0.05);
+        // the frame stands proud of the panels: a stepped cornice along the top, a beam along the bottom (2019, November 2025)
+        if (era === 'r') { kit.box(path, sm, bw + 0.3, 0.55, 1.3, L.top - 0.1, steel, -0.1); kit.box(path, sm, bw + 0.2, 0.35, 0.8, L.top - 0.45, steel, -0.1); kit.box(path, sm, bw + 0.2, 0.9, 0.7, L.open - 0.1, steel, -0.1); }
+      }
       // ---- column on the bay line ----
       const cy0 = b.gy ?? (b.ground === 'gate' || b.ground === 'roll' || b.ground === 'open' || (k > 0 && bayOf(year, k - 1).ground !== 'wall' && era === 'r') ? L.ground : era === 'r' ? L.ground : 0);
       kit.box(path, s0, colW, L.top - cy0, 1.1, cy0, steel, -0.1);
       if (k === k1) kit.box(path, s1, colW, L.top, 1.1, 0, steel, -0.1);
       // ---- signs and fittings ----
       if (b.sign) {
-        if (era === 'r') kit.panel(path, s0, 2.6, 3.3, L.ground + 3.6, lit('sign' + b.sign, gateSignTex(era, b.sign)), 1.25);
+        if (era === 'r') kit.panel(path, sm, 2.8, 3.5, L.ground + 3.4, lit('sign' + b.sign, gateSignTex(era, b.sign)), 0.3);
         else kit.panel(path, sm, 5, 1.9, L.ground + 0.3, lit('signP' + b.sign, gateSignTex(era, b.sign)), 0.3);
       }
       if (b.lamp) { const globe = new THREE.SphereGeometry(0.75, 10, 8); kit.put(path, s0, globe, sharedMat('fGlobe', () => nightGlow(mat({ color: 0xf4f1e4, roughness: 0.3, emissive: 0xfff0d0, emissiveIntensity: 0.2 }), 0.2, 2.6)), 2.2, 22.4); kit.box(path, s0, 0.15, 0.15, 2.2, 21.6, steel, 0.5); }
@@ -509,14 +562,14 @@ export function buildFacade(x: Ctx): Path {
   if (x.year === 2014) {
     const lo = 11, m0 = 24.6, m1 = 25.6, hi = 44.2, H = hi - lo;
     ([[23, '1'], [24, '9'], [25, '1'], [26, '4'], [29, '2'], [30, '0'], [31, '1'], [32, '4']] as [number, string][]).forEach(([k, d]) => {
-      const m = lit('wrap' + d, wrap2014Tex(d)), s = (k + 0.5) * bw;
+      const m = lit('wrap' + d, wrap2014Tex(d)), s = bayLine(k + 0.5) * bw;
       kit.panel(path, s, inner - 0.3, m0 - lo, lo, m, 1.2, [0, 0, 1, (m0 - lo) / H]);
       kit.panel(path, s, inner - 0.3, hi - m1, m1, m, 1.2, [0, (m1 - lo) / H, 1, 1]);
     });
   }
   // wayfinding boards on the corner: first photographed in 2019 (research/img/p2/facade-new/2019_marquee-corner-from-clark_
   // 47996783347.jpg); none in the August 2016 photographs, and 2017-18 are held in that state (an assumption)
-  if (x.year >= 2019) { kit.panel(path, 31.5 * bw, 13.5, 3, 30, lit('way12', wayTex('GATES 1 & 2', 'ADDISON & SHEFFIELD')), 0.25); kit.panel(path, 25.5 * bw, 13.5, 3, 30, lit('way45', wayTex('GATES 4 & 5', 'WAVELAND AVENUE')), 0.25); }
+  if (x.year >= 2019) { kit.panel(path, bayLine(30.5) * bw, 13.5, 2.77, 29.4, lit('way12', wayTex('GATES 1&2', 'ADDISON & SHEFFIELD', true)), 0.25); kit.panel(path, bayLine(25.5) * bw, 13.5, 2.77, 29.4, lit('way45', wayTex('GATES 4&5', 'WAVELAND AVENUE', false)), 0.25); }
   kit.build((g, m) => add('facade', g, m), mergeGeometries);
   return path;
 }
