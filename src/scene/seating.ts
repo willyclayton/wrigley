@@ -230,6 +230,17 @@ const HAIR = ['#2a2018', '#3c2c1c', '#151312', '#5a4630', '#8a6a3e', '#b9a98a', 
 const SKIN = ['#e6b99a', '#dca887', '#c98f6c', '#f0c8ac', '#a8714e', '#7a5238', '#e2b08e', '#d49a78'];
 function pick(list: [string, number][], h: number): string { let tot = 0; for (const [, w] of list) tot += w; let x = h * tot; for (const [c, w] of list) { x -= w; if (x <= 0) return c; } return list[0][0]; }
 
+/** The mean colour of a year's crowd as seen from far off (shirts, trousers, faces, heads), linear. A figure a few pixels high is
+ *  sampled at one or two points, so a far stand sparkled with full-strength shirts where the photographs show an even, muted
+ *  grain (upper-deck-panorama-2018.jpg, cubs-reds-1970.jpg). The far figures' colours are drawn toward this mean as they get
+ *  small on the screen; the average of the stand stays the same. How far is set by eye. */
+const crowdMean = { value: new THREE.Color(0.3, 0.3, 0.3) };
+function setCrowdMean(pal: Palette, trousers: [string, number][]) {
+  const c = new THREE.Color(), mean = (l: [string, number][]) => { const o = [0, 0, 0]; let t = 0; for (const [h, w] of l) { c.set(h); o[0] += c.r * w; o[1] += c.g * w; o[2] += c.b * w; t += w; } return o.map(x => x / t); };
+  const flat = (l: string[]) => mean(l.map(h => [h, 1] as [string, number])), a = mean(pal.cloth), b = mean(trousers), s = flat(SKIN), hair = flat(HAIR), hat = mean(pal.hat), k = pal.hatShare;
+  const m = [0, 1, 2].map(i => 0.5 * a[i] + 0.2 * b[i] + 0.14 * s[i] + 0.16 * (k * hat[i] + (1 - k) * hair[i])); crowdMean.value.setRGB(m[0], m[1], m[2], THREE.LinearSRGBColorSpace);
+}
+
 /** Phones get a lighter figure (100 to 116 triangles for 180 to 216, counted in the 2025 crowd). */
 /** The exponent g for a share of seats taken (see Crowd.seat). Solved against the seats of the model's park: their
  *  likelihoods p (the fills in park.ts, varied by section and group) are much the same in every year from 1950 to 2024. With g = 1
@@ -326,14 +337,15 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   if (kind === 'fans') m.map = fanKit();
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave;
+    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave; sh.uniforms.uMean = crowdMean;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\n' + SONG_UP + '\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nuniform vec3 uMean;\n' + SONG_UP + '\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
-      .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
+      .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;'
+        + (close ? '' : '\n\t{ float far = 3.0 * projectionMatrix[1][1] / max(distance((modelMatrix * instanceMatrix[3]).xyz, cameraPosition), 1.0); vColor.rgb = mix(vColor.rgb, uMean, 0.55 * (1.0 - smoothstep(0.006, 0.022, far))); }'));
     if (close) dressFans(sh, kind === 'fans');
   };
-  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v3' : close ? 'close-v3' : 'crowd-v6';
+  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v3' : close ? 'close-v3' : 'crowd-v7';
   fanMaterials.set(kind, m); return m;
 }
 
@@ -597,7 +609,7 @@ export class Crowd {
   /** Keep-clear points (three.js coordinates): nobody is seated within `clear` ft, so a preset camera is not inside a head.
    *  Kept small: a wider ring left a visible block of empty benches round the bleacher viewpoint. */
   avoid: THREE.Vector3[] = []; clear = 6;
-  constructor(public year: number) { this.pal = palette(year); this.pantsPal = pants(year); }
+  constructor(public year: number) { this.pal = palette(year); this.pantsPal = pants(year); setCrowdMean(this.pal, this.pantsPal); }
   /** How full the park is: 0 empty, 1 every seat taken. The engine sets it from the featured game (crowdShare). */
   private gam = 1; private share = 0.7;
   setShare(share: number) { this.share = THREE.MathUtils.clamp(share, 0, 1); this.gam = gammaFor(this.share); }

@@ -183,7 +183,6 @@ export function fieldOutline(year = 2025): P2[] {
 
 export const mat = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...o });
 /** The panelled back of a 2015 video board. */
-const boardBack = (c: CanvasRenderingContext2D, cw: number, ch: number) => { c.fillStyle = '#9aa0a2'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#1a232b'; c.lineWidth = 4; const xs = [0, 0.12, 0.5, 0.62, 1]; for (const x of xs) { c.beginPath(); c.moveTo(x * cw, 0); c.lineTo(x * cw, ch); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(0, j * ch / 5); c.lineTo(cw, j * ch / 5); c.stroke(); } for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(k) * 0.05})`; c.fillRect(hash(k * 3) * cw, hash(k * 7) * ch, 2 + hash(k * 5) * 30, 1 + hash(k * 9) * 3); } };
 export function rep(t: THREE.Texture, x: number, y: number) { const c = copyOf(t); c.repeat.set(x, y); return c; }
 
 /** Materials shared by every year that is alive (up to five worlds at once). */
@@ -248,12 +247,12 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // distance along the wall, for the doors and the distance markers
     const along: number[] = [0]; for (let i = 1; i < bl.length; i++) along.push(along[i - 1] + dist(bl[i - 1].a, bl[i].a));
     const nearest = (f: (s: Station) => number) => { let b = 0; for (let i = 1; i < bl.length; i++) if (f(bl[i]) < f(bl[b])) b = i; return b; };
-    const gaps: { at: number; w: number; h: number }[] = [];
-    const onWall = (i: number, w: number, h: number, y: number, m: THREE.Material, feature = 'wall', off = 0.1) => {
+    const gaps: { at: number; w: number; h: number; lo?: number; off?: number }[] = [];
+    const onWall = (i: number, w: number, h: number, y: number, m: THREE.Material, feature = 'wall', off = 0.1, gap?: { w: number; h: number; lo: number; off: number }) => {
       const s = bl[i], { dir } = sdir(s), tx = i > 0 && i < bl.length - 1 ? [bl[i + 1].a[0] - bl[i - 1].a[0], bl[i + 1].a[1] - bl[i - 1].a[1]] : [-dir[1], dir[0]];
       const n: P2 = [-tx[1], tx[0]]; const nl = Math.hypot(n[0], n[1]) || 1; const nn: P2 = n[0] * -dir[0] + n[1] * -dir[1] > 0 ? [n[0] / nl, n[1] / nl] : [-n[0] / nl, -n[1] / nl];
       const q = add(feature, new THREE.PlaneGeometry(w, h), m, { cast: false }); q.position.copy(V(s.a[0] + nn[0] * off, s.a[1] + nn[1] * off, y)); q.rotation.y = Math.atan2(nn[0], -nn[1]);
-      gaps.push({ at: along[i], w: w + 2.5, h: y + h / 2 + 1.2 });
+      gaps.push(gap ? { at: along[i], ...gap } : { at: along[i], w: w + 2.5, h: y + h / 2 + 1.2 });
     };
     // six wagon gates (positions approximate: four can be found in the 1951 aerial); red-brown until the 1980s, then green
     const doorM = sharedMat('door' + (year >= 1985), () => mat({ map: T.plankTexture(year >= 1985 ? '#22332b' : '#6b2c22', 'door'), roughness: 0.8 })); // red in 1954, 1970, 1978 and June 1981; green by 1988
@@ -286,7 +285,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const lc = nearest(s => s.a[1] > s.a[0] * 1.6 && s.a[0] > 110 ? Math.abs(Math.hypot(s.a[0], s.a[1]) - 368) : 99), rc = nearest(s => s.a[0] > s.a[1] * 1.6 && s.a[1] > 110 ? Math.abs(Math.hypot(s.a[0], s.a[1]) - 368) : 99);
       const cf = nearest(s => Math.abs(Math.atan2(s.a[1], s.a[0]) - Math.PI / 4));
       const markM = (txt: string, stacked: boolean) => sharedMat('mark' + txt + col + stacked, () => new THREE.MeshStandardMaterial({ map: T.markerTexture(txt, col, stacked ? null : board, stacked), transparent: true, alphaTest: 0.3, roughness: 0.8 }));
-      for (const [i, txt] of [[lc, '368'], [cf, '400'], [rc, '368']] as [number, string][]) onWall(i, 2.5, 1.5, 5, markM(txt, false));
+      for (const [i, txt] of [[lc, '368'], [cf, '400'], [rc, '368']] as [number, string][]) onWall(i, 2.5, 1.5, 5, markM(txt, false), 'wall', year >= 2015 ? 0.5 : 0.1,
+        // from 2015 the figures stand straight in close-cut ivy, no brick round them (video-board-and-ivy-2024.jpg); before, a small patch of brick
+        year >= 2015 ? { w: 3.2, h: 6, lo: 4, off: 0.3 } : { w: 3.4, h: 6, lo: 4, off: -0.25 });
       for (const [i, txt] of [[nearest(s => dist(s.a, [4, 355])), '355'], [nearest(s => dist(s.a, [353, 4])), '353']] as [number, string][]) onWall(i, 1.4, 5.6, 7, markM(txt, true));
     }
     // From 1970 a band of bare brick about 1-1.5 ft shows between the top of the ivy and the basket (1988, 1995 and April 2005
@@ -405,23 +406,26 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // (research/img/p2/interior/1995_outfield-from-home_19950904-05.jpg) the line plate-mound-second base meets the wall about
     // 30 ft left of the 400 numeral, and the closed benches run from about 39 ft left of that line to 33 ft right of it (scaled from
     // a 4.3 ft door, +-5 ft), so about 40.5 to 50.5 degrees round from the right-field line. The scoreboard stands right of centre
-    // in that photograph as it does here. 2015-25: the batter's eye box, about 80 ft wide under the board (park25.md 2.2). Seen
-    // square-on from behind the plate (research/img/p2/scoreboard/2025_front_sharp.jpg) the box's ribbon clock stands about 14 ft
-    // right of the board's centre, and in research/img/measure/c26_scoreboard_bleachers_1280.jpg that clock is about 16 ft right
-    // of the box's centre: so the box is centred on the plate-to-board line, within a few feet. The board stands about 5 degrees
-    // right of dead centre, so the box spans about 34 to 45.5 degrees from the right-field line (+-1 degree).
+    // in that photograph as it does here. 2015-25: the batter's eye box and the ribbon, placed on public/photos/video-board-and-ivy-
+    // 2024.jpg (camera fitted to first and second base, the board and the video board): the box about 40.5 to 51.5 degrees, LEFT of
+    // the scoreboard, with rows of seats under the ribbon to its right, and the ribbon running on over them to about 31 degrees
+    // (+-2 degrees). The 2022 aerials agree (public/photos/aerial-clark-addison-2022.jpg: hedge, box and two green ledges left of
+    // the board, seats right of it). An earlier reading put the box under the board, taking the ribbon's second clock to stand on it.
     const isEye = (s: Station) => {
       if (year < 1952) return false;
-      if (year >= 2015) { const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 34 && deg < 45.5; }
+      if (year >= 2015) { const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 40.5 && deg < 51.5; }
       const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 40.5 && deg < 50.5;
     };
+    // 2015-: the lower rows of centre field stop under a dark fascia at about 30.5 ft carrying the LED ribbon, and the upper section starts over it
+    const RIB0 = 30.5, RIB1 = 37, dRib = 5 + (RIB0 - h0) / rake;
+    const isCF = (s: Station) => { if (year < 2015) return false; const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 31 && deg < 51.5; };
     const eyeCover = (year >= 1967 && year <= 1981) || year >= 1997;
     // bleacher benches #343f39 in 2016 (research/catalog/interior.md 4.1), placed with the 2015 rebuild (an assumption)
     const benchCol = year >= 2015 ? '#343f39' : year >= 1990 ? '#2f6a4c' : year >= 1944 ? '#4c6a3c' : '#6b3f30';
-    const benchSpec = { kind: 'bench' as const, color: benchCol, tread: '#a9a497', year, seed: 3 };
-    const mainSpan = (D: number, s: Station): Span | null => { if (!seated(s)) return null; const { dM, hM } = tiers(D, s); return dM - 2 < 5 ? null : { d0: 2, y0: h0 + 0.8 * rake, d1: dM, y1: hM }; };
+    const benchSpec = { kind: 'bench' as const, color: benchCol, tread: year >= 2015 ? '#8b897f' : '#a9a497', year, seed: 3 };
+    const mainSpan = (D: number, s: Station): Span | null => { if (!seated(s)) return null; const { dM, hM } = tiers(D, s); if (isCF(s) && dM > dRib) return { d0: 2, y0: h0 + 0.8 * rake, d1: dRib, y1: RIB0 }; return dM - 2 < 5 ? null : { d0: 2, y0: h0 + 0.8 * rake, d1: dM, y1: hM }; };
     buildSeating(add, { ...benchSpec, feature: 'bleachers', stations: bl, span: (D, s) => isEye(s) ? null : mainSpan(D, s), fill: 0.9 }, crowd);
-    buildSeating(add, { ...benchSpec, feature: 'bleachers', stations: bl, span: (D, s) => { if (!seated(s)) return null; const { dM, hM, hB, two } = tiers(D, s); return two ? { d0: dM + 4, y0: hM, d1: tiers(D, s).Ds - 0.3, y1: hB } : null; }, fill: 0.86, seed: 5 }, crowd);
+    buildSeating(add, { ...benchSpec, feature: 'bleachers', stations: bl, span: (D, s) => { if (!seated(s)) return null; const { dM, hM, hB, two } = tiers(D, s), Ds = tiers(D, s).Ds; if (isCF(s)) return { d0: dRib + 2, y0: RIB1 - 0.6, d1: Ds - 0.3, y1: Math.max(hB, RIB1 + 3) }; return two ? { d0: dM + 4, y0: hM, d1: Ds - 0.3, y1: hB } : null; }, fill: 0.86, seed: 5 }, crowd);
     crowd.flush(park, 'bleachers');
     if (year >= 1952) {
       const eye = splitRuns(bl, isEye);
@@ -441,46 +445,61 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       }
       else if (year <= 1981) for (const run of eye) add('battersEye', ribbon(run, (D, s) => prof(D, s).slice(0, 2).map(q => [q[0], q[1] + 0.3] as P2), [6, 6]), sharedMat('astro', () => mat({ color: 0x28703a /* known from text only (interior.md); the shade is an assumption */, map: T.concreteDetail('#e8f2e6', 'turf'), roughness: 1 })));
       else if (year >= 2015) {
-        // 2015-25 (2016, 2024, 2025 photographs): a two-level box behind the ivy, about 80 ft wide and up to about 28 ft:
-        // dark tinted windows, a green canopy, an upper window strip; an LED ribbon across its top; then eight to ten rows of
-        // benches with people up to the scoreboard, between dark green sloped side walls
+        // 2015-25 (public/photos/aerial-clark-addison-2022.jpg and video-board-and-ivy-2024.jpg): a bright low hedge behind the wall,
+        // then a two-level box about 80 ft wide: a dark window band, a sloped green canopy, a narrow upper window strip and a
+        // green roof running back to the ribbon. The heights are scaled from the 11.5 ft wall in the 2024 photograph.
         const darkGlass = sharedMat('eyeGlass15', () => mat({ color: 0x15191b, roughness: 0.12, metalness: 0.5, map: T.glassPanelTexture() }));
-        const canopyM = sharedMat('eyeCanopy', () => mat({ color: 0x24503a, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
+        const canopyM = sharedMat('eyeCanopy', () => mat({ color: 0x2b4a3b, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
+        const parM = sharedMat('eyeSide', () => mat({ color: 0x1f3f2f, roughness: 0.75, side: THREE.DoubleSide }));
         // The ribbon: white names on dark green, the pitch clock in amber on black (from 2023, when the clock came in). 2023
         // (research/img/p2/interior/2023_outfield-sunset_53062284403.jpg) and 2024 (2024_field_mcw026.jpg): clock, tastytrade,
         // Advocate, clock, GRAINGER, Budweiser; 2025 (research/img/p2/scoreboard/2025_front_sharp.jpg): YETI, tastytrade,
-        // clock, GRAINGER and a name cut off at "B", held as Budweiser from 2024. 2015-22: no photograph of what it showed, so
-        // it is left dark.
-        const ribbonItems: [string, number][] = year >= 2025 ? [['YETI', 0.08], ['tastytrade', 0.28], ['0:14', 0.48], ['GRAINGER', 0.68], ['Budweiser', 0.9]]
-          : year >= 2023 ? [[year === 2023 ? '0:12' : '0:15', 0.05], ['tastytrade', 0.27], ['Advocate', 0.46], [year === 2023 ? '0:12' : '0:15', 0.62], ['GRAINGER', 0.75], ['Budweiser', 0.92]] : [];
-        const ledT = T.canvasTex('cfRibbon' + ribbonItems.map(i => i[0]).join(), 1024, 64, (c, w, h) => {
+        // clock, GRAINGER and a name cut off at "B", held as Budweiser from 2024. 2022: "Advocate" can be read on it,
+        // right of the box (aerial-clark-addison-2022.jpg); the rest cannot, and is left dark. 2015-21: no photograph of what it
+        // showed, so it is left dark. The places along it are measured in the 2024 photograph; those of 2025 are carried over.
+        const CLK = year === 2023 ? '0:12' : '0:15';
+        const ribbonItems: [string, number][] = year >= 2025 ? [['YETI', 0.08], ['tastytrade', 0.31], ['0:14', 0.585], ['GRAINGER', 0.68], ['Budweiser', 0.84]]
+          : year >= 2023 ? [[CLK, 0.065], ['tastytrade', 0.31], ['Advocate', 0.47], [CLK, 0.585], ['GRAINGER', 0.67], ['Budweiser', 0.84]] : year === 2022 ? [['Advocate', 0.47]] : [];
+        const ledT = T.canvasTex('cfRibbon2' + ribbonItems.map(i => i[0]).join(), 2048, 96, (c, w, h) => {
           c.fillStyle = '#1b3328'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'center';
           for (const [t, x] of ribbonItems) {
-            if (t.includes(':')) { c.fillStyle = '#08090a'; c.fillRect(w * x - 44, 6, 88, h - 12); c.fillStyle = '#ffb12e'; c.font = '700 40px "Courier New", monospace'; c.fillText(t, w * x, h / 2 + 2); continue; }
-            c.fillStyle = '#ffffff'; c.font = t === 'Budweiser' ? '700 38px Georgia, serif' : t === 'GRAINGER' ? 'italic 800 30px Arial, sans-serif' : '700 34px Arial, sans-serif';
-            c.fillText(t, w * x, h / 2 + 2, w * 0.18);
-            if (t === 'GRAINGER') c.fillRect(w * x - 62, h * 0.78, 124, 3);
+            if (t.includes(':')) { c.fillStyle = '#08090a'; c.fillRect(w * x - 60, 18, 120, h - 36); c.fillStyle = '#ffb12e'; c.font = '700 60px "Courier New", monospace'; c.fillText(t, w * x, h / 2 + 3, 108); continue; }
+            c.fillStyle = '#ffffff'; c.font = t === 'Budweiser' ? '700 58px Georgia, serif' : t === 'GRAINGER' ? 'italic 800 42px Arial, sans-serif' : '700 44px Arial, sans-serif';
+            c.fillText(t, w * x, h / 2 + 2, w * (t === 'Budweiser' ? 0.13 : 0.095));
+            if (t === 'GRAINGER') c.fillRect(w * x - 86, h * 0.76, 172, 4);
           }
         });
         const ledM = sharedMat('cfRibbonM' + ribbonItems.map(i => i[0]).join(), () => nightGlow(mat({ map: ledT, emissive: 0xffffff, emissiveMap: ledT, emissiveIntensity: 0.6, roughness: 0.4 }), 0.6, 1.2, 'emissiveIntensity', 'street'));
-        const TOPB = 30, dTop = (D: number, s: Station) => { const [a, b] = prof(D, s); return a[0] + (TOPB - a[1]) * (b[0] - a[0]) / (b[1] - a[1]); };
-        for (const run of eye) {
-          let L = 0; for (let i = 1; i < run.length; i++) L += dist(lerp2(run[i - 1].a, run[i - 1].b, 0.4), lerp2(run[i].a, run[i].b, 0.4));
-          add('battersEye', ribbon(run, () => [[1.3, h0 - 0.4], [1.3, 19.2]], [9, 7]), darkGlass);
-          add('battersEye', ribbon(run, () => [[1.3, 20.8], [-1.6, 19.2], [-1.6, 18.9], [1.3, 19.6]], [8, 8]), canopyM);
-          add('battersEye', ribbon(run, () => [[1.3, 20.8], [1.3, 27.2]], [9, 6.4]), darkGlass);
-          add('battersEye', ribbon(run, () => [[1.1, 27.2], [1.1, TOPB]], [L, 2.8]), ledM, { cast: false });
-          add('battersEye', ribbon(run, (D, s) => [[1.1, TOPB], [dTop(D, s) + 0.3, TOPB]], [10, 10]), concreteMat('#8f8b82', 0.95));
-          // the sides: the box's own end, a triangle between the rake and its flat top, and beyond it only a rail about 4.5 ft
-          // above the benches climbing to the scoreboard (2024 photograph, research/img/p2/interior/2024_field_mcw026.jpg: stepped
-          // green parapets about head-high on a standing fan). A full-height wall here hid centre field from the left-field seats.
+        for (const run of splitRuns(bl, isCF)) {
+          let L = 0;
+          for (let i = 1; i < run.length; i++) L += dist(lerp2(run[i - 1].a, run[i - 1].b, 0.4), lerp2(run[i].a, run[i].b, 0.4)); // as ribbon() measures
+          add('battersEye', ribbon(run, () => [[dRib + 0.4, RIB0 - 0.6], [dRib + 0.4, RIB1]], [L, RIB1 - RIB0 + 0.6]), ledM, { cast: false });
+          add('battersEye', ribbon(run, () => [[dRib + 0.4, RIB1], [dRib + 2.2, RIB1 - 0.5]], [8, 8]), canopyM, { cast: false });
+          // stepped green parapets up both sides of the upper section (2022 aerial, 2024)
           for (const s of [run[0], run[run.length - 1]]) {
-            const { D, dir } = sdir(s), { dM, hM } = tiers(D, s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), dt = dTop(D, s) + 0.3;
-            const g = new THREE.BufferGeometry().setFromPoints([P(1.0, h0 - 0.5), P(1.0, TOPB), P(dt, TOPB), P(dt, TOPB), P(dt, TOPB + 4.5), P(dM, hM + 4.5), P(dt, TOPB), P(dM, hM + 4.5), P(dM, hM)]); g.computeVertexNormals();
-            add('battersEye', g, sharedMat('eyeSide', () => mat({ color: 0x1f3f2f, roughness: 0.75, side: THREE.DoubleSide })));
+            const { D, dir } = sdir(s), { Ds, hB, hM } = tiers(D, s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y), n = 4, top = Math.max(hB, RIB1 + 3), pts: THREE.Vector3[] = [];
+            for (let k = 0; k < n; k++) { const d0 = lerp(dRib, Ds, k / n), d1 = lerp(dRib, Ds, (k + 1) / n), y1 = lerp(RIB1, top, (k + 1) / n) + 2.6, yb = Math.min(hM, RIB0) - 1; pts.push(P(d0, yb), P(d1, yb), P(d1, y1), P(d0, yb), P(d1, y1), P(d0, y1)); }
+            const g = new THREE.BufferGeometry().setFromPoints(pts); g.computeVertexNormals(); add('battersEye', g, parM);
           }
         }
-        buildSeating(add, { ...benchSpec, feature: 'bleachers', stations: bl, span: (D, s) => { if (!isEye(s)) return null; const { dM, hM } = tiers(D, s), d0 = dTop(D, s) + 1.5; return dM - d0 < 4 ? null : { d0, y0: TOPB + 0.8, d1: dM, y1: hM }; }, fill: 0.9, seed: 9 }, crowd);
+        const hedge: number[] = [];
+        for (const run of eye) {
+          add('battersEye', ribbon(run, () => [[1.2, h0 - 0.4], [9, h0 + 0.2], [9, 14.4]], [8, 8]), canopyM, { cast: false });
+          add('battersEye', ribbon(run, () => [[9, 14.4], [9, 21.4]], [9, 7]), darkGlass);
+          add('battersEye', ribbon(run, () => [[16, 24.4], [7.4, 22.4], [7.4, 21.4], [9, 21.4]], [8, 8]), canopyM);
+          add('battersEye', ribbon(run, () => [[16, 24.4], [16, 28.4]], [9, 4]), darkGlass);
+          add('battersEye', ribbon(run, () => [[dRib + 0.6, RIB0], [14.6, 29.6], [14.6, 28.4], [16, 28.4]], [8, 8]), canopyM);
+          // the box's own ends, following its profile
+          for (const s of [run[0], run[run.length - 1]]) {
+            const { dir } = sdir(s), P = (d: number, y: number) => V(s.a[0] + dir[0] * d, s.a[1] + dir[1] * d, y);
+            const o = P(dRib + 0.4, h0 + 4), rim = [P(1.2, h0 - 0.5), P(1.2, h0 + 2.4), P(8, h0 + 3.4), P(8, 22.8), P(15.4, 24.8), P(15.4, 30), P(dRib + 0.4, RIB0 + 0.4)], pts: THREE.Vector3[] = [];
+            for (let k = 0; k < rim.length - 1; k++) pts.push(o, rim[k], rim[k + 1]);
+            const g = new THREE.BufferGeometry().setFromPoints(pts); g.computeVertexNormals(); add('battersEye', g, parM);
+          }
+          for (let i = 0; i < run.length - 1; i++) { const s = run[i], s2 = run[i + 1], { dir } = sdir(s), seg = dist(s.a, s2.a);
+            for (let d = 2.6; d < 8.4; d += 2.4) for (let x = 0; x < seg; x += 2.8) { const q = hash(d * 7.1 + x * 3.3 + i * 11.9), t = x / seg, r = 1.7 + q * 0.4; hedge.push(r, 0, 0, 0, 0, 1.15 + q * 0.3, 0, 0, 0, 0, r, 0, lerp(s.a[0], s2.a[0], t) + dir[0] * d, h0 + 0.9, -(lerp(s.a[1], s2.a[1], t) + dir[1] * d), 1); } }
+        }
+        if (hedge.length) { const im = new THREE.InstancedMesh(shrubGeo(), sharedMat('cfHedge', () => mat({ color: new THREE.Color(1.7, 1.75, 0.9), map: T.shrubTexture(), roughness: 1 })), hedge.length / 16); im.instanceMatrix.array.set(hedge); im.userData.feature = 'battersEye'; im.castShadow = false; im.receiveShadow = true; park.add(im); }
         crowd.flush(park, 'bleachers');
       } else {
         const lounge = year >= 2006;
@@ -769,10 +788,20 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const g = new THREE.Group(); g.position.copy(V(c[0], c[1], 0));
       const dir = new THREE.Vector3(b[0] - a[0], 0, -(b[1] - a[1])).normalize();
       g.rotation.y = Math.atan2(-dir.z, dir.x);
-      // the back: a panelled light grey box, narrow and wide columns of panels with dark seams, a flat top (2015, 2022 photographs)
-      const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), sharedMat('vbBack2', () => mat({ map: T.canvasTex('vbBackTex2', 512, 256, boardBack, false), roughness: 0.6, metalness: 0.3 }))); back.position.set(0, y0 + h / 2, 0);
-      const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, h + 0.6, 5), steelMat(0x1f4a36)); bezel.position.set(0, y0 + h / 2, 0.4);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, h - 3), new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: T.videoBoardTexture(kind, year), toneMapped: false })); scr.position.set(0, y0 + h / 2, 3.05);
+      // The body: light grey panels in a dark steel grid, about 14 ft deep with the two rear corners cut off at 45 degrees, a flat
+      // roof, and a near-black screened base down to the deck (2022 aerials Wrigley_Field_S.jpg and Wrigley_Field_in_line_with_
+      // home_plate.jpg). In left its rear stands over the street wall, so the depth runs toward the field.
+      const F = kind === 'lf' ? 6 : 0, zF = F + 2.4, zR = zF - 14.5, CH = 6, rowsN = kind === 'lf' ? 5 : 4;
+      const plan: [number, number, number][] = [[w / 2, zF, 1], [w / 2, zR + CH, 1], [w / 2 - CH, zR, 5], [-w / 2 + CH, zR, 1], [-w / 2, zR + CH, 1], [-w / 2, zF, 0]]; // x, z, panels to the next corner
+      const wrap = (y1: number, y2: number, inset: number, rows: number) => { const q = new QuadList(); for (let k = 0; k < 5; k++) { const [x0, z0, n] = plan[k], [x1, z1] = plan[k + 1], sx = 1 - 2 * inset / w; q.quad([x0 * sx, y1, z0], [x1 * sx, y1, z1], [x1 * sx, y2, z1], [x0 * sx, y2, z0], 0, n, 0, rows); } return q.build()!; };
+      const lidS = new THREE.Shape(plan.map(([x, z]) => new THREE.Vector2(x, -z))), lid = new THREE.ShapeGeometry(lidS); lid.rotateX(-Math.PI / 2); lid.translate(0, y0 + h, 0);
+      const back = new THREE.Mesh(wrap(y0, y0 + h, 0, rowsN), sharedMat('vbPanel', () => mat({ side: THREE.DoubleSide, map: T.canvasTex('vbPanelTex', 128, 128, (c, w, h) => {
+        c.fillStyle = '#8f9593'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(8, 8, w / 2 - 8, h - 16); c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(w / 2, 6, 2, h - 12);
+        c.fillStyle = '#26332d'; c.fillRect(0, 0, 5, h); c.fillRect(w - 5, 0, 5, h); c.fillRect(0, 0, w, 7); c.fillRect(0, h - 7, w, 7); }), roughness: 0.6, metalness: 0.3 })));
+      const base = new THREE.Mesh(wrap(18, y0, 1.5, 1), sharedMat('vbBase', () => mat({ color: 0x1b211e, roughness: 0.9, side: THREE.DoubleSide })));
+      const lidM = new THREE.Mesh(lid, sharedMat('vbLid', () => mat({ color: 0x6d716f, roughness: 0.9 }))); g.add(base, lidM);
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, h + 0.6, 5), steelMat(0x1f4a36)); bezel.position.set(0, y0 + h / 2, F + 0.4);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, h - 3), new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: T.videoBoardTexture(kind, year), toneMapped: false })); scr.position.set(0, y0 + h / 2, F + 3.05);
       scr.userData.win = winExtra(scr, () => { const m = new THREE.Mesh(scr.geometry, new THREE.MeshBasicMaterial({ color: BOARD_GAIN, map: winBoardTexture(), toneMapped: false })); m.position.z = 0.06; return m; });
       g.add(back, bezel, scr);
       { // the sponsor's name in channel letters standing on a steel frame on the top edge (2015, 2016, 2018, 2024 photographs):
@@ -787,7 +816,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const face = sharedMat('vbTopF2' + kind, () => nightGlow(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.08, alphaTest: 0.45, roughness: 0.45 }), 0.08, 1.3));
         const ret = sharedMat('vbTopR2' + kind, () => new THREE.MeshStandardMaterial({ map: rTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.2 }));
         const backM = sharedMat('vbTopB2' + kind, () => new THREE.MeshStandardMaterial({ map: rTex, color: 0x3a3d40, alphaTest: 0.45, roughness: 0.7, metalness: 0.3 }));
-        const top = y0 + h + 0.3, ft = sh2 / CH, yb = top + 1.6, zf = 1.2, pg = new THREE.PlaneGeometry(sw, sh2);
+        const top = y0 + h + 0.3, ft = sh2 / CH, yb = top + 1.6, zf = F + 1.2, pg = new THREE.PlaneGeometry(sw, sh2);
         const yP = yb + base * ft - sh2 / 2; // the plane's centre, so the baseline sits 1.6 ft over the board
         for (let k = 0; k <= 6; k++) { const m = new THREE.Mesh(pg, k === 0 ? face : k === 6 ? backM : ret); m.position.set(0, yP, zf - k * 0.17); if (k === 6) m.rotation.y = Math.PI; m.userData.noCast = k > 0 && k < 6; g.add(m); }
         // the frame behind the letters: two rails and posts down to the board
@@ -795,13 +824,13 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         for (const yy of [yb + 0.4, yb + capH * 0.62]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.5, 0.5), steelMat(0x2a2f2c)); bar.position.set(0, yy, zf - 1.5); g.add(bar); }
         const nP = lf ? 6 : 7; for (let q = 0; q < nP; q++) { const x = -fw / 2 + 1 + q * (fw - 2) / (nP - 1), ph = yb + capH * 0.62 - top + 0.3; const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, ph, 0.45), steelMat(0x2a2f2c)); p.position.set(x, top + ph / 2, zf - 1.5); g.add(p); }
       }
-      for (const x of [-w / 2 + 6, -w / 6, w / 6, w / 2 - 6]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(2, y0 - 16, 2), steel); leg.position.set(x, (y0 + 16) / 2, -1); g.add(leg); }
-      for (const x of [-w / 3, 0, w / 3]) for (const sg of [-1, 1]) { const L = Math.hypot(w / 3 - 6, y0 - 22); const br = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, 0.7), steel); br.position.set(x, (y0 + 20) / 2, -1); br.rotation.z = sg * Math.atan2(y0 - 22, w / 3 - 6); g.add(br); }
+      for (const x of [-w / 2 + 6, -w / 6, w / 6, w / 2 - 6]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(2, y0 - 16, 2), steel); leg.position.set(x, (y0 + 16) / 2, F - 1); g.add(leg); }
+      for (const x of [-w / 3, 0, w / 3]) for (const sg of [-1, 1]) { const L = Math.hypot(w / 3 - 6, y0 - 22); const br = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, 0.7), steel); br.position.set(x, (y0 + 20) / 2, F - 1); br.rotation.z = sg * Math.atan2(y0 - 22, w / 3 - 6); g.add(br); }
       const toHome = V(0, 0).sub(g.position); if (toHome.dot(new THREE.Vector3(0, 0, 1).applyEuler(g.rotation)) < 0) g.rotation.y += Math.PI;
       if (kind === 'lf') { // a tall louvred speaker stack, four modules, at the centre-field end (2024 photograph)
         const xb = new THREE.Vector3(1, 0, 0).applyEuler(g.rotation).dot(V(b[0], b[1]).sub(g.position)) > 0 ? 1 : -1;
         const spM = sharedMat('speaker', () => mat({ map: T.canvasTex('louvre', 64, 128, (c, cw, ch) => { c.fillStyle = '#b9bcbc'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#5d6264'; for (let y = 4; y < ch; y += 8) c.fillRect(3, y, cw - 6, 3); c.fillStyle = '#2b3033'; c.fillRect(0, 0, cw, 2); }), roughness: 0.6, metalness: 0.3 }));
-        for (let k = 0; k < 4; k++) { const bxm = new THREE.Mesh(new THREE.BoxGeometry(5, h / 4 - 0.4, 6), spM); bxm.position.set(xb * (w / 2 + 2.8), y0 + h / 8 + k * h / 4, 0.5); g.add(bxm); }
+        for (let k = 0; k < 4; k++) { const bxm = new THREE.Mesh(new THREE.BoxGeometry(5, h / 4 - 0.4, 6), spM); bxm.position.set(xb * (w / 2 + 2.8), y0 + h / 8 + k * h / 4, F + 0.5); g.add(bxm); }
       }
       g.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = feat; m.castShadow = !m.userData.noCast; } });
       park.add(g);
@@ -1894,12 +1923,22 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       let n = 0;
       for (let i = 3; i < up.length - 2; i += step) {
         const s = up[i], { D, dir } = sdir(s), d = rf(D, s) + 1.2, y = roofY(D, s), x = s.a[0] + dir[0] * d, v = s.a[1] + dir[1] * d;
-        const ph = rect ? 12 : 11, c = new THREE.CylinderGeometry(0.1, 0.14, ph, 5); c.translate(x, y + ph / 2, -v); poles.push(c);
+        // in the 2022 aerials they are small and hang limp, about 3 by 2 ft on poles about 9 ft: that size from 2015
+        const sm = year >= 2015, ph = sm ? 9 : rect ? 12 : 11, c = new THREE.CylinderGeometry(sm ? 0.06 : 0.1, sm ? 0.09 : 0.14, ph, 5); c.translate(x, y + ph / 2, -v); poles.push(c);
         const key = !rect ? 'p' + i % pal.length : year >= 2016 ? years[n % years.length] : String(n % 6); n++;
-        const fg = rect ? flagGeo(5, 3.5, i, 0, 0.75) : flagGeo(5.2, 2.4, i, 1); fg.translate(0.12, 0, 0); fg.rotateY(WIND_YAW); fg.translate(x, y + ph - (rect ? 2 : 1.4), -v); const l = cloths.get(key); if (l) l.push(fg); else cloths.set(key, [fg]);
+        const fg = sm ? flagGeo(3.4, 2.3, i, 0, 0.6) : rect ? flagGeo(5, 3.5, i, 0, 0.75) : flagGeo(5.2, 2.4, i, 1); fg.translate(0.12, 0, 0); fg.rotateY(WIND_YAW); fg.translate(x, y + ph - (sm ? 1.3 : rect ? 2 : 1.4), -v); const l = cloths.get(key); if (l) l.push(fg); else cloths.set(key, [fg]);
       }
       if (poles.length) add('roof', mergeGeometries(poles)!, chalk, { cast: false });
       for (const [key, l] of cloths) add('roof', mergeGeometries(l)!, sharedMat('roofFlag' + key, () => key[0] === 'p' ? clothMat({ color: pal[+key.slice(1)] }) : clothMat({ map: T.roofFlagTexture(key) }, true)), { cast: false });
+      // Small plant on the roof: vents, curbs and a few pale units (2022 aerials; from the 2015 works, an assumption). Generic:
+      // their number and kind follow the photograph, not each one's place.
+      if (year >= 2015) {
+        const dk: THREE.BufferGeometry[] = [], lt: THREE.BufferGeometry[] = [];
+        for (let i = 2; i < up.length - 2; i++) { const s = up[i], { D, dir } = sdir(s), f = 0.18 + 0.6 * hash(i * 5.3), d = lerp(rf(D, s), upB(D, s), f), y = lerp(roofY(D, s), roofB(D, s) + 1.2, f), k = hash(i * 9.1), yaw = Math.atan2(-dir[0], dir[1]);
+          const b = k > 0.86 ? new THREE.BoxGeometry(7, 4.4, 5) : k > 0.5 ? new THREE.BoxGeometry(2.4, 1.6, 2.4) : new THREE.CylinderGeometry(0.5, 0.5, 2.2, 8); if (!b.index) continue;
+          b.rotateY(yaw); b.translate(s.a[0] + dir[0] * d, y + (k > 0.86 ? 2 : 0.7), -(s.a[1] + dir[1] * d)); (k > 0.7 ? lt : dk).push(b); }
+        if (dk.length) add('roof', mergeGeometries(dk)!, steelMat(0x55595a)); if (lt.length) add('roof', mergeGeometries(lt)!, steelMat(0xc9ccca));
+      }
       // a light grey guardrail along the front edge of the roof: in the 1997 and 2024 photographs (research/catalog/park25.md
       // 3.5); taken back to the light banks of 1988, which put men on the roof (an assumption: no photograph 1988-96)
       if (year >= 1988) add('roof', ribbon(up, (D, s) => [[rf(D, s) + 0.6, roofY(D, s)], [rf(D, s) + 0.6, roofY(D, s) + 3.5]], [6, 3.5]), alphaMat('rail-light', T.railTexture('#d3d6d2')), { cast: false }); // guardrail
@@ -2208,14 +2247,19 @@ function vnoise(x: number, y: number): number {
 }
 
 /** Ivy as a lumpy skin standing off the brick: thickest at mid-height, ragged along the top, cut back round doors and markers. */
-function ivyGeometry(bl: Station[], along: number[], H: number, gaps: { at: number; w: number; h: number }[], trim = 0): THREE.BufferGeometry {
+function ivyGeometry(bl: Station[], along: number[], H: number, gaps: { at: number; w: number; h: number; lo?: number; off?: number }[], trim = 0): THREE.BufferGeometry {
   // trim: feet of bare brick left between the ivy and the wall top; 0 lets the ivy run over the cap
-  const SUB = 4, rows = [0.02, 0.14, 0.3, 0.47, 0.64, 0.8, 0.93, 1.02, 1.0];
+  const SUB = 4, rows = [0.2, 1.4, 2.8, 3.95, 4.2, 5.8, 6.05, 7.6, 9.2, 0, 0].map(y => y / (H - trim)); // rows at 4 and 6 ft: the markers' edges
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   const dirs = bl.map(s => sdir(s).dir);
   let cols = 0;
-  for (let i = 0; i < bl.length - 1; i++) for (let k = 0; k < (i === bl.length - 2 ? SUB + 1 : SUB); k++) {
-    const t = k / SUB, a = lerp2(bl[i].a, bl[i + 1].a, t), d = lerp2(dirs[i], dirs[i + 1], t), s = lerp(along[i], along[i + 1], t);
+  for (let i = 0; i < bl.length - 1; i++) {
+    const seg = along[i + 1] - along[i], ts = Array.from({ length: SUB }, (_, k) => k / SUB);
+    // columns either side of each marker's edge, so its patch is no larger than it should be
+    for (const g of gaps) if (g.lo !== undefined) for (const e of [-g.w / 2 - 0.3, -g.w / 2 + 0.05, g.w / 2 - 0.05, g.w / 2 + 0.3]) { const t = (g.at + e - along[i]) / seg; if (t > 0 && t < 1) ts.push(t); }
+    if (i === bl.length - 2) ts.push(1);
+    for (const t of ts.sort((p, q) => p - q)) {
+    const a = lerp2(bl[i].a, bl[i + 1].a, t), d = lerp2(dirs[i], dirs[i + 1], t), s = lerp(along[i], along[i + 1], t);
     for (let j = 0; j < rows.length; j++) {
       const last = j === rows.length - 1;
       const Hv = H - trim;
@@ -2223,11 +2267,11 @@ function ivyGeometry(bl: Station[], along: number[], H: number, gaps: { at: numb
       if (j === rows.length - 2) { y = trim ? Hv - 0.1 + 0.35 * vnoise(s / 1.7, 3.3) : H + 0.15 + 0.75 * vnoise(s / 1.7, 3.3); off = trim ? 0.2 : 0.15; }
       if (last) { y = trim ? Hv : H + 0.3; off = trim ? -0.25 : -0.7; }
       if (j === 0) off = 0.45;
-      for (const g of gaps) if (Math.abs(s - g.at) < g.w / 2 && y < g.h) off = -0.25;
+      for (const g of gaps) if (Math.abs(s - g.at) < g.w / 2 && y < g.h && y > (g.lo ?? -1)) off = g.off ?? -0.25;
       pos.push(a[0] - d[0] * off, y, -(a[1] - d[1] * off)); uv.push(s / 16, y / 12);
     }
     cols++;
-  }
+  } }
   // the sweep runs left field to right field with the field on its right, the same as the wall ribbon
   const n = rows.length;
   for (let c = 0; c < cols - 1; c++) for (let j = 0; j < n - 1; j++) { const a = c * n + j, b = a + n, e = a + 1, f = b + 1; idx.push(a, e, b, b, e, f); }
