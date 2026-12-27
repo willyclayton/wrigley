@@ -576,12 +576,14 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; paint?: number; roofK?: number; pitch?: number }
   /** Feet from the middle of a wall to the sidewalk in front of it. */
   const yardOf = (a: P2, b: P2) => { const q = nearest(net, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); return q.r ? q.d - q.r.hw - q.r.walk : 99; };
+  /** The roofs across from the bleachers, where the stands are: no made-up decks there. */
+  const club = (q: P2) => { const [e, n] = toGrid(q); return (n > 430 && n < 620 && e > -270 && e < 430) || (e > 450 && e < 640 && n > -60 && n < 450); };
   const emit = (s: Spec) => {
     const A = analyse(net, s.key, s.p), p0 = A.p, h0 = hash(s.id * 1.7), h1 = hash(s.id * 3.1 + 7), h2 = hash(s.id * 5.3 + 2);
     const n = Math.max(1, Math.round(s.storeys)), modern = s.style === 'glass' || s.style === 'nbrick' || s.style === 'panel' || s.style === 'mid';
     const base = s.style === 'flat' || s.style === 'inst' || s.style === 'frame' || KNOWN[s.id] ? 3 : 0, h = s.storeys * 11.5 + 3, sh = (h - base) / n;
     const par = s.style === 'frame' || s.hip || s.gable ? 0 : s.style === 'plain' ? 1.2 : modern ? 3.4 : 2.6, top = h + par, y0 = -0.7;
-    const t = (0.88 + 0.2 * h0) * (modern ? 1 : soot), tint = new THREE.Color(t, t * (0.97 + 0.04 * h1), t * (0.94 + 0.06 * h2));
+    const t = (0.82 + 0.32 * h0) * (modern ? 1 : soot), tint = new THREE.Color(t, t * (0.95 + 0.09 * h1), t * (0.90 + 0.13 * h2)); // every building its own lot of brick; which is darker is made up
     const wallK = s.style === 'frame' ? K(s.paint ?? FRAME_PAINT[Math.floor(h1 * FRAME_PAINT.length)]).multiplyScalar(soot) : s.style === 'plain' ? K(s.color ?? 0xb9b4a8).multiplyScalar(0.95 * (year < 1962 ? 0.92 : 1)) : tint;
     const atlas = B(s.feat, 'atlasOld'), rows = CT.OLD.rows, stripsRow = CT.OLD.strips;
     let up = 0, gr = 0, strip = -1, baseStrip = -1;
@@ -703,7 +705,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       B(s.feat, 'plain').poly(p, h - 0.2, K(0x55504a), flatUV(20));
       if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
     } else {
-      const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(ROOFS[Math.floor(h2 * ROOFS.length)]);
+      const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(s.roofK ?? ROOFS[Math.floor(h2 * ROOFS.length)]);
       B(s.feat, 'roof', undefined, false).poly(p, h, rk, flatUV(48));
       if (par > 0 && !anew) { // the parapet: its inner face and a coping of pale tile or stone (1951 aerial)
         const m = p.length, off = 1.1, q = p.map((b, i): P2 => {
@@ -716,12 +718,14 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
       const inside = (k: number, f: number): P2 => { const q = p[Math.floor(k * p.length) % p.length]; return [A.c[0] + (q[0] - A.c[0]) * f, A.c[1] + (q[1] - A.c[1]) * f]; };
       const pl = B(s.feat, 'plain');
+      // one stack to about 25 ft of party wall, alternately on the two long sides (1951 aerial: rows of them along the walls)
+      const chim = (c: number): P2 => { const m = Math.max(1, Math.ceil(A.area / 1500)), a = ((Math.floor(c / 2) + 0.5 + 0.3 * (hash(s.id + c * 3.3) - 0.5)) / m - 0.5) * o.hl * 1.7, b = (c % 2 ? 1 : -1) * (o.hs - 2.4); return [o.c[0] + o.ax[0] * a + o.bx[0] * b, o.c[1] + o.ax[1] * a + o.bx[1] * b]; };
       if (!modern && s.style !== 'plain' && A.area > 600) { // chimneys
-        for (let c = 0; c < (A.area > 2200 ? 2 : 1); c++) { const q = inside(h1 + c * 0.47, 0.74); if (pointInPoly(q, p)) hw.run(gridBoxAt(q, 1), [[0, h], [0, h + 4.7], [0.2, h + 4.9], [0.2, h + 5.5], [-0.35, h + 5.5], [-0.35, h + 5]], WALL.common, tint, bld, true); }
+        for (let c = 0; c < Math.min(6, 1 + Math.floor(A.area / 750)); c++) { const w = p.length, q = A.area > 750 && w === 4 ? chim(c) : inside(h1 + c * 0.47, 0.74); if (pointInPoly(q, p)) hw.run(gridBoxAt(q, 1), [[0, h], [0, h + 4.7], [0.2, h + 4.9], [0.2, h + 5.5], [-0.35, h + 5.5], [-0.35, h + 5]], WALL.common, tint, bld, true); }
         if (A.area > 2600) { const q = inside(h2, 0.3); if (pointInPoly(q, p) && nearestEdge(q, p) > 8) pl.box(q[0], q[1], h, 8, 7, 6, ANG_E, K(0x8f8676).multiplyScalar(soot)); } // stair bulkhead
         else if (h0 > 0.55) { const q = inside(h0, 0.25); pl.box(q[0], q[1], h, 5, 1.2, 3.5, ANG_E, K(0xaab4b8)); } // skylight
       }
-      if (s.style !== 'plain') roofKit(pl, { p, ...o, y: h, area: A.area, year, modern, id: s.id, clear: q => nearestEdge(q, p) });
+      if (s.style !== 'plain') roofKit(pl, { p, ...o, y: h, area: A.area, year, modern, id: s.id, clear: q => nearestEdge(q, p), home: s.style === 'flat' || s.style === 'shop' || s.style === 'mid', deck: !club(A.c) });
       // open timber back porches
       if (s.style === 'flat' && A.rear >= 0 && n >= 2 && A.area > 900) {
         const a = p0[A.rear], b = p0[(A.rear + 1) % p0.length], L = dist(a, b);
@@ -928,6 +932,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (feat === 'gallagher') { heights.set(b.id, 72); continue; } // built whole, in office.ts
     if (b.id === 445947686) { heights.set(b.id, addisonClark(kit)); continue; }
     if (b.id === 1265638381) { heights.set(b.id, sportsbook(kit)); continue; }
+    if (b.id === 210328599 && year >= 2022) { emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: 2, feat, style: 'shop', face: 'buff', roofK: 0xdcdcd6 }); heights.set(b.id, 26); continue; } // two storeys under a white roof in the 2022 aerial; three in 2018 (clark.md), held to 2021
     let lv = STOREYS[b.id] || b.levels || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
     if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
     if (b.id === 31136054 && year >= 2007) lv = 3; // three storeys of buff brick on Waveland in the 2007 and 2018 photographs (research/catalog/bars.md)
@@ -1065,6 +1070,16 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // 1031-35 W Addison: a third truss frame on its roof, its face a dark picture, nothing legible, in July 2018 (research/img/
     // p2/clark/42488204465.jpg). Drawn in 2018 only: no other photograph shows this roof.
     if (year === 2018) board(-20, -312, 50, GN, 'dark');
+  }
+  // The same corner in June 2022 (public/photos/aerial-clark-addison-2022.jpg; heights from its solved camera, about 4 ft either way):
+  // Sports World's frame is a single board along Addison, its dark back seen from the south; 1031-35 W Addison is a white patched
+  // roof about 26 ft up with two tan units, a dark block with a white roof behind its west end, and a board across its east end
+  // that faces west. What the boards showed cannot be read: dark faces, no words. Held to 2025, an assumption.
+  if (year >= 2019) {
+    const pl = B('blockOld', 'plain'), stl = B('blockOld', 'steel'), sk = K(0x4a4a4a), pic = K(0x2b3036), at = (e: number, n: number, y: number, w: number, h: number, d: number, k: THREE.Color) => { const q = fromGrid(e, n); pl.box(q[0], q[1], y, w, h, d, ANG_E, k); };
+    const frame = (e0: number, n0: number, e1: number, n1: number, foot: number) => { const L = Math.hypot(e1 - e0, n1 - n0), ew = Math.abs(e1 - e0) > Math.abs(n1 - n0); for (let i = 0; i <= 3; i++) { const q = fromGrid(e0 + (e1 - e0) * i / 3, n0 + (n1 - n0) * i / 3); stl.box(q[0], q[1], foot, 0.8, 46 - foot, 0.8, ANG_E, sk); } const c = [(e0 + e1) / 2, (n0 + n1) / 2]; at(c[0], c[1], 31, ew ? L : 0.8, 14.5, ew ? 0.8 : L, pic); for (const y of [30, 45.6]) at(c[0], c[1], y, ew ? L + 1 : 1.6, 0.5, ew ? 1.6 : L + 1, K(0x9a9a96)); at(c[0], c[1], 29.4, ew ? L : 3.4, 0.2, ew ? 3.4 : L, sk); };
+    frame(-134, -302, -88, -302, 24);
+    if (year >= 2022) { frame(60, -322, 60, -295, 24); at(-23, -303, 26, 9, 5, 6, K(0xc2b69c)); at(14, -318, 26, 9, 5, 6, K(0xc2b69c)); at(-38, -331, 20, 26, 22, 20, K(0x2e3032)); at(-38, -331, 42, 26.4, 0.3, 20.4, K(0xe2e3df)); at(-42, -334, 42.3, 1.2, 1.8, 1.2, K(0x9a9e9f)); }
   }
   // The pole billboard in the lot on the east side of Clark north of the corner shop (2007: research/img/p2/clark/957976020.jpg,
   // and beyond the shop in research/img/p2/flickr/957966722.jpg): one steel column, a 48 by 14 ft face with a catwalk, turned to
