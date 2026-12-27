@@ -2,11 +2,12 @@
 // (counted at the WebGL calls). The second time round must hold no more than the first. Then take the graphics card away, as a
 // phone short of memory does, and see the park built again. Drawing itself is switched off: it changes none of this and is
 // slow without a graphics card.
+// The phone is the size of the owner's iPhone, since the picture's own buffers are a good part of what it holds.
 //   BASE=http://127.0.0.1:5185/app.html node scripts/flip-check.cjs [phone|desktop] [1914,1969,2025]
 const { chromium } = require('playwright'); const [kind = 'phone', ys = '1914,1969,2010,2025'] = process.argv.slice(2), phone = kind === 'phone';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
-  const c = await b.newContext(phone ? { viewport: { width: 130, height: 253 }, hasTouch: true, isMobile: true } : { viewport: { width: 240, height: 160 } }), p = await c.newPage(), bad = [];
+  const c = await b.newContext(phone ? { viewport: { width: 402, height: 690 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true } : { viewport: { width: 240, height: 160 } }), p = await c.newPage(), bad = [];
   p.on('pageerror', e => bad.push('page error: ' + e.message)); p.on('crash', () => bad.push('the page died')); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load|CONTEXT_LOST/.test(m.text())) bad.push('console: ' + m.text().slice(0, 200)); });
   await p.route('**/*', r => /^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(r.request().url()) ? r.continue() : r.abort());
   await p.addInitScript(() => {

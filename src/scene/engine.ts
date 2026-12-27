@@ -21,12 +21,14 @@ import { V, fromEarly } from './geom';
 import { forget } from './cache';
 import { paper, sweep, unsent } from './canvas';
 import { device, goLight } from './device';
-import { Governor, LEVELS } from './quality';
+import { Governor, LEVELS, PHONE } from './quality';
 import { Post } from './post';
 import { Sky as SkyDome } from './sky';
 import { SkyVis } from './skyvis';
 import { LampVol } from './lampvol';
 import { turf, turfSee } from './turf';
+import { batch, byShader, once, sameLists } from './batch';
+import { still, SunMap } from './sunmap';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; /** the outer city (far.ts), seen only from above the near roofs */ outer?: THREE.Object3D;
@@ -85,7 +87,8 @@ export class Engine {
   private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; q1: THREE.Vector3; yaw0: number; pitch0: number; yaw1: number; pitch1: number; lift: number; dip: number; fov0: number; stand: boolean } | null = null;
   /** The shadow map is drawn again only when something that casts a shadow may have moved (the game and street ticks, a new
    *  year, the sun): a frame that only moves the camera reuses it. It is about 40% of the draw calls. */
-  private shadowDirty = true;
+  /** The sun's map (sunmap.ts) is to be drawn again: all of it, or only what moves. */
+  private shadowDirty = true; private shadowTick = false; private sunMap!: SunMap; private shadowAt = new THREE.Vector3();
   private keys = new Set<string>(); private yaw = 0; private pitch = 0; private pressed = 0; private ghostUntil = 0;
   private last = performance.now(); private prev = performance.now(); private ray = new THREE.Raycaster();
   private dirty = true; private coarse = false;
@@ -93,9 +96,11 @@ export class Engine {
    *  size, how often moving things redraw it and the crowd's figure step down, and step back up when there is room. Step 0
    *  is the picture at full quality. An automated browser (the render scripts) is held at step 0, so renders stay the same
    *  on any machine. */
-  readonly quality = new Governor(l => this.applyQuality(l));
+  private steps = matchMedia('(pointer: coarse)').matches ? PHONE : LEVELS;
+  readonly quality = new Governor(l => this.applyQuality(l), this.steps);
   private basePR = 1; private baseShadow = 4096; private shadowEvery = 1; private shadowN = 0; private animMs = 33; private liteCrowd = false;
   /** What the last drawn frame cost, for the readout (main.ts). */
+  private sorted = () => {};
   private cost = { calls: 0, tris: 0, js: 0 };
   animOn = true; animFreeze: number | null = null; private lastAnim = 0; private lastDraw = 0; private settle = 0; private settling = false;
   /** The city clock, seconds since the page opened: trains, traffic and people on foot (context.ts, city.ts). `cityFreeze` holds
@@ -228,7 +233,9 @@ export class Engine {
     // drawn as linear light into a multisampled half-float buffer, finished by post.ts, tone-mapped last
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', outputBufferType: HDR ? THREE.HalfFloatType : THREE.UnsignedByteType });
     if (HDR) { this.post = new Post(!coarse); this.renderer.setEffects([this.post as never]); }
-    this.basePR = Math.min(window.devicePixelRatio, device.light ? 1 : coarse ? 1.5 : 2); this.renderer.setPixelRatio(this.basePR);
+    // two pixels to one of the window's own; on a tablet, whose screen is several times a phone's, no more than fit its memory
+    this.basePR = Math.min(window.devicePixelRatio, device.light ? 1 : coarse ? Math.max(1.25, Math.min(2, Math.sqrt(2.2e6 / (screen.width * screen.height)))) : 2); this.renderer.setPixelRatio(this.basePR);
+    this.sorted = byShader(this.renderer); sameLists(this.renderer.getContext() as WebGL2RenderingContext);
     this.renderer.info.autoReset = false; // counted per drawn frame, both halves of a split together (draw)
     if (navigator.webdriver) this.quality.auto = false;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false; // see shadowDirty
@@ -283,7 +290,7 @@ export class Engine {
     this.hemi = new THREE.HemisphereLight(0xd6e6ff, 0x7a7466, 1.2); this.scene.add(this.hemi);
     const d = new THREE.DirectionalLight(0xfff1dc, 2.7); this.sunLight = d; d.target.position.set(150, 0, -150);
     this.baseShadow = device.light ? 1024 : this.coarse ? 2048 : 4096; d.castShadow = true; d.shadow.mapSize.set(this.baseShadow, this.baseShadow);
-    const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6; d.shadow.radius = 1.4;
+    const c = d.shadow.camera; c.left = -720; c.right = 720; c.top = 720; c.bottom = -720; c.near = 100; c.far = 3200; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.6; d.shadow.radius = 1.4; this.sunMap = new SunMap(this.renderer, d.shadow);
     this.scene.add(d, d.target);
     if (!this.coarse && HDR) {
       const n = new THREE.DirectionalLight(0xffffff, 0), k = n.shadow.camera; n.castShadow = true; n.shadow.mapSize.set(2048, 2048); k.left = k.bottom = -NEAR_SHADOW; k.right = k.top = NEAR_SHADOW; k.near = 10; k.far = 1400;
@@ -349,6 +356,7 @@ export class Engine {
       const nw: World = { year, root, pins, banks, tick: players.userData.tick as ((t: number) => void) | undefined, ctx, tickGame: players.userData.tickGame as World['tickGame'], stroll: park.userData.stroll as World['stroll'], hawk: park.userData.vendors as World['hawk'], see: players.userData.see as World['see'] };
       { const live = new Set<Paint>(); park.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) { const p = (x as THREE.MeshStandardMaterial).map?.userData.paint as Paint | undefined; if (p) live.add(p); } }); nw.boards = [...live]; nw.first = names.start ?? 800; }
       { const f = park.children.find(o => o.userData.feature === 'field' && ((o as THREE.Mesh).material as THREE.MeshStandardMaterial)?.map) as THREE.Mesh | undefined; if (f) park.add(turf((f.material as THREE.MeshStandardMaterial).map!)); }
+      batch(park); batch(ctx); once(root);
       w = nw; this.worlds.set(year, w); this.scene.add(root);
       if (this.liteCrowd) crowdDetail(root, true); // built while frames are late: the lighter crowd from the start
       // the game itself, play by play, once its file arrives
@@ -428,7 +436,7 @@ export class Engine {
     if (!on) { n.shadow.needsUpdate = false; this.nearAt.x = 1e9; return; }
     const at = c.getWorldDirection(new THREE.Vector3()); if (at.y < -0.05 && c.position.y > 12) at.multiplyScalar(Math.min(NEAR_SHADOW * 0.72, c.position.y / -at.y)); else at.setY(0).normalize().multiplyScalar(NEAR_SHADOW * 0.72);
     at.add(c.position);
-    if (at.distanceToSquared(this.nearAt) < 22 * 22 && !this.shadowDirty) { n.shadow.needsUpdate = false; return; }
+    if (at.distanceToSquared(this.nearAt) < 22 * 22 && !this.shadowDirty && !this.shadowTick) { n.shadow.needsUpdate = false; return; }
     if (at.distanceToSquared(this.nearAt) >= 22 * 22) this.nearAt.copy(at);
     // whole texels, so that edges do not crawl as the map follows
     const dir = this.sunLight.position.clone().sub(this.sunLight.target.position).normalize(), x = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), y = dir.clone().cross(x), px = 2 * NEAR_SHADOW / n.shadow.mapSize.x, p = this.nearAt;
@@ -667,9 +675,9 @@ export class Engine {
     this.camera.updateProjectionMatrix(); this.dirty = true;
   }
 
-  /** Put a quality step into effect (quality.ts LEVELS). Never fewer than half the window's own pixels each way. */
+  /** Put a quality step into effect (quality.ts). Never fewer than half the window's own pixels each way, nor on a phone than all of them. */
   private applyQuality(i: number) {
-    const q = LEVELS[i], pr = Math.max(Math.min(this.basePR, 0.5), this.basePR * q.res);
+    const q = this.steps[i], pr = Math.max(Math.min(this.basePR, this.coarse ? 1 : 0.5), this.basePR * q.res);
     if (Math.abs(pr - this.renderer.getPixelRatio()) > 1e-3) this.renderer.setPixelRatio(pr);
     const side = Math.max(1024, Math.round(this.baseShadow * q.shadow)), sh = this.sunLight.shadow;
     if (sh.mapSize.x !== side) { sh.mapSize.set(side, side); this.shadowDirty = true; } // three resizes the map when it next draws it
@@ -683,7 +691,7 @@ export class Engine {
   perf() {
     const g = this.quality, gl = this.renderer.getContext();
     return { ...g.stats, ...this.cost, w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, ratio: this.renderer.getPixelRatio(), shadow: this.sunLight.shadow.mapSize.x,
-      level: g.level, name: LEVELS[g.level].name, auto: g.auto, due: g.due };
+      level: g.level, name: this.steps[g.level].name, auto: g.auto, due: g.due };
   }
 
   /** What is held in memory, for the readout and the test page (`?test`): canvases in the page (MB), pictures and shapes on the graphics card. */
@@ -763,7 +771,7 @@ export class Engine {
       });
       if (this.win) this.winTick(); else if (this.winLevels.length) { this.winLevels = []; bankLevels([]); }
       this.dirty = true;
-      if (++this.shadowN >= this.shadowEvery) { this.shadowN = 0; this.shadowDirty = true; } // at lower quality, moving shadows follow less often
+      if (++this.shadowN >= this.shadowEvery) { this.shadowN = 0; this.shadowTick = true; } // at lower quality, moving shadows follow less often
     }
     if (this.hand) { if (!this.guide) this.hand.up = false; this.hand.light(this.flood); if (this.hand.tick(dt, this.camera, this.guidePosition * (this.guide ? walkFor(this.viewYear).length : 0), !!this.matched)) this.dirty = true; }
     this.background(dt);
@@ -777,7 +785,7 @@ export class Engine {
   }
   /** Draw the year (or the two years, split) as things stand. */
   private draw() {
-    const size = this.renderer.getSize(new THREE.Vector2()), info = this.renderer.info; info.reset();
+    const size = this.renderer.getSize(new THREE.Vector2()), info = this.renderer.info; info.reset(); this.sorted();
     if (this.post) this.post.camera = this.camera;
     for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; w.lamps!.resolution.z = this.nightK; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
@@ -790,12 +798,16 @@ export class Engine {
       this.renderer.setScissorTest(true);
       const sx = Math.round(size.x * this.split);
       // one shadow map serves both halves, so each half draws its own
-      const own = () => { sm.needsUpdate = sun.needsUpdate = true; if (this.nearSun) this.nearSun.shadow.needsUpdate = this.nearSun.shadow.intensity > 0; };
-      show(a, true); this.renderer.setScissor(0, 0, sx, size.y); own(); this.renderer.render(this.scene, this.camera); show(a, false);
+      const own = (w: World) => { this.sunMap.ready(true, false, w.root); sm.needsUpdate = sun.needsUpdate = true; if (this.nearSun) this.nearSun.shadow.needsUpdate = this.nearSun.shadow.intensity > 0; };
+      show(a, true); this.renderer.setScissor(0, 0, sx, size.y); own(a); this.renderer.render(this.scene, this.camera); show(a, false);
       if (this.post) this.post.hold = true;
-      show(b, true); this.renderer.setScissor(sx, 0, size.x - sx, size.y); own(); this.renderer.render(this.scene, this.camera); if (this.post) this.post.hold = false;
+      show(b, true); this.renderer.setScissor(sx, 0, size.x - sx, size.y); own(b); this.renderer.render(this.scene, this.camera); if (this.post) this.post.hold = false;
       this.renderer.setScissorTest(false); this.shadowDirty = true;
-    } else if (a) { show(a, true); sun.needsUpdate = this.shadowDirty; sm.needsUpdate = this.shadowDirty || !!this.nearSun?.shadow.needsUpdate; this.renderer.render(this.scene, this.camera); this.shadowDirty = false; }
+    } else if (a) { const go = this.shadowDirty || this.shadowTick, eye = this.camera.position; show(a, true);
+      // the parked cars near the visitor have more to them than the rest, and so have their shadows: the still part once more after a walk
+      if (go && still.changed && !this.tween && !this.show && !this.ring && eye.distanceToSquared(this.shadowAt) > 40 * 40) this.shadowDirty = true;
+      if (this.shadowDirty) { this.shadowAt.copy(eye); still.changed = false; }
+       if (go) this.sunMap.ready(this.shadowDirty, sun.mapSize.x <= 2048, a.root); sun.needsUpdate = go; sm.needsUpdate = go || !!this.nearSun?.shadow.needsUpdate; this.renderer.render(this.scene, this.camera); this.shadowDirty = this.shadowTick = false; }
     this.cost.calls = info.render.calls; this.cost.tris = info.render.triangles;
     // the detailed people are fetched once the first picture is up (humans.ts); until then the plain figures stand in
     if (a && !this.peopled) { this.peopled = true; if (!device.light) setTimeout(() => loadHumans(this.coarse).then(ok => { if (ok) this.dirty = this.shadowDirty = true; }), 60); }

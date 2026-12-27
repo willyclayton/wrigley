@@ -8,6 +8,7 @@ import { loadHumans } from './humans';
 import { Acting, Scene } from './playerAct';
 import { Figure, Role, lookFor } from './playerFigure';
 import { V3, isLefty } from './playerPoses';
+import { moves } from './sunmap';
 
 // ---------------------------------------------------------------------------------------------
 // People on the field, in the dugouts and in the bullpens: who is out there, and the clock that moves them. Each is one
@@ -42,7 +43,7 @@ const faceAt = (u: number, v: number, fu: number, fv: number) => Math.atan2(fu -
 let faced: Promise<unknown> | null = null, haveHeads = false; const ready = () => cutReady() && haveHeads;
 const heads = () => (faced ??= Promise.race([loadHumans(LITE), new Promise(r => setTimeout(r, 15000))]).then(() => { haveHeads = true; }));
 export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] = [], pens: PenSpot[] = [], line: [number, number][] | null = null): THREE.Group {
-  const g = new THREE.Group(); g.name = 'players';
+  const g = new THREE.Group(); g.name = 'players'; moves(g);
   const homeTeam = lu?.home ?? 'CHN', visTeam = lu?.vis ?? 'PIT', teams: [string, string] = [visTeam, homeTeam], gear = gearFor(year, '#1a2233');
   // a hot day for the umpires' shirts: 75 F or more where Retrosheet records it, else a June to August game (assumptions)
   const warm = lu?.temp != null ? lu.temp >= 75 : !lu || /^0[678]$/.test(lu.date.slice(4, 6));
@@ -186,7 +187,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   const p0 = new THREE.Vector3();
   g.userData.see = (cam: THREE.PerspectiveCamera): boolean => {
     const zoom = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / 0.52; let left = robot ? 99 : 2;
-    for (const x of all) { if (!x.fig.group.visible || left <= 0) continue; const d = x.fig.group.getWorldPosition(p0).distanceTo(cam.position) * zoom; if (x.fig.detail(d < (LITE ? 28 : 75) * (x.fig.level === 0 ? 1.15 : 1) ? 0 : 1)) left--; }
+    for (const x of all) { if (!x.fig.group.visible || left <= 0) continue; const d = x.fig.group.getWorldPosition(p0).distanceTo(cam.position) * zoom; if (x.fig.detail(d < (LITE ? 28 : 75) * (x.fig.level === 0 ? 1.15 : 1) ? 0 : 1)) left--; x.fig.numbered(d < 420); }
     const f = fresh; fresh = false; return f || left < (robot ? 99 : 2);
   };
   loadPlayers(); setTimeout(heads, 100);   // (once the first picture is up)

@@ -5,6 +5,7 @@ import { CarKind, CarStyle, NEAR_CAR } from './cars';
 import { CLOCKS, Crowd, walkerDetail, walkerMaterial } from './seating';
 import { Humans, Person, humansReady, person, viewer } from './humans';
 import { Head, personGeometry } from './people';
+import { moves } from './sunmap';
 
 // ---------------------------------------------------------------------------------------------
 // Traffic and people on foot round the park, stepped on the city clock.
@@ -276,7 +277,7 @@ export function buildTraffic(parent: THREE.Object3D, o: TrafficOpts) {
     const last = l.veh[l.veh.length - 1]; if (last && last.s - last.len < front + 15) return false;
     const nx = l.app.find(a => a.sStop > front), v0 = Math.min(l.v0 * 0.8, nx ? Math.sqrt(2 * 5 * Math.max(0, nx.sStop - front - 6)) : 1e9);
     if (transit && l.spec) {
-      const obj = l.spec.make(); obj.visible = false; parent.add(obj);
+      const obj = l.spec.make(); obj.visible = false; parent.add(moves(obj));
       l.veh.push({ stuck: 0, lane: l, s: front, v: Math.min(v0, l.v0 * 0.7), len: l.spec.len, wid: l.spec.wid, kind: -1, slot: -1, color: 0, stopped: 0, cleared: -1, dwell: 0, served: 0, transit: true, obj });
       return true;
     }

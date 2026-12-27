@@ -10,6 +10,7 @@
 // stand in for these everywhere.
 import * as THREE from 'three';
 import { fanKit } from './fanKit';
+import { moves } from './sunmap';
 
 type Sex = 'm' | 'f';
 interface Lod { v: number; t: number; pos: number; nrm: number; uv: number; bone: number; wgt: number; reg: number; ao: number; idx: number }
@@ -301,7 +302,7 @@ export class Humans {
     for (const k of ['position', 'normal', 'uv', 'aBone', 'aWgt']) g.setAttribute(k, s[k]); g.setIndex(s.index);
     const A = mk(3), B = mk(3), C = mk(3), P = mk(4), G = this.mode === 'walk' ? mk(3) : null; g.setAttribute('iA', A); g.setAttribute('iB', B); g.setAttribute('iC', C); g.setAttribute('iPose', P); if (G) g.setAttribute('iGait', G);
     const m = materials(this.mode, this.clocks), mesh = new THREE.InstancedMesh(g, m.look, cap);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.customDepthMaterial = m.depth; mesh.castShadow = this.shadow; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.raycast = nothing; mesh.count = 0; mesh.name = this.name; mesh.userData.feature = this.feature; mesh.userData.human = true;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.customDepthMaterial = m.depth; mesh.castShadow = this.shadow; if (this.shadow) moves(mesh); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.raycast = nothing; mesh.count = 0; mesh.name = this.name; mesh.userData.feature = this.feature; mesh.userData.human = true;
     const p: Pool = { mesh, cap, n: old?.n ?? 0, a: A.array as Float32Array, b: B.array as Float32Array, c: C.array as Float32Array, pose: P.array as Float32Array, gait: G ? G.array as Float32Array : undefined };
     if (old) { (mesh.instanceMatrix.array as Float32Array).set(old.mesh.instanceMatrix.array); p.a.set(old.a); p.b.set(old.b); p.c.set(old.c); p.pose.set(old.pose); if (old.gait) p.gait!.set(old.gait); this.free(old); }
     this.parent.add(mesh); this.pools.set(key, p); return p;

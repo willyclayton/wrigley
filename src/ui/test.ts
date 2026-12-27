@@ -25,18 +25,33 @@ export function setupTest(d: TestDeps) {
   box.innerHTML = '<b></b><p aria-live="polite"></p><i class="bar"><i></i></i><textarea readonly hidden aria-label="Results"></textarea><div><button class="go"></button><button class="copy" hidden>Copy results</button></div>'; document.body.append(box);
   const el = <T extends HTMLElement>(s: string) => box.querySelector<T>(s)!, say = (h: string, p: string, k: number) => { el('b').textContent = h; el('p').textContent = p; el('.bar i').style.width = Math.round(k * 100) + '%'; };
   const loaded = performance.now();
-  /** Watch the frames for `ms`: how long half of them and nearly all of them took. */
-  const watch = async (ms: number) => { const t: number[] = []; let was = await frame(); const end = was + ms; while (was < end) { const now = await frame(); if (now - was < 20e3) t.push(now - was); was = now; } t.sort((a, b) => a - b); return t.length ? [t[t.length >> 1], t[Math.floor(t.length * 0.95)]] : [0, 0]; };
+  /** Watch the frames for `ms`: how long half of them and nearly all of them took, and how much of the first was the page's own work
+   *  (handing over the drawings and moving the people), which a coarser picture does nothing for. */
+  const watch = async (ms: number) => {
+    const t: number[] = [], js: number[] = []; let was = await frame(); const end = was + ms;
+    while (was < end) { const now = await frame(); if (now - was < 20e3) { t.push(now - was); js.push(engine.perf().js); } was = now; }
+    t.sort((a, b) => a - b); js.sort((a, b) => a - b); return t.length ? [t[t.length >> 1], t[Math.floor(t.length * 0.95)], js[js.length >> 1]] : [0, 0, 0];
+  };
   const held = () => { const m = engine.memory(), h = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory; return `${m.years.length} held, ${m.textures} pictures, ${m.shapes} shapes, ${m.canvas} MB canvas${h ? `, ${Math.round(h.usedJSHeapSize / 1e6)} MB script` : ''}${m.light ? ', light' : ''}`; };
   const flip = (y: number, round: string): [string, () => Promise<string>] => [`${y}${round}`, async () => {
     const t = performance.now(); d.year(y); while (engine.viewYear !== y) { await sleep(30); if (performance.now() - t > 40e3) return 'never came'; } await frame(); await frame();
     const s = (performance.now() - t) / 1000; await sleep(1500); return `${s.toFixed(1)} s, ${held()}`;
   }];
-  const look = (name: string, set: () => void, rest = 700): [string, () => Promise<string>] => [name, async () => { set(); await sleep(rest); const [m, w] = await watch(2300), p = engine.perf(); return `${m.toFixed(0)} ms a frame, slow ones ${w.toFixed(0)}, ${(p.tris / 1e6).toFixed(1)} M triangles, ${p.calls} calls, ${p.w} x ${p.h}, ${p.name}`; }];
+  const look = (name: string, set: () => void, rest = 700): [string, () => Promise<string>] => [name, async () => { set(); await sleep(rest); const [m, w, js] = await watch(2300), p = engine.perf(); return `${m.toFixed(0)} ms a frame (script ${js.toFixed(0)}), slow ones ${w.toFixed(0)}, ${(p.tris / 1e6).toFixed(1)} M triangles, ${p.calls} calls, ${p.w} x ${p.h}, ${p.name}`; }];
+  /** One place at the sharpest step, the middle one and the last, held: what the picture's sharpness costs here. */
+  const steady = (id: string): [string, () => Promise<string>] => [`${d.label(id)}, held`, async () => {
+    d.view(id); await sleep(700); const out: string[] = [];
+    for (const q of [0, 2, 4]) { engine.setQuality(q); await sleep(500); const [m, w, js] = await watch(1500), p = engine.perf(); out.push(`${p.name} ${p.w} x ${p.h} ${m.toFixed(0)} ms (script ${js.toFixed(0)}), slow ones ${w.toFixed(0)}`); }
+    engine.setQuality(0); engine.setQuality(null); return out.join('; ');
+  }];
+  /** Left alone for a while: where the picture settles. */
+  const settle = (id: string): [string, () => Promise<string>] => [`${d.label(id)}, left alone`, async () => { d.view(id); const was = performance.now(), seen: string[] = []; while (performance.now() - was < 12e3) { const n = engine.perf().name; if (seen[seen.length - 1] !== n) seen.push(n); await sleep(200); } const [m, w] = await watch(1200), p = engine.perf(); return `${seen.join(' > ')}, ${p.w} x ${p.h}, ${m.toFixed(0)} ms, slow ones ${w.toFixed(0)}`; }];
   const steps: [string, () => Promise<string>][] = [
     ['open', async () => `${(loaded / 1000).toFixed(1)} s, ${held()}`],
     ...[1914, 1937, 1969, 1988, 2008, 2025].map(y => flip(y, '')), ...[1914, 1969, 2025].map(y => flip(y, ' again')),
     ...d.places.map(id => look(d.label(id), () => d.view(id))),
+    ...d.places.filter(id => id === 'seat' || id === 'wrigleyville').map(id => look(d.label(id) + ' again', () => d.view(id))),
+    ...['aerial', 'seat', 'upper'].map(steady), settle('aerial'), settle('marquee'),
     look('night, upper deck', () => { d.view('upper'); d.time(1260); }),
     look('the W celebration', () => d.win(true), 5000),
     look('two years side by side', () => { d.win(false); d.time(800); d.view('aerial'); d.compare(1937); }, 6000),
@@ -64,6 +79,6 @@ export function setupTest(d: TestDeps) {
     was.died++; was.lines.push(`${was.doing}: THE PAGE WAS ENDED HERE`); was.doing = null; was.at++; keep(was);
     if (was.died < MOST && was.at < steps.length) { void run(was); return; } was.done = was.at >= steps.length; keep(was); show(was); return;
   }
-  el('.go').textContent = 'Start the test'; say('Test this device', 'It flips the years and visits every place, which takes about two minutes. Keep the page in sight. If the page crashes, open the same link again and it goes on.', 0);
+  el('.go').textContent = 'Start the test'; say('Test this device', 'It flips the years and visits every place, which takes about three minutes. Keep the page in sight. If the page crashes, open the same link again and it goes on.', 0);
   if (was?.done) { show(was); el('b').textContent = 'The last test on this device'; }
 }

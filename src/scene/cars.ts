@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { P2 } from './geom';
 import { registerCache } from './cache';
 import type { Place } from './props';
+import { moves, still } from './sunmap';
 
 // The cars at the kerb and in the traffic. The makes are nobody's; the proportions, the glass and the fittings are each era's.
 // The kinds on the street follow photographs taken at the park: the open and closed high-wheeled cars of the 1914 game-day
@@ -408,8 +409,8 @@ export const NEAR_CAR = (lite: boolean) => (lite ? { d: 70, n: 6, away: 170 } : 
  *  those farther than `away` ft. */
 export class CarKind {
   private readonly fine: THREE.InstancedMesh; private readonly mid: THREE.InstancedMesh; private readonly far: THREE.InstancedMesh; private readonly all: THREE.InstancedMesh[]; private K = new THREE.Color();
-  constructor(parent: THREE.Object3D, style: CarStyle, count: number, near: number, private away: number) {
-    const make = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, carMaterial(), Math.max(1, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.feature = 'streets'; m.raycast = () => {}; m.setColorAt(0, this.K.setHex(0xffffff)); parent.add(m); return m; };
+  constructor(parent: THREE.Object3D, style: CarStyle, count: number, near: number, private away: number, parked = false) {
+    const make = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, carMaterial(), Math.max(1, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.feature = 'streets'; if (!parked) moves(m); /* a parked car's shadow is the same whichever figure draws it */ m.raycast = () => {}; m.setColorAt(0, this.K.setHex(0xffffff)); parent.add(m); return m; };
     this.fine = make(carGeo(style), near); this.mid = make(carGeo(style, 1), count); this.far = make(carGeo(style, 2), count); this.all = [this.fine, this.mid, this.far]; this.begin(); this.end();
   }
   begin() { for (const m of this.all) m.count = 0; }
@@ -424,10 +425,10 @@ export class CarKind {
  *  have moved. */
 export function parkedCars(parent: THREE.Object3D, places: Map<string, Place[]>, lite: boolean): (eye: THREE.Vector3) => void {
   const { d, n, away } = NEAR_CAR(lite), all: { k: CarKind; M: THREE.Matrix4; p: Place; d: number }[] = [], kinds: CarKind[] = [], Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(1e9, 0, 0);
-  for (const [style, l] of places) { const k = new CarKind(parent, style as CarStyle, l.length, n, away); kinds.push(k); for (const p of l) all.push({ k, M: new THREE.Matrix4().compose(new THREE.Vector3(p.u, p.y ?? 0, -p.v), Q.setFromAxisAngle(UP, p.ang), S), p, d: 0 }); }
+  for (const [style, l] of places) { const k = new CarKind(parent, style as CarStyle, l.length, n, away, true); kinds.push(k); for (const p of l) all.push({ k, M: new THREE.Matrix4().compose(new THREE.Vector3(p.u, p.y ?? 0, -p.v), Q.setFromAxisAngle(UP, p.ang), S), p, d: 0 }); }
   return eye => {
     if (at.distanceToSquared(eye) < 100) return; at.copy(eye);
     for (const c of all) c.d = Math.hypot(c.p.u - eye.x, (c.p.y ?? 0) - eye.y, -c.p.v - eye.z); all.sort((a, b) => a.d - b.d);
-    for (const k of kinds) k.begin(); all.forEach((c, j) => c.k.put(c.M, c.p.color ?? 0xffffff, c.d, j < n && c.d < d)); for (const k of kinds) k.end();
+    for (const k of kinds) k.begin(); all.forEach((c, j) => c.k.put(c.M, c.p.color ?? 0xffffff, c.d, j < n && c.d < d)); for (const k of kinds) k.end(); still.changed = true;
   };
 }

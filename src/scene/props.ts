@@ -202,9 +202,13 @@ function treeMats() {
 }
 /** Instanced street trees: bark and leaves, the leaves casting dappled shadows. */
 export function treeMeshes(form: TreeKind, places: Place[], feature: string): THREE.InstancedMesh[] {
-  const p = treeParts(form), m = treeMats(), out: THREE.InstancedMesh[] = [];
-  const w = instances(p.wood, m.bark, places, feature), l = instances(p.leaves, m.leaf, places, feature);
-  if (w) out.push(w); if (l) { l.customDepthMaterial = m.depth; out.push(l); }
+  const p = treeParts(form), m = treeMats(), out: THREE.InstancedMesh[] = [], N = places.length > 30 ? 5 : 1, by: Place[][] = Array.from({ length: N }, () => []);
+  // in sectors round the park, so that those behind the viewer are left out: all together they are some 370,000 triangles
+  for (const q of places) by[Math.min(N - 1, Math.floor((Math.atan2(q.v - 150, q.u - 150) / (2 * Math.PI) + 0.5) * N))].push(q);
+  for (const at of by) {
+    const w = instances(p.wood, m.bark, at, feature), l = instances(p.leaves, m.leaf, at, feature); if (!w || !l) continue;
+    l.customDepthMaterial = m.depth; for (const o of [w, l]) { o.computeBoundingSphere(); o.boundingSphere!.radius += 3; /* they sway */ o.frustumCulled = true; out.push(o); }
+  }
   return out;
 }
 

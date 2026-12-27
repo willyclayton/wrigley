@@ -35,7 +35,7 @@ export class LampVol extends THREE.Light {
       if (o.userData.streetLamps) { const pts = o as THREE.Points, p = pts.geometry.attributes.position, c = (pts.material as THREE.PointsMaterial).color; for (let i = 0; i < p.count; i++) lamp(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld), c, 95); return; }
       const sign = o.userData.signLight as { at: number[][]; color: THREE.Color; reach: number } | undefined; // a lit sign, by the glow it throws on what is round it
       if (sign) for (const q of sign.at) lamp(v.set(q[0], q[1], q[2]).applyMatrix4(o.matrixWorld), sign.color, sign.reach);
-      const m = o as THREE.Mesh, mt = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || o.userData.feature !== 'concourse' || !mt.isMeshStandardMaterial || !(mt.emissiveIntensity > 1) || mt.emissiveMap) return;
+      const m = o as THREE.Mesh, mt = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || o.userData.batch /* its parts are here too */ || o.userData.feature !== 'concourse' || !mt.isMeshStandardMaterial || !(mt.emissiveIntensity > 1) || mt.emissiveMap) return;
       // the lenses are merged into one mesh: one lamp to every eight feet of them
       const p = m.geometry.attributes.position, seen = new Map<string, { s: THREE.Vector3; n: number }>();
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); const key = `${Math.floor(v.x / 8)}:${Math.floor(v.z / 8)}`; let e = seen.get(key); if (!e) seen.set(key, e = { s: new THREE.Vector3(), n: 0 }); e.s.add(v); e.n++; }

@@ -91,6 +91,17 @@ function farGeometry(pose: Pose, head: Head, sleeves: boolean): THREE.BufferGeom
     : tube([{ c: [0, 0.24, 0], ru: 0.6, rv: 0.26 }, { c: [0, 0.3, 1.5], ru: 0.56, rv: 0.2 }], 4, PANTS, { capA: false }));
   const g = mergeGeometries(parts)!; if (!up) g.setAttribute('iSit', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(1), 1)); cache.set(key, g); return g;
 }
+/** Farther still (seating.ts SPECK), where a person is some 8 px high on a phone: 24 triangles, the trunk with the arms in it, the
+ *  head, and the lap or the legs, in the same clothes. */
+export function speckGeometry(pose: Pose, head: Head, sleeves: boolean): THREE.BufferGeometry {
+  const key = ['speck', pose, head, sleeves].join('|'), hit = cache.get(key); if (hit) return hit;
+  const up = pose === 'stand' || pose === 'standDrink', hy = 2.4, hz = 0.12, parts: THREE.BufferGeometry[] = [];
+  parts.push(tube([{ c: [0, 0.1, -0.05], ru: 0.72, rv: 0.44 }, { c: [0, 1.66, 0.03], ru: 0.78, rv: 0.42 }], 4, p => p[1] < 1 && !sleeves ? mix(SHIRT, SKIN, 0.36) : SHIRT, { capA: false, dome: 0.4 }));
+  parts.push(ellipsoid([0, hy, hz], head === 'brim' ? [0.5, 0.44, 0.52] : [0.36, 0.45, 0.4], 3, 2, nv => head === 'cap' || head === 'brim' ? nv[1] > 0.3 ? HAT : mix(SKIN, HAIR, sstep(-0.05, 0.25, -nv[2])) : mix(SKIN, HAIR, sstep(0.12, 0.35, nv[1] + Math.max(0, -nv[2]) * 0.75))));
+  parts.push(up ? tube([{ c: [0, 0.2, 0], ru: 0.56, rv: 0.34 }, { c: [0, -2.9, 0.02], ru: 0.46, rv: 0.24 }], 3, PANTS, { capA: false, capB: false })
+    : tube([{ c: [0, 0.24, 0], ru: 0.62, rv: 0.28 }, { c: [0, 0.26, 1.55], ru: 0.6, rv: 0.24 }], 3, PANTS, { capA: false, capB: false }));
+  const g = mergeGeometries(parts)!; if (!up) g.setAttribute('iSit', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(1), 1)); cache.set(key, g); return g;
+}
 /** The figure for one pose and headwear. `far`: a long way off (above). `sleeves`: long sleeves or jackets (before the war). `lite`: phones. 'walk' is the
  *  standing figure with its limbs tagged for the walker shader. */
 export function personGeometry(pose: Pose, head: Head, sleeves: boolean, lite: boolean, close = false, far = false): THREE.BufferGeometry {

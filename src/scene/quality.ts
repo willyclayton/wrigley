@@ -17,6 +17,9 @@ export interface Level {
   lite: boolean;
   /** Contact shading (post.ts), and the finer shadow map round the visitor (light.ts). Never on a phone. */
   ao: boolean; near: boolean;
+  /** Frames up to this many ms are not late at this step, though they miss 60 a second: what the next step down gives up is worth
+   *  more than the frames it would bring. */
+  soft?: number;
 }
 export const LEVELS: Level[] = [
   { name: 'Full', res: 1, shadow: 1, shadowEvery: 1, animMs: 33, lite: false, ao: true, near: true },
@@ -24,6 +27,17 @@ export const LEVELS: Level[] = [
   { name: 'Medium', res: 0.76, shadow: 0.5, shadowEvery: 2, animMs: 33, lite: true, ao: true, near: true },
   { name: 'Low', res: 0.64, shadow: 0.5, shadowEvery: 3, animMs: 33, lite: true, ao: false, near: true },
   { name: 'Lowest', res: 0.54, shadow: 0.25, shadowEvery: 4, animMs: 50, lite: true, ao: false, near: false },
+];
+/** The steps of a phone, whose full picture is two pixels to each of the window's own (engine.ts basePR). They were the ones above,
+ *  from one and a half, and the rule was set by guess; measured on an iPhone (the test page, 26 December 2026) it had gone down to 0.8
+ *  of a pixel, a blur, where most places drew 60 a second and what cost was the number of drawings, which a coarser picture does
+ *  nothing for. So now a pixel is the least; shadows and the crowd give way first; and from Medium on, 30 a second is enough. */
+export const PHONE: Level[] = [
+  { name: 'Full', res: 1, shadow: 1, shadowEvery: 1, animMs: 33, lite: false, ao: false, near: false },
+  { name: 'High', res: 0.88, shadow: 1, shadowEvery: 2, animMs: 33, lite: false, ao: false, near: false },
+  { name: 'Medium', res: 0.75, shadow: 1, shadowEvery: 2, animMs: 33, lite: true, ao: false, near: false, soft: 37 },
+  { name: 'Low', res: 0.62, shadow: 0.5, shadowEvery: 3, animMs: 33, lite: true, ao: false, near: false, soft: 37 },
+  { name: 'Lowest', res: 0.5, shadow: 0.5, shadowEvery: 4, animMs: 50, lite: true, ao: false, near: false, soft: 37 },
 ];
 
 /** A frame at 60 a second. Quality is never given up to go faster than this, on a 120 Hz screen either. */
@@ -38,9 +52,11 @@ const HITCH = 250, HITCHES = 4;
 const WINDOW_FRAMES = 24, WINDOW_MS = 900;
 /** Frames ignored after a change of step or scene, while buffers and shaders settle. */
 const SETTLE_MS = 500;
-/** On-time windows before a step up is tried, doubling after each try that fails, to at most MAX_NEED (a try about every
- *  two minutes). A step up is on trial until this many windows with the view in motion were not late. */
-const NEED = 3, MAX_NEED = 128, TRIAL_OK = 3;
+/** On-time windows before a step up is tried, WORSE times as many after each try that fails, to at most MAX_NEED (a try about
+ *  every two minutes). At a new place only half of that is forgotten (FORGET): a tour that began afresh at every stop went
+ *  up and down again at every stop, and each change of sharpness is seen. More memory than that leaves a light place unsharp
+ *  for a quarter of a minute after a dear one. A step up is on trial until TRIAL_OK windows with the view in motion were not late. */
+const NEED = 3, MAX_NEED = 128, TRIAL_OK = 3, WORSE = 3, FORGET = 2;
 /** A drawn frame shares its time with at most this many undrawn frames after it; and no screen's beat is longer than
  *  MAX_BEAT ms (a phone saving power draws 30 a second). */
 const SHARE = 5, MAX_BEAT = 36;
@@ -89,8 +105,10 @@ export class Governor {
   /** The last step down, until the next window says whether it helped; and the run of steps down that did not. */
   private dropped: { from: number; ms: number } | null = null; private idle = 0; private idleFrom = 0;
   // (fields set in the body, not parameter properties, so node can run this file as it stands)
-  private apply: (level: number) => void; private steps: number;
-  constructor(apply: (level: number) => void, steps = LEVELS.length) { this.apply = apply; this.steps = steps; }
+  private apply: (level: number) => void; private steps: number; private levels: Level[];
+  constructor(apply: (level: number) => void, levels = LEVELS) { this.apply = apply; this.levels = levels; this.steps = levels.length; }
+  /** Late at a step: over this many ms. */
+  private limit(level: number) { return Math.max(this.due * LATE, this.levels[level].soft ?? 0); }
 
   /** Hold one step, or (null) go back to choosing. */
   fix(level: number | null, now: number) {
@@ -98,7 +116,7 @@ export class Governor {
     if (level !== null) this.go(Math.max(0, Math.min(this.steps - 1, level)), now);
   }
   /** The scene changed (another year, the split, the window's size, a new place to stand): try for better again soon. */
-  scene(now: number) { this.buf.length = 0; this.quiet = now + SETTLE_MS; this.good = 0; this.need = this.restNeed = NEED; this.dropped = null; this.idle = 0; }
+  scene(now: number) { this.buf.length = 0; this.quiet = now + SETTLE_MS; this.good = 0; const again = (n: number) => Math.max(NEED, n / FORGET); this.need = again(this.need); this.restNeed = again(this.restNeed); this.dropped = null; this.idle = 0; }
 
   /** Once for every frame the browser asks for: the time at its start, whether it draws, and whether it draws because the
    *  view changed (the camera moved, a year faded in) and not only because the scene's clock ticked. */
@@ -158,19 +176,20 @@ export class Governor {
     if (this.dropped) {
       const d = this.dropped; this.dropped = null;
       if (ms > d.ms * 0.92) { if (!this.idle++) this.idleFrom = d.from; } else this.idle = 0;
-      if (this.idle && this.level >= this.steps - 1) { this.pace = ms; this.idle = 0; this.good = 0; this.go(this.idleFrom, now); return; }
+      // (or down to a step where the same frames will do)
+      if (this.idle && (this.level >= this.steps - 1 || ms > this.due * LATE && ms <= this.limit(this.level))) { this.pace = ms; this.idle = 0; this.good = 0; this.go(this.idleFrom, now); return; }
     }
-    const due = this.due, late = ms > due * LATE, onTime = ms <= due * ON_TIME;
+    const due = this.due, late = ms > this.limit(this.level), onTime = ms <= due * ON_TIME;
     if (late) {
       this.good = 0;
       const tr = this.trial;
       if (tr && tr.rest && !moving) { // too much even with the view at rest: one step back, and wait longer before the next
-        this.restNeed = Math.min(MAX_NEED, this.restNeed * 2);
+        this.restNeed = Math.min(MAX_NEED, this.restNeed * WORSE);
         if (this.level + 1 >= tr.from) this.trial = null;
         this.go(Math.min(tr.from, this.level + 1), now); return;
       }
       if (tr) { // the step up was too much: back to the step that held, and wait longer before the next
-        this.need = Math.min(MAX_NEED, this.need * 2); this.trial = null; this.go(tr.from, now); return;
+        this.need = Math.min(MAX_NEED, this.need * WORSE); this.trial = null; this.go(tr.from, now); return;
       }
       if (this.level >= this.steps - 1) return;
       this.dropped = { from: this.level, ms };
@@ -179,8 +198,8 @@ export class Governor {
     }
     this.idle = 0;
     if (this.trial && moving && ++this.trial.ok >= TRIAL_OK) { this.trial = null; this.need = NEED; } // the step up held
-    // a window that is merely not late counts a third
-    this.good += onTime ? 1 : 1 / 3;
+    // a window that is merely not late counts a third, and nothing if it would be late a step up
+    this.good += onTime ? 1 : !this.level || ms <= this.limit(this.level - 1) ? 1 / 3 : 0;
     if (this.good >= (moving ? this.need : this.restNeed) && this.level > 0) {
       // a second step up before the first has held keeps the step to go back to
       this.good = 0; this.trial = { from: this.trial ? this.trial.from : this.level, ok: 0, rest: this.trial ? this.trial.rest : !moving };

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import * as THREE from 'three';
 import { P2, Station, dist, hash, lerp } from './geom';
 import * as T from './textures';
-import { Head, POSES, Pose, personGeometry } from './people';
+import { Head, POSES, Pose, personGeometry, speckGeometry } from './people';
 import { registerCache } from './cache';
 import { Humans, Person, SONG_UP, holdsFlag, humansReady, person, personSeed, posesFor, viewer } from './humans';
 
@@ -558,11 +558,14 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3, zoom = 1): b
 export interface Figure { full: THREE.BufferGeometry; lite?: THREE.BufferGeometry; make: () => THREE.BufferGeometry; away: boolean }
 /** Everybody in one block of the stands again, as the simplest figure (people.ts farGeometry), in one or two meshes instead of a
  *  dozen (one per pose and headwear): what is drawn when the block is far off. `near`: the meshes it stands in for. */
-interface Block { far: THREE.InstancedMesh[]; near: THREE.InstancedMesh[]; ball: THREE.Sphere; out: boolean }
+interface Block { far: THREE.InstancedMesh[]; near: THREE.InstancedMesh[]; ball: THREE.Sphere; out: boolean; speck: boolean }
 /** From how far off (ft, past the nearest of the block) the lighter figure will do, and the far one: there a person is about 35 and
  *  18 px high on a 1080-line picture, 35 px on a phone's. Before, the crowd was drawn alike whatever the distance and whether or
  *  not it was in the picture: two thirds of all the triangles, most of them people an inch high across the field. */
 const REACH = LITE ? [0, 110] : [130, 260], CELL = 150;
+/** Where triangles are dear (a phone, or while frames come late), the plainest figure from here on: most of the 1.7 million triangles of
+ *  crowd in a phone's picture of the stands were people farther off than this, some 8 px high. */
+const SPECK = 300;
 const fit = (m: THREE.InstancedMesh, f: Figure) => { m.geometry = !LITE && (f.away || liteStep) ? f.lite ??= f.make() : f.full; };
 /** Give each block of the crowd the figure its distance asks for. */
 function figures(st: Near, cam: THREE.Vector3) {
@@ -571,6 +574,7 @@ function figures(st: Near, cam: THREE.Vector3) {
   for (const b of st.blocks) {
     const m = b.far[0]; if (!m) continue; m.updateWorldMatrix(true, false); const d = b.ball.distanceToPoint(m.worldToLocal(nearTmp.copy(cam)));
     const out = past(d, REACH[1], b.out); if (out !== b.out) { b.out = out; for (const x of b.far) x.visible = out; for (const x of b.near) x.visible = !out; }
+    const speck = out && (LITE || liteStep) && past(d, SPECK, b.speck); if (speck !== b.speck) { b.speck = speck; for (const x of b.far) x.geometry = (x.userData.spare as THREE.BufferGeometry[])[speck ? 1 : 0]; }
     if (!out) for (const x of b.near) { const f = x.userData.figure as Figure | undefined; if (!f) continue; const away = past(d, REACH[0], f.away); if (away !== f.away) { f.away = away; fit(x, f); } }
   }
 }
@@ -684,11 +688,11 @@ export class Crowd {
     }
     const far: THREE.InstancedMesh[] = [], ball = new THREE.Sphere(); ball.makeEmpty();
     for (const [k, gr] of away) {
-      const [pose, head] = k.split('|') as [Pose, Head], g = personGeometry(pose, head, this.year < 1950, true, false, true).clone();
-      for (const [name, a] of [['iCloth', gr.cloth], ['iSkin', gr.skin], ['iHat', gr.hat], ['iPants', gr.pants], ['iHair', gr.hair]] as const) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(a), 3));
-      const mesh = new THREE.InstancedMesh(g, crowdMaterial('far'), gr.m.length / 16); mesh.instanceMatrix.array.set(gr.m); mesh.instanceMatrix.needsUpdate = true;
+      const [pose, head] = k.split('|') as [Pose, Head], g = personGeometry(pose, head, this.year < 1950, true, false, true).clone(), speck = speckGeometry(pose, head, this.year < 1950).clone();
+      for (const [name, a] of [['iCloth', gr.cloth], ['iSkin', gr.skin], ['iHat', gr.hat], ['iPants', gr.pants], ['iHair', gr.hair]] as const) { const at = new THREE.InstancedBufferAttribute(new Float32Array(a), 3); g.setAttribute(name, at); speck.setAttribute(name, at); }
+      const mesh = new THREE.InstancedMesh(g, crowdMaterial('far'), gr.m.length / 16); mesh.userData.spare = [g, speck]; mesh.instanceMatrix.array.set(gr.m); mesh.instanceMatrix.needsUpdate = true;
       mesh.userData.feature = feature; mesh.name = 'crowd'; mesh.castShadow = false; mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.computeBoundingSphere(); mesh.visible = false; parent.add(mesh); far.push(mesh); ball.union(mesh.boundingSphere!);
     }
-    if (far.length) far[0].userData.block = { far, near, ball, out: false } as Block;
+    if (far.length) far[0].userData.block = { far, near, ball, out: false, speck: false } as Block;
   }
 }

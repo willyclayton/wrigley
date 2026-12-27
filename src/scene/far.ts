@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hash } from './geom';
+import { sectors } from './batch';
 import { NEAR } from './context';
 import { DAY } from './daylight';
 import { EXPOSURE, TO_SCENE } from './light';
@@ -379,7 +380,7 @@ export function buildFar(year: number): THREE.Group {
   for (const t of tall) {
     hi.prism(t.p, t.y0, t.y1, C(t.k), ROOF[1], t.y1 < 40 ? 0 : 3);
   }
-  for (const m of [bld.mesh(farMaterial('bld')), trees.mesh(farMaterial('tree'))]) if (m) { m.updateMatrix(); g.add(m); }
+  for (const m of [bld.mesh(farMaterial('bld')), trees.mesh(farMaterial('tree'))]) if (m) { m.updateMatrix(); g.add(...sectors(m, 150, -150, 8)); } // 365,000 triangles on a phone, most of them behind the viewer
   // the high-rises can be picked for their note (features.ts: skyline)
   const hm = hi.mesh(farMaterial('bld')); if (hm) { hm.updateMatrix(); hm.userData.feature = 'skyline'; hm.raycast = THREE.Mesh.prototype.raycast; g.add(hm); }
   const sky = skyline(year); if (sky) g.add(sky);

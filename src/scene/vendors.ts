@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CLOCKS, Crowd, type Aisle } from './seating';
 import { Humans, humansReady, palmIn, person, type Person } from './humans';
+import { moves } from './sunmap';
 
 // The vendors: people working the aisles of the stands with a load on a strap, who climb to a row, turn to it, hold something out and
 // go on. Where each is at a time is worked out from that time alone, as for the people in the concourse (seating.ts strollers).
@@ -85,7 +86,7 @@ const PACE = 1.9;   // ft a second along the slope, two steps to a row
 export interface Vendors { group: THREE.Group; tick: (t: number) => void; see: (cam: THREE.Vector3) => void; /** for the checks: feet (u, v, h) and what each carries */ spots: () => { at: number[]; load: Load; deck: string }[] }
 /** `keep`: places nobody may stand near (the views, the way in), with how near, ft; `front`: a place that should have one in sight, and the way it looks. */
 export function vendors(year: number, aisles: Aisle[], share: number, keep: { p: THREE.Vector3; r: number }[], front?: { p: THREE.Vector3; to: THREE.Vector3 }): Vendors {
-  const group = new THREE.Group(); group.name = 'vendors'; const P = new THREE.Vector3(), none: Vendors = { group, tick: () => {}, see: () => {}, spots: () => [] };
+  const group = new THREE.Group(); group.name = 'vendors'; moves(group); const P = new THREE.Vector3(), none: Vendors = { group, tick: () => {}, see: () => {}, spots: () => [] };
   if (year === 2020 || share < 0.02) return none;   // no fans were let in during 2020
   const stand = (a: Aisle, r: number, out: THREE.Vector3) => { const b = Math.floor(r), d = (r + 0.5) * a.pitch; return out.set(a.at[0] + a.dir[0] * d, a.at[1] + (b + 1 + smooth(0.3, 0.9, r - b)) * a.rise, a.at[2] - a.dir[1] * d); };
   // the longest run of rows on each aisle that is clear of the places to keep

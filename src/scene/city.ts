@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { P2, dist } from './geom';
+import { moves } from './sunmap';
 
 // ---------------------------------------------------------------------------------------------
 // The moving city: trains on the 'L', and (traffic.ts) streetcars, buses, cars and people on foot.
@@ -87,7 +88,7 @@ export function trains(parent: THREE.Object3D, specs: TrainSpec[]): { tick: (t: 
     const pool: THREE.Object3D[][] = [];
     for (let k = 0; k < Math.ceil(span / sp.headway) + 1; k++) {
       const set: THREE.Object3D[] = [];
-      for (let c = 0; c < sp.cars; c++) { const o = sp.car(); o.visible = false; parent.add(o); set.push(o); }
+      for (let c = 0; c < sp.cars; c++) { const o = sp.car(); o.visible = false; parent.add(moves(o)); set.push(o); }
       pool.push(set);
     }
     const sb = Math.max(0, sp.stop - V * V / (2 * DEC)), arrive = sb / V + V / DEC; // when the train comes to a stand

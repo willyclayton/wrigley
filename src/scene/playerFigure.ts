@@ -131,6 +131,8 @@ export class Figure {
     else this.head.geometry = plain ??= plainHead();
     this.lod = lod; this.real = real; return true;
   }
+  /** Whether the number on his back is drawn: from the far side of the park it is a pixel or two, and a drawing for each man. */
+  numbered(on: boolean) { if (this.look.number) this.rest[0][0].visible = on; }
   get level() { return this.lod; }
   /** Take the bones as the movement left them; `y`: the ground under him. */
   pose(x: number, y: number, z: number) {

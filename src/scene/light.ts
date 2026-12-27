@@ -172,7 +172,13 @@ must('lights_fragment_begin', 'bool inSpotLightMap;', /* glsl */`bool inSpotLigh
 	#ifdef LEAFY
 		floodIn *= mix( 1.0, 0.4, smoothstep( -4.0, 10.0, pastWalls( floodP ) ) ); // a crown beside the wall shades itself
 	#endif`);
-must('lights_fragment_begin', 'getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight ); directLight.color *= floodIn;');
+// Nine lamps are always in the shader, so that nothing has to be compiled when they come on; by day, and out in the streets, they
+// give nothing, and are passed over.
+{
+  const src = chunk.lights_fragment_begin, get = 'getSpotLightInfo( spotLight, geometryPosition, directLight );', a = src.indexOf(get), put = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', b = src.indexOf(put, a) + put.length;
+  if (a < 0 || b < a + get.length) throw new Error('light.ts: three.js chunk changed: lights_fragment_begin (spot)');
+  chunk.lights_fragment_begin = src.slice(0, a) + 'if ( max( spotLight.color.r, spotLight.color.b ) * floodIn > 1e-4 ) { ' + get + ' directLight.color *= floodIn;' + src.slice(a + get.length, b) + ' }' + src.slice(b);
+}
 
 // ---- 4. haze ------------------------------------------------------------------------------------------------------
 // The plain exponential of real haze (three squares the distance), warmer and brighter looking toward the sun.
