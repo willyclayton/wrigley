@@ -331,6 +331,11 @@ export class Humans {
     }
   }
 }
+/** One detailed person of each sort, seated and afoot, at no size: for warm.ts to make their shaders before anybody comes that near. */
+export function samples(clocks: Clocks): THREE.Object3D[] {
+  if (!data) return []; const who = person({ year: 2000, head: 'cap', cloth: [1, 1, 1], skin: [1, 1, 1], hat: [1, 1, 1], pants: [1, 1, 1], hair: [1, 1, 1], h: 0.5 }), none = new Float32Array(16); none[15] = 1;
+  return (['seat', 'walk'] as Mode[]).map(m => { const g = new THREE.Group(), h = new Humans(g, 'crowd', 'crowd', m, clocks, true), pose = Object.keys(data!.pose)[0]; h.begin(); h.add(who, none, 0, 1, pose); h.end(); return g; });
+}
 /** A person's own number between 0 and 1, which their sway and timing go by (the shader's sd). */
 export const personSeed = (h: number) => rnd(h, 9);
 /** Whether someone in the seats has a W flag along: about one in forty of those with their hands free, from 2015. The year and the share are assumptions. */

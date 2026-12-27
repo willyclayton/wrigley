@@ -10,9 +10,9 @@ import { buildContext, ContextData, modelEdge, showWalkers } from './context';
 import { buildFar, HAZE_LIN } from './far';
 import { bankLevels, DAY, dayLight, FOG_DENSITY, MOON, setSky, setSunDate, hazeLight, type Sky } from './daylight';
 import { buildPlayers, Lineup, PenSpot } from './players';
-import { loadHumans } from './humans';
+import { loadHumans, samples } from './humans';
 import { BPM, handFlags, lightShow, SHOW, W_AT, WIN, winExtra, winParts, type WinPart } from './win';
-import { crowdCheer, crowdClock, crowdDetail, filmCrowd, crowdPitch, crowdSong, crowdWave, Figure, nearCrowd, Strollers, walkClock } from './seating';
+import { crowdCheer, crowdClock, crowdDetail, filmCrowd, crowdPitch, crowdSong, crowdWave, CLOCKS, Figure, nearCrowd, Strollers, walkClock } from './seating';
 import type { Vendors } from './vendors';
 import type { Frame, Game, PlaysFile } from './plays';
 import { boardNow, type Now, type Paint } from './boards';
@@ -29,6 +29,7 @@ import { LampVol } from './lampvol';
 import { turf, turfSee } from './turf';
 import { batch, byShader, once, sameLists } from './batch';
 import { still, SunMap } from './sunmap';
+import { Warmer } from './warm';
 import { FEATURES, TIERS, Tier, tierOf } from '../data/features';
 
 export interface World { year: number; root: THREE.Group; /** the outer city (far.ts), seen only from above the near roofs */ outer?: THREE.Object3D;
@@ -100,8 +101,10 @@ export class Engine {
   readonly quality = new Governor(l => this.applyQuality(l), this.steps);
   private basePR = 1; private baseShadow = 4096; private shadowEvery = 1; private shadowN = 0; private animMs = 33; private liteCrowd = false;
   /** What the last drawn frame cost, for the readout (main.ts). */
-  private sorted = () => {};
-  private cost = { calls: 0, tris: 0, js: 0 };
+  private sorted = () => {}; private warmer!: Warmer;
+  private cost = { calls: 0, tris: 0, js: 0, drawn: 0 };
+  /** For the test page: every frame draws, this many times over, so that its time is all drawing (0: as usual). */
+  every = 0;
   animOn = true; animFreeze: number | null = null; private lastAnim = 0; private lastDraw = 0; private settle = 0; private settling = false;
   /** The city clock, seconds since the page opened: trains, traffic and people on foot (context.ts, city.ts). `cityFreeze` holds
    *  it at one moment (renders and the k= link parameter). */
@@ -235,7 +238,7 @@ export class Engine {
     if (HDR) { this.post = new Post(!coarse); this.renderer.setEffects([this.post as never]); }
     // two pixels to one of the window's own; on a tablet, whose screen is several times a phone's, no more than fit its memory
     this.basePR = Math.min(window.devicePixelRatio, device.light ? 1 : coarse ? Math.max(1.25, Math.min(2, Math.sqrt(2.2e6 / (screen.width * screen.height)))) : 2); this.renderer.setPixelRatio(this.basePR);
-    this.sorted = byShader(this.renderer); sameLists(this.renderer.getContext() as WebGL2RenderingContext);
+    this.warmer = new Warmer(this.renderer, this.scene); this.sorted = byShader(this.renderer); sameLists(this.renderer.getContext() as WebGL2RenderingContext);
     this.renderer.info.autoReset = false; // counted per drawn frame, both halves of a split together (draw)
     if (navigator.webdriver) this.quality.auto = false;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false; // see shadowDirty
@@ -260,7 +263,7 @@ export class Engine {
       this.dome.lost(); this.post?.cut(); for (const w of this.worlds.values()) this.freeVis(w);
       // it ran out in plain sight: build what is on screen again, lighter
       if (device.light) { for (const y of [...this.worlds.keys()]) this.dropWorld(y); this.basePR = 1; this.baseShadow = 1024; this.applyQuality(this.quality.level); this.world(this.yearA); if (this.yearB !== null) this.world(this.yearB); }
-      this.setTime(this.time, true); this.dirty = true; this.shadowDirty = true;
+      this.setTime(this.time, true); this.warmer.again(); this.dirty = true; this.shadowDirty = true;
     });
   }
 
@@ -401,7 +404,7 @@ export class Engine {
   }
 
   /** Show a year. The sun moves to the date of its featured game (daylight.ts setSunDate); the clock is main.ts's to set. */
-  setYear(y: number) { this.yearA = y; this.world(y); const date = this.lineupFor(y)?.date; setSunDate(date); this.dome.day(date ?? String(y)); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
+  setYear(y: number) { this.yearA = y; this.world(y); this.warmer.again(); const date = this.lineupFor(y)?.date; setSunDate(date); this.dome.day(date ?? String(y)); this.setTime(this.time); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
   setCompare(y: number | null) { this.yearB = y; if (y !== null) this.world(y); else this.trim(); this.dirty = true; this.shadowDirty = true; this.quality.scene(performance.now()); }
   setOverlay(on: boolean) { this.overlay = on; for (const w of this.worlds.values()) this.applyOverlay(w); this.dirty = true; }
   setPins(on: boolean) { this.pinsVisible = on; this.dirty = true; }
@@ -694,6 +697,9 @@ export class Engine {
       level: g.level, name: this.steps[g.level].name, auto: g.auto, due: g.due };
   }
 
+  /** The year on screen, for the test page: its first two children are the park and what is round it. */
+  worldRoot() { return this.worlds.get(this.yearA)?.root; }
+
   /** What is held in memory, for the readout and the test page (`?test`): canvases in the page (MB), pictures and shapes on the graphics card. */
   memory() { const m = this.renderer.info.memory; return { canvas: Math.round(paper.held()), textures: m.textures, shapes: m.geometries, programs: this.renderer.info.programs?.length ?? 0, years: [...this.worlds.keys()], light: device.light, redrawn: paper.redrawn }; }
 
@@ -775,13 +781,19 @@ export class Engine {
     }
     if (this.hand) { if (!this.guide) this.hand.up = false; this.hand.light(this.flood); if (this.hand.tick(dt, this.camera, this.guidePosition * (this.guide ? walkFor(this.viewYear).length : 0), !!this.matched)) this.dirty = true; }
     this.background(dt);
-    // with the scene standing still, draw on for a moment after the last move, until the eye (post.ts) has adjusted
-    if (this.post && !navigator.webdriver) { if (this.dirty && !this.settling) this.settle = now + 1600; this.settling = !this.dirty && now < this.settle; if (this.settling) this.dirty = true; }
+    // with the scene standing still, draw on for a moment after the last move, until the eye (post.ts) has adjusted. While the scene's
+    // clock runs there is no need, since it draws 30 pictures a second by itself; asking all the same kept every phone and computer
+    // drawing every picture twice, 60 a second with nothing moving; the owner's iPhone took two to three times as long for a frame after
+    // some 80 seconds of it, most likely from the heat (test page, 27 December 2026)
+    if ((this.animOn || this.win) && !document.hidden) this.settling = false;
+    else if (this.post && !navigator.webdriver) { if (this.dirty && !this.settling) this.settle = now + 1600; this.settling = !this.dirty && now < this.settle; if (this.settling) this.dirty = true; }
     // the quality rule times every frame; a change of step it makes here goes into this frame's picture
     this.quality.frame(now, this.dirty, view);
+    if (this.every) this.dirty = true;
     if (!this.dirty) return; this.dirty = false;
     if (this.post) this.post.dt = navigator.webdriver ? 0 : Math.min(0.1, (now - this.lastDraw) / 1000); this.lastDraw = now;
-    this.draw(); this.cost.js = performance.now() - now;
+    for (let i = 1; i < this.every; i++) { this.shadowTick = true; this.draw(); } if (this.every) this.shadowTick = true;
+    this.draw(); this.cost.js = performance.now() - now; this.cost.drawn++;
   }
   /** Draw the year (or the two years, split) as things stand. */
   private draw() {
@@ -807,10 +819,11 @@ export class Engine {
       // the parked cars near the visitor have more to them than the rest, and so have their shadows: the still part once more after a walk
       if (go && still.changed && !this.tween && !this.show && !this.ring && eye.distanceToSquared(this.shadowAt) > 40 * 40) this.shadowDirty = true;
       if (this.shadowDirty) { this.shadowAt.copy(eye); still.changed = false; }
-       if (go) this.sunMap.ready(this.shadowDirty, sun.mapSize.x <= 2048, a.root); sun.needsUpdate = go; sm.needsUpdate = go || !!this.nearSun?.shadow.needsUpdate; this.renderer.render(this.scene, this.camera); this.shadowDirty = this.shadowTick = false; }
+       if (go) this.sunMap.ready(this.shadowDirty, sun.mapSize.x <= 2048, a.root); sun.needsUpdate = go; sm.needsUpdate = go || !!this.nearSun?.shadow.needsUpdate; this.renderer.render(this.scene, this.camera); this.shadowDirty = this.shadowTick = false;
+      if (!this.overlay && !this.warmer.idle && this.warmer.step(a.root, this.camera, performance.now(), go)) this.dirty = true; }
     this.cost.calls = info.render.calls; this.cost.tris = info.render.triangles;
     // the detailed people are fetched once the first picture is up (humans.ts); until then the plain figures stand in
-    if (a && !this.peopled) { this.peopled = true; if (!device.light) setTimeout(() => loadHumans(this.coarse).then(ok => { if (ok) this.dirty = this.shadowDirty = true; }), 60); }
+    if (a && !this.peopled) { this.peopled = true; if (!device.light) setTimeout(() => loadHumans(this.coarse).then(ok => { if (ok) { this.dirty = this.shadowDirty = true; this.warmer.also = samples(CLOCKS); this.warmer.again(); } }), 60); }
   }
   private peopled = false;
   requestRender() { this.dirty = true; }

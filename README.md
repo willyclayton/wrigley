@@ -47,7 +47,7 @@ GitHub Pages serves the root of `main`, so the built `index.html` and `assets/` 
 | `src/ui/sound.ts` | The ballpark sound and its switch: what is heard, by place, year and the game on the field |
 | `src/scene/cloth.ts`, `poleScreen.ts` | Flags in the wind; the “Hey Hey” screens on the foul poles |
 | `src/scene/device.ts`, `canvas.ts`, `cache.ts` | What a device can hold: drawn pictures give their memory back, years gone are freed, and a device that ran out is drawn more simply |
-| `src/scene/quality.ts`, `batch.ts`, `sunmap.ts` | Drawing quality that follows the device, with a phone's own steps; small still parts drawn together; the sun's shadow map with its still part kept |
+| `src/scene/quality.ts`, `batch.ts`, `sunmap.ts`, `warm.ts` | Drawing quality that follows the device, with a phone's own steps; small still parts drawn together; the sun's shadow map with its still part kept; shaders made before they are needed |
 | `src/ui/test.ts` | `?test` in the address: tries every year and place on the visitor's own device and gives the results to copy |
 | `src/data/features.ts` | Every pickable object: years, accuracy tier, source |
 | `src/data/history.ts` | Eras, events, tenants, capacity |
