@@ -1,6 +1,6 @@
 import { boardAt, CLOCKS, gallagherOffice, railGlass } from './office';
 import { modernMat, PANE, SKIN } from './modern';
-import { addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
+import { AC_FOOT, AC_POD, AC_TOP, AC_UP, addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
 import { plazaPeople, plazaThings } from './plaza';
 import { Clump, PLANT, PLANT_SHEET, drawPlants, plantCards, plantMat } from './planting';
 import { roofKit } from './roofs';
@@ -1025,9 +1025,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           c.fillStyle = '#8c7f36'; c.fillRect(0, 0, W, 3); c.fillRect(0, 0, 3, H); c.fillRect(W / 2 - 1, 0, 3, H);
         }) as THREE.MeshStandardMaterial;
         if (sheath.map && sheath.map.wrapS !== THREE.RepeatWrapping) { sheath.map.wrapS = sheath.map.wrapT = THREE.RepeatWrapping; sheath.map.needsUpdate = true; }
-        const h = (STOREYS[b.id] || b.levels) * 11.5 + 3, sh = B('newBuild', 'sheath', sheath);
-        for (let i = 0; i < b.p.length; i++) { const a = b.p[i], q = b.p[(i + 1) % b.p.length], L = dist(a, q); sh.wall(a, q, -0.7, h, 0, L / 8, 0, h / 8, WHITE); }
-        B('newBuild', 'plain').poly(b.p, h, K(0x6a6560), flatUV(20));
+        // its plan and heights are those of the finished building, read from the 2022 aerials (blocks.ts)
+        const h = AC_TOP, sh = B('newBuild', 'sheath', sheath);
+        for (const [ring, y0, y1] of [[AC_FOOT, -0.7, AC_POD], [AC_UP, AC_POD, h]] as [P2[], number, number][]) {
+          const r = ring.map(q => fromGrid(q[0], q[1]));
+          for (let i = 0; i < r.length; i++) { const a = r[i], q = r[(i + 1) % r.length]; sh.wall(a, q, y0, y1, 0, dist(a, q) / 8, y0 / 8, y1 / 8, WHITE); }
+          B('newBuild', 'plain').poly(r, y1, K(0x6a6560), flatUV(20));
+        }
         // the tower crane: a pale lattice mast about 40 ft over the roof, a long jib and a short counter-jib with its weights
         const o = obb(b.p), st = B('newBuild', 'steel'), ck = K(0xd9d6cc), ang = Math.atan2(o.ax[1], o.ax[0]), top = h + 40;
         st.box(o.c[0], o.c[1], -0.7, 7, top + 0.7, 7, ang, ck);

@@ -26,6 +26,10 @@ const words = (text: string, font: string, fg: string) => (c: CanvasRenderingCon
   l.forEach((t, i) => { c.font = font.replace('#', String(Math.round(s * 0.82))); const k = Math.min(1, w * 0.98 / c.measureText(t).width); c.save(); c.translate(w / 2, s * (i + 0.54)); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); });
 };
 
+/** Addison & Clark in grid feet: the foot of its podium, and the floors over it, which stand back from Sheffield. */
+export const AC_POD = 37, AC_TOP = 102, AC_FOOT: P2[] = [[93, -678], [187, -624], [188, -396], [274, -395], [299, -412], [365, -414], [367, -290], [73, -289], [73, -334], [-25, -334], [-26, -354], [-94, -352]],
+  AC_UP: P2[] = [[93, -678], [187, -624], [187, -484], [148, -484], [148, -396], [274, -395], [299, -412], [347, -412], [347, -290], [73, -289], [73, -334], [-25, -334], [-26, -354], [-94, -352]];
+
 /** Addison & Clark, from 2019. From over center field and from behind the plate in June 2022, and from the Sheffield corner in 2025
  *  (research/img/p2/facade-new/2025_addison-sheffield-corner-sportsbook_4921.jpg): two storeys of shops, red-brown brick with wide
  *  black-framed windows at the Sheffield end and dark grey west of it, a sign band over them; a tall dark third floor with big
@@ -34,10 +38,10 @@ const words = (text: string, font: string, fg: string) => (c: CanvasRenderingCon
  *  faces and the court are read from the roofs alone; their windows are an assumption. Returns the height. */
 export function addisonClark(k: Kit): number {
   const mw = k.B(F, 'modern') as Walls, pl = k.B(F, 'plain'), rf = k.B(F, 'roof', undefined, false), g = (q: P2) => k.G(q[0], q[1]), bld = 0.41;
-  const POD = 37, MID = 56, TOP = 102, dark = new THREE.Color(0.42, 0.45, 0.5), grey = new THREE.Color(0.30, 0.32, 0.36), brick = new THREE.Color(0.74, 0.66, 0.64), at = (a: P2, b: P2, t: number): P2 => g([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-  const foot: P2[] = [[93, -678], [187, -624], [188, -396], [274, -395], [299, -412], [365, -414], [367, -290], [73, -289], [73, -334], [-25, -334], [-26, -354], [-94, -352]];
+  const POD = AC_POD, MID = 56, TOP = AC_TOP, dark = new THREE.Color(0.42, 0.45, 0.5), grey = new THREE.Color(0.30, 0.32, 0.36), brick = new THREE.Color(0.74, 0.66, 0.64), at = (a: P2, b: P2, t: number): P2 => g([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  const foot = AC_FOOT;
   const mid = foot.map((q): P2 => (q[0] > 360 ? [q[0] - 4, q[1]] : q));
-  const up: P2[] = [[93, -678], [187, -624], [187, -484], [148, -484], [148, -396], [274, -395], [299, -412], [347, -412], [347, -290], [73, -289], [73, -334], [-25, -334], [-26, -354], [-94, -352]];
+  const up = AC_UP;
   sides(foot, (a, b, dir, i) => {
     const L = len(a, b), m = Math.max(1, Math.round(L / 21)), street = dir === 'n' || dir === 'e' && a[0] > 300 || i === foot.length - 1;
     for (let j = 0; j < m; j++) {
