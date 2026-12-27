@@ -11,6 +11,22 @@ import { EXPOSURE, HDR, TO_SCENE } from './light';
 // how much sky it hides; the colours are put on when it is drawn, so they follow the time of day at once.
 // How much cloud there is comes from Retrosheet's word for the game (DAY.cover); where the heaps stand is made up, from the date of
 // the year's game: every year has its own sky, and the same one each time. (Until 25 Dec 2026 all 112 years had one and the same.)
+// A game down as "sunny" has few heaps or none, and often thin streaks of ice cloud at 30,000 ft: 2007_clark_addison_overall_
+// highsm64239.jpg (streaks, no heaps), bleacher-gate-2012.jpg (the same), first-base-grandstand-2012.jpg and
+// aerial-clark-addison-2022.jpg (nothing at all). How much of each a year gets is made up, from the date.
+//
+// The light inside a cloud (`many` in the baker) is adapted from @takram/three-clouds 0.7.6, src/shaders/clouds.frag
+// (approximateMultipleScattering, after Wrenninge and others, "Oz: the great and volumetric"):
+//   The MIT License (MIT). Copyright (c) 2024 Shota Matsuda
+//   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+//   files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+//   modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+//   Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice
+//   shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY
+//   OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+//   PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+//   THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 const NOISE = 64, STRIPS = 24, SPAN = 118000, HEAPS = 768;
 const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadScene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -86,8 +102,11 @@ const SKY_FRAG = /* glsl */`varying vec3 d; uniform vec3 sun, zen, low, haze, su
     float hide = 0.0;
     if (hasClouds > 0.5 && n.y > 0.0) {
       vec4 k = texture2D(clouds, n.xz / (1.0 + n.y) * 0.5 + 0.5);
+      // the ice cloud, behind the heaps: thin, so the sky shows through, and brighter toward the sun
+      float ice = k.b * smoothstep(0.02, 0.22, n.y) * (1.0 - deck) * (1.0 - 0.8 * night);
+      L = mix(L, toScene(cloud * 0.93) * (0.80 + 0.5 * pow(sd, 6.0)), ice * 0.62 * (1.0 - night)) + toScene(haze) * 0.12 * ice * night;
       hide = k.a * smoothstep(0.012, 0.10, n.y) * (1.0 - deck);
-      vec3 lit = toScene(cloud * 0.955) * 1.12, shade = mix(toScene(mix(zen, low, 0.75)), vec3(dot(toScene(low), vec3(0.3333))), 0.55);
+      vec3 lit = toScene(cloud * 0.955) * 1.12, shade = mix(toScene(mix(zen, low, 0.62)), vec3(dot(toScene(low), vec3(0.3333))), 0.45);
       vec3 body = (lit * k.r + shade * k.g) / max(k.a, 0.02);
       // after dark the city lights them from below: a little paler and warmer than the sky, thickest where the cloud is
       if (night > 0.01) { body = mix(body, toScene(haze * vec3(1.02, 0.98, 0.96)) * (0.86 + 0.55 * k.a), night); hide *= mix(1.0, 0.72, night); }
@@ -106,6 +125,8 @@ export class Sky {
   readonly mesh: THREE.Mesh; private m: THREE.ShaderMaterial; private noise: THREE.WebGL3DRenderTarget | null = null; private heaps: THREE.WebGLRenderTarget | null = null;
   private maps: THREE.WebGLRenderTarget[] = []; private shown = 0; private strip = -1; private bake: THREE.ShaderMaterial | null = null;
   private forSun = new THREE.Vector3(); private forCover = -1; private at = new THREE.Vector2(0.13, 0.41); private forAt = new THREE.Vector2();
+  /** For a day down as sunny: how far the heaps are cut back (0.10 a few, 0.6 none) and how much ice cloud there is, 0 to 1. */
+  private few = 0.2; private ice = 0.5;
   constructor(private r: THREE.WebGLRenderer, private size: number) {
     this.m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { sun: DAY.sun, zen: DAY.zen, low: DAY.low, haze: DAY.haze, sunSky: DAY.sunSky, cloud: DAY.cloud, gnd: DAY.gnd, night: DAY.night, dusk: DAY.dusk, cover: DAY.cover, ovc: DAY.ovc, sceneExposure: EXPOSURE, forEnv: { value: 0 }, clouds: { value: null }, hasClouds: { value: 0 } },
@@ -118,7 +139,8 @@ export class Sky {
   set lighting(on: boolean) { this.m.uniforms.forEnv.value = on ? 1 : 0; }
 
   /** Whose sky it is, by the date of the game: another part of the field of heaps overhead. Drawn at the next `ask`. */
-  day(date: string) { let h = 2166136261; for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; this.at.set((h & 1023) / 1024, (h >>> 10 & 1023) / 1024); }
+  day(date: string) { let h = 2166136261; for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; this.at.set((h & 1023) / 1024, (h >>> 10 & 1023) / 1024);
+    const a = (Math.imul(h, 2654435761) >>> 16 & 255) / 255, b = (Math.imul(h, 2654435761) >>> 24) / 255; this.few = a < 0.45 ? 0.6 : 0.08 + 0.2 * (a - 0.45); this.ice = b < 0.3 ? 0 : (b - 0.3) / 0.7; }
   /** The sun or the weather may have moved: begin a new map if it has by enough. */
   ask(now = false) {
     const cover = skyNow() === 'cloudy' ? 1 : 0, sun = DAY.sun.value;
@@ -136,6 +158,7 @@ export class Sky {
     const b = this.bake ??= this.baker(), to = this.maps[1 - this.shown], S = this.size, y0 = Math.floor(this.strip * S / STRIPS), y1 = Math.floor((this.strip + 1) * S / STRIPS);
     b.uniforms.noise.value = this.noise.texture; b.uniforms.heaps.value = this.heaps.texture; b.uniforms.sun.value.copy(this.forSun); if (b.uniforms.sun.value.y < 0.03) { b.uniforms.sun.value.y = 0.03; b.uniforms.sun.value.normalize(); }
     b.uniforms.cover.value = this.forCover; b.uniforms.at.value.copy(this.forAt);
+    b.uniforms.few.value = this.forCover ? 0 : this.few; b.uniforms.ice.value = this.forCover ? this.ice * 0.5 : this.ice;
     to.scissorTest = true; to.scissor.set(0, y0, S, y1 - y0); to.viewport.set(0, 0, S, S);
     quad.material = b; r.setRenderTarget(to); r.render(quadScene, quadCam);
     r.setRenderTarget(rt0); r.autoClear = auto; r.shadowMap.needsUpdate = need; r.toneMapping = tm;
@@ -147,35 +170,50 @@ export class Sky {
   lost() { this.noise?.dispose(); this.noise = null; this.heaps?.dispose(); this.heaps = null; this.maps.forEach(m => m.dispose()); this.maps = []; this.m.uniforms.hasClouds.value = 0; this.forCover = -1; this.strip = -1; }
 
   private baker() {
-    return new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, uniforms: { noise: { value: null }, heaps: { value: null }, sun: { value: new THREE.Vector3() }, cover: { value: 0.4 }, at: { value: new THREE.Vector2() }, size: { value: this.size } }, fragmentShader: /* glsl */`
-      precision highp sampler3D; uniform sampler3D noise; uniform sampler2D heaps; uniform vec3 sun; uniform vec2 at; uniform float cover, size;
+    return new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, uniforms: { noise: { value: null }, heaps: { value: null }, sun: { value: new THREE.Vector3() }, cover: { value: 0.4 }, at: { value: new THREE.Vector2() }, few: { value: 0 }, ice: { value: 0 }, size: { value: this.size } }, fragmentShader: /* glsl */`
+      precision highp sampler3D; uniform sampler3D noise; uniform sampler2D heaps; uniform vec3 sun; uniform vec2 at; uniform float cover, size, few, ice;
       const float LO = 4000.0, HI = 9000.0, RE = 20900000.0;
       /** How deep inside a heap a point is, before the noise: a share of the layer, below zero outside. */
-      float heap(vec3 p) { vec4 t = textureLod(heaps, p.xz / ${SPAN}.0 + at, 0.0); float f = mix(t.x, t.y, cover); return ${HDR ? 'f' : 'f * 2.0 - 1.0'}; }
+      float heap(vec3 p) { vec4 t = textureLod(heaps, p.xz / ${SPAN}.0 + at, 0.0); float f = mix(t.x, t.y, cover); return ${HDR ? 'f' : 'f * 2.0 - 1.0'} - few; }
       float dens(vec3 p, bool fine) {
         float h = (p.y - LO) / (HI - LO); if (h < -0.01 || h > 1.0) return 0.0;
         float f = heap(p), x = f - max(h, 0.0); if (x < -0.32) return 0.0;
         // billows: round lumps a quarter mile across, smaller ones on those, and a fray at the edge
         vec4 b = textureLod(noise, p / vec3(5600.0, 5000.0, 5600.0), 0.0); float up = smoothstep(0.0, 0.10, h);
         x += ((b.r - 0.52) * 0.46 + (b.g - 0.5) * 0.20) * mix(0.5, 1.0, up);
-        if (fine) { vec4 e = textureLod(noise, p / 1500.0 + 0.37, 0.0); x += (e.g - 0.5) * 0.085 + (e.b - 0.5) * 0.045; }
-        return clamp(x * mix(3.0, 9.0, up), 0.0, 1.0) * smoothstep(-0.005, 0.03 + 0.03 * b.g, h);
+        if (fine) { vec4 e = textureLod(noise, p / 1500.0 + 0.37, 0.0), w = textureLod(noise, p / 620.0 + 0.71, 0.0);
+          // the top edge boils in small hard lumps; the lee and the foot come apart in wisps
+          x += ((e.g - 0.5) * 0.12 + (e.b - 0.5) * 0.07 + (w.g - 0.5) * 0.05) * mix(1.5, 1.0, up); }
+        return clamp(x * mix(2.2, 6.0, up), 0.0, 1.0) * smoothstep(-0.005, 0.03 + 0.03 * b.g, h);
       }
       float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.0795775; }
+      /** Sunlight that has met cloud of depth x on its way, scattered again and again: each round reaches twice as deep, holds
+       *  half as much, and has half as much of a direction left. */
+      float many(float x, float c) { float s = 0.0, a = 1.0; for (int k = 0; k < 6; k++) { s += a * exp(-x * a) * mix(hg(c, 0.70 * a), hg(c, -0.20 * a), 0.5); a *= 0.5; } return s; }
+      /** Ice cloud: streaks drawn out by the wind, in patches. */
+      float streaks(vec2 px) {
+        vec2 q = px / size * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 0.96 || ice <= 0.0) return 0.0;
+        vec2 p = 2.0 * q / (1.0 - r2 + 0.10 * (1.0 + r2)); float t = at.x * 6.2832; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p;
+        p += (vec2(textureLod(noise, vec3(p * 0.11 + at, 0.3), 0.0).a, textureLod(noise, vec3(p * 0.11 + at.yx, 0.6), 0.0).a) - 0.5) * vec2(0.9, 0.75);
+        float field = textureLod(noise, vec3(p * 0.085 + at.yx, 0.7), 0.0).a, s = 0.0, a = 0.5, f = 1.0, w = 0.0;
+        for (int i = 0; i < 5; i++) { s += a * textureLod(noise, vec3(p * vec2(0.085, 0.40) * f + at * 3.0, 0.11 + 0.17 * float(i)), 0.0).a; w += a; f *= 2.1; a *= 0.62; }
+        float x = max(s / w - 0.51 - (0.5 - field) * 0.8, 0.0) * 4.5;
+        return (1.0 - exp(-x)) * smoothstep(0.36, 0.62, field + 0.12 * ice) * mix(0.35, 1.0, ice);
+      }
       vec4 walk(vec2 px, float j) {
         vec2 q = px / size * 2.0 - 1.0; float r2 = dot(q, q);
         vec3 n = vec3(2.0 * q.x, 1.0 - r2, 2.0 * q.y) / (1.0 + r2); if (n.y < 0.008) return vec4(0.0);
         // the layer curves with the earth, so clouds come down to the horizon
         float b = RE * n.y, t0 = -b + sqrt(b * b + 2.0 * RE * LO), t1 = -b + sqrt(b * b + 2.0 * RE * HI); t1 = min(t1, t0 + 60000.0);
         float dt = max(70.0, (t1 - t0) / 90.0), t = t0 + j * dt;
-        float T = 1.0, sunS = 0.0, skyS = 0.0, c = dot(n, sun), ph = mix(hg(c, 0.72), hg(c, -0.18), 0.45) * 7.5;
+        float T = 1.0, sunS = 0.0, skyS = 0.0, c = dot(n, sun);
         for (int i = 0; i < 96; i++) {
           if (t > t1) break; vec3 p = n * t; p.y += (p.x * p.x + p.z * p.z) / (2.0 * RE);
           float s = dens(p, true); if (s <= 0.0) { t += dt; continue; }
           float od = 0.0, l = 110.0; vec3 lp = p; for (int k = 0; k < 5; k++) { lp += sun * l; od += dens(lp, k < 2) * l; l *= 1.8; }
           float h = clamp((p.y - LO) / (HI - LO), 0.0, 1.0), sig = s * 0.0085, x = od * 0.0085;
           // light straight from the sun, light scattered many times inside, and the dark edge seen from the sun's side
-          float beer = exp(-x) * ph + exp(-x * 0.28) * 0.42 + exp(-x * 0.09) * 0.16; beer *= mix(1.0, 1.0 - exp(-x * 2.0 - s * 1.6), 0.35 * clamp(0.5 - 0.5 * c + 0.3, 0.0, 1.0));
+          float beer = many(x, c) * 5.2; beer *= mix(1.0, 1.0 - exp(-x * 2.0 - s * 1.6), 0.45 * clamp(0.5 - 0.5 * c + 0.3, 0.0, 1.0));
           float a = 1.0 - exp(-sig * dt); sunS += T * a * beer;
           // skylight comes from above: less of it in the creases and under the heap
           float roof = dens(p + vec3(0.0, 170.0, 0.0), false) * 230.0 + dens(p + vec3(0.0, 520.0, 0.0), false) * 420.0;
@@ -187,7 +225,7 @@ export class Sky {
         // four walks a point, each from its own corner and starting depth: one alone leaves a grain on every edge
         float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec4 s = vec4(0.0);
         for (int i = 0; i < 4; i++) { float k = float(i); s += walk(gl_FragCoord.xy + (vec2(mod(k, 2.0), floor(k / 2.0)) - 0.5) * 0.9, fract(j + k * 0.25)); }
-        gl_FragColor = s * 0.25;
+        s *= 0.25; s.b = streaks(gl_FragCoord.xy); gl_FragColor = s;
       }` });
   }
 }

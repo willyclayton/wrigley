@@ -74,10 +74,11 @@ function kn(e: number, t: [number, number][]): number {
 }
 const ss = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-// sky colours as they reach the screen, by sun height
-const ZEN: Key[] = [[30, 0.17, 0.40, 0.76], [8, 0.16, 0.35, 0.70], [0, 0.12, 0.25, 0.52], [-4, 0.07, 0.13, 0.31], [-9, 0.028, 0.05, 0.12], [-16, 0.010, 0.014, 0.036]];
-const LOW: Key[] = [[30, 0.70, 0.82, 0.93], [8, 0.74, 0.80, 0.86], [0, 0.64, 0.62, 0.68], [-4, 0.38, 0.34, 0.43], [-9, 0.12, 0.11, 0.16], [-16, 0.055, 0.05, 0.065]];
-const HZ: Key[] = [[30, 0.80, 0.87, 0.93], [8, 0.86, 0.84, 0.80], [0, 0.82, 0.66, 0.55], [-4, 0.52, 0.39, 0.38], [-9, 0.17, 0.135, 0.15], [-16, 0.085, 0.07, 0.068]];
+// Sky colours as they reach the screen, by sun height. By day, from the photographs: high up #4971c6 (bleacher-gate-2012.jpg) and
+// #326299 (2007_marquee_gameday_1325528894.jpg); just over the horizon #8fbede down to #afcada (aerial-clark-addison-2022.jpg).
+const ZEN: Key[] = [[30, 0.11, 0.31, 0.66], [8, 0.13, 0.31, 0.63], [0, 0.12, 0.25, 0.52], [-4, 0.07, 0.13, 0.31], [-9, 0.028, 0.05, 0.12], [-16, 0.010, 0.014, 0.036]];
+const LOW: Key[] = [[30, 0.64, 0.79, 0.91], [8, 0.74, 0.80, 0.86], [0, 0.64, 0.62, 0.68], [-4, 0.38, 0.34, 0.43], [-9, 0.12, 0.11, 0.16], [-16, 0.055, 0.05, 0.065]];
+const HZ: Key[] = [[30, 0.72, 0.82, 0.88], [8, 0.86, 0.84, 0.80], [0, 0.82, 0.66, 0.55], [-4, 0.52, 0.39, 0.38], [-9, 0.17, 0.135, 0.15], [-16, 0.085, 0.07, 0.068]];
 const SUNSKY: Key[] = [[30, 1.0, 0.86, 0.62], [8, 1.0, 0.78, 0.50], [0, 1.0, 0.52, 0.25], [-4, 0.86, 0.36, 0.20], [-9, 0.30, 0.14, 0.10], [-16, 0.085, 0.07, 0.068]];
 const CLOUD: Key[] = [[30, 1.0, 0.99, 0.96], [8, 1.0, 0.90, 0.78], [1, 1.0, 0.70, 0.55], [-4, 0.62, 0.42, 0.45], [-9, 0.17, 0.13, 0.15], [-16, 0.07, 0.06, 0.065]];
 const SUNCOL: Key[] = [[30, 1.0, 0.945, 0.863], [12, 1.0, 0.87, 0.72], [4, 1.0, 0.72, 0.48], [-1, 1.0, 0.55, 0.32]];
@@ -102,8 +103,8 @@ export type Sky = 'sunny' | 'cloudy' | 'overcast';
  *  bright cloud deck gives; fog: haze density against a fair day; pale: how far the blue sky pales toward the deck. */
 const WX: Record<Sky, { cover: number; sun: number; hemi: number; env: number; fog: number; pale: number }> = {
   sunny: { cover: 0, sun: 1, hemi: 1, env: 1, fog: 1, pale: 0 },
-  cloudy: { cover: 0.5, sun: 0.8, hemi: 1.08, env: 1.12, fog: 1.35, pale: 0.25 },
-  overcast: { cover: 1, sun: 0.06, hemi: 1.22, env: 1.35, fog: 2.1, pale: 1 },
+  cloudy: { cover: 0.5, sun: 0.8, hemi: 1.4, env: 1.3, fog: 1.35, pale: 0.25 },
+  overcast: { cover: 1, sun: 0.05, hemi: 2.25, env: 1.65, fog: 2.1, pale: 1 },
 };
 let SKY: Sky = 'sunny';
 /** Set the sky; the next dayLight() applies it. */
@@ -142,11 +143,14 @@ export function dayLight(min: number): DayLight {
   const { dir, elev: e } = sunAt(min);
   const night = ss(-2, -14, e) ;
   const flood = 1 - ss(-5, 7, e), street = 1 - ss(-4, 4, e);
-  const w = WX[SKY], day = 1 - night;
+  const w = WX[SKY], day = 1 - night, wk = day * (0.3 + 0.7 * ss(0, 20, e)); // the deck matters most while the sun is high
+  // Under a clear sky level ground gets five to six times as much light from the sun and sky together as from the sky alone.
+  // Until 27 Dec 2026 it was three times, and every shade in the picture was pale: the darkest quarter of aerial-clark-addison-2022.jpg
+  // lies below 55 of 255, the model's lay below 73.
   const out: DayLight = {
-    elev: e, sunDir: dir, sunI: 4.4 * ss(-1, 14, e) * w.sun, sunColor: kf(e, SUNCOL), moonI: 0.2 * night * (1 - w.cover * 0.8),
-    hemiI: kn(e, [[20, 0.78], [5, 0.74], [0, 0.62], [-4, 0.42], [-8, 0.30], [-14, 0.26]]) * (1 + (w.hemi - 1) * day), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
-    envI: kn(e, [[20, 0.32], [0, 0.34], [-6, 0.30], [-14, 0.22]]) * (1 + (w.env - 1) * day), exposure: 0.62 + 0.2 * Math.max(night, ss(16, 3, e)), night, flood, street,
+    elev: e, sunDir: dir, sunI: 5.8 * ss(-1, 14, e) * w.sun, sunColor: kf(e, SUNCOL), moonI: 0.2 * night * (1 - w.cover * 0.8),
+    hemiI: kn(e, [[20, 0.42], [5, 0.50], [0, 0.56], [-4, 0.42], [-8, 0.30], [-14, 0.26]]) * (1 + (w.hemi - 1) * wk), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
+    envI: kn(e, [[20, 0.26], [0, 0.32], [-6, 0.30], [-14, 0.22]]) * (1 + (w.env - 1) * wk), exposure: 0.62 + 0.2 * Math.max(night, ss(16, 3, e)), night, flood, street,
   };
   // under a deck the skylight is grey, not blue
   out.hemiSky.lerp(new THREE.Color(0.90, 0.91, 0.93), w.pale * 0.85 * day);
@@ -155,7 +159,7 @@ export function dayLight(min: number): DayLight {
   kf(e, OVC, DAY.ovc.value); const ovcHz = kf(e, OVC_HZ);
   DAY.zen.value.lerp(DAY.ovc.value, w.pale); DAY.low.value.lerp(ovcHz, w.pale); DAY.haze.value.lerp(ovcHz, w.pale);
   DAY.gnd.value.copy(DAY.low.value).multiply(new THREE.Color(0.71, 0.71, 0.72));
-  DAY.amb.value = kn(e, [[20, 1], [4, 0.82], [0, 0.6], [-4, 0.3], [-9, 0.1], [-16, 0.045]]);
+  DAY.amb.value = kn(e, [[20, 1], [4, 0.82], [0, 0.6], [-4, 0.3], [-9, 0.1], [-16, 0.045]]) * (1 - 0.2 * ss(-1, 14, e) * w.sun); // the towers' shaded sides as dark as the park's
   DAY.sunK.value = ss(-1, 14, e) * w.sun; DAY.sunCol.value.copy(out.sunColor); DAY.night.value = night; DAY.dusk.value = Math.exp(-(((e - 1) / 8) ** 2));
   DAY.cover.value = w.cover; DAY.fogD.value = FOG_DENSITY * w.fog;
   floodNow = flood; streetNow = street; for (let i = glows.length; i--;) if (!glows[i].m.deref()) glows.splice(i, 1); glows.forEach(setGlow);
@@ -171,10 +175,13 @@ function aces(c: number[], exposure: number): number[] {
   const x = c.map(v => v * exposure / 0.6), a = IN.map(r => fit(r[0] * x[0] + r[1] * x[1] + r[2] * x[2]));
   return OUT.map(r => enc(THREE.MathUtils.clamp(r[0] * a[0] + r[1] * a[1] + r[2] * a[2], 0, 1)));
 }
-/** Haze as light: the horizon's screen colour turned back into light, half its blue taken out, since a camera set for daylight
- *  shows distance pale rather than blue (outfield-from-home-1995.jpg). light.ts and far.ts mix it over distance. */
+/** Haze as light: the horizon's screen colour turned back into light, some of its blue taken out, since a camera set for daylight
+ *  shows distance pale rather than blue (outfield-from-home-1995.jpg). The air between here and a mile off is lit like the ground
+ *  under it, so on a fair day it is darker than the horizon, which is lit through a hundred miles of it: at full strength it
+ *  greyed everything past the park (aerial-clark-addison-2022.jpg keeps black shade a mile off). Under a deck, and after
+ *  dark, it is as bright as the horizon. light.ts and far.ts mix it over distance. */
 export function hazeLight(exposure: number, out = new THREE.Color()): THREE.Color {
-  untone(DAY.haze.value, exposure, out); const l = out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722; return out.lerp(new THREE.Color(l, l, l), 0.5);
+  untone(DAY.haze.value, exposure, out); const l = out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722; return out.lerp(new THREE.Color(l, l, l), 0.35).multiplyScalar(1 - 0.5 * DAY.sunK.value);
 }
 /** The linear colour that tone-maps (ACES, `exposure`) to the screen colour `c`. */
 export function untone(c: THREE.Color, exposure: number, out = new THREE.Color()): THREE.Color {
