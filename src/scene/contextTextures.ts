@@ -84,7 +84,7 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
       grain(c, w, h, 5000, 0.08, r);
       return;
     }
-    const base = { macadam: '#8f8676', old: '#77746e', mid: '#5c5d5e', new: '#47494b', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad', screenings: '#a79f8e' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
+    const base = { macadam: '#8f8676', old: '#77746e', mid: '#646463', new: '#5e5f5e', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad', screenings: '#a79f8e' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
     c.fillStyle = base; c.fillRect(0, 0, w, h);
     blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' || kind === 'screenings' ? 0.05 : 0.16, r);
     blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : 0.09, r);

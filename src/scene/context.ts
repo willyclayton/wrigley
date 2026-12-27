@@ -2346,7 +2346,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       // a box on a wider foot with a rolled lip, about 5 by 2.7 ft and 2.8 ft high (2019), gold flowers in 2018, red ones after
       // From 2024 (public/photos/west-facade-gallagher-way-2024.jpg, along Gallagher Way) they stand some 11 ft apart, browner, with
       // sunk panels and tall fountain grass over small-leaved green; that they also changed south of the plaza is an assumption.
-      const now = year >= 2024, pk = B('gallagher', 'plain'), CA = ANG_E + Math.atan(0.569), posts = [...lamps.values()].flat(), clay = K(now ? 0x93624f : 0xa9674a), dark = K(now ? 0x7f5343 : 0xa9674a), wv: P2 = [Math.cos(CA), Math.sin(CA)];
+      const now = year >= 2024, pk = B('gallagher', 'plain'), CA = ANG_E + Math.atan(0.569), posts = [...lamps.values()].flat(), clay = K(now ? 0x8e6656 : 0xa9674a), dark = K(now ? 0x7a5648 : 0xa9674a), wv: P2 = [Math.cos(CA), Math.sin(CA)];
       for (let n = -212; n <= 340; n += now ? 11 : 21) {
         const q = fromGrid(clarkE(n) + 28.9, n); if (posts.some(p => dist([p.u, p.v], q) < 4.6) || treesAt.some(t => dist(t, q) < 4.2) || (now && hash(n * 0.77) < 0.14)) continue;
         pk.box(q[0], q[1], Y_BASE, 2.7, 0.75, 5, CA, clay); pk.box(q[0], q[1], Y_BASE + 0.75, 2.4, 1.8, 4.7, CA, dark); pk.box(q[0], q[1], Y_BASE + 2.5, 2.8, 0.32, 5.1, CA, clay); pk.box(q[0], q[1], Y_BASE + 2.82, 2.3, 0.08, 4.6, CA, K(0x3b3f26));

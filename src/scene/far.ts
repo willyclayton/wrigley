@@ -79,7 +79,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
           float a = mix(0.5, vn(qa), f1), b = mix(0.5, vn(qb), f2), d = mix(0.5, vn(qc), f3);
           ${kind === 'tree' ? `// the edge of a crown is ragged and lets the sky through: past the noise nothing is drawn (2022 aerial)
           float rim = dot(n, normalize(cameraPosition - vW)); if (rim < (0.62 * b + 0.42 * a - 0.12) * (0.25 + 0.75 * f2) * (0.55 + thin) || a * 0.45 + b * 0.55 < thin * 0.55) discard;` : ''}
-          float deep = a * 0.3 + b * 0.45 + d * 0.25; c *= 0.34 + 1.32 * smoothstep(0.12, 0.88, deep);
+          float deep = a * 0.3 + b * 0.45 + d * 0.25; c *= (0.42 + 1.2 * smoothstep(0.16, 0.8, deep)) * mix(vec3(0.86, 0.95, 1.06), vec3(1.1, 1.04, 0.86), smoothstep(0.2, 0.75, deep));
           n = normalize(n + (vec3(b, d, vn(qb + 9.0)) - 0.5) * 1.5 * f2);
         } else if (vWall.z < 0.5 && n.y > 0.9) { // flat roofs: patches, ponding and seams
           float fine = 1.0 - smoothstep(2.0, 9.0, length(fwidth(vW)));
@@ -259,7 +259,7 @@ const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x
 const OUTER = LITE ? 9500 : 13500, MIDDLE = LITE ? 5500 : 8200;
 let ROOF = ROOF_OLD; const SHINGLE = [0x4f4a46, 0x5c544d, 0x6a5a50, 0x4a4d50].map(C);
 // dark olive, some bluer, some yellower (public/photos/aerial-clark-addison-2022.jpg)
-const GREEN = [0x4a5f30, 0x566a38, 0x3e5229, 0x64733c, 0x4c6338, 0x5a6533].map(C); let LEAF = GREEN;
+const GREEN = [0x6f8a48, 0x84994f, 0x5f7a40, 0x94a058, 0x6d8a50, 0x858f4c].map(C); let LEAF = GREEN;
 
 /** The far city for one year. */
 export function buildFar(year: number, date?: string): THREE.Group {
@@ -273,11 +273,11 @@ export function buildFar(year: number, date?: string): THREE.Group {
   const r2 = (e: number, n: number) => Math.hypot(e - PARK_C[0], n - PARK_C[1]);
   const vacant = year < 1916 ? 0.14 : year < 1930 ? 0.06 : 0.02, garages = year >= 1922, courts = year < 1912 ? 0.03 : year < 1930 ? 0.1 : 0.12;
   // street trees: young in 1914, full elms by mid-century, thinned by Dutch elm disease in the 1970s, replanted since
-  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.98 : year < 2015 ? 1.22 : 1.42; // 2022 aerial: crowns stand above the three-flats' roofs and cover close to half the view
-  const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : year < 2015 ? 0.8 : 0.94, elm = year < 1975;
+  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.98 : year < 2015 ? 1.12 : 1.24; // 2022 aerial: crowns stand above the three-flats' roofs and cover close to half the view
+  const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : year < 2015 ? 0.8 : 0.9, elm = year < 1975;
   const trunkK = C(0x3d342c);
   const tree = (e: number, n: number, s: number, sd: number, to = trees, bare = false, fine = false) => {
-    const p = P(e, n, 0), sc = s * tS * (0.58 + 0.8 * hash(sd * 1.7)), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc * (0.82 + 0.36 * hash(sd * 3.9)), k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
+    const p = P(e, n, 0), sc = s * tS * (0.5 + 0.95 * hash(sd * 1.7) ** 1.3), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc * (0.82 + 0.36 * hash(sd * 3.9)), k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
     if (!bare) to.trunk(p.x, p.z, h * 0.8, 0.9 * sc, trunkK); // well into the crown, or it floats
     if (!fine) { to.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), k, sd); return; }
     // near the park a crown is several masses of leaves, not one ball

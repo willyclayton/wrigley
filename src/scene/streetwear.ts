@@ -21,9 +21,10 @@ function wearTex(): THREE.CanvasTexture {
     c.clearRect(0, 0, W, H); c.lineCap = c.lineJoin = 'round';
     const FT = COL / 21; // about a 21 ft half-street
     const blob = (x: number, y: number, rx: number, ry: number, k: string, a: number) => { c.save(); c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${k},${a})`); g.addColorStop(0.55, `rgba(${k},${a * 0.55})`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); };
-    const crack = (x: number, y: number, a: number, len: number, w: number, al: number, kids: number) => {
-      const n = Math.ceil(len / 9); c.strokeStyle = `rgba(14,14,15,${al})`; c.lineWidth = w; c.beginPath(); c.moveTo(x, y);
-      for (let i = 0; i < n; i++) { const b = a + (r() - 0.5) * 1.3; x += Math.cos(b) * 9; y += Math.sin(b) * 9; c.lineTo(x, y); if (kids && r() < 0.13) { c.stroke(); crack(x, y, a + (r() < 0.5 ? 1 : -1) * (0.6 + r() * 0.8), len * 0.3, w * 0.7, al * 0.8, kids - 1); c.strokeStyle = `rgba(14,14,15,${al})`; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); } } c.stroke();
+    const crack = (x: number, y: number, a: number, len: number, w0: number, al0: number, kids: number) => {
+      const w = Math.max(0.9, w0 * 0.55), al = al0 * 0.62; // thin and broken, as in the 2024 photograph
+      const n = Math.ceil(len / 5.5); c.strokeStyle = `rgba(14,14,15,${al})`; c.lineWidth = w; c.beginPath(); c.moveTo(x, y);
+      for (let i = 0; i < n; i++) { const b = a + (r() - 0.5) * 2.1, st = 3 + r() * 5; x += Math.cos(b) * st; y += Math.sin(b) * st; c.lineTo(x, y); if (kids && r() < 0.13) { c.stroke(); crack(x, y, a + (r() < 0.5 ? 1 : -1) * (0.6 + r() * 0.8), len * 0.3, w * 0.7, al * 0.8, kids - 1); c.strokeStyle = `rgba(14,14,15,${al})`; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); } } c.stroke();
     };
     for (let col = 0; col < 2; col++) {
       const x0 = col * COL, X = (ft: number) => x0 + ft * FT;
@@ -93,7 +94,7 @@ export function roadPaint(): THREE.MeshStandardMaterial {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoadP;\nuniform sampler2D detailMap;')
       .replace('#include <map_fragment>', `{ vec2 g = vRoadP.xz; float far = length(vRoadP - cameraPosition), a = texture2D(detailMap, g / 1.7).g, b = texture2D(detailMap, g / 6.1 + 0.3).g, w = texture2D(detailMap, g / 19.0 + 0.13).b * 0.6 + texture2D(detailMap, g / 71.0 + 0.7).b * 0.4;
         float chip = smoothstep(0.16, 0.44, a * 0.62 + b * 0.38 + (w - 0.40) * 0.9); chip = mix(chip, 0.72 + 0.35 * (w - 0.5), smoothstep(30.0, 140.0, far));
-        diffuseColor.rgb *= 0.74 + 0.22 * b; diffuseColor.a *= clamp(chip, 0.0, 1.0) * (0.56 + 0.4 * w); }`);
+        diffuseColor.rgb *= 0.74 + 0.22 * b; diffuseColor.a *= clamp(chip, 0.0, 1.0) * (0.46 + 0.42 * w); }`);
   };
-  m.customProgramCacheKey = () => 'road-paint-v1'; return (paintV = m);
+  m.customProgramCacheKey = () => 'road-paint-v2'; return (paintV = m);
 }

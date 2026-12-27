@@ -85,13 +85,13 @@ function treeGeo(form: TreeKind, k: number, full: number): THREE.BufferGeometry 
   const mid = new V(axis(H * 0.6).x, S.base + (H - S.base) * 0.42, axis(H * 0.6).z), half = (H - S.base) * 0.5;
   type Card = { p: number[]; n: number[]; u: number[]; c: number[] }; const cards: Card[] = [];
   for (const { c, R, dim } of cs) {
-    const nC = Math.round(0.92 * R * R), warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
+    const nC = Math.round((form === 'column' ? 2.3 : 1.25) * R * R), warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
     for (let i = 0; i < nC; i++) {
       const z = 1 - (i + 0.5) / nC * 1.72, a = i * 2.39996 + r() * 0.8, q = Math.sqrt(Math.max(0, 1 - z * z)), o = new V(Math.cos(a) * q, z, Math.sin(a) * q), deep = r() < 0.2 ? 0.45 : 0.72 + 0.34 * r();
       const at = c.clone().add(new V(o.x * R * deep, o.y * R * S.flat * deep, o.z * R * deep));
-      const az = r() * 6.3, tan = new V(Math.cos(az), 0, Math.sin(az)), out = new V(o.x, 0.15 * o.y - 0.12, o.z).addScaledVector(tan, 0.55).normalize();
+      const az = r() * 6.3, tan = new V(Math.cos(az), 0, Math.sin(az)), out = new V(o.x, 0.15 * o.y + (r() - 0.42) * 1.1, o.z).addScaledVector(tan, 0.4 + r()).normalize();
       const side = new V().crossVectors(out, o.clone().add(new V((r() - 0.5) * 1.1, 0.5 + (r() - 0.5) * 0.8, (r() - 0.5) * 1.1)).normalize()); if (side.lengthSq() < 1e-3) side.set(1, 0, 0); side.normalize();
-      const L = (form === 'column' ? 1.55 : 1.95) * (0.78 + 0.5 * r()), W = L * 0.86, cell = Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
+      const L = (form === 'column' ? 1.02 : 1.65) * (0.78 + 0.5 * r()), W = L * 0.86, cell = Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
       const crown = new V((at.x - mid.x) / S.wide, (at.y - mid.y) / half, (at.z - mid.z) / S.wide), reach = Math.min(1, crown.length()); crown.normalize();
       const nn = o.clone().multiplyScalar(0.62).addScaledVector(crown, 0.55).normalize();
       // darker inside the crown, under each clump and low in the tree
@@ -119,24 +119,24 @@ function sprayTex(): THREE.CanvasTexture {
     let sd = 4177; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     x.lineCap = 'round';
     const leaf = (px: number, py: number, rot: number, L: number, l: number, wide: number) => {
-      const c = Math.cos(rot), s = Math.sin(rot), w = L * wide * (0.45 + 0.55 * r()), sat = 24 + r() * 16, hue = 76 + r() * 22, X = (a: number, b: number) => px + a * c - b * s, Y = (a: number, b: number) => py + a * s + b * c;
+      const c = Math.cos(rot), s = Math.sin(rot), w = L * wide * (0.45 + 0.55 * r()), sat = 27 + r() * 16, hue = 76 + r() * 22, X = (a: number, b: number) => px + a * c - b * s, Y = (a: number, b: number) => py + a * s + b * c;
       x.fillStyle = `hsl(${hue},${sat}%,${l}%)`; x.beginPath(); x.moveTo(X(0, 0), Y(0, 0)); x.bezierCurveTo(X(L * 0.35, -w), Y(L * 0.35, -w), X(L * 1.2, -w * 0.9), Y(L * 1.2, -w * 0.9), X(L * 2, 0), Y(L * 2, 0)); x.bezierCurveTo(X(L * 1.2, w * 0.9), Y(L * 1.2, w * 0.9), X(L * 0.35, w), Y(L * 0.35, w), X(0, 0), Y(0, 0)); x.fill();
       // one half turned a little more to the light
       x.fillStyle = `hsla(${hue - 4},${sat}%,${l + 9}%,0.55)`; x.beginPath(); x.moveTo(X(0, 0), Y(0, 0)); x.bezierCurveTo(X(L * 0.35, -w), Y(L * 0.35, -w), X(L * 1.2, -w * 0.9), Y(L * 1.2, -w * 0.9), X(L * 2, 0), Y(L * 2, 0)); x.closePath(); x.fill();
     };
     for (let cell = 0; cell < 2; cell++) {
       x.save(); x.beginPath(); x.rect(cell * S + 3, 0, S - 6, S); x.clip(); x.translate(cell * S + S / 2, S);
-      const wide = cell ? 0.5 : 0.72, size = cell ? 16 : 19;
-      for (let pass = 0; pass < 3; pass++) {
+      const wide = cell ? 0.5 : 0.7, size = cell ? 11 : 13;
+      for (let pass = 0; pass < 4; pass++) {
         const twig = (px: number, py: number, a: number, len: number, depth: number) => {
-          const n = Math.max(4, Math.round(len / 15)), bend = (r() - 0.5) * 0.7, at: [number, number, number][] = [];
+          const n = Math.max(4, Math.round(len / 11)), bend = (r() - 0.5) * 0.7, at: [number, number, number][] = [];
           x.strokeStyle = `rgba(58,47,34,${depth ? 0.85 : 1})`; x.lineWidth = depth ? 2.2 : 4.5; x.beginPath(); x.moveTo(px, py);
           for (let i = 0; i < n; i++) { const b = a + bend * i / n; px += Math.cos(b) * len / n; py += Math.sin(b) * len / n; at.push([px, py, b]); x.lineTo(px, py); } if (pass < 2) x.stroke();
           at.forEach(([qx, qy, b], i) => {
             if (!depth && i > 0 && i < n - 2 && i % 2 === 0) for (const sg of [-1, 1]) if (r() < 0.86) twig(qx, qy, b + sg * (0.65 + r() * 0.45), len * (0.52 - 0.3 * i / n) * (0.8 + 0.4 * r()), 1);
-            if (depth || i > n * 0.35) for (const sg of [-1, 1]) if (r() < 0.62) leaf(qx, qy, b + sg * (0.5 + r() * 0.8), size * (0.65 + r() * 0.55), 15 + pass * 6 + r() * 12, wide);
+            if (depth || i > n * 0.35) for (const sg of [-1, 1]) if (r() < 0.62) leaf(qx, qy, b + sg * (0.5 + r() * 0.8), size * (0.65 + r() * 0.55), 22 + pass * 5 + r() * 14, wide);
           });
-          leaf(px, py, a + bend, size, 20 + pass * 6, wide);
+          leaf(px, py, a + bend, size, 26 + pass * 5, wide);
         };
         twig((r() - 0.5) * 30, -4, -Math.PI / 2 + (r() - 0.5) * 0.28, S * 0.84, 0);
       }
@@ -173,7 +173,7 @@ function mats() {
       #endif`)
     // a flat card must not shine like a sheet of paper
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.35; reflectedLight.indirectSpecular *= 0.35;'); };
-  tree.customProgramCacheKey = () => 'tree-v7';
+  tree.customProgramCacheKey = () => 'tree-v8';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: sprayTex(), alphaTest: 0.4, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'if ( vMapUv.x > 1.5 ) diffuseColor.a = 1.0; else {\n#include <map_fragment>\n}'); };
   depth.customProgramCacheKey = () => 'tree-depth-v1';
