@@ -697,7 +697,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // roof
     const o = obb(p0);
     if (s.style === 'frame' || s.hip || s.gable) {
-      const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
+      // 210329942's slopes are grey in the 2022 centre-field aerial; held for the earlier years, an assumption
+      const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.id === 210329942 ? 0x77736c : s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
       const P = (ka: number, kb: number, y: number) => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, y, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
       const T3 = (q: number[]) => [q[0], q[1], -q[2]], ov = 1.2, sg = B(s.feat, 'shingle'), r1 = P(-(o.hl - inset), 0, h + rise), r2 = P(o.hl - inset, 0, h + rise), L2 = (o.hl * 2) / 12;
       const c00 = P(-o.hl - ov, -o.hs - ov, h - 0.6), c01 = P(-o.hl - ov, o.hs + ov, h - 0.6), c10 = P(o.hl + ov, -o.hs - ov, h - 0.6), c11 = P(o.hl + ov, o.hs + ov, h - 0.6);
@@ -711,7 +712,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       B(s.feat, 'plain').poly(p, h - 0.2, K(0x55504a), flatUV(20));
       if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
     } else {
-      const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(s.roofK ?? ROOFS[Math.floor(h2 * ROOFS.length)]);
+      // By 2022 most old flat roofs round the park wear pale membranes (public/photos/aerial-from-center-field-2022.jpg). When each was
+      // re-covered is not known: from 2006 on is an assumption, and which roof has which tone is generic.
+      const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(s.roofK ?? (year >= 2006 && h2 < 0.75 ? [0xc4c4bf, 0xadaea9, 0xd2d2cd, 0x9c9b95][Math.floor(h2 / 0.75 * 4)] : ROOFS[Math.floor(h2 * ROOFS.length)]));
       B(s.feat, 'roof', undefined, false).poly(p, h, rk, flatUV(48));
       if (par > 0 && !anew) { // the parapet: its inner face and a coping of pale tile or stone (1951 aerial)
         const m = p.length, off = 1.1, q = p.map((b, i): P2 => {

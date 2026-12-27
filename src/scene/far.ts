@@ -81,7 +81,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
           if (vWall.z > 0.0) { // a box's roof: vWall.xy is feet from its middle, vWall.z holds its half sizes. Its parapet from above: the coping, the dark at its foot, and marks where vents, hatches and machines stand
             float v = floor(vWall.z * 655360.0 + 0.5), hz = floor(v / 512.0), hx = v - hz * 512.0; vec2 e2 = vec2(hx, hz) - abs(vWall.xy); float e = min(e2.x, e2.y), w = max(length(fwidth(vW.xz)), 0.01), near = 1.0 - smoothstep(1.0, 5.0, w);
             float cop = clamp((1.1 - e) / w + 0.5, 0.0, 1.0) * min(1.0, 2.2 / w); vec2 sd2 = normalize(vec2(sun.x * ${GE[0]} - sun.z * ${GE[1]}, sun.x * ${GN[0]} - sun.z * ${GN[1]}) + 1e-4);
-            float cast = 2.6 * length(sun.xz) / max(sun.y, 0.15); vec2 se = vec2(hx, hz) - vWall.xy * sign(sd2) - 1.1; float sh = max(clamp((cast * abs(sd2.x) - se.x) / w + 0.5, 0.0, 1.0), clamp((cast * abs(sd2.y) - se.y) / w + 0.5, 0.0, 1.0)) * sunK;
+            float thrown = 2.6 * length(sun.xz) / max(sun.y, 0.15); vec2 se = vec2(hx, hz) - vWall.xy * sign(sd2) - 1.1; float sh = max(clamp((thrown * abs(sd2.x) - se.x) / w + 0.5, 0.0, 1.0), clamp((thrown * abs(sd2.y) - se.y) / w + 0.5, 0.0, 1.0)) * sunK;
             vec2 g = vWall.xy / 9.0 + hx * 3.7, i = floor(g), o = (fract(g) - 0.5) * 9.0 - 3.5 * vec2(hh(i) - 0.5, hh(i + 5.0) - 0.5); float k = hh(i + 9.0), s1 = 0.6 + 1.7 * hh(i + 2.0), mk = step(k, 0.30) * step(3.5, e) * clamp((s1 - max(abs(o.x), abs(o.y))) / w + 0.5, 0.0, 1.0) * near;
             c = mix(c, c * 0.50, sh * 0.9 * min(1.0, 3.0 / w)); c = mix(c, hh(i + 1.0) < 0.5 ? vec3(0.24, 0.23, 0.22) : vec3(0.70, 0.71, 0.70), mk * 0.8); c = mix(c, vec3(0.55, 0.52, 0.47), cop * 0.85);
           }
