@@ -41,3 +41,7 @@ as a print on MakerWorld. They are not used: each shows one date at best, and wo
 1. MIT and similar licences: keep the copyright notice next to the adapted code. No licence shown means no copying.
 2. A borrowed technique changes how things look, never what stood there. Dated facts still come from photographs.
 3. Judge by a render beside a photo, and record draw calls and download size before and after.
+
+## Named by the technique research (licences not checked)
+`KhronosGroup/ToneMapping` (Neutral tone curve), `Merlinryr/octim-baker` (flat stand-ins for distant trees), `pmndrs/sky` and `hoffstadt/pl-sky`
+(sky reading), `simongeilfus/GroveApp` (fog). Check the licence before using any code. See `techniques.md`.
