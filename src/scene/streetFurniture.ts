@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { painted } from './canvas';
-import type { Place } from './props';
+import type { P2 } from './geom';
+import type { GB, Place } from './props';
 
 /** The banners on the scroll-arm lamps in 2024 (public/photos/west-facade-gallagher-way-2024.jpg): a pair to a post, blue, CUBS
  *  stacked down them in light blue, a player in home pinstripes at full length over that, one swinging a bat and one pitching, and a red
@@ -50,4 +51,20 @@ export function lampBanners(places: Place[], year: number): THREE.InstancedMesh 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: bannerTex(year), roughness: 0.75 }), places.length), M = new THREE.Matrix4();
   places.forEach((p, i) => m.setMatrixAt(i, M.makeRotationY(p.ang).setPosition(p.u, p.y ?? 0, -p.v))); m.raycast = () => {}; m.receiveShadow = m.castShadow = true; m.userData.feature = 'streets'; m.computeBoundingSphere(); return m;
+}
+
+/** A low pipe rail round a grass verge, one street piece long: along the curb (d0 from the centreline) and along the walk (d1), with a
+ *  rail across where the verge is broken for a path. */
+export function verge(gb: GB, a: P2, b: P2, n: P2, sg: number, d0: number, d1: number): void {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], ang = Math.atan2(t[1], t[0]), k = new THREE.Color(0x24282a), H = 2;
+  const at = (s: number, d: number): P2 => [a[0] + t[0] * s + n[0] * sg * d, a[1] + t[1] * s + n[1] * sg * d];
+  const runs = Math.max(1, Math.round(L / 42)), gap = L > 24 ? 2.2 : 0, run = L / runs;
+  for (let r = 0; r < runs; r++) {
+    const s0 = r * run + gap, s1 = (r + 1) * run - gap, len = s1 - s0, posts = Math.max(1, Math.round(len / 7));
+    for (const d of [d0, d1]) {
+      const m = at((s0 + s1) / 2, d); gb.box(m[0], m[1], H - 0.14, len, 0.14, 0.14, ang, k);
+      for (let i = 0; i <= posts; i++) { const q = at(s0 + (len * i) / posts, d); gb.box(q[0], q[1], -0.2, 0.15, H + 0.18, 0.15, ang, k); }
+    }
+    if (gap) for (const s of [s0, s1]) { const m = at(s, (d0 + d1) / 2); gb.box(m[0], m[1], H - 0.14, 0.14, 0.14, d1 - d0, ang, k); }
+  }
 }

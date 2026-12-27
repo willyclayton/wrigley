@@ -70,9 +70,9 @@ const proto = (key: string, make: () => THREE.BufferGeometry) => { let g = proto
 const cyl = (r0: number, r1: number, h: number, y: number, k: THREE.Color, seg = 10) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1, true); g.translate(0, y + h / 2, 0); return paint(g, k); };
 const bx = (w: number, h: number, d: number, x: number, y: number, z: number, k: THREE.Color) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return paint(g, k); };
 
-export type LampKind = 'post' | 'cobra' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll' | 'scrollBare';
+export type LampKind = 'post' | 'cobra' | 'cobraRod' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll' | 'scrollBare';
 /** Where the light of each kind of lamp sits, in the lamp's own frame (x toward the roadway). */
-export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4], scrollBare: [4.3, 22.4] };
+export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], cobraRod: [10.2, 29], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4], scrollBare: [4.3, 22.4] };
 /** Street lamps. The arm or lantern reaches toward +x (the roadway). */
 export function lampGeo(kind: LampKind): THREE.BufferGeometry {
   return proto('lamp' + kind, () => {
@@ -103,6 +103,12 @@ export function lampGeo(kind: LampKind): THREE.BufferGeometry {
       if (kind === 'scrollBare') { g.push(bx(4.6, 0.1, 0.1, 0, 15.85, 0, k), bx(4.6, 0.1, 0.1, 0, 9.15, 0, k)); return fuse(g); }
       g.push(bx(4.2, 0.1, 0.1, 0, 14.6, 0, k), bx(4.2, 0.1, 0.1, 0, 9.6, 0, k), bx(1.6, 4.9, 0.06, -1.25, 12.1, 0, bn), bx(1.6, 4.9, 0.06, 1.25, 12.1, 0, bn));
       return fuse(g);
+    }
+    if (kind === 'cobraRod') {
+      // a plain round pole, its long arm of two rods that meet two thirds of the way out, rising a little to the lamp (Sheffield, 6 August
+      // 1977, Library of Congress afc1981004.b71991, research/img/realism-new/loc1977-22.jpg); every cobra head from 1956 to 1999, an assumption
+      const k = C(0x84898a), rod = (x0: number, y0: number, x1: number, y1: number) => { const L = Math.hypot(x1 - x0, y1 - y0), b = bx(L, 0.2, 0.2, 0, 0, 0, k); b.rotateZ(Math.atan2(y1 - y0, x1 - x0)); b.translate((x0 + x1) / 2, (y0 + y1) / 2, 0); return b; };
+      return fuse([cyl(0.27, 0.4, 28.4, 0, k), rod(0, 27.4, 3.4, 28.5), rod(3.4, 28.5, 6.4, 29.2), rod(0, 25.2, 3.4, 27.5), rod(3.4, 27.5, 6.4, 29.1), rod(6.3, 29.17, 9, 29.4), bx(2.5, 0.42, 1, 10.1, 29.42, 0, C(0x9ea4a6)), bx(1.5, 0.42, 0.8, 10.3, 29.05, 0, C(0xe9e7d8))]);
     }
     if (kind === 'cobra') {
       // the arm leaves the top of the pole and bends out over the street (2006, 2017 photographs research/img/p2/outfield/

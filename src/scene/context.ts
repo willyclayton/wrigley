@@ -12,7 +12,7 @@ import * as CT from './contextTextures';
 import { GB, Place, LAMP_HEAD, LampKind, instances, lampGeo, poleGeo, wagonGeo } from './props';
 import { season, treeMeshes } from './trees';
 import { roadPaint, wear, wearMat } from './streetwear';
-import { lampBanners } from './streetFurniture';
+import { lampBanners, verge } from './streetFurniture';
 import { OPEN, WALL, Walls, houseMat, layout, type Plan } from './houses';
 import { CAR_LEN, carColors, fleet, parkedCars } from './cars';
 import { viewer } from './humans';
@@ -517,6 +517,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const pw = r.green && !bare ? Math.min(8, r.walk * 0.42) : 0, d0 = out ?? r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = r.hw + r.walk;
         band(walk, d0, Y_ROAD, d0, 0, curbK, [-pc.n[0] * sg, 0.2, pc.n[1] * sg]); band(walk, d0, 0, d1, 0, curbK);
         if (pw) band(grass, d1, 0, d2, 0, green);
+        // The verge on Sheffield's far side stands inside a low rail of dark pipe, knee high, along the curb and along the walk with a
+        // rail across at each opening (6 August 1977, Library of Congress afc1981004.b71991, research/img/realism-new/loc1977-17 to
+        // -26.jpg). Drawn 1970-85: any year but 1977 is an assumption, and so is where the openings come.
+        if (pw && year >= 1970 && year <= 1985 && /Sheffield/.test(r.name)) {
+          const [e, n] = toGrid([pc.m[0] + pc.n[0] * sg * d1, pc.m[1] + pc.n[1] * sg * d1]);
+          if (e > SHEFFIELD_E && n > ADDISON_N + 34 && n < 366) verge(B('streets', 'plain'), pc.a, pc.b, pc.n, sg, d1 + 0.5, d2 - 0.25);
+        }
         if (out != null || parkWalk(pc, sg, d3 + 4)) band(pavers, d2, 0, d3, 0, WHITE); else band(walk, d2, 0, d3, 0, conc);
         // the run-off beyond the sidewalk lies over the park's apron on the park side: brick with it from 2008
         if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pavers, d3, 0, d3 + 13, Y_BASE, WHITE);
@@ -2323,7 +2330,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           // Clark and Addison from 2007: davit poles, then scroll-arm lamps between bare davits from 2018 (props.ts lampGeo). The 2011-15
           // colour holds the 2010 green, and 2017 the 2016 black, both assumptions; before 2007 the cobra heads are held.
           const ca = /Clark|Addison/.test(r.name);
-          const kind: LampKind = year < 1956 ? 'post' : ca && year >= 2018 ? 'scroll' : ca && year >= 2016 ? 'davitB' : ca && year >= 2007 ? 'davitG' : year >= 2008 && r.main ? 'acorn' : 'cobra';
+          const kind: LampKind = year < 1956 ? 'post' : ca && year >= 2018 ? 'scroll' : ca && year >= 2016 ? 'davitB' : ca && year >= 2007 ? 'davitG' : year >= 2008 && r.main ? 'acorn' : year < 2000 ? 'cobraRod' : 'cobra';
           if (!lamps.has(kind)) lamps.set(kind, []); lamps.get(kind)!.push({ u: q[0], v: q[1], ang });
           if (kind === 'acorn' || kind === 'scroll') { const k2: LampKind = kind === 'scroll' ? 'davitN' : 'cobra', q2: P2 = [q[0] + pc.t[0] * 52, q[1] + pc.t[1] * 52]; if (!inOther(net, q2, r.name, 6)) { if (!lamps.has(k2)) lamps.set(k2, []); lamps.get(k2)!.push({ u: q2[0], v: q2[1], ang }); } }
           if (year < 1936 && r.green) { const q3: P2 = [q[0] + pc.t[0] * 60, q[1] + pc.t[1] * 60]; if (!inOther(net, q3, r.name, 8)) poles.push({ u: q3[0], v: q3[1], ang, y: 0 }); }
