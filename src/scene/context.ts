@@ -1641,6 +1641,22 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         (m as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
         const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = 'blockOld'; g.add(mesh);
       }
+      // Two boards leaning along the slope that faces the park, clear of the roof (1951 aerial, research/img/p2/facade-old/
+      // 1951_aerial_grandstand_grogan.jpg at 365,178 of 1024): a plain pale one in the middle, and east of it a larger one with a
+      // white frame round a grey field. The lettering cannot be read there, so they carry none. No photograph found shows this roof
+      // between 1951 and the painted slope of 1994: holding them to 1993 is an assumption. Sizes are shares of the front in the aerial.
+      if (year >= 1951 && year < 1994) {
+        const roofY = (ka: number, kb: number) => h + rise * Math.max(-0.05, Math.min(1 - Math.abs(kb) / o.hs, (o.hl - Math.abs(ka)) / o.hs));
+        const east = flip ? -1 : 1, stl = B('blockOld', 'steel'), sk = K(0x4a4440), rot = Math.atan2(o.ax[1], o.ax[0]);
+        for (const [e0, e1, t0, t1, up, framed] of [[-0.62, -0.04, 0.34, 0.92, 2.6, false], [0.02, 0.86, 0.06, 1.02, 1.6, true]] as [number, number, number, number, number, boolean][]) {
+          const pt = (e: number, t: number): [number, number, number] => [east * e * o.hl, sb * o.hs * (1 - t), h + rise * t + up], c4 = [pt(e0, t0), pt(e1, t0), pt(e1, t1), pt(e0, t1)], uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+          const pos: number[] = [], uv: number[] = []; for (const i of [0, 1, 2, 0, 2, 3]) { const q = at(c4[i][0], c4[i][1]); pos.push(q[0], c4[i][2], -q[1]); uv.push(...uvs[i]); }
+          const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+          const m = canvasMat('w2board' + (framed ? 'F' : 'P'), 128, 64, (c, w, hh) => { c.fillStyle = '#dcd9cf'; c.fillRect(0, 0, w, hh); if (framed) { c.fillStyle = '#85857f'; c.fillRect(w * 0.08, hh * 0.13, w * 0.84, hh * 0.74); } });
+          (m as THREE.MeshStandardMaterial).side = THREE.DoubleSide; const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = 'blockOld'; g.add(mesh);
+          for (const u of [0.04, 0.35, 0.65, 0.96]) for (const v of [0.08, 0.92]) { const [ka, kb, y] = pt(e0 + (e1 - e0) * u, t0 + (t1 - t0) * v), q = at(ka, kb), y0 = roofY(ka, kb); if (y - y0 > 0.3) stl.box(q[0], q[1], y0 - 0.2, 0.4, y - y0 + 0.1, 0.4, rot, sk); }
+        }
+      }
       // The turret, from the 2006-08 photographs (research/img/p2/outfield/ov_957133331.jpg, ov_169955121.jpg, ov_2393743488.jpg)
       // and the 1951 aerial (research/img/p2/streetwalls/1951_aerial_waveland.jpg): an eight-sided tower engaged at the corner,
       // its flat faces square to the walls, a window on each floor of the face that looks out from the corner (ov_957133331 shows
