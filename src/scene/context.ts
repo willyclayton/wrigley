@@ -1,5 +1,6 @@
 import { boardAt, CLOCKS, gallagherOffice, railGlass } from './office';
 import { modernMat, PANE, SKIN } from './modern';
+import { addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
 import { plazaPeople, plazaThings } from './plaza';
 import { Clump, PLANT, PLANT_SHEET, drawPlants, plantCards, plantMat } from './planting';
 import { roofKit } from './roofs';
@@ -747,9 +748,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   // drum to the entrance tower it stops there under a railed roof, north of it a band of grooved red-tan brick about 15 ft high
   // tops it, carrying "HOTEL / ZACHARY / AT GALLAGHER WAY" and a "Z" round the corner. Behind the slab a brick block rises to
   // the band's height. A charcoal brick entrance tower stands on the podium's face. At the Addison corner the podium carries
-  // McDonald's (3610 N Clark, OpenStreetMap node 5834769443); above it a glass drum, as wide as the south end and drawn as the
-  // circle that touches the Clark and Addison lines, rises to a light blue roof with "Gallagher" under the firm's globe
-  // emblem, which is drawn as a plain ring (no free file of it). Seven levels (OpenStreetMap) are the podium's two and the five
+  // McDonald's (3610 N Clark, OpenStreetMap node 5834769443); above it a glass drum, not round but an oval about 107 by 56 ft with
+  // its long side on Addison (its rim traced in public/photos/aerial-clark-addison-2022.jpg, whose camera is solved; the west end is
+  // taken from the word being centred), rises to a light blue roof with "Gallagher" along the south edge and the firm's globe over
+  // it, drawn from the photograph (no free file of it). Seven levels (OpenStreetMap) are the podium's two and the five
   // of glass (Q.14). Where things stand along the face is measured in the 2022 aerial with a perspective fit and checked against
   // the 2018 photographs, ±20 ft. Shop signs as read in 2018
   // (McDONALD'S, WINTRUST BANK, WESTTOWN BAKERY + TAP, BIG STAR); the two only partly legible ("BRICK…", "BBQ SMOKE…") are blank
@@ -757,8 +759,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const ZACH = 424621447, Z_POD = 30, Z_DECK = 21, Z_FL = 10.6, Z_NF = 5, Z_LOW = Z_POD + Z_NF * Z_FL, Z_HIGH = Z_LOW + 15, Z_DRUMTOP = Z_HIGH + 0.8;
   // along the Clark face, feet north of its south end where the rounded corner starts; depth is feet in from the Clark wall
   const Z_SET = 26, Z_FRONT = 46, Z_TOPS = 200, Z_T1 = [100, 170], Z_TWR = [170, 194], Z_T2 = [204, 290], Z_BAY = [172, 196];
-  const zGreen = () => { // the planted podium roof: low green with straw-coloured patches (2022 aerial)
-    const m = canvasMat('zach-green', 240, 240, c => { c.fillStyle = '#6c8a45'; c.fillRect(0, 0, 240, 240); for (let k = 0; k < 900; k++) { c.fillStyle = ['#7f9d50', '#5b7839', '#8f8a55'][k % 3]; c.fillRect(240 * hash(k * 1.3), 240 * hash(k * 2.7 + 5), 3, 3); } }) as THREE.MeshStandardMaterial;
+  const zGreen = () => { // the planted roofs: sedum in flower, yellow-green in both June 2022 aerials, here and at Addison & Clark
+    const m = canvasMat('zach-green', 240, 240, c => { c.fillStyle = '#9a9c3c'; c.fillRect(0, 0, 240, 240); for (let k = 0; k < 900; k++) { c.fillStyle = ['#b0ac3a', '#7d8c36', '#a49a4c'][k % 3]; c.fillRect(240 * hash(k * 1.3), 240 * hash(k * 2.7 + 5), 3, 3); } }) as THREE.MeshStandardMaterial;
     if (m.map!.wrapS !== THREE.RepeatWrapping) { m.map!.wrapS = m.map!.wrapT = THREE.RepeatWrapping; m.map!.needsUpdate = true; }
     return m;
   };
@@ -793,12 +795,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const S = (q: P2) => (q[0] - a0[0]) * dir[0] + (q[1] - a0[1]) * dir[1], D = (q: P2) => (q[0] - a0[0]) * nIn[0] + (q[1] - a0[1]) * nIn[1];
     const pt = (s: number, d: number): P2 => [a0[0] + dir[0] * s + nIn[0] * d, a0[1] + dir[1] * s + nIn[1] * d];
     const floors = (pane: number, skin: number, a: P2, c: P2, s0: number, w = 1e9, z0 = Z_POD, z1 = Z_LOW) => { const nf = Math.max(1, Math.round((z1 - z0) / Z_FL)); for (let f = 0; f < nf; f++) Z(a, c, z0 + (z1 - z0) * f / nf, z0 + (z1 - z0) * (f + 1) / nf, pane, skin, w, s0); };
-    // the drum: the circle that touches the Clark line and the Addison line, its radius about half the south end's width
-    let j = ci; while (dist(p[(j - 1 + n) % n], p[j]) < 16) j = (j - 1 + n) % n;
-    const s0 = p[(j - 2 + n) % n], sl = dist(s0, p[j]), sd: P2 = [(p[j][0] - s0[0]) / sl, (p[j][1] - s0[1]) / sl];
-    const tt = ((a0[0] - s0[0]) * dir[1] - (a0[1] - s0[1]) * dir[0]) / (sd[0] * dir[1] - sd[1] * dir[0]), corner: P2 = [s0[0] + sd[0] * tt, s0[1] + sd[1] * tt];
-    const bx = dir[0] - sd[0], by = dir[1] - sd[1], bl = Math.hypot(bx, by), half = Math.acos(Math.max(-1, Math.min(1, -(dir[0] * sd[0] + dir[1] * sd[1])))) / 2;
-    const R = 42, dc = (R + 4) / Math.sin(half), C: P2 = [corner[0] + bx / bl * dc, corner[1] + by / bl * dc], sC = S(C);
+    // the drum's middle and half its length and depth, on the grid
+    const CE = -329, CN = -190, RE = 53.5, RN = 28, C: P2 = fromGrid(CE, CN), sC = S(C);
     const inT = (s: number) => (s > Z_T1[0] && s < Z_T1[1]) || (s > Z_T2[0] && s < Z_T2[1]);
     const cutAt = (sA: number, sB: number, at: number[]) => [sA, ...at.filter(s => s > sA + 0.05 && s < sB - 0.05), sB].sort((x, y) => x - y);
 
@@ -868,22 +866,28 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     { const m = pt(280, Z_SET + 36); plain.box(m[0], m[1], Z_HIGH - 1.4, 44, 9, 28, ang, K(0x56595c)); }
 
     // ---- the drum: five floors of glass and a tall top band, a grey rim, and the light blue roof with the name
-    const NS = 64, ring: P2[] = [], circ = 2 * Math.PI * R;
-    for (let k = 0; k < NS; k++) { const t = k / NS * Math.PI * 2; ring.push([C[0] + Math.cos(t) * R, C[1] + Math.sin(t) * R]); }
+    const NS = 64, ring: P2[] = [], circ = 264, sq = (x: number) => Math.sign(x) * Math.abs(x) ** (2 / 2.4);
+    for (let k = 0; k < NS; k++) { const t = k / NS * Math.PI * 2; ring.push(fromGrid(CE + RE * sq(Math.cos(t)), CN + RN * sq(Math.sin(t)))); }
     for (let k = 0; k < NS; k++) {
       const q0 = ring[k], q1 = ring[(k + 1) % NS], s0 = k / NS * circ;
       floors(PANE.room, SKIN.fascia, q0, q1, s0); Z(q0, q1, Z_LOW, Z_DRUMTOP - 1.2, PANE.room, SKIN.fascia, 1e9, s0);
       plain.wall(q0, q1, Z_DRUMTOP - 1.2, Z_DRUMTOP + 0.6, 0, 1, 0, 1, K(0x9aa0a3));
     }
-    const dm = canvasMat('zach-drumroof', 840, 840, (cx, w, h) => {
-      // the 2022 aerials: the emblem sits above the start of the word, which runs across the middle reading from the south
+    const dm = canvasMat('zach-drumroof', 1296, 684, (cx, w, h) => {
+      // twelve pixels to the foot, north up; every place on it is read from the June 2022 aerial
+      const X = (e: number) => (e - CE + 54) * 12, Y = (n: number) => (CN + 28.5 - n) * 12, ink = '#22303f';
       cx.fillStyle = '#97cde8'; cx.fillRect(0, 0, w, h);
-      const ink = '#1f2b3a', r = h * 0.075, ex = w * 0.4, ey = h * 0.3;
-      cx.strokeStyle = ink; cx.lineWidth = r * 0.3; cx.beginPath(); cx.ellipse(ex, ey, r * 1.35, r, 0, 0, 7); cx.stroke();
-      cx.fillStyle = ink; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = `700 ${Math.round(h * 0.2)}px Arial, "Helvetica Neue", sans-serif`;
-      const k = Math.min(1, w * 0.76 / cx.measureText('Gallagher').width); cx.save(); cx.translate(w * 0.5, h * 0.55); cx.scale(k, 1); cx.fillText('Gallagher', 0, 0); cx.restore();
+      cx.fillStyle = 'rgba(255,255,255,0.10)'; for (let e = -380; e < -276; e += 10) cx.fillRect(X(e), 0, 3, h); // the laps of the sheet
+      cx.save(); cx.translate(X(-331), Y(-182)); cx.scale(1, 0.44);
+      cx.fillStyle = '#dcebf2'; cx.beginPath(); cx.arc(0, 0, 176, 0, 7); cx.fill(); cx.strokeStyle = '#8fb4c8'; cx.lineWidth = 9;
+      for (const a of [-0.55, 0, 0.55]) { cx.beginPath(); cx.moveTo(-176 * Math.cos(a), 176 * Math.sin(a)); cx.lineTo(176 * Math.cos(a), 176 * Math.sin(a)); cx.stroke(); }
+      for (const a of [60, 120]) { cx.beginPath(); cx.ellipse(0, 0, a, 176, 0, 0, 7); cx.stroke(); }
+      cx.strokeStyle = ink; cx.lineWidth = 40; cx.beginPath(); cx.arc(0, 0, 160, 0.1, 5.4); cx.stroke(); cx.fillStyle = ink; cx.fillRect(20, -20, 160, 46); cx.restore();
+      cx.fillStyle = ink; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = '700 170px Rockwell, "Roboto Slab", Georgia, serif';
+      const k = 78 * 12 / cx.measureText('Gallagher').width; cx.save(); cx.translate(X(-329), Y(-208)); cx.scale(k, 0.95); cx.fillText('Gallagher', 0, 0); cx.restore();
     });
-    B(F, 'zach-drumroof', dm, false).poly(ring, Z_DRUMTOP + 0.3, WHITE, q => [(q[0] - C[0]) / (2 * R) + 0.5, (q[1] - C[1]) / (2 * R) + 0.5]);
+    B(F, 'zach-drumroof', dm, false).poly(ring, Z_DRUMTOP + 0.3, WHITE, q => { const t = toGrid(q); return [(t[0] - CE) / 108 + 0.5, (t[1] - CN) / 57 + 0.5]; });
+    for (let i = 0; i < 8; i++) { const q = fromGrid(-366 + i * 10.5, -196 + (i % 2) * 1.5); plain.box(q[0], q[1], Z_DRUMTOP + 0.3, 0.5, 1.6, 0.5, 0, K(0xd4d8da)); } // a row of vent pipes (same aerial)
 
     // ---- signs: the name on the band near the north end and a "Z" round the corner, and the shop signs in the podium's sign band
     const sN = Math.max(...high.filter(q => Math.abs(D(q) - Z_SET) < 0.05).map(S));
@@ -913,6 +917,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     return Z_DRUMTOP;
   };
 
+  const kit: Kit = { B, G: fromGrid, ang: ANG_E, year, sign: (key, w, h, draw) => canvasMat('sg-' + key, Math.round(w * 24), Math.round(h * 24), draw, 0, true), green: zGreen, glass: railGlass, put: zSign, roofs: (p, y, a, id) => roofKit(B('newBuild', 'plain'), { p, ...obb(p), y, area: a, year, modern: true, id, clear: q => nearestEdge(q, p) }) };
+  if (year === 2022) steelFrame(kit); // June 2022; no photograph shows the site between September 2021 and then
   for (const b of data.buildings) {
     const feat = classify(b);
     if (SKIP.has(b.id) || (BUILT[b.id] ?? FEATURES[feat].from) > year) continue;
@@ -920,13 +926,15 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
     if (b.id === ZACH) { heights.set(b.id, hotelZachary(b)); continue; }
     if (feat === 'gallagher') { heights.set(b.id, 72); continue; } // built whole, in office.ts
+    if (b.id === 445947686) { heights.set(b.id, addisonClark(kit)); continue; }
+    if (b.id === 1265638381) { heights.set(b.id, sportsbook(kit)); continue; }
     let lv = STOREYS[b.id] || b.levels || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
     if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
     if (b.id === 31136054 && year >= 2007) lv = 3; // three storeys of buff brick on Waveland in the 2007 and 2018 photographs (research/catalog/bars.md)
     const hh = hash(b.id * 2.3 + 1), o = obb(A.p), boxy = A.area > o.rect * 0.82;
     let style: Style, face: Spec['face'] = hh < 0.34 ? 'red' : hh < 0.56 ? 'brown' : hh < 0.82 ? 'stone' : 'buff', hip = false, gable = false, color: number | undefined, paint: number | undefined;
     if (feat === 'hotel') style = 'nbrick';
-    else if (feat === 'newBuild') style = b.id === 445947686 ? 'nbrick' : b.id % 2 ? 'panel' : 'glass'; // Addison & Clark: brick-clad (2018 descriptions)
+    else if (feat === 'newBuild') style = b.id % 2 ? 'panel' : 'glass'; // Addison & Clark and the sportsbook are built in blocks.ts
     else if (b.id === 210331426) { style = 'mid'; } // Sports Corner: cream banded masonry (2010 and 2016 photographs)
     else if (b.id === 210328639) { style = 'panel'; } // 1044 W Waveland (W6, "BRIXEN IVY"): a cream precast frame with full-width recessed balconies (June 2006 photograph research/img/p2/outfield/ov_169954834.jpg)
     else if ((BUILT[b.id] ?? 0) >= 1990) style = 'nbrick';
