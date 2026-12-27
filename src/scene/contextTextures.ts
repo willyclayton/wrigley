@@ -549,7 +549,7 @@ export function farBlockTex(era: 'early' | 'mid' | 'late'): THREE.CanvasTexture 
     }
     // street trees and back-yard trees
     const tr = era === 'early' ? 4.5 : era === 'mid' ? 10 : 8.5;
-    const tree = (x: number, y: number, rad: number) => { for (const dx of [-323.5, 0, 323.5]) { const g = c.createRadialGradient((x + dx) * sx - rad * 0.3, h - y * sy - rad * 0.3, 0, (x + dx) * sx, h - y * sy, rad * sx); g.addColorStop(0, '#5f8f45'); g.addColorStop(0.7, '#3f6d33'); g.addColorStop(1, 'rgba(40,70,35,0)'); c.fillStyle = g; c.beginPath(); c.arc((x + dx) * sx, h - y * sy, rad * sx, 0, 7); c.fill(); } };
+    const tree = (x: number, y: number, rad: number) => { for (const dx of [-323.5, 0, 323.5]) { const g = c.createRadialGradient((x + dx) * sx - rad * 0.3, h - y * sy - rad * 0.3, 0, (x + dx) * sx, h - y * sy, rad * sx); g.addColorStop(0, '#5a6b3c'); g.addColorStop(0.7, '#3a4c2a'); g.addColorStop(1, 'rgba(36,50,30,0)'); c.fillStyle = g; c.beginPath(); c.arc((x + dx) * sx, h - y * sy, rad * sx, 0, 7); c.fill(); } };
     for (let y = 50; y < 610; y += 26 + r() * 14) { if (r() < (era === 'early' ? 0.6 : 0.85)) tree(21, y, tr * (0.7 + r() * 0.5)); if (r() < (era === 'early' ? 0.6 : 0.85)) tree(302.5, y + 9, tr * (0.7 + r() * 0.5)); }
     for (let i = 0; i < (era === 'early' ? 10 : 26); i++) tree(r() < 0.5 ? 108 + r() * 28 : 186 + r() * 28, 50 + r() * 560, tr * (0.6 + r() * 0.5));
     grain(c, w, h, 14000, 0.06, r, 1);

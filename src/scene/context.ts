@@ -9,7 +9,10 @@ import { P2, dist, hash, pointInPoly, smooth } from './geom';
 import { painted, renew } from './canvas';
 import { FEATURES } from '../data/features';
 import * as CT from './contextTextures';
-import { GB, Place, LAMP_HEAD, LampKind, instances, lampGeo, poleGeo, treeMeshes, wagonGeo } from './props';
+import { GB, Place, LAMP_HEAD, LampKind, instances, lampGeo, poleGeo, wagonGeo } from './props';
+import { season, treeMeshes } from './trees';
+import { roadPaint, wear, wearMat } from './streetwear';
+import { lampBanners } from './streetFurniture';
 import { OPEN, WALL, Walls, houseMat, layout, type Plan } from './houses';
 import { CAR_LEN, carColors, fleet, parkedCars } from './cars';
 import { viewer } from './humans';
@@ -389,7 +392,7 @@ const WHITE = K(0xffffff);
 
 /** The game a context is built for: how full the park is (0-1, main.ts crowdShare), its first pitch (minutes after midnight)
  *  and how long it ran (minutes, Retrosheet's time of game; left out, the era's average, gameLength). */
-export interface GameOpts { share?: number; start?: number; dur?: number }
+export interface GameOpts { share?: number; start?: number; dur?: number; date?: string }
 /** How long a game ran, in minutes, for when the crowd leaves: league averages by era, rounded (about 1:55 in the 1920s,
  *  2:30 by the 1950s, near 3:00 in the 2000s, 2:40 once the pitch clock came in 2023). An assumption for any one game. */
 export const gameLength = (year: number) => year < 1930 ? 115 : year < 1950 ? 135 : year < 1975 ? 150 : year < 2023 ? 175 : 160;
@@ -475,7 +478,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   }
 
   // ------------------------------------------------------------------ streets, sidewalks and markings
-  const paint = B('streets', 'paint', undefined, false);
+  const paint = B('streets', 'roadPaint', roadPaint(), false);
   {
     // Addison is smooth, light and shining after rain in the 1914 game-day photograph (early-outside.md 1.1), so asphalt, not
     // brick; held to 1929. The other main streets keep the brick (assumed).
@@ -488,6 +491,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const a: P2 = [s.a[0] - tx * x, s.a[1] - ty * x], b: P2 = [s.b[0] + tx * x, s.b[1] + ty * x];
       ring(rd(s.r), [[a[0] - ty * w, y, -(a[1] + tx * w)], [b[0] - ty * w, y, -(b[1] + tx * w)], [b[0] + ty * w, y, -(b[1] - tx * w)], [a[0] + ty * w, y, -(a[1] - tx * w)]], WHITE, 64);
     }
+    // oil, cracks, patches and gutter grime on the asphalt (streetwear.ts); none on brick or macadam
+    if (year >= 1930) { const w = B('streets', 'wear', wearMat(), false); for (const pc of net.pieces) if (!pc.r.service && pc.inNear && inNear(pc.m, 0) && !(clarkCars && /Clark/.test(pc.r.name))) wear(w, pc, Y_ROAD + 0.012); }
     // Seminary Avenue beside the park's west wall, a street until it was vacated in 2014
     if (year <= 2014) B('streets', 'res', gRes, false).poly(gridBox(-306, -150, -226, 372), Y_ROAD, WHITE, flatUV(64));
 
@@ -557,8 +562,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const r = nd.r, t = nd.t, n: P2 = [-t[1], t[0]], c0 = nd.other + 5, at = (d: number, o: number) => [nd.p[0] + t[0] * d + n[0] * o, py, -(nd.p[1] + t[1] * d + n[1] * o)];
       const bar = (d0: number, d1: number, o0: number, o1: number) => ring(paint, [at(d0, o0), at(d1, o0), at(d1, o1), at(d0, o1)], white, 8);
       // Crosswalks: before 1990 two bars only where two main streets cross (the 1951 aerial shows them across Addison at Clark and
-      // nothing at Waveland and Kenmore); zebras on the main streets from 1990 and two bars elsewhere (no photograph dates either)
-      if (year >= 1990 && r.main) { for (let o = -r.hw + 2; o < r.hw - 3; o += 4.2) bar(c0, c0 + 9, o, o + 2); }
+      // nothing at Waveland and Kenmore); zebras on the main streets from 1990 and two bars elsewhere (no photograph dates either), but at Clark and Addison two plain
+      // lines to 2010 (2007 photograph research/img/p2/facade-old/2007_clark_addison_overall_highsm64239.jpg; how long after is an assumption)
+      const X0 = toGrid(nd.p), corner = Math.hypot(X0[0] + 194, X0[1] + 254) < 90 && year <= 2010;
+      if (year >= 1990 && r.main && !corner) { for (let o = -r.hw + 2; o < r.hw - 3; o += 4.2) bar(c0, c0 + 9, o, o + 2); }
       else if (year >= 1990 || nd.main) { bar(c0, c0 + 0.6, -r.hw + 1, r.hw - 1); bar(c0 + 8, c0 + 8.6, -r.hw + 1, r.hw - 1); }
       if (year >= 1960) bar(c0 + 13, c0 + 14.2, year >= 1971 ? 0.8 : 0.3, r.hw - 1); // stop bar on the approach side (from 1960, an assumption)
     }
@@ -2005,7 +2012,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const cen = (n: number) => fromGrid(clarkEdge(n) + 7, n + 12);
       for (const n of [-80, -50, 10, 40, 100, 130, 190, 230]) { const q = cen(n); pk.box(q[0], q[1], Y_BASE, 6.3, 0.4, 24.3, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.4, 6, 2.3, 24, CA, WHITE, BU(6, 2.3, 24)); pk.box(q[0], q[1], Y_BASE + 2.7, 6.5, 0.4, 24.5, CA, capK); pk.box(q[0], q[1], Y_BASE + 3.1, 5.2, 0.3, 23.2, CA, soilK);
         // daylilies in bloom, hostas and grass, in patches (planting.ts)
-        for (let i = 0; i < 17; i++) for (let j = 0; j < 4; j++) { const h = hash(n * 1.7 + i * 5.3 + j * 11.9), t = -10.9 + i * 1.36 + (h - 0.5) * 0.7, x = -1.95 + j * 1.3 + (hash(n + i * 2.9 + j * 7.1) - 0.5) * 0.6, patch = hash(n * 0.31 + Math.floor(i / 4) * 3.7 + (j > 1 ? 9 : 0)), kind = patch < 0.42 ? PLANT.lily : patch < 0.75 ? PLANT.hosta : PLANT.sedge, big = 0.85 + h * 0.35;
+        for (let i = 0; i < 17; i++) for (let j = 0; j < 4; j++) { const h = hash(n * 1.7 + i * 5.3 + j * 11.9), t = -10.9 + i * 1.36 + (h - 0.5) * 0.7, x = -1.95 + j * 1.3 + (hash(n + i * 2.9 + j * 7.1) - 0.5) * 0.6, patch = hash(n * 0.31 + Math.floor(i / 4) * 3.7 + (j > 1 ? 9 : 0)), kind = patch < 0.42 ? (year >= 2024 ? PLANT.hosta : PLANT.lily) : patch < 0.75 ? PLANT.hosta : PLANT.sedge, big = 0.85 + h * 0.35;
           clumps.push({ u: q[0] + tv[0] * t + wv[0] * x, v: q[1] + tv[1] * t + wv[1] * x, y: Y_BASE + 3.3, kind, w: 2.5 * big, h: (kind === PLANT.lily ? 2.2 : 1.6) * big, rot: h * 6 }); } }
       if (year >= 2018) {
         const rl = B('gallagher', 'railing'), fk = K(0x1a1a1a);
@@ -2296,10 +2303,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     }
     // A narrow upright tree in the middle of each brick bed on the Clark edge: about 17 ft in the 2018 photograph (43344242442),
     // well over the wall by September 2024 (54288845330); the growth between is an assumption. They stood beside the beds until 26 Dec 2026.
-    if (year >= 2017) { const cols = [-80, -50, 10, 40, 100, 130].map((n, i): Place => { const q = fromGrid(clarkEdge(n) + 7, n + 12); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)), y: 2.6, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher')) put(m); }
+    if (year >= 2017) { const cols = [-80, -50, 10, 40, 100, 130].map((n, i): Place => { const q = fromGrid(clarkEdge(n) + 7, n + 12); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)), y: 2.6, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher', season(game.date))) put(m); }
     // three small trees on the office's roof terrace, behind the rail (2018 photograph; held after)
     if (year >= 2018) for (const [e, n, s] of [[-372, 293, 0.24], [-326, 294, 0.32], [-316, 296, 0.2]]) { const q = fromGrid(e, n); trees.push({ u: q[0], v: q[1], ang: e, s, y: 72, color: tk[2] }); }
-    for (const m of treeMeshes(vase ? 'elm' : 'round', trees, 'streets')) put(m);
+    for (const m of treeMeshes(vase ? 'elm' : 'round', trees, 'streets', season(game.date))) put(m);
 
     // street lamps and line poles
     const lamps = new Map<LampKind, Place[]>(), poles: Place[] = [];
@@ -2323,17 +2330,21 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         });
       }
     }
-    for (const [kind, places] of lamps) put(instances(lampGeo(kind), CT.mat('props'), places, 'streets'));
+    if (year >= 2024) put(lampBanners(lamps.get('scroll') ?? [], year));
+    for (const [kind, places] of lamps) put(instances(lampGeo(kind === 'scroll' && year >= 2024 ? 'scrollBare' : kind), CT.mat('props'), places, 'streets'));
     // terracotta planters on the Clark curb about every 24 ft, from the marquee corner to Waveland (45819183211, summer 2018 by
     // the pylon it shows; 2019 research/img/p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg; 2022; 2024): on the
     // sidewalk just behind the curb, and none where a lamp stands. They stood in the gutter, in the parked cars, until 26 Dec 2026.
     if (year >= 2018) {
       // a box on a wider foot with a rolled lip, about 5 by 2.7 ft and 2.8 ft high (2019), gold flowers in 2018, red ones after
-      const pk = B('gallagher', 'plain'), CA = ANG_E + Math.atan(0.569), posts = [...lamps.values()].flat(), clay = K(0xa9674a), wv: P2 = [Math.cos(CA), Math.sin(CA)];
-      for (let n = -212; n <= 340; n += 21) {
-        const q = fromGrid(clarkE(n) + 28.9, n); if (posts.some(p => dist([p.u, p.v], q) < 4.6) || treesAt.some(t => dist(t, q) < 4.2)) continue;
-        pk.box(q[0], q[1], Y_BASE, 2.7, 0.75, 5, CA, clay); pk.box(q[0], q[1], Y_BASE + 0.75, 2.4, 1.8, 4.7, CA, clay); pk.box(q[0], q[1], Y_BASE + 2.5, 2.8, 0.32, 5.1, CA, clay); pk.box(q[0], q[1], Y_BASE + 2.82, 2.3, 0.08, 4.6, CA, K(0x3b3f26));
-        for (let i = 0; i < 8; i++) { const h = hash(n * 3.1 + i * 7.7), t = -1.8 + (i % 4) * 1.2 + (h - 0.5) * 0.3, x = i < 4 ? -0.55 : 0.55; clumps.push({ u: q[0] - wv[1] * t + wv[0] * x, v: q[1] + wv[0] * t + wv[1] * x, y: Y_BASE + 2.8, kind: year === 2018 ? PLANT.gold : PLANT.red, w: 1.7 + h * 0.4, h: 0.95 + h * 0.4, rot: h * 6 }); }
+      // From 2024 (public/photos/west-facade-gallagher-way-2024.jpg, along Gallagher Way) they stand some 11 ft apart, browner, with
+      // sunk panels and tall fountain grass over small-leaved green; that they also changed south of the plaza is an assumption.
+      const now = year >= 2024, pk = B('gallagher', 'plain'), CA = ANG_E + Math.atan(0.569), posts = [...lamps.values()].flat(), clay = K(now ? 0x93624f : 0xa9674a), dark = K(now ? 0x7f5343 : 0xa9674a), wv: P2 = [Math.cos(CA), Math.sin(CA)];
+      for (let n = -212; n <= 340; n += now ? 11 : 21) {
+        const q = fromGrid(clarkE(n) + 28.9, n); if (posts.some(p => dist([p.u, p.v], q) < 4.6) || treesAt.some(t => dist(t, q) < 4.2) || (now && hash(n * 0.77) < 0.14)) continue;
+        pk.box(q[0], q[1], Y_BASE, 2.7, 0.75, 5, CA, clay); pk.box(q[0], q[1], Y_BASE + 0.75, 2.4, 1.8, 4.7, CA, dark); pk.box(q[0], q[1], Y_BASE + 2.5, 2.8, 0.32, 5.1, CA, clay); pk.box(q[0], q[1], Y_BASE + 2.82, 2.3, 0.08, 4.6, CA, K(0x3b3f26));
+        if (now) for (const t of [-2.2, 0, 2.2]) pk.box(q[0] - wv[1] * t, q[1] + wv[0] * t, Y_BASE + 0.75, 2.52, 1.78, 0.36, CA, clay); // the panels' frames
+        for (let i = 0; i < 8; i++) { const h = hash(n * 3.1 + i * 7.7), t = -1.8 + (i % 4) * 1.2 + (h - 0.5) * 0.3, x = i < 4 ? -0.55 : 0.55, tall = now && (i === 1 || i === 2 || i === 6); clumps.push({ u: q[0] - wv[1] * t + wv[0] * x * (tall ? 0.4 : 1), v: q[1] + wv[0] * t + wv[1] * x * (tall ? 0.4 : 1), y: Y_BASE + 2.8, kind: tall ? PLANT.fountain : now ? PLANT.mixed : year === 2018 ? PLANT.gold : PLANT.red, w: tall ? 3.4 + h : 1.7 + h * 0.4, h: tall ? 2.6 + h * 0.8 : 0.95 + h * 0.4, rot: h * 6 }); }
       }
     }
     if (clumps.length) { const m = new THREE.Mesh(plantCards(clumps), plantMat(canvasMat('bedPlants', ...PLANT_SHEET, drawPlants, 0, true) as THREE.MeshStandardMaterial)); m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m); }
@@ -2351,7 +2362,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // Traffic signals. Clark and Addison: a pole at each corner with a mast arm over the far side of the crossing for the
     // traffic coming the other way, two heads on the arm and heads on the pole, black heads with back plates (2006 research/img/
     // p2/clark/169916610.jpg; 2010 research/img/p2/gallagher/4515957620.jpg, the south-west pole with its arm over Clark and a
-    // green ADDISON sign; 2014 research/img/p2/clark/13719418594.jpg for the heads). Poles dark Chicago green to 2014, black from
+    // green ADDISON sign; 2014 research/img/p2/clark/13719418594.jpg for the heads). The arm there is short, some 10 ft, a head at its tip and one by the pole, and the
+    // pole slim (2007_clark_addison_overall_highsm64239.jpg); it reached half across the street and hid the marquee until 27 Dec 2026. Poles dark Chicago green to 2014, black from
     // 2015 (research/catalog/clark.md, street by era). Drawn from 2000, the start of the era the green poles belong to: the first
     // photograph is 2006 and nothing earlier shows the corner's signals, so earlier years have none. Clark and Waveland from
     // 2018, black, with a green Waveland / 3700 N sign over Clark (research/img/p2/clark/42488124325.jpg), held to 2025. Clark's
@@ -2387,7 +2399,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           lamps.get(key)!.box(q[0] + f[0] * 0.04, q[1] + f[1] * 0.04, y, 0.78, 0.78, 0.12, ang, on[k]);
         }
       };
-      const signals = (Xg: P2, poleK: THREE.Color, sign: (A: { t: P2; r: Road }) => string[] | null) => {
+      const signals = (Xg: P2, poleK: THREE.Color, sign: (A: { t: P2; r: Road }) => string[] | null, short: boolean) => {
         const xi = centres.length; centres.push(fromGrid(Xg[0], Xg[1]));
         const X = fromGrid(Xg[0], Xg[1]), legs = legsAt(X); if (legs.length < 3) return;
         const best = (w: P2) => legs.reduce((b, l) => l.t[0] * w[0] + l.t[1] * w[1] > b.t[0] * w[0] + b.t[1] * w[1] ? l : b);
@@ -2395,10 +2407,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           const d: P2 = [-A.t[0], -A.t[1]], O = best(d), R = best([d[1], -d[0]]);
           if (O === R || O === A || R === A || O.t[0] * d[0] + O.t[1] * d[1] < 0.7) continue;
           const s = Math.abs(O.t[0] * R.t[1] - O.t[1] * R.t[0]) || 1, P: P2 = [X[0] + (O.t[0] * (R.r.hw + 3) + R.t[0] * (O.r.hw + 3)) / s, X[1] + (O.t[1] * (R.r.hw + 3) + R.t[1] * (O.r.hw + 3)) / s];
-          const a: P2 = [-R.t[0], -R.t[1]], L = (O.r.hw * 1.4 + 3) / s;
-          cyl(P[0], P[1], 0, 1.6, 0.75, 0.7, poleK); cyl(P[0], P[1], 0, 19.2, 0.42, 0.3, poleK);
-          const ac: P2 = [P[0] + a[0] * L / 2, P[1] + a[1] * L / 2]; pl.box(ac[0], ac[1], 17.6, L, 0.5, 0.5, Math.atan2(a[1], a[0]), poleK);
-          for (const k of [L - 1.2, L * 0.55]) head([P[0] + a[0] * k, P[1] + a[1] * k], 13.6, A.t, A.r.name, xi);
+          const a: P2 = [-R.t[0], -R.t[1]], L = short ? 10.5 : (O.r.hw * 1.4 + 3) / s;
+          cyl(P[0], P[1], 0, 1.6, 0.62, 0.5, poleK); cyl(P[0], P[1], 0, 17.6, 0.36, 0.2, poleK);
+          const ac: P2 = [P[0] + a[0] * L / 2, P[1] + a[1] * L / 2]; pl.box(ac[0], ac[1], 16.7, L, 0.26, 0.26, Math.atan2(a[1], a[0]), poleK);
+          for (const k of short ? [L - 0.6, 1.5] : [L - 1.2, L * 0.55]) head([P[0] + a[0] * k, P[1] + a[1] * k], 13.6, A.t, A.r.name, xi);
           head([P[0] + A.t[0] * 0.95, P[1] + A.t[1] * 0.95], 8.8, A.t, A.r.name, xi);
           head([P[0] + R.t[0] * 0.95, P[1] + R.t[1] * 0.95], 8.8, R.t, R.r.name, xi);
           const words = sign(A); if (!words) continue;
@@ -2414,8 +2426,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         }
       };
       const fromSouth = (A: { t: P2 }) => toGrid(A.t)[1] < -0.5; // the leg south of the crossing, whose traffic comes north
-      if (year >= 2000) signals([-194, -254], K(year >= 2015 ? 0x17191b : 0x22382c), A => year >= 2010 && /Clark/.test(A.r.name) && !fromSouth(A) ? ['ADDISON'] : null);
-      if (year >= 2018) signals([-572, 407], K(0x17191b), A => /Clark/.test(A.r.name) && fromSouth(A) ? ['Waveland', '3700 N'] : null);
+      if (year >= 2000) signals([-194, -254], K(year >= 2015 ? 0x17191b : 0x22382c), A => year >= 2010 && /Clark/.test(A.r.name) && !fromSouth(A) ? ['ADDISON'] : null, true);
+      if (year >= 2018) signals([-572, 407], K(0x17191b), A => /Clark/.test(A.r.name) && fromSouth(A) ? ['Waveland', '3700 N'] : null, false);
       const sim = g.userData.sim as Traffic['sim'] | undefined, shown: { m: THREE.Mesh; k: number; ix: Traffic['sim']['ixs'][number] | undefined; name: string }[] = [];
       for (const [key, gb] of lamps) {
         const [xi, name, k] = key.split('|'), m = new THREE.Mesh(gb.build(), litLensMat()); m.userData.feature = 'streets'; m.raycast = () => {}; g.add(m);

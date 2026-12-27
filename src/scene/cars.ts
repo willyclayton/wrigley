@@ -370,11 +370,13 @@ export function carMaterial(): THREE.MeshStandardMaterial {
         return c;
       }`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        if (vPart < 0.5) { roughnessFactor = 0.85; } else if (vPart < 1.5) { roughnessFactor = 0.16; metalnessFactor = 0.0; } else if (vPart < 2.5) { roughnessFactor = 0.03; metalnessFactor = 0.0; diffuseColor.rgb = cabin(vIn, vLook) * vColor.rgb * 0.75; } else if (vPart < 3.5) { roughnessFactor = 0.14; metalnessFactor = 0.95; } else { roughnessFactor = vPart < 4.5 ? 0.08 : vPart < 5.5 ? 0.5 : 0.2; metalnessFactor = 0.0; }`)
+        if (vPart < 0.5) { roughnessFactor = 0.85; } else if (vPart < 1.5) { // street paint, generic: lacquer a little dulled, with road film rising from the sills and thin on the tops
+          float film = (1.0 - smoothstep(0.9, 2.7, vIn.y)) * 0.75 + 0.12 * fract(sin(dot(floor(vIn.xz * 3.0), vec2(12.9, 78.2))) * 437.5) * smoothstep(0.5, 1.0, vIn.y / 5.0) + 0.06;
+          roughnessFactor = 0.27 + 0.4 * film; metalnessFactor = 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.155, 0.135), film * 0.42); } else if (vPart < 2.5) { roughnessFactor = 0.03; metalnessFactor = 0.0; diffuseColor.rgb = cabin(vIn, vLook) * vColor.rgb * 0.75; } else if (vPart < 3.5) { roughnessFactor = 0.14; metalnessFactor = 0.95; } else { roughnessFactor = vPart < 4.5 ? 0.08 : vPart < 5.5 ? 0.5 : 0.2; metalnessFactor = 0.0; }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        if (vPart > 0.5) { vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); reflectedLight.indirectSpecular *= mix(0.55, vPart > 2.5 && vPart < 3.5 ? 2.0 : 2.8, smoothstep(-0.02, 0.22, rw.y)); }`);
+        if (vPart > 0.5) { vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); reflectedLight.indirectSpecular *= mix(0.55, vPart < 1.5 ? 1.45 : vPart > 2.5 && vPart < 3.5 ? 1.8 : 2.5, smoothstep(-0.02, 0.22, rw.y)); }`);
   };
-  m.customProgramCacheKey = () => 'car-v4';
+  m.customProgramCacheKey = () => 'car-v5';
   carMatV = m; return m;
 }
 export const CAR_LEN: Record<CarStyle, number> = { open: 11.8, t: 11.8, coach: 11.8, thirties: 16.2, ...Object.fromEntries(Object.entries(SHAPES).map(([k, s]) => [k, s.L])) } as Record<CarStyle, number>;
@@ -387,10 +389,12 @@ export function fleet(year: number): [CarStyle, number][] {
   if (year < 1950) return [['thirties', 1]];
   if (year < 1958) return [['fifties', 0.6], ['thirties', 0.4]];
   if (year < 1964) return [['fifties', 0.7], ['sixties', 0.3]];
-  if (year < 1980) return [['sixties', 0.85], ['fifties', 0.15]];
+  if (year < 1972) return [['sixties', 0.85], ['fifties', 0.15]];
+  if (year < 1980) return [['sixties', 0.88], ['eighties', 0.12]]; // the fifties cars are gone from the street by now (assumption: a car lasts some fifteen years)
   if (year < 1988) return [['eighties', 0.5], ['sixties', 0.5]];
   if (year < 2000) return [['eighties', 0.6], ['sedan', 0.32], ['pickup', 0.08]];
-  if (year < 2010) return [['sedan', 0.58], ['suv', 0.24], ['pickup', 0.08], ['eighties', 0.1]];
+  if (year < 2005) return [['sedan', 0.58], ['suv', 0.24], ['pickup', 0.08], ['eighties', 0.1]];
+  if (year < 2010) return [['sedan', 0.46], ['suv', 0.27], ['saloon', 0.17], ['pickup', 0.08], ['eighties', 0.02]]; // the newer shapes come in through the decade (assumption)
   if (year < 2017) return [['sedan', 0.34], ['saloon', 0.22], ['crossover', 0.24], ['suv', 0.12], ['pickup', 0.08]];
   return [['crossover', 0.48], ['saloon', 0.32], ['sedan', 0.08], ['suv', 0.05], ['pickup', 0.07]];
 }
@@ -398,9 +402,9 @@ export function carColors(year: number): number[] {
   if (year < 1932) return [0x121212, 0x121212, 0x121212, 0x16241c, 0x2a1512, 0x1a1a1a];
   if (year < 1950) return [0x111111, 0x151515, 0x1a2436, 0x3a1716, 0x1c2e24, 0x55585a, 0x2b2b2e, 0x4a3c2c];
   if (year < 1964) return [0x7fb5b0, 0xe6dfc8, 0xc9705a, 0x9cc0a0, 0x151515, 0x2c4a70, 0xd8d8d2, 0x8a2a26, 0x6a8fb0, 0xe9d38a, 0x33383c];
-  if (year < 1988) return [0xe8e6de, 0x8fb0c9, 0xb89a48, 0x6e7a3c, 0x6a4630, 0xa82a22, 0xd2c4a0, 0x2f4f7a, 0x1c1c1c, 0xc97a2e, 0x8a8f92, 0x3f6a50];
+  if (year < 1988) return [0xdcdad0, 0x8ba3b4, 0xa08a50, 0x646c40, 0x5e4434, 0x8c2c26, 0xc6ba9c, 0x34496a, 0x1c1c1c, 0x9a6434, 0x8a8f92, 0x46604e];
   if (year < 2004) return [0xb9bcc0, 0x6a1f24, 0x1f2f55, 0xe8e8e4, 0xc9bfa6, 0xa82a22, 0x86a6c0, 0x1c1c1c, 0x2f5a48, 0x8a8f92, 0x4a4f55];
-  return [0xd0d3d6, 0xf2f2f0, 0x1c1c1f, 0x8a8f95, 0x2f4a78, 0xa82a26, 0xf2f2f0, 0x6a6f75, 0xc4c7ca, 0x3a6a9a, 0xe4e2da, 0x9a2f2a];
+  return [0xb8bbbe, 0xe6e6e3, 0x1a1a1d, 0x7d8286, 0x2a3a56, 0x7e2522, 0xe6e6e3, 0x55595e, 0xa9acae, 0x3a5670, 0x232427, 0x43474b];
 }
 
 /** The detailed car is drawn only within this distance of the viewer, and no more than this many of them at once. */
