@@ -505,7 +505,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // No grass on the park side of Waveland and Sheffield from 1923: the Tribune's photograph of the bombed ticket booths (October 1923,
     // research/img/p2/early/) shows scored concrete right up to Sheffield's wall, and a 2003 photograph from the 'L' the same from
     // wall to curb with no tree. Waveland is taken to match it (assumption). The grass of c.1900-14 is held to 1922.
-    const walk = B('streets', 'walk', gWalk, false), grass = B('streets', 'grass', gGrass, false), conc = K(0xcfcdc6), curbK = K(year < 1950 ? 0xb9b4a8 : 0xc4c2bc), green = K(year < 1930 ? 0xd8d0a8 : 0xffffff);
+    const walk = B('streets', 'walk', gWalk, false), grass = B('streets', 'grass', gGrass, false), conc = K(0xcfcdc6), curbK = K(year < 1950 ? 0xb9b4a8 : 0xc4c2bc), green = K(year < 1930 ? 0xd8d0a8 : 0xe2d6b4);
     for (const pc of net.pieces) {
       const r = pc.r; if (r.service || !pc.inNear || !inNear(pc.m, 60)) continue;
       for (const sg of [1, -1]) {

@@ -259,7 +259,7 @@ const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x
 const OUTER = LITE ? 9500 : 13500, MIDDLE = LITE ? 5500 : 8200;
 let ROOF = ROOF_OLD; const SHINGLE = [0x4f4a46, 0x5c544d, 0x6a5a50, 0x4a4d50].map(C);
 // dark olive, some bluer, some yellower (public/photos/aerial-clark-addison-2022.jpg)
-const GREEN = [0x6f8a48, 0x84994f, 0x5f7a40, 0x94a058, 0x6d8a50, 0x858f4c].map(C); let LEAF = GREEN;
+const GREEN = [0x647e45, 0x748746, 0x587239, 0x7e8b4d, 0x617d4a, 0x747f49].map(C); let LEAF = GREEN;
 
 /** The far city for one year. */
 export function buildFar(year: number, date?: string): THREE.Group {
@@ -277,7 +277,7 @@ export function buildFar(year: number, date?: string): THREE.Group {
   const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : year < 2015 ? 0.8 : 0.9, elm = year < 1975;
   const trunkK = C(0x3d342c);
   const tree = (e: number, n: number, s: number, sd: number, to = trees, bare = false, fine = false) => {
-    const p = P(e, n, 0), sc = s * tS * (0.5 + 0.95 * hash(sd * 1.7) ** 1.3), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc * (0.82 + 0.36 * hash(sd * 3.9)), k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
+    const p = P(e, n, 0), sc = s * tS * (0.5 + 0.95 * hash(sd * 1.7) ** 1.3), h = (elm ? 28 : 24) * sc, rx = (elm ? 19 : 15) * sc * (0.82 + 0.36 * hash(sd * 3.9)), k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
     if (!bare) to.trunk(p.x, p.z, h * 0.8, 0.9 * sc, trunkK); // well into the crown, or it floats
     if (!fine) { to.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), k, sd); return; }
     // near the park a crown is several masses of leaves, not one ball

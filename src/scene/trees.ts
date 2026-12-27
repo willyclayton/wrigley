@@ -152,15 +152,19 @@ function mats() {
   const tree = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map: sprayTex(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
   tree.defines = { ...tree.defines, LEAFY: '' }; // the lamps after dark (light.ts)
   tree.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader
+    .replace('void main() {', /* glsl */`float barkH( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+      float barkN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( barkH( i ), barkH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( barkH( i + vec2( 0.0, 1.0 ) ), barkH( i + 1.0 ), f.x ), f.y ); }
+      void main() {`)
     .replace('#include <map_fragment>', /* glsl */`
       bool bark = vMapUv.x > 1.5; vec2 wood = vMapUv;
       if ( bark ) { // ridged grey-brown bark
-        float ridge = sin( wood.x * 88.0 + sin( wood.y * 2.1 ) * 1.4 ) * 0.5 + 0.5, blot = sin( wood.y * 1.3 + wood.x * 9.0 ) * 0.5 + 0.5;
+        // broken plates between short fissures
+          float ridge = smoothstep( 0.18, 0.62, 0.65 * barkN( vec2( wood.x * 26.0, wood.y * 2.6 ) ) + 0.35 * barkN( vec2( wood.x * 61.0, wood.y * 9.0 ) ) ), blot = barkN( vec2( wood.x * 4.0, wood.y * 0.7 ) );
         diffuseColor.rgb = vec3( 0.115, 0.093, 0.072 ) * ( 0.62 + 0.55 * ridge * ( 0.6 + 0.4 * blot ) ) * vColor.r;
       } else {
         #include <map_fragment>
         // far off, where the leaves run together in the smaller copies of the map, keep the crown as full as it is close to
-        vec2 tx = vMapUv * vec2( 1024.0, 512.0 ), ax = dFdx( tx ), ay = dFdy( tx ); diffuseColor.a *= 1.0 + 0.24 * max( 0.0, 0.5 * log2( max( dot( ax, ax ), dot( ay, ay ) ) ) );
+        vec2 tx = vMapUv * vec2( 1024.0, 512.0 ), ax = dFdx( tx ), ay = dFdy( tx ); diffuseColor.a *= 1.0 + 0.26 * max( 0.0, 0.5 * log2( max( dot( ax, ax ), dot( ay, ay ) ) ) - 3.0 );
       }`)
     // keep the crown's own normals on both faces of a card, and tip each card a little its own way, so that they catch the light one by one
     .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')
@@ -173,7 +177,7 @@ function mats() {
       #endif`)
     // a flat card must not shine like a sheet of paper
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.35; reflectedLight.indirectSpecular *= 0.35;'); };
-  tree.customProgramCacheKey = () => 'tree-v8';
+  tree.customProgramCacheKey = () => 'tree-v9';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: sprayTex(), alphaTest: 0.4, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'if ( vMapUv.x > 1.5 ) diffuseColor.a = 1.0; else {\n#include <map_fragment>\n}'); };
   depth.customProgramCacheKey = () => 'tree-depth-v1';
