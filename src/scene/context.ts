@@ -113,6 +113,8 @@ type Row = [number, number, number?][];
  *  3700-06 N Sheffield (W1), 2022 (research/img/p2/flickr/51816012305.jpg): three stacks of recessed porches with black rails, wide
  *  windows of three lights between them, a door in a stone surround. Its Waveland side has no close photograph: windows by turns. */
 const KNOWN: Record<number, (year: number, south: boolean) => { floors: Row[]; low: [number, number]; top?: number } | undefined> = {
+  // 3621-25 N Sheffield: the recess between its two bays, behind the porch. The doors are hidden by the columns in 1977, so theirs is a guess
+  210329877: (_, south) => south ? undefined : { floors: [[[5, OPEN.one], [9, OPEN.french], [5, OPEN.one]], [[1, OPEN.one], [1, OPEN.one], [1, OPEN.one]]], low: [OPEN.none, WALL.base] },
   158622288: (y, south) => south ? { floors: [[[1, OPEN.porch, y < 2017 ? WALL.base : WALL.red]]], low: [OPEN.cellar, y < 2017 ? WALL.base : WALL.red] } : undefined,
   210328647: (_, south) => south ? { floors: [[[6.5, OPEN.door], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[2, OPEN.none], [15, OPEN.porch], [2, OPEN.none]]], low: [OPEN.cellar, WALL.base], top: WALL.cream } : undefined,
   210328639: (_, south) => south ? { floors: [[[1, OPEN.porch]]], low: [OPEN.none, WALL.base] } : undefined,
@@ -121,7 +123,7 @@ const KNOWN: Record<number, (year: number, south: boolean) => { floors: Row[]; l
     [[2.4, OPEN.none], [9, OPEN.two], [13, OPEN.wide], [9, OPEN.door], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.door], [8, OPEN.wide], [6, OPEN.one], [3.1, OPEN.none]],
     [[2.4, OPEN.none], [9, OPEN.porch], [13, OPEN.wide], [9, OPEN.one], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.porch], [8, OPEN.wide], [6, OPEN.porch], [3.1, OPEN.none]]], low: [OPEN.cellar, WALL.base] },
 };
-const FLAT_FRONT = new Set([210329976, 210330000, 1058679139, 1058679140]);
+const FLAT_FRONT = new Set([210329877, 210329976, 210330000, 1058679139, 1058679140]);
 type Style = 'flat' | 'shop' | 'frame' | 'plain' | 'ware' | 'inst' | 'glass' | 'nbrick' | 'panel' | 'mid';
 /** Mean brick colour of each face, for gable ends drawn without the atlas. */
 const FACE_K = { red: 0x8f3f2f, brown: 0x6a4334, stone: 0xb9b2a2, buff: 0xc2a676 } as const;
@@ -133,9 +135,11 @@ const LOST: Lost[] = [
   { feature: 'seminary', from: 1892, to: 1914, p: [[252, 339], [321, 333], [318, 303], [250, 309]], storeys: 2.5, roof: 'hip', color: 0x6e4638, style: 'inst', roofK: 0x3f3d3b }, // president's house: dark brick, 2½ storeys, steep dark roof (1914 photographs)
   // 3627, 3631 and 3633 N Sheffield, three-flats demolished 2025-26 (greystone and brick fronts in the 2007 photographs)
   ...([[47, 74, 'stone'], [77, 112, 'stone'], [114, 137, 'buff']] as [number, number, 'stone' | 'buff'][]).map(([n0, n1, face]): Lost => ({ feature: 'sheffieldFlats', from: 1905, to: 2024, p: G(449, n0, 540, n1), storeys: 3, color: 0x9a5a44, style: 'flat', face })),
-  // 3617-3621 N Sheffield before the lot was cleared (a continuous row in the 1951 aerial, a parking lot by 2002)
-  { feature: 'blockOld', from: 1905, to: 1995, p: G(445, -43, 540, -13), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'stone' },
-  { feature: 'blockOld', from: 1905, to: 1995, p: G(445, -75, 540, -46), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'red' },
+  // 3617 and 3619 N Sheffield (a continuous row in the 1951 aerial). In 1970 (public/photos/cubs-reds-1970.jpg) 3619 is a two-storey
+  // greystone and the L shows through the gap where 3617 stood; on 6 August 1977 both are gone and cars park against 3621-25
+  // (Library of Congress afc1981004.b71991, frames 17-26). Each is held to the year before it is seen gone, an assumption.
+  { feature: 'blockOld', from: 1905, to: 1976, p: G(445, -43, 540, -13), storeys: 2, color: 0x9a5a44, style: 'flat', face: 'stone' },
+  { feature: 'blockOld', from: 1905, to: 1969, p: G(445, -75, 540, -46), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'red' },
   // older corner building at Addison and Sheffield: gone by June 2010, when the cream Sports Corner stands (research/img/p2/flickr/5023378415.jpg)
   { feature: 'blockOld', from: 1914, to: 2009, p: G(440, -219, 499, -146), storeys: 2, color: 0x8f6b55, style: 'shop', face: 'brown' },
   // frame houses on Waveland where the rooftop buildings now stand (1951 aerial, 1978 photograph)
@@ -178,9 +182,11 @@ const LOST: Lost[] = [
 const LOTS: [string, number, number, P2[]][] = [
   ['parking', 1963, 2100, G(-431, 428, -250, 540)], // north-west of Seminary and Waveland (c.2002 orthophoto)
   ['parking', 1976, 2100, G(437, 428, 560, 500)], // the former filling station at Waveland and Sheffield
-  ['parking', 1996, 2005, G(440, -76, 560, -13)],
+  // 3617-19 N Sheffield: open ground at 3617 in 1970 (its parking then is an assumption), a paved lot over both in August 1977 (frames
+  // 17-26 of afc1981004.b71991) and in the c.2002 orthophoto; the years between are held, an assumption
+  ['parking', 1970, 1976, G(440, -76, 560, -45)], ['parking', 1977, 2005, G(440, -76, 560, -13)],
   ['parking', 1980, 2015, G(318, -342, 364, -289)], // the corner lot at Addison and Sheffield (14 August 2012 photograph)
-  ['parking', 1965, 2100, G(-731, -564, -454, -439)], // surface lot south-west of Clark and Addison (mapped today as a parking lot) // 3617-3621 N Sheffield between demolition and rebuilding
+  ['parking', 1965, 2100, G(-731, -564, -454, -439)], // surface lot south-west of Clark and Addison (mapped today as a parking lot)
 ];
 
 /** Year something is first drawn on each mapped roof. Only 1050 W Waveland (1999) has a published year; W4 and W7 follow their
@@ -980,6 +986,46 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           sg5.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nf - 0.4, yB), P3g(eb, nb, yB), roofK, [0, 0, 0, 0.8, 0.8, 0.8]); sg5.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nb, yB), P3g(ea, nb, yA), roofK, [0, 0, 0.8, 0.8, 0.8, 0]);
           pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB - 0.7), P3g(eb, nf - 0.45, yB), trimK); pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB), P3g(ea, nf - 0.45, yA), trimK);
         }
+      }
+    }
+    // S10, 3621-25 N Sheffield, as on 6 August 1977 (Library of Congress afc1981004.b71991, frames 17-26): rough stone, a course over
+    // each floor of the two bays, and between them a porch of five round columns under a stone entablature. Held for all years, an
+    // assumption; the 1970 photograph shows the same front and the railed ledge over the porch. Sizes are read to about 1 ft.
+    const s10 = bld(210329877);
+    if (s10) {
+      const pl = B(classify(s10), 'plain'), stK = K(0xb3ac9d).multiplyScalar(soot1), dkK = K(0x8f897c).multiplyScalar(soot1), ironK = K(0x2a2a29);
+      const bx = (e: number, n: number, y: number, de: number, hh: number, dn: number, k: THREE.Color) => { const q = fromGrid(e, n); pl.box(q[0], q[1], y, de, hh, dn, aE, k); };
+      for (const n of [1.5, 35]) for (const y of [14.1, 25.6]) bx(449.85, n, y, 0.5, 0.7, n < 9 ? 15.4 : 14.4, stK);
+      bx(451.6, 18.5, -0.7, 4.8, 3.7, 19, dkK); // the porch floor
+      for (let i = 0; i < 5; i++) bx(448.7 - i * 0.95, 18.5, -0.7, 0.96, 3.1 - i * 0.62, 8, dkK); // the steps up to it
+      for (const n of [14, 23]) bx(446.8, n, -0.7, 4.6, 3.2, 1, stK);
+      for (let i = 0; i < 5; i++) { const q = fromGrid(450.3, 10.7 + i * 3.9), c = new THREE.CylinderGeometry(0.62, 0.74, 8.7, 12); c.translate(q[0], 3.4 + 4.35, -q[1]); pl.add(c, stK); bx(450.3, 10.7 + i * 3.9, 3, 1.8, 0.45, 1.8, stK); bx(450.3, 10.7 + i * 3.9, 12, 1.7, 0.6, 1.7, stK); }
+      bx(451.6, 18.5, 12.6, 4.9, 1.7, 19, stK); bx(451.4, 18.5, 14.3, 5.7, 0.4, 19.4, dkK);
+      // the iron fire escape: a landing at each upper floor, railed, and the stair between them. First seen in 1977; held after it
+      if (year >= 1977) {
+        const rail = (n0: number, n1: number, y: number) => {
+          bx(448, (n0 + n1) / 2, y, 3.4, 0.14, n1 - n0, ironK);
+          for (const yy of [1.5, 3]) { bx(446.4, (n0 + n1) / 2, y + yy, 0.12, 0.12, n1 - n0, ironK); for (const n of [n0, n1]) bx(448, n, y + yy, 3.3, 0.12, 0.12, ironK); }
+          for (let n = n0; n <= n1 + 0.01; n += (n1 - n0) / 6) bx(446.4, n, y, 0.12, 3, 0.12, ironK);
+          for (const n of [n0 + 2, n1 - 2]) bx(448.6, n, y - 1, 2.4, 0.15, 0.15, ironK);
+        };
+        rail(-1, 27, 15.4); rail(13, 27, 26.6);
+        for (let i = 0; i < 15; i++) { const t = (i + 0.5) / 15; bx(447.4, 2 + 12 * t, 15.4 + 11.2 * t, 2, 0.12, 0.75, ironK); for (const e of [446.4, 448.4]) bx(e, 2 + 12 * t, 15.2 + 11.2 * t, 0.12, 0.85, 0.85, ironK); }
+      }
+      // the parking sign painted on the brick side wall, facing the lot, its words as read in 1977. The top of the dark field is out of
+      // the frames. Held while the lot is open, an assumption: no later photograph shows this wall
+      if (year >= 1977 && year <= 2005) {
+        const m = canvasMat('dollarSigns77', 832, 736, (c, W) => {
+          c.clearRect(0, 0, W, 736); c.fillStyle = '#34322f'; c.fillRect(0, 0, W, 320); c.fillRect(260, 592, W - 420, 120); c.fillStyle = '#d9d5ca'; c.fillRect(0, 320, W, 272);
+          c.textBaseline = 'middle'; const t = (x: string, cx: number, y: number, w: number, font: string, k: string) => { c.font = font; c.fillStyle = k; c.textAlign = 'center'; c.fillText(x, cx, y, w); };
+          const A = 'Arial, Helvetica, sans-serif', lt = '#e4e0d6', dk = '#2b2926';
+          t('PARKING', W / 2, 118, 780, `900 180px ${A}`, lt); t('Reserved Parking', 240, 264, 430, `italic 700 62px ${A}`, lt); t('421-4136', 630, 240, 250, `700 50px ${A}`, lt); t('282-7366', 630, 290, 250, `700 50px ${A}`, lt);
+          t('POSITIVELY NOT RESPONSIBLE for', W / 2, 364, 780, `700 54px ${A}`, dk); t('THEFT or DAMAGE', W / 2, 424, 540, `700 56px ${A}`, dk);
+          t('WEEKLY-MONTHLY PARKING Available', W / 2, 478, 780, `italic 700 44px ${A}`, dk); t('Cars without CURRENT PIONEER Stickers', W / 2, 522, 780, `italic 700 38px ${A}`, dk); t('WILL BE TOWED', 470, 566, 380, `italic 700 44px ${A}`, dk);
+          t('DOLLAR SIGNS INC.', 460, 650, 340, `700 42px ${A}`, lt);
+        }, 0, true) as THREE.MeshStandardMaterial;
+        const q = fromGrid(463.2, -7.12), nr = fromGrid(0, -1), w = new THREE.Mesh(new THREE.PlaneGeometry(13, 11.5), m);
+        w.position.set(q[0] + nr[0] * 0.05, 12.6 + 5.75, -(q[1] + nr[1] * 0.05)); w.rotation.y = Math.atan2(nr[0], -nr[1]); w.userData.feature = 'parking'; g.add(w);
       }
     }
     // S4, 3643-45 N Sheffield: the footprint's two projecting ends are bay towers; they rise above the eaves under small hipped
