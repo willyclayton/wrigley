@@ -181,15 +181,16 @@ export class Sky {
         // billows: round lumps a quarter mile across, smaller ones on those, and a fray at the edge
         vec4 b = textureLod(noise, p / vec3(5600.0, 5000.0, 5600.0), 0.0); float up = smoothstep(0.0, 0.10, h);
         x += ((b.r - 0.52) * 0.46 + (b.g - 0.5) * 0.20) * mix(0.5, 1.0, up);
-        if (fine) { vec4 e = textureLod(noise, p / 1500.0 + 0.37, 0.0), w = textureLod(noise, p / 620.0 + 0.71, 0.0);
+        if (fine) { vec4 e = textureLod(noise, p / 1500.0 + 0.37, 0.0);
           // the top edge boils in small hard lumps; the lee and the foot come apart in wisps
-          x += ((e.g - 0.5) * 0.12 + (e.b - 0.5) * 0.07 + (w.g - 0.5) * 0.05) * mix(1.5, 1.0, up); }
+          x += ((e.g - 0.5) * 0.12 + (e.b - 0.5) * 0.07) * mix(1.5, 1.0, up); }
         return clamp(x * mix(2.2, 6.0, up), 0.0, 1.0) * smoothstep(-0.005, 0.03 + 0.03 * b.g, h);
       }
       float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.0795775; }
       /** Sunlight that has met cloud of depth x on its way, scattered again and again: each round reaches twice as deep, holds
-       *  half as much, and has half as much of a direction left. */
-      float many(float x, float c) { float s = 0.0, a = 1.0; for (int k = 0; k < 6; k++) { s += a * exp(-x * a) * mix(hg(c, 0.70 * a), hg(c, -0.20 * a), 0.5); a *= 0.5; } return s; }
+       *  half as much, and has half as much of a direction left. two() is worked out once a ray. */
+      float two(float c, float a) { return a * mix(hg(c, 0.70 * a), hg(c, -0.20 * a), 0.5); }
+      float many(float x, vec4 ph) { return dot(ph, exp(-x * vec4(1.0, 0.5, 0.25, 0.10))); }
       /** Ice cloud: streaks drawn out by the wind, in patches. */
       float streaks(vec2 px) {
         vec2 q = px / size * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 0.96 || ice <= 0.0) return 0.0;
@@ -206,14 +207,14 @@ export class Sky {
         // the layer curves with the earth, so clouds come down to the horizon
         float b = RE * n.y, t0 = -b + sqrt(b * b + 2.0 * RE * LO), t1 = -b + sqrt(b * b + 2.0 * RE * HI); t1 = min(t1, t0 + 60000.0);
         float dt = max(70.0, (t1 - t0) / 90.0), t = t0 + j * dt;
-        float T = 1.0, sunS = 0.0, skyS = 0.0, c = dot(n, sun);
+        float T = 1.0, sunS = 0.0, skyS = 0.0, c = dot(n, sun); vec4 ph = vec4(two(c, 1.0), two(c, 0.5), two(c, 0.25), two(c, 0.10) * 1.6);
         for (int i = 0; i < 96; i++) {
           if (t > t1) break; vec3 p = n * t; p.y += (p.x * p.x + p.z * p.z) / (2.0 * RE);
           float s = dens(p, true); if (s <= 0.0) { t += dt; continue; }
           float od = 0.0, l = 110.0; vec3 lp = p; for (int k = 0; k < 5; k++) { lp += sun * l; od += dens(lp, k < 2) * l; l *= 1.8; }
           float h = clamp((p.y - LO) / (HI - LO), 0.0, 1.0), sig = s * 0.0085, x = od * 0.0085;
           // light straight from the sun, light scattered many times inside, and the dark edge seen from the sun's side
-          float beer = many(x, c) * 5.2; beer *= mix(1.0, 1.0 - exp(-x * 2.0 - s * 1.6), 0.45 * clamp(0.5 - 0.5 * c + 0.3, 0.0, 1.0));
+          float beer = many(x, ph) * 5.2; beer *= mix(1.0, 1.0 - exp(-x * 2.0 - s * 1.6), 0.45 * clamp(0.5 - 0.5 * c + 0.3, 0.0, 1.0));
           float a = 1.0 - exp(-sig * dt); sunS += T * a * beer;
           // skylight comes from above: less of it in the creases and under the heap
           float roof = dens(p + vec3(0.0, 170.0, 0.0), false) * 230.0 + dens(p + vec3(0.0, 520.0, 0.0), false) * 420.0;
