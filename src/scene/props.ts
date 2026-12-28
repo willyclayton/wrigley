@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, hash } from './geom';
 import { registerCache } from './cache';
-import { painted } from './canvas';
 
 /** Accumulates quads, polygons and whole geometries into one buffer with position, uv and vertex colour. */
 export class GB {
@@ -68,156 +67,12 @@ function fuse(parts: THREE.BufferGeometry[]): THREE.BufferGeometry { const b = n
 const protos = registerCache(new Map<string, THREE.BufferGeometry>());
 const proto = (key: string, make: () => THREE.BufferGeometry) => { let g = protos.get(key); if (!g) { g = make(); protos.set(key, g); } return g; };
 
-/** A street tree in two parts, bark and leaves, about 34 ft tall at scale 1 (trunk base at the origin). The limbs branch three
- *  times; leaf clusters (crossed cards with a cut-out leaf texture) sit at the ends of the last limbs and along the ones before.
- *  `vase` gives the American elm: a short trunk that splits into steep limbs arching out into a high, wide crown with drooping
- *  edges, `round` the rounder crown of the lindens, honey locusts and maples planted since, `column` the narrow upright tree
- *  in leaf almost to the ground that stands in the brick beds on Gallagher Way (2018, 2024 photographs; planting.ts). */
-export type TreeKind = 'round' | 'elm' | 'column';
-function treeParts(form: TreeKind): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
-  const vase = form === 'elm', column = form === 'column', key = 'tree5' + form, hit = protos.get(key);
-  if (hit) return { wood: hit, leaves: protos.get(key + 'L')! };
-  let sd = vase ? 1234567 : 7654321; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const V = THREE.Vector3, bark = C(0x463a30), wp: number[] = [], wc: number[] = [], wi: number[] = [];
-  const tips: { p: THREE.Vector3; s: number; d: THREE.Vector3 }[] = [];
-  /** A tapered tube from a to b. */
-  const tube = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, n: number) => {
-    const ax = b.clone().sub(a).normalize(), ref = Math.abs(ax.y) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0);
-    const e1 = new V().crossVectors(ax, ref).normalize(), e2 = new V().crossVectors(ax, e1), base = wp.length / 3;
-    for (const [c, rr, sh] of [[a, ra, 0.75], [b, rb, 0.95]] as [THREE.Vector3, number, number][]) for (let i = 0; i < n; i++) {
-      const t = (i / n) * Math.PI * 2, q = c.clone().addScaledVector(e1, Math.cos(t) * rr).addScaledVector(e2, Math.sin(t) * rr);
-      wp.push(q.x, q.y, q.z); const k = sh * (0.85 + 0.15 * Math.cos(t)); wc.push(bark.r * k, bark.g * k, bark.b * k);
-    }
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n; wi.push(base + i, base + j, base + n + j, base + i, base + n + j, base + n + i); }
-  };
-  /** Turn a direction away from itself by `tilt`, round it by `az`. */
-  const turn = (d: THREE.Vector3, tilt: number, az: number) => {
-    const ref = Math.abs(d.y) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0), e1 = new V().crossVectors(d, ref).normalize(), e2 = new V().crossVectors(d, e1);
-    return d.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(e1, Math.sin(tilt) * Math.cos(az)).addScaledVector(e2, Math.sin(tilt) * Math.sin(az)).normalize();
-  };
-  // shape of each order of limb: [children, tilt from the parent, length, radius at the base, sides]
-  const plan = vase
-    ? [[5, 0.42, 15, 0.62, 5], [3, 0.5, 10.5, 0.36, 4], [3, 0.62, 7, 0.2, 3]]
-    : [[3, 0.72, 10, 0.5, 5], [3, 0.6, 8.5, 0.3, 4], [3, 0.62, 6, 0.17, 3]];
-  const grow = (p: THREE.Vector3, d: THREE.Vector3, order: number) => {
-    const [nk, tilt, len, rad, sides] = plan[order], az0 = r() * Math.PI * 2;
-    for (let i = 0; i < nk; i++) {
-      let dir = turn(d, tilt * (0.75 + 0.5 * r()), az0 + (i / nk) * Math.PI * 2 + (r() - 0.5) * 0.9);
-      if (dir.y < 0.15) dir = dir.setY(0.15).normalize();
-      const L = len * (0.8 + 0.4 * r());
-      // each limb in two pieces, bending outward and (for the elm's outer twigs) down
-      const mid = p.clone().addScaledVector(dir, L * 0.5), out = new V(dir.x, 0, dir.z).normalize();
-      const d2 = dir.clone().addScaledVector(out, 0.35).add(new V(0, vase && order === 2 ? -0.35 : order === 2 ? -0.1 : 0, 0)).normalize();
-      const end = mid.clone().addScaledVector(d2, L * 0.5);
-      tube(p, mid, rad, rad * 0.8, sides); tube(mid, end, rad * 0.8, rad * 0.55, sides);
-      if (order < plan.length - 1) { grow(end, d2, order + 1); if (order > 0) tips.push({ p: mid, s: 0.8, d: d2 }); }
-      else { tips.push({ p: end, s: 1, d: d2 }); tips.push({ p: mid.clone().lerp(end, 0.3), s: 0.85, d: d2 }); }
-    }
-  };
-  if (column) {
-    // one straight leader, 34 ft at scale 1, with short steep limbs all the way up it
-    tube(new V(0, -0.5, 0), new V(0.1, 16, 0.1), 0.5, 0.34, 6); tube(new V(0.1, 16, 0.1), new V(0, 31, 0), 0.34, 0.08, 5);
-    for (let y = 3; y < 31; y += 1.9) { const t = (y - 3) / 28, wide = 5.6 * Math.min(1, 0.5 + t * 2.6) * Math.pow(1 - t, 0.62) + 0.5, az0 = r() * 6.3;
-      for (let i = 0; i < 5; i++) { const az = az0 + i * 1.257 + (r() - 0.5) * 0.7, R = wide * (0.72 + 0.4 * r()), a = new V(0, y, 0), d = new V(Math.cos(az), 1.1 + r() * 0.5, Math.sin(az)).normalize(), b = new V(Math.cos(az) * R, y + R * (0.7 + 0.4 * r()), Math.sin(az) * R); tube(a, b, 0.12, 0.05, 3); tips.push({ p: b, s: 0.46 + 0.16 * r(), d }); if (i % 2) tips.push({ p: a.clone().lerp(b, 0.45), s: 0.5, d }); } }
-  } else {
-  const trunkH = vase ? 11 : 8, top = new V(0.4, trunkH, -0.2);
-  tube(new V(0, -0.5, 0), new V(0.15, trunkH * 0.5, -0.05), vase ? 1.25 : 0.85, vase ? 0.95 : 0.65, 7);
-  tube(new V(0.15, trunkH * 0.5, -0.05), top, vase ? 0.95 : 0.65, vase ? 0.8 : 0.55, 7);
-  grow(top, new V(0.04, 1, -0.02).normalize(), 0);
-  }
-  const wood = new THREE.BufferGeometry();
-  wood.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wood.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); wood.setIndex(wi); wood.computeVertexNormals();
-  // leaves: three crossed cards per cluster; normals point out from the middle of the crown so the whole crown shades as one
-  // mass, and the colour darkens toward the inside and the underside
-  const box = new THREE.Box3(); for (const t of tips) box.expandByPoint(t.p);
-  const cen = box.getCenter(new V()), R = box.getSize(new V()).multiplyScalar(0.5);
-  const lp: number[] = [], ln: number[] = [], lu: number[] = [], lc: number[] = [], li: number[] = [];
-  for (const t of tips) {
-    const warm = r() * 2 - 1, cs = (vase ? 4.6 : 4.4) * t.s * (0.8 + 0.4 * r()), c = t.p.clone().addScaledVector(t.d, cs * 0.35);
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3));
-    const axes = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)].map(a => a.applyQuaternion(q));
-    for (let k = 0; k < 3; k++) {
-      const a = axes[k], b = axes[(k + 1) % 3], base = lp.length / 3, u0 = r() < 0.5 ? 0 : 1;
-      for (const [sa, sb] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const v = c.clone().addScaledVector(a, sa * cs).addScaledVector(b, sb * cs); lp.push(v.x, v.y, v.z);
-        const rel = new V((v.x - cen.x) / R.x, (v.y - cen.y) / Math.max(R.y, 1) + 0.35, (v.z - cen.z) / R.z), n = rel.clone().normalize(); ln.push(n.x, n.y, n.z);
-        lu.push(sa > 0 ? 1 - u0 : u0, sb > 0 ? 1 : 0);
-        const reach = Math.min(1, rel.length() * 0.9), k2 = (0.5 + 0.5 * reach) * (0.78 + 0.22 * Math.max(-1, Math.min(1, rel.y))) * (0.9 + 0.2 * r());
-        { const w = warm * reach; lc.push(k2 * (1 + 0.16 * w), k2 * (1 + 0.04 * w), k2 * (1 - 0.12 * w)); }
-      }
-      li.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-    }
-  }
-  const leaves = new THREE.BufferGeometry();
-  leaves.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); leaves.setAttribute('normal', new THREE.Float32BufferAttribute(ln, 3));
-  leaves.setAttribute('uv', new THREE.Float32BufferAttribute(lu, 2)); leaves.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3)); leaves.setIndex(li);
-  protos.set(key, wood); protos.set(key + 'L', leaves);
-  return { wood, leaves };
-}
-let leafTexV: THREE.CanvasTexture | null = null;
-/** A spray of leaves on a clear ground: twigs reaching out from the middle, each with its leaves, about nine feet across, so
- *  that a leaf comes out near its real size. Ragged at the edge and open enough to see sky through. */
-function leafTex(): THREE.CanvasTexture {
-  if (leafTexV) return leafTexV;
-  const S = 512, t = painted(S, S, x => {
-  let sd = 99; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const leaf = (px: number, py: number, rot: number, L: number, l: number) => {
-    x.fillStyle = `hsl(${78 + r() * 28},${34 + r() * 22}%,${l}%)`;
-    const c = Math.cos(rot), s = Math.sin(rot), w = L * (0.34 + r() * 0.2); // narrower where it is seen edge on
-    x.beginPath(); x.moveTo(px - c * L, py - s * L); x.quadraticCurveTo(px - s * w, py + c * w, px + c * L, py + s * L); x.quadraticCurveTo(px + s * w, py - c * w, px - c * L, py - s * L); x.fill();
-  };
-  // shaded leaves behind, sunlit ones in front
-  for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 46; i++) {
-    const a0 = r() * Math.PI * 2, reach = S * (0.26 + 0.22 * Math.sqrt(r())), bend = (r() - 0.5) * 0.9; let px = S / 2 + (r() - 0.5) * S * 0.22, py = S / 2 + (r() - 0.5) * S * 0.22;
-    const n = 20; x.strokeStyle = 'rgba(62,50,34,0.9)'; x.lineWidth = 1.1; x.beginPath(); x.moveTo(px, py);
-    const at: [number, number, number][] = []; for (let k = 0; k < n; k++) { const a = a0 + bend * k / n; px += Math.cos(a) * reach / n; py += Math.sin(a) * reach / n; if (Math.hypot(px - S / 2, py - S / 2) > S * 0.485) break; at.push([px, py, a]); x.lineTo(px, py); }
-    if (pass < 2) x.stroke();
-    for (const [qx, qy, a] of at) for (const side of [-1, 1]) { if (r() < 0.12) continue; const L = 5.5 + r() * 5, rot = a + side * (0.6 + r() * 0.7), l = 15 + pass * 7 + r() * 13; leaf(qx + Math.cos(rot) * L, qy + Math.sin(rot) * L, rot, L, l); }
-  }
-  }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return (leafTexV = t);
-}
-let treeMatsV: { bark: THREE.MeshStandardMaterial; leaf: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } | null = null;
-function treeMats() {
-  if (treeMatsV) return treeMatsV;
-  const bark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, map: leafTex(), alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide });
-  leaf.defines = { ...leaf.defines, LEAFY: '' }; // the lamps after dark (light.ts)
-  // keep the crown's own normals on both faces of a card
-  leaf.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')
-      // each card tips the crown's normal a little its own way, so that leaves catch the light one by one
-      + '\n{ vec3 card = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); normal = normalize( normal + card * ( dot( card, normal ) < 0.0 ? -0.55 : 0.55 ) ); }')
-      // far off, where the leaves run together in the smaller copies of the map, keep the crown as full as it is close to
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        { vec2 tx = vMapUv * 512.0, ax = dFdx( tx ), ay = dFdy( tx ); diffuseColor.rgb *= vec3( 1.36, 1.40, 1.22 ); diffuseColor.a *= 1.0 + 0.32 * max( 0.0, 0.5 * log2( max( dot( ax, ax ), dot( ay, ay ) ) ) ); }`)
-      // light through the leaves: seen from the shaded side, a crown glows yellow-green with the sun behind it
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        #if NUM_DIR_LIGHTS > 0
-        { vec3 sd = directionalLights[ 0 ].direction; float thru = pow( max( dot( - normalize( vViewPosition ), sd ), 0.0 ), 3.0 ) * 0.8 + 0.22 * max( 0.35 - dot( normal, sd ), 0.0 );
-          reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.05, 1.0, 0.42 ) * thru * 0.42 * vColor.r; }
-        #endif`); };
-  leaf.customProgramCacheKey = () => 'leaf-v6';
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTex(), alphaTest: 0.42, side: THREE.DoubleSide });
-  return (treeMatsV = { bark, leaf, depth });
-}
-/** Instanced street trees: bark and leaves, the leaves casting dappled shadows. */
-export function treeMeshes(form: TreeKind, places: Place[], feature: string): THREE.InstancedMesh[] {
-  const p = treeParts(form), m = treeMats(), out: THREE.InstancedMesh[] = [], N = places.length > 30 ? 5 : 1, by: Place[][] = Array.from({ length: N }, () => []);
-  // in sectors round the park, so that those behind the viewer are left out: all together they are some 370,000 triangles
-  for (const q of places) by[Math.min(N - 1, Math.floor((Math.atan2(q.v - 150, q.u - 150) / (2 * Math.PI) + 0.5) * N))].push(q);
-  for (const at of by) {
-    const w = instances(p.wood, m.bark, at, feature), l = instances(p.leaves, m.leaf, at, feature); if (!w || !l) continue;
-    l.customDepthMaterial = m.depth; for (const o of [w, l]) { o.computeBoundingSphere(); o.boundingSphere!.radius += 3; /* they sway */ o.frustumCulled = true; out.push(o); }
-  }
-  return out;
-}
-
 const cyl = (r0: number, r1: number, h: number, y: number, k: THREE.Color, seg = 10) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1, true); g.translate(0, y + h / 2, 0); return paint(g, k); };
 const bx = (w: number, h: number, d: number, x: number, y: number, z: number, k: THREE.Color) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return paint(g, k); };
 
-export type LampKind = 'post' | 'cobra' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll';
+export type LampKind = 'post' | 'cobra' | 'cobraRod' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll' | 'scrollBare';
 /** Where the light of each kind of lamp sits, in the lamp's own frame (x toward the roadway). */
-export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4] };
+export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], cobraRod: [10.2, 29], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4], scrollBare: [4.3, 22.4] };
 /** Street lamps. The arm or lantern reaches toward +x (the roadway). */
 export function lampGeo(kind: LampKind): THREE.BufferGeometry {
   return proto('lamp' + kind, () => {
@@ -237,15 +92,23 @@ export function lampGeo(kind: LampKind): THREE.BufferGeometry {
       }
       return fuse(g);
     }
-    if (kind === 'scroll') {
+    if (kind === 'scroll' || kind === 'scrollBare') {
       // Clark and Addison in 2018: a black post with a scroll arm and a hanging acorn lantern, a pair of blue banners across it
-      // (research/img/p2/clark/42675599654.jpg, 42488124325.jpg); the banners' words are not drawn
+      // (research/img/p2/clark/42675599654.jpg, 42488124325.jpg); the banners' words are not drawn. From 2024 the
+      // banners are pictures of their own (streetFurniture.ts), and this is the post with its brackets.
       // a tall post with a finial; the lantern hangs at about 22 ft, well above the 12-14 ft signal heads (42488124325)
       const k = C(0x17191b), bn = C(0x1f3c8c), g: THREE.BufferGeometry[] = [cyl(0.2, 0.34, 24.5, 0, k), cyl(0.55, 0.65, 2.4, 0, k), cyl(0.02, 0.18, 1.6, 24.5, k), bx(4.4, 0.18, 0.18, 2.2, 24, 0, k)];
       const curl = new THREE.TorusGeometry(0.9, 0.07, 6, 16, Math.PI * 1.5); curl.translate(1.3, 23, 0); g.push(paint(curl, k));
       const gl = new THREE.SphereGeometry(0.6, 14, 8); gl.scale(1, 1.3, 1); gl.translate(4.3, 22.4, 0); g.push(paint(gl, C(0xf4eed8)), bx(1.1, 0.35, 1.1, 4.3, 23.3, 0, k), bx(0.12, 0.6, 0.12, 4.3, 23.7, 0, k));
+      if (kind === 'scrollBare') { g.push(bx(4.6, 0.1, 0.1, 0, 15.85, 0, k), bx(4.6, 0.1, 0.1, 0, 9.15, 0, k)); return fuse(g); }
       g.push(bx(4.2, 0.1, 0.1, 0, 14.6, 0, k), bx(4.2, 0.1, 0.1, 0, 9.6, 0, k), bx(1.6, 4.9, 0.06, -1.25, 12.1, 0, bn), bx(1.6, 4.9, 0.06, 1.25, 12.1, 0, bn));
       return fuse(g);
+    }
+    if (kind === 'cobraRod') {
+      // a plain round pole, its long arm of two rods that meet two thirds of the way out, rising a little to the lamp (Sheffield, 6 August
+      // 1977, Library of Congress afc1981004.b71991, research/img/realism-new/loc1977-22.jpg); every cobra head from 1956 to 1999, an assumption
+      const k = C(0x84898a), rod = (x0: number, y0: number, x1: number, y1: number) => { const L = Math.hypot(x1 - x0, y1 - y0), b = bx(L, 0.2, 0.2, 0, 0, 0, k); b.rotateZ(Math.atan2(y1 - y0, x1 - x0)); b.translate((x0 + x1) / 2, (y0 + y1) / 2, 0); return b; };
+      return fuse([cyl(0.27, 0.4, 28.4, 0, k), rod(0, 27.4, 3.4, 28.5), rod(3.4, 28.5, 6.4, 29.2), rod(0, 25.2, 3.4, 27.5), rod(3.4, 27.5, 6.4, 29.1), rod(6.3, 29.17, 9, 29.4), bx(2.5, 0.42, 1, 10.1, 29.42, 0, C(0x9ea4a6)), bx(1.5, 0.42, 0.8, 10.3, 29.05, 0, C(0xe9e7d8))]);
     }
     if (kind === 'cobra') {
       // the arm leaves the top of the pole and bends out over the street (2006, 2017 photographs research/img/p2/outfield/

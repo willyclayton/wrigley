@@ -5,6 +5,7 @@ import { NEAR } from './context';
 import { DAY } from './daylight';
 import { EXPOSURE, TO_SCENE } from './light';
 import { TOWERS } from '../data/towers';
+import { season } from './trees';
 
 // The city beyond the modelled blocks, out to the haze: the land with its street grid, Lincoln Park and the lake; the
 // two- and three-flats, courtyard buildings, shops and garages of Lake View block by block, with their trees; the 'L'
@@ -53,7 +54,7 @@ const common = /* glsl */`
 
 function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, sun: DAY.sun, haze: DAY.haze, fogD: DAY.fogD, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol },
+    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, sun: DAY.sun, haze: DAY.haze, fogD: DAY.fogD, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, thin: { value: 0 } },
     vertexShader: /* glsl */`
       attribute vec3 color; attribute vec3 wall; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
       #ifdef USE_INSTANCING
@@ -69,12 +70,17 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
         p = modelMatrix * p; vW = p.xyz;
         gl_Position = projectionMatrix * viewMatrix * p; }`,
     fragmentShader: common + /* glsl */`
-      varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall;
+      varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall; uniform float thin;
       void main() {
         vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0; bool tree = ${kind === 'tree' ? 'true' : 'vWall.z < -0.5'};
-        if (tree) { // leaves: clumps of light and dark, finer than the crown's own facets, that average out with distance
-          float fine = 1.0 - smoothstep(1.2, 4.0, length(fwidth(vW))), a = vn(vW.xz * 0.42 + vW.y * 0.31), b = vn(vW.zx * 0.16 - vW.y * 0.2);
-          c *= 0.80 + 0.42 * mix(0.5, a, fine) * (0.6 + 0.8 * b); n = normalize(n + (vec3(a, b, vn(vW.xz * 0.5 + 9.0)) - 0.5) * 0.9 * fine);
+        if (tree) { // leaves: clumps of light and dark at three sizes, each fading out where it gets too small to see
+          float px = length(fwidth(vW)), f1 = 1.0 - smoothstep(0.5, 1.6, px), f2 = 1.0 - smoothstep(1.6, 5.0, px), f3 = 1.0 - smoothstep(5.0, 16.0, px);
+          vec2 qa = vW.xz * 0.9 + vec2(vW.y * 0.77, -vW.y * 0.61), qb = vW.zx * 0.31 + vec2(-vW.y * 0.27, vW.y * 0.23), qc = vW.xz * 0.115 + vW.y * 0.09;
+          float a = mix(0.5, vn(qa), f1), b = mix(0.5, vn(qb), f2), d = mix(0.5, vn(qc), f3);
+          ${kind === 'tree' ? `// the edge of a crown is ragged and lets the sky through: past the noise nothing is drawn (2022 aerial)
+          float rim = dot(n, normalize(cameraPosition - vW)); if (rim < (0.62 * b + 0.42 * a - 0.12) * (0.25 + 0.75 * f2) * (0.55 + thin) || a * 0.45 + b * 0.55 < thin * 0.55) discard;` : ''}
+          float deep = a * 0.3 + b * 0.45 + d * 0.25; c *= (0.42 + 1.2 * smoothstep(0.16, 0.8, deep)) * mix(vec3(0.86, 0.95, 1.06), vec3(1.1, 1.04, 0.86), smoothstep(0.2, 0.75, deep));
+          n = normalize(n + (vec3(b, d, vn(qb + 9.0)) - 0.5) * 1.5 * f2);
         } else if (vWall.z < 0.5 && n.y > 0.9) { // flat roofs: patches, ponding and seams
           float fine = 1.0 - smoothstep(2.0, 9.0, length(fwidth(vW)));
           c *= 0.92 + 0.28 * mix(0.5, vn(vW.xz / 13.0) * 0.65 + vn(vW.xz / 3.7) * 0.35, fine);
@@ -139,7 +145,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
           }
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
-        float amb = tree ? 0.5 + 0.22 * n.y : 0.60 + 0.10 * n.y;
+        float amb = tree ? 0.42 + 0.24 * n.y : 0.60 + 0.10 * n.y;
         c *= amb * dayAmb + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
         ${kind === 'bld' || kind === 'block' ? 'if (!tree) c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * mix(1.0, 1.3, sunK); // under a bright sky the walls and roofs light one another' : ''}
         c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.62'};
@@ -266,11 +272,14 @@ const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x
 /** How far the low city is built: every lot to here, then repeated blocks, then blocks in outline; beyond, painted. */
 const OUTER = LITE ? 9500 : 13500, MIDDLE = LITE ? 5500 : 8200;
 let ROOF = ROOF_OLD; const SHINGLE = [0x4f4a46, 0x5c544d, 0x6a5a50, 0x4a4d50].map(C);
-const LEAF = [0x58763a, 0x668542, 0x4c6a34, 0x728d4a, 0x5d7b3e].map(C);
+// dark olive, some bluer, some yellower (public/photos/aerial-clark-addison-2022.jpg)
+const GREEN = [0x647e45, 0x748746, 0x587239, 0x7e8b4d, 0x617d4a, 0x747f49].map(C); let LEAF = GREEN;
 
 /** The far city for one year. */
-export function buildFar(year: number): THREE.Group {
+export function buildFar(year: number, date?: string): THREE.Group {
   const g = new THREE.Group(); g.name = 'far-' + year;
+  const when = season(date), bareK = C(0x64594a), goldK = C(0x9a8236), freshK = C(0x8a9a4c); // the leaves suit the day of the game
+  LEAF = GREEN.map((k, i) => k.clone().lerp(freshK, when.fresh * 0.6).lerp(goldK, Math.min(1, when.turn * (0.5 + 0.25 * (i % 4)))).lerp(bareK, 1 - when.full));
   g.add(land(year)); ROOF = year >= 2008 ? ROOF_NOW : year >= 1975 ? ROOF_NEW : ROOF_OLD; // white membranes on about half by the 2022 aerial; from 2008 is an assumption
   const bld = new FB(), trees = new FB(), hi = new FB(), R = LITE ? 3300 : 4800;
   const inNear = (e: number, n: number, pad: number) => e > NEAR.e0 - pad && e < NEAR.e1 + pad && n > NEAR.n0 - pad && n < NEAR.n1 + pad;
@@ -278,11 +287,11 @@ export function buildFar(year: number): THREE.Group {
   const r2 = (e: number, n: number) => Math.hypot(e - PARK_C[0], n - PARK_C[1]);
   const vacant = year < 1916 ? 0.14 : year < 1930 ? 0.06 : 0.02, garages = year >= 1922, courts = year < 1912 ? 0.03 : year < 1930 ? 0.1 : 0.12;
   // street trees: young in 1914, full elms by mid-century, thinned by Dutch elm disease in the 1970s, replanted since
-  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.98 : year < 2015 ? 1.22 : 1.42; // 2022 aerial: crowns stand above the three-flats' roofs and cover close to half the view
-  const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : year < 2015 ? 0.8 : 0.94, elm = year < 1975;
+  const tS = year < 1920 ? 0.5 : year < 1932 ? 0.75 : year < 1968 ? 1.1 : year < 1992 ? 0.72 : year < 2008 ? 0.98 : year < 2015 ? 1.12 : 1.24; // 2022 aerial: crowns stand above the three-flats' roofs and cover close to half the view
+  const tD = year < 1920 ? 0.55 : year < 1968 ? 0.9 : year < 1992 ? 0.45 : year < 2015 ? 0.8 : 0.9, elm = year < 1975;
   const trunkK = C(0x3d342c);
   const tree = (e: number, n: number, s: number, sd: number, to = trees, bare = false, fine = false) => {
-    const p = P(e, n, 0), sc = s * tS * (0.8 + 0.4 * hash(sd * 1.7)), h = (elm ? 32 : 25) * sc, rx = (elm ? 19 : 15) * sc, k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
+    const p = P(e, n, 0), sc = s * tS * (0.5 + 0.95 * hash(sd * 1.7) ** 1.3), h = (elm ? 28 : 24) * sc, rx = (elm ? 19 : 15) * sc * (0.82 + 0.36 * hash(sd * 3.9)), k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
     if (!bare) to.trunk(p.x, p.z, h * 0.8, 0.9 * sc, trunkK); // well into the crown, or it floats
     if (!fine) { to.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), k, sd); return; }
     // near the park a crown is several masses of leaves, not one ball
@@ -413,7 +422,8 @@ export function buildFar(year: number): THREE.Group {
       }
     }
   }
-  for (const m of [bld.mesh(farMaterial('bld')), trees.mesh(farMaterial('tree'))]) if (m) { m.updateMatrix(); g.add(...sectors(m, 150, -150, 8)); } // 365,000 triangles on a phone, most of them behind the viewer
+  const leafy = farMaterial('tree'); leafy.uniforms.thin.value = 0.9 * (1 - when.full);
+  for (const m of [bld.mesh(farMaterial('bld')), trees.mesh(leafy)]) if (m) { m.updateMatrix(); g.add(...sectors(m, 150, -150, 8)); } // 365,000 triangles on a phone, most of them behind the viewer
   // the high-rises can be picked for their note (features.ts: skyline)
   const hm = hi.mesh(farMaterial('bld')); if (hm) { hm.updateMatrix(); hm.userData.feature = 'skyline'; hm.raycast = THREE.Mesh.prototype.raycast; g.add(hm); }
   const sky = skyline(year); if (sky) g.add(sky);
