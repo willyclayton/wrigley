@@ -283,8 +283,10 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
   if (year >= 2018 && year < 2022) {
     const p = ccw(G(NORTH_LOW)); prism(plain, p, base, 2.3, K(0x7d7d7a)); plain.poly(grow(p, -0.4), 2.42, K(0x4f6137), flatUV(4)); plant(grow(p, -0.7), 2.4, 1.7, h => (h < 0.6 ? PLANT.fountain : PLANT.mixed));
     // pink plastic flamingos among the grasses (42488187655; the number and places are ours)
-    for (let i = 0; i < 9; i++) { const q = o.at(-318 + i * 7.3 + hash(i * 3.3) * 2.5, 215.5 + hash(i * 5.1)), pink = K(0xe8718f), yaw = hash(i * 9.7) * 6.28, put = (g: THREE.BufferGeometry, k: THREE.Color) => { g.rotateY(yaw); g.translate(q[0], 4.1, -q[1]); plain.add(g, k); };
-      const body = new THREE.IcosahedronGeometry(0.42, 1); body.scale(1.35, 0.8, 0.7); put(body, pink); const neck = new THREE.TorusGeometry(0.34, 0.075, 5, 10, Math.PI * 1.15); neck.rotateZ(-0.35); neck.translate(0.72, 0.62, 0); put(neck, pink); for (const x of [-0.12, 0.16]) { const l = new THREE.CylinderGeometry(0.025, 0.025, 1.6, 4); l.translate(x, -1, 0); put(l, K(0x3a3a3a)); } }
+    for (let i = 0; i < 9; i++) { const q = o.at(-321 + i * 5.3 + hash(i * 3.3) * 2.2, 215.5 + hash(i * 5.1)), pink = K(0xe8718f), yaw = hash(i * 9.7) * 6.28, put = (g: THREE.BufferGeometry, k: THREE.Color) => { g.rotateY(yaw); g.translate(q[0], 4.1, -q[1]); plain.add(g, k); };
+      const body = new THREE.IcosahedronGeometry(0.42, 1); body.scale(1.35, 0.8, 0.7); put(body, pink);
+      const bend = new THREE.CatmullRomCurve3([[0.36, 0.04], [0.62, 0.24], [0.56, 0.56], [0.5, 0.86], [0.68, 1.1], [0.88, 0.98]].map(([x, y]) => new THREE.Vector3(x, y, 0))); put(new THREE.TubeGeometry(bend, 16, 0.07, 6), pink); // the neck rises from the breast
+      const head = new THREE.IcosahedronGeometry(0.13, 1); head.translate(0.92, 0.96, 0); put(head, pink); const beak = new THREE.ConeGeometry(0.06, 0.26, 6); beak.rotateZ(-2.5); beak.translate(1.05, 0.83, 0); put(beak, K(0x2c2524)); for (const x of [-0.12, 0.16]) { const l = new THREE.CylinderGeometry(0.025, 0.025, 1.6, 4); l.translate(x, -1, 0); put(l, K(0x3a3a3a)); } }
     const a = o.at(-322, 212), b = o.at(-277, 212.6); plain.box((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.75, dist(a, b), 0.3, 1.5, Math.atan2(b[1] - a[1], b[0] - a[0]), K(0xbdb8ac));
   }
 

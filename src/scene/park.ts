@@ -1708,7 +1708,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           kit.quad(pt(k, -9, F), pt(k + 1, -9, F), pt(k + 1, -9, 7.7), pt(k, -9, 7.7), q.brick ? A24.interiorBrick : A24.interior, n, true); // the room behind
           kit.slab(pt(k, -4.5, 7.8), pt(k + 1, -4.5, 7.8), 9.2, 0.2, 0xeceae2);
           for (const off of [-2.8, -6.4]) kit.tubeLight(mid(off, 7.66, 0.22), mid(off, 7.66, 0.78));
-          kit.duct(pt(k, 4, 13.2), pt(k + 1, 4, 13.2));                                                                 // sheet-metal duct over the queue (IMG 5002, 5319)
+          kit.duct(pt(k, 4, 13.2), pt(k + 1, 4, 13.2)); kit.rack(pt(k, 4, 12.7), acrossAt(k), 1.3, ceil(M[k].b + 4)); // sheet-metal duct over the queue (IMG 5002, 5319); its hangers are ours
           fixtures.push(mid(-4, 7.6)); standAt.push([k, 0]);
           if (hash(k * 3.7 + year) > 0.3) { // someone serving
             const t = 0.25 + 0.5 * hash(k * 5.1), p2 = lerp2(st[k].a, st[k + 1].a, t), d = M[k].b - 3.4;

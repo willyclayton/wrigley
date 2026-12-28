@@ -239,6 +239,7 @@ export function hotelZachary(k: Kit, p: P2[]): number {
     c.strokeStyle = ink; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 178, 0, 7); c.stroke(); c.lineWidth = 44; c.beginPath(); c.arc(0, 0, 150, 0.05, 5.45); c.stroke(); c.fillStyle = ink; c.fillRect(20, -22, 152, 50); c.restore();
     c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = '700 170px Rockwell, "Roboto Slab", Georgia, serif'; const s = 78 * 12 / c.measureText('Gallagher').width; c.save(); c.translate(X(-329), Y(-208)); c.scale(s, 0.95); c.fillText('Gallagher', 0, 0); c.restore();
   });
+  flat(ring, 98.35, K(0x97cde8), rf, 48); // solid under the picture
   k.B(F, 'zach-drumtop', roof, false).poly(ring.map(P), 98.5, WHITE, q => [(toE(q) - CE) / 108 + 0.5, (toN(q) - CN) / 57 + 0.5]);
   for (let i = 0; i < 8; i++) { const q = sd(k.G(-366 + i * 10.5, -196 + (i % 2) * 1.5)); post(q[0], q[1], 98.5, 101.2, 0.12, K(0x3b4046), 6); }
   for (let i = 0; i < 7; i++) { const q = sd(k.G(-362 + i * 10, CN + 24.5 - Math.abs(i - 3) * 0.8)); post(q[0], q[1], 98.5, 101, 0.12, K(0x3b4046), 6); }
