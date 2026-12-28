@@ -85,13 +85,13 @@ function treeGeo(form: TreeKind, k: number, full: number): THREE.BufferGeometry 
   const mid = new V(axis(H * 0.6).x, S.base + (H - S.base) * 0.42, axis(H * 0.6).z), half = (H - S.base) * 0.5;
   type Card = { p: number[]; n: number[]; u: number[]; c: number[] }; const cards: Card[] = [];
   for (const { c, R, dim } of cs) {
-    const nC = Math.round((form === 'column' ? 2.3 : 1.25) * R * R), warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
+    const nC = Math.round((form === 'column' ? 5.4 : 1.25) * R * R), warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
     for (let i = 0; i < nC; i++) {
       const z = 1 - (i + 0.5) / nC * 1.72, a = i * 2.39996 + r() * 0.8, q = Math.sqrt(Math.max(0, 1 - z * z)), o = new V(Math.cos(a) * q, z, Math.sin(a) * q), deep = r() < 0.2 ? 0.45 : 0.72 + 0.34 * r();
       const at = c.clone().add(new V(o.x * R * deep, o.y * R * S.flat * deep, o.z * R * deep));
       const az = r() * 6.3, tan = new V(Math.cos(az), 0, Math.sin(az)), out = new V(o.x, 0.15 * o.y + (r() - 0.42) * 1.1, o.z).addScaledVector(tan, 0.4 + r()).normalize();
       const side = new V().crossVectors(out, o.clone().add(new V((r() - 0.5) * 1.1, 0.5 + (r() - 0.5) * 0.8, (r() - 0.5) * 1.1)).normalize()); if (side.lengthSq() < 1e-3) side.set(1, 0, 0); side.normalize();
-      const L = (form === 'column' ? 1.02 : 1.65) * (0.78 + 0.5 * r()), W = L * 0.86, cell = Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
+      const L = (form === 'column' ? 0.72 : 1.65) * (0.78 + 0.5 * r()), W = L * 0.86, cell = Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
       const crown = new V((at.x - mid.x) / S.wide, (at.y - mid.y) / half, (at.z - mid.z) / S.wide), reach = Math.min(1, crown.length()); crown.normalize();
       const nn = o.clone().multiplyScalar(0.62).addScaledVector(crown, 0.55).normalize();
       // darker inside the crown, under each clump and low in the tree
@@ -184,7 +184,7 @@ function mats() {
   return (matsV = { tree, depth });
 }
 
-const LEAFS: Record<TreeKind, number[]> = { round: [0xffffff, 0xe9efd2, 0xd2dcbc, 0xf4e9c6, 0xc3d2b4], elm: [0xf2f4dc, 0xdfe6c4, 0xcdd6b4, 0xf0e8c8], column: [0xe6f0d8, 0xd6e4c8] };
+const LEAFS: Record<TreeKind, number[]> = { round: [0xffffff, 0xe9efd2, 0xd2dcbc, 0xf4e9c6, 0xc3d2b4], elm: [0xf2f4dc, 0xdfe6c4, 0xcdd6b4, 0xf0e8c8], column: [0xd2dcc0, 0xc2ceb0] };
 /** Instanced trees, trunk and leaves in one drawing. Each stands on its own: shape, turn, height and tone. */
 export function treeMeshes(form: TreeKind, places: Place[], feature: string, when: Season = { full: 1, turn: 0, fresh: 0 }): THREE.InstancedMesh[] {
   const m = mats(), out: THREE.InstancedMesh[] = [], kinds = SHAPES[form].length, N = places.length > 30 ? 5 : 1, by: Place[][] = Array.from({ length: N * kinds }, () => []);

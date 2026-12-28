@@ -2017,13 +2017,16 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const pb = B('gallagher', 'planterBrick', CT.groundMat('planterBrick', CT.planterBrick, 0, 0.4)), pk = B('gallagher', 'plain'), capK = K(0x9b5a3f), soilK = K(0x3b3f26);
       const BU = (w: number, h: number, d: number) => ({ side: [0, 0, w / 2.67, h / 2.67], end: [0, 0, d / 2.67, h / 2.67], roof: [0, 0, w / 2.67, d / 2.67] });
       const cen = (n: number) => fromGrid(clarkEdge(n) + 7, n + 12);
-      for (const n of [-80, -50, 10, 40, 100, 130, 190, 230]) { const q = cen(n); pk.box(q[0], q[1], Y_BASE, 6.3, 0.4, 24.3, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.4, 6, 2.3, 24, CA, WHITE, BU(6, 2.3, 24)); pk.box(q[0], q[1], Y_BASE + 2.7, 6.5, 0.4, 24.5, CA, capK); pk.box(q[0], q[1], Y_BASE + 3.1, 5.2, 0.3, 23.2, CA, soilK);
+      // South of the pylon there is one bed only, then open paving with the curb's terracotta boxes (42488187655, 2018; 2024_west-curve-looking-north_8465
+      // and 2024_west-from-clark_54299887611, 2024). Five more stood there, trees and all, in front of the park until 27 Dec 2026. How many
+      // stand further north is not seen whole: two are kept, the first in 43344242442, the second read from a tree at the left edge of the 2024 view.
+      for (const n of [130, 190, 230]) { const q = cen(n); pk.box(q[0], q[1], Y_BASE, 6.3, 0.4, 24.3, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.4, 6, 2.3, 24, CA, WHITE, BU(6, 2.3, 24)); pk.box(q[0], q[1], Y_BASE + 2.7, 6.5, 0.4, 24.5, CA, capK); pk.box(q[0], q[1], Y_BASE + 3.1, 5.2, 0.3, 23.2, CA, soilK);
         // daylilies in bloom, hostas and grass, in patches (planting.ts)
         for (let i = 0; i < 17; i++) for (let j = 0; j < 4; j++) { const h = hash(n * 1.7 + i * 5.3 + j * 11.9), t = -10.9 + i * 1.36 + (h - 0.5) * 0.7, x = -1.95 + j * 1.3 + (hash(n + i * 2.9 + j * 7.1) - 0.5) * 0.6, patch = hash(n * 0.31 + Math.floor(i / 4) * 3.7 + (j > 1 ? 9 : 0)), kind = patch < 0.42 ? (year >= 2024 ? PLANT.hosta : PLANT.lily) : patch < 0.75 ? PLANT.hosta : PLANT.sedge, big = 0.85 + h * 0.35;
           clumps.push({ u: q[0] + tv[0] * t + wv[0] * x, v: q[1] + tv[1] * t + wv[1] * x, y: Y_BASE + 3.3, kind, w: 2.5 * big, h: (kind === PLANT.lily ? 2.2 : 1.6) * big, rot: h * 6 }); } }
       if (year >= 2018) {
         const rl = B('gallagher', 'railing'), fk = K(0x1a1a1a);
-        for (const [n0, n1] of [[-80, -50], [10, 40], [100, 130], [190, 230]]) { const a0 = cen(n0), b0 = cen(n1), a: P2 = [a0[0] + tv[0] * 12.2, a0[1] + tv[1] * 12.2], b: P2 = [b0[0] - tv[0] * 12.2, b0[1] - tv[1] * 12.2], L = dist(a, b); rl.wall(a, b, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); rl.wall(b, a, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); }
+        for (const [n0, n1] of [[190, 230]]) { const a0 = cen(n0), b0 = cen(n1), a: P2 = [a0[0] + tv[0] * 12.2, a0[1] + tv[1] * 12.2], b: P2 = [b0[0] - tv[0] * 12.2, b0[1] - tv[1] * 12.2], L = dist(a, b); rl.wall(a, b, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); rl.wall(b, a, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); }
         // The pylon, 2018 on, in the planters' line a gate's width north of the pair at n 130: about 24 ft, on a brick base with
         // a stone cap; a black shaft about 3.3 by 3.7 ft; a frosted glass top from about 17.6 ft; bronze fins at the four corners
         // standing past its ends (43344242442 from the plaza, 42488187655 from the south, 2024_west-from-clark from across
@@ -2310,7 +2313,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     }
     // A narrow upright tree in the middle of each brick bed on the Clark edge: about 17 ft in the 2018 photograph (43344242442),
     // well over the wall by September 2024 (54288845330); the growth between is an assumption. They stood beside the beds until 26 Dec 2026.
-    if (year >= 2017) { const cols = [-80, -50, 10, 40, 100, 130].map((n, i): Place => { const q = fromGrid(clarkEdge(n) + 7, n + 12); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)), y: 2.6, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher', season(game.date))) put(m); }
+    if (year >= 2017) { const cols = [130, 190, 230].map((n, i): Place => { const q = fromGrid(clarkEdge(n) + 7, n + 12); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)), y: 2.6, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher', season(game.date))) put(m); }
     // three small trees on the office's roof terrace, behind the rail (2018 photograph; held after)
     if (year >= 2018) for (const [e, n, s] of [[-372, 293, 0.24], [-326, 294, 0.32], [-316, 296, 0.2]]) { const q = fromGrid(e, n); trees.push({ u: q[0], v: q[1], ang: e, s, y: 72, color: tk[2] }); }
     for (const m of treeMeshes(vase ? 'elm' : 'round', trees, 'streets', season(game.date))) put(m);
