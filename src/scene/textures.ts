@@ -54,7 +54,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11; // 2022 aerials: about 10-11 ft
   // 1937-81: grass to the foot of the outfield wall and of the stands (outfield-postcard-1954.jpg, cubs-reds-1970.jpg, left-field-
   // rooftops-1978.jpg; back to 1937 an assumption). The dirt track is first seen in 1988 (sandberg-at-bat-1988.jpg); 1982 is an assumption.
-  return canvasTex('field7' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
+  return canvasTex('field8' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -120,7 +120,10 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
     for (const [x, y, r] of [[90, 0, 13], [0, 90, 13], [90, 90, 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     c.restore();
-    c.fillStyle = year >= 2015 ? '#b58259' : dirt; c.fillRect(-3, 11, 6, 95); c.fillRect(11, -3, 95, 6); c.fillStyle = dirt;
+    // Before 2015 the grass comes to within 1 to 2 ft of the chalk on the fair side (cubs-reds-1970.jpg, outfield-from-home-1995.jpg;
+    // outfield-postcard-1954.jpg looks the same). The change is placed at 2015, an assumption: 2022 shows 3 ft on each side.
+    const inside = year >= 2015 ? 6 : 4.8;
+    c.fillStyle = year >= 2015 ? '#b58259' : dirt; c.fillRect(-3, 11, inside, 95); c.fillRect(11, -3, 95, inside); c.fillStyle = dirt;
     if (keyhole) { c.save(); c.rotate(Math.PI / 4); c.fillRect(8, -2.2, 45, 4.4); c.restore(); } // worn path from plate to mound
     if (pens) for (const lf of [true, false]) {                                                   // bullpens along the foul lines (see park.ts PEN)
       const P = (d: number, o: number): [number, number] => lf ? [-o, d] : [d, -o];
@@ -919,13 +922,15 @@ export function seatAtlas(kind: 'chair' | 'bench', color: string, tread: string)
       for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(i) * 0.06})`; c.fillRect(0, B + hash(i * 3) * 64, w, 1); }
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(126, B, 2, B);                 // plank joint
     }
-    const closed = color === '#87918a'; // the closed centre-field benches of 1982-96: nobody on them, the light reaching the step behind, so they read as even grey-green stripes (outfield-from-home-1995.jpg)
+    // The closed centre-field benches: nobody on them, the light reaching the step behind, so they read as even stripes, grey-green
+    // in 1982-96 (outfield-from-home-1995.jpg) and olive over dark brown in 1952-66 (outfield-postcard-1954.jpg).
+    const closed = color === '#87918a' ? '#5f695f' : color === '#7d8a55' ? '#4b4630' : null;
     // seat-back rear / bench front
     if (kind === 'chair') {
       c.fillStyle = '#161917'; c.fillRect(0, 2 * B, w, B);
       for (let i = 0; i < 4; i++) { c.fillStyle = color; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.38)'; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) c.fillRect(i * 64 + 6, 2 * B + 2 + k * 11, 52, 1.5); }
     } else {
-      c.fillStyle = closed ? '#5f695f' : '#15181a'; c.fillRect(0, 2 * B, w, B);
+      c.fillStyle = closed ?? '#15181a'; c.fillRect(0, 2 * B, w, B);
       c.fillStyle = color; c.fillRect(0, 2 * B, w, closed ? 22 : 9); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 2 * B + (closed ? 19 : 6), w, 3);
       c.fillStyle = '#4c4f4c'; for (const x of [30, 158]) c.fillRect(x, 2 * B + 9, 6, B - 9); // supports
     }

@@ -417,14 +417,22 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const cap = Math.min(dist(s.a, s.b) - 4.3, 82); let uD = 0; const inside = (d: number) => { const l = latAt(s, d), p = (d - 37) / 45; return l <= 62 - 29 * p && l >= -(70 - 34 * p); };
       for (let d = 37; d <= cap + 1e-6 && inside(d); d += 0.5) uD = d;
       r = { uD, full: uD >= cap - 0.5 }; upCache.set(s, r); return r; };
+    // 2015-: the lower rows of centre field stop under a dark fascia at about 30.5 ft carrying the LED ribbon, and the upper section starts over it
+    const RIB0 = 30.5, RIB1 = 37, dRib = 5 + (RIB0 - h0) / rake;
+    const isCF = (s: Station) => { if (year < 2015) return false; const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 33 && deg < 48.9; };
+    /** 2015-: how much of the upper centre section's depth a station keeps. It is a narrow stand, about 130 ft wide at the ribbon and 85 ft
+     *  under the scoreboard, closed in by stepped green parapets, with only two aisles about 48 ft apart (aerial-clark-addison-2022.jpg,
+     *  center-field-scoreboard-2025.jpg). */
+    const upT = (s: Station) => 1 - 0.85 * THREE.MathUtils.smoothstep(dist(s.a, apex), 34, 62);
+    const upD = (D: number, s: Station) => { const { Ds, hB } = tiers(D, s), t = upT(s), top = Math.max(hB, RIB1 + 3); return { d: lerp(dRib + 2, Ds - 0.3, t), y: lerp(RIB1 - 0.6, top, t) }; };
     const tiers = (D: number, s: Station) => {
       const Ds = D - (deckAt(s) || 4); // back of the seating
       const dM = Math.min(Ds, 5 + (topAt(s) - h0) / rake), hM = h0 + Math.max(0, dM - 5) * rake;
       if (year < 2006) { const { uD, full } = upEdge(s), two = seated(s) && uD >= 38.5; return { Ds, dM, hM, hB: two ? F0 + (uD - 36.9) * 0.43 : hM, two, uD, full: two && full }; }
       // the 2006 and 2015 rebuilds sweep round
       const da = dist(s.a, apex), k = year >= 2015 ? 1 - THREE.MathUtils.smoothstep(da, 46, 72) /* 2015: narrow, see upT */ : 1 - THREE.MathUtils.smoothstep(da, 42, 100);
-      const hB = Math.min(hM + (50 - hM) * k, hM + Math.max(0, Ds - 4 - dM) * 0.62), two = !(Ds - 4 - dM < 6 || hB - hM < 1.5);
-      return { Ds, dM, hM, hB, two, uD: Ds, full: two };
+      const hB = Math.min(hM + (50 - hM) * k, hM + Math.max(0, Ds - 4 - dM) * 0.62), two = !(Ds - 4 - dM < 6 || hB - hM < 1.5) && (year < 2015 || isCF(s));
+      return { Ds, dM, hM, hB, two, uD: Ds, full: two && (year < 2015 || upT(s) > 0.97) };
     };
     const prof = (D: number, s: Station): P2[] => {
       // (every station of one era has the same number of points: the underside is swept over all of them together)
@@ -433,6 +441,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       if (year < 2006) {
         const q = Math.min(dM + 4, Ds), out = full ? hB : hM;
         return two ? [[1.2, h0], [dM, hM], [q, hM], [q, F0], [uD, hB], [uD + 0.1, out], [Ds, out]] : [[1.2, h0], [dM, hM], [q, hM], [q, hM], [q, hM], [q, hM], [Ds, hM]];
+      }
+      if (year >= 2015) { // the upper stand's floor ends at the parapet up each of its sides; behind that, only the level top of the main rows (2022 aerials, video-board-and-ivy-2024.jpg)
+        if (!two) return [[1.2, h0], [dM, hM], [dM + 0.1, hM], [dM + 0.2, hM], [Ds - 0.1, hM], [Ds, hM]];
+        const u = upD(D, s), q = Math.min(dM + 4, Ds - 1), e = THREE.MathUtils.clamp(u.d + 0.8, q + 0.1, Ds - 0.2), out = full ? hB : hM;
+        return [[1.2, h0], [dM, hM], [q, hM], [e, full ? lerp(hM, hB, (e - q) / (Ds - q)) : Math.max(hM, u.y - 0.3)], [e + 0.1, out], [Ds, out]];
       }
       if (!two) return [[1.2, h0], [dM, hM], [dM + 0.1, hM], [Ds, hM]];
       return [[1.2, h0], [dM, hM], [dM + 4, hM], [Ds, hB]];
@@ -452,7 +465,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const underM = sharedMat('blUnder', () => new THREE.MeshStandardMaterial({ color: 0x5d5c57, map: T.concreteDetail('#d8d6cf', 'soffit'), roughness: 0.95 }));
       add('bleachers', ribbon(bl, (D, s) => prof(D, s).map(q => [q[0], q[1] - 0.9] as P2).reverse(), [10, 10]), underM, { cast: false });
       // (1937-2005 it stops at the wall top: above it the stand is open to the street, see the street-side wall below)
-      add('bleachers', ribbon(bl, (D, s) => { const t = Math.max(topH(D, s), prof(D, s).at(-1)![1]) - 0.5; return [[D - 1.3 - SET, 0], [D - 1.3 - SET, deckW ? (SET ? WKs(D, s) - 1.2 : t) : Math.min(t, BRK)]]; }, [10, 10]), underM, { cast: false });
+      // (from 2015 it stops under the floor of the terrace, which is open behind the seats: 2022 aerials)
+      add('bleachers', ribbon(bl, (D, s) => { const t = Math.max(topH(D, s), prof(D, s).at(-1)![1]) - 0.5; return [[D - 1.3 - SET, 0], [D - 1.3 - SET, deckW ? (SET ? WKs(D, s) - 1.2 : year >= 2015 ? topH(D, s) - 1.2 : t) : Math.min(t, BRK)]]; }, [10, 10]), underM, { cast: false });
       // and the back of the outfield wall, so from inside the field is walled off rather than seen through a one-sided ribbon
       add('bleachers', ribbon(bl, (D, s) => [[1.2, prof(D, s)[0][1] - 0.9], [1.2, 0]], [10, 10]), underM, { cast: false });
       add('bleachers', ribbon(bl, D => [[1.2, 0.5], [D - 1.3 - SET, 0.5]], [10, 10]), concreteMat('#8f8b82', 0.95), { cast: false });
@@ -475,14 +489,6 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       // 1981 the right edge is an aisle further round, about 37.4 degrees (outfield-postcard-1954.jpg); its left edge is held from 1995.
       const deg = degOf(s); return deg > (year >= 1982 ? 40.3 : 37.6) && deg < 49;
     };
-    // 2015-: the lower rows of centre field stop under a dark fascia at about 30.5 ft carrying the LED ribbon, and the upper section starts over it
-    const RIB0 = 30.5, RIB1 = 37, dRib = 5 + (RIB0 - h0) / rake;
-    const isCF = (s: Station) => { if (year < 2015) return false; const deg = Math.atan2(s.a[1], s.a[0]) * 180 / Math.PI; return deg > 33 && deg < 48.9; };
-    /** 2015-: how much of the upper centre section's depth a station keeps. It is a narrow stand, about 130 ft wide at the ribbon and 85 ft
-     *  under the scoreboard, closed in by stepped green parapets, with only two aisles about 48 ft apart (aerial-clark-addison-2022.jpg,
-     *  center-field-scoreboard-2025.jpg). */
-    const upT = (s: Station) => 1 - 0.85 * THREE.MathUtils.smoothstep(dist(s.a, apex), 34, 62);
-    const upD = (D: number, s: Station) => { const { Ds, hB } = tiers(D, s), t = upT(s), top = Math.max(hB, RIB1 + 3); return { d: lerp(dRib + 2, Ds - 0.3, t), y: lerp(RIB1 - 0.6, top, t) }; };
     // 2015-: aisles about 48 ft apart in the main tier too (the same 2022 aerial: three or four to a side); before, every third station
     const wide = (() => { const on = new Set<number>(); let acc = 24; for (let i = 1; i < bl.length; i++) { acc += dist(bl[i - 1].a, bl[i].a); if (acc >= 48) { on.add(i); acc = 0; } } return on; })();
     const upper = (() => { const pick = (side: number) => { let b = -1, e = 1e9; bl.forEach((s, i) => { const x = Math.sign(Math.atan2(s.a[1], s.a[0]) - Math.atan2(apex[1], apex[0])) * dist(s.a, apex) * side; if (Math.abs(x - 22) < e) { e = Math.abs(x - 22); b = i; } }); return b; }; return new Set([pick(1), pick(-1)]); })();
@@ -527,13 +533,17 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (year >= 1952) {
       const eye = splitRuns(bl, isEye), eyeAt = (i: number) => i >= 0 && i < bl.length && isEye(bl[i]);
       // Closed benches. In 1995 they are grey-green with greenish plank edges, and two narrow aisles of the same colour run up through them.
-      if (!eyeCover) buildSeating(add, { ...benchSpec, ...(year >= 1982 ? { color: '#87918a', tread: '#6d776d', aisleW: 2.4 } : {}), aisle: mainAisle, feature: 'battersEye', stations: bl, span: (D, s, i) => eyeAt(i) || eyeAt(i - 1) || eyeAt(i + 1) ? mainSpan(D, s) : null, fill: 0 });
+      // About 1954 they are olive with a dark gap under each plank, and the aisle between them is as pale as the others (outfield-postcard-1954.jpg).
+      if (!eyeCover) buildSeating(add, { ...benchSpec, ...(year >= 1982 ? { color: '#87918a', tread: '#6d776d', aisleW: 2.4 } : { color: '#7d8a55' }), aisle: mainAisle, feature: 'battersEye', stations: bl, span: (D, s, i) => eyeAt(i) || eyeAt(i - 1) || eyeAt(i + 1) ? mainSpan(D, s) : null, fill: 0 });
       // 1982-96: a dark blue cloth hung across the back of the closed benches, from the edge of the upper stand down to the walk, and a
       // green mesh screen up each side with a pipe along its top (outfield-from-home-1995.jpg; the 30 Sept 1988 photograph shows
       // the cloth and screens too; the years between and either side are held, an assumption)
       if (!eyeCover && year >= 1982) {
-        const cloth = sharedMat('eyeCloth', () => mat({ map: T.canvasTex('eyeClothTex2', 256, 128, (c, w, h) => { c.fillStyle = '#42536a'; c.fillRect(0, 0, w, h);
-          for (let i = 0; i < 26; i++) { const x = hash(i * 3.7) * w, r = 5 + hash(i * 1.9) * 16, g = c.createLinearGradient(x - r, 0, x + r, 0), k = hash(i * 5.3) > 0.45; g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, k ? 'rgba(8,14,24,0.2)' : 'rgba(150,175,200,0.09)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, 0, 2 * r, h); }
+        const cloth = sharedMat('eyeCloth', () => mat({ map: T.canvasTex('eyeClothTex3', 512, 128, (c, w, h) => { c.fillStyle = '#3c495f'; c.fillRect(0, 0, w, h);
+          // slack cloth tied along its top: soft creases fan down from each tie, with a shallow sag between (the look of the 1995 photograph, not its creases)
+          c.lineCap = 'round';
+          for (let i = 0; i < 46; i++) { const tie = Math.floor(hash(i * 3.7) * 5) * w / 5 + 18, dx = (hash(i * 1.9) - 0.5) * 210, dy = h * (0.35 + hash(i * 7.3) * 0.75), light = hash(i * 5.3) > 0.5;
+            for (const x0 of [tie - w, tie, tie + w]) for (const [lw, al] of [[13, 0.022], [8, 0.03], [3.5, 0.045]]) { c.strokeStyle = light ? `rgba(165,185,212,${al})` : `rgba(6,10,20,${al * 1.7})`; c.lineWidth = lw; c.beginPath(); c.moveTo(x0, 0); c.quadraticCurveTo(x0 + dx * 0.25, dy * 0.75, x0 + dx, dy); c.stroke(); } }
           c.fillStyle = 'rgba(10,16,24,0.35)'; c.fillRect(0, 0, w, 3); }), roughness: 0.95 }));
         const screenM = alphaMat('eyeScreen', T.meshTexture('eyeScreen', '#3f6552', 10, 6, 0.85)), pipes: THREE.BufferGeometry[] = [], qs = new QuadList();
         for (const run of eye) {
@@ -580,12 +590,15 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           for (let i = 1; i < run.length; i++) L += dist(lerp2(run[i - 1].a, run[i - 1].b, 0.4), lerp2(run[i].a, run[i].b, 0.4)); // as ribbon() measures
           add('battersEye', lettered(ribbon(run, () => [[dRib + 0.4, RIB0 - 0.6], [dRib + 0.4, RIB1]], [L, RIB1 - RIB0 + 0.6])), ledM, { cast: false });
           add('battersEye', ribbon(run, () => [[dRib + 0.4, RIB1], [dRib + 2.2, RIB1 - 0.5]], [8, 8]), canopyM, { cast: false });
-          // green parapets up both sides of the upper section, along the edge of the rows (2022 aerial, 2024), and the deck beyond them
-          add('battersEye', ribbon(run, (D, q) => { const u = upD(D, q), t = tiers(D, q), y0 = Math.min(t.hM, RIB0) - 1, y1 = u.y + (upT(q) < 0.97 ? 2.8 : 0.2); return [[u.d + 0.5, y0], [u.d + 0.5, y1], [u.d + 1.1, y1], [u.d + 1.1, y0]]; }, [8, 8]), parM);
+          // the floor under and beside the upper rows is as dark a green as the parapets, not bare concrete (2024 photograph)
+          add('battersEye', ribbon(run, (D, q) => prof(D, q).slice(2, 5).map(p => [p[0], p[1] + 0.05] as P2), [8, 8]), parM, { cast: false });
+          // green parapets up both sides of the upper section, along the edge of the rows (2022 aerial, 2024)
+          add('battersEye', ribbon(run, (D, q) => { const u = upD(D, q), t = tiers(D, q), y1 = u.y + (upT(q) < 0.97 ? 2.8 : 0.2), y0 = t.full ? y1 - 6 /* behind the board, a band open below (2022 aerial) */ : Math.min(t.hM, RIB0) - 1; return [[u.d + 0.5, y0], [u.d + 0.5, y1], [u.d + 1.1, y1], [u.d + 1.1, y0]]; }, [8, 8]), parM);
         }
         const hedge: number[] = [];
         for (const run of eye) {
-          add('battersEye', ribbon(run, () => [[1.2, h0 - 0.4], [9, h0 + 0.2], [9, 14.4]], [8, 8]), canopyM, { cast: false });
+          // (over the sloping floor of the stand, which otherwise shows as a pale strip behind the hedge; dark there in the 2024 photograph)
+          add('battersEye', ribbon(run, (D, s) => { const [a, b] = prof(D, s), y = a[1] + 0.1 + (b[1] - a[1]) * 7.8 / (b[0] - a[0]); return [[1.2, h0 - 0.4], [1.3, h0 + 0.1], [9, y], [9, Math.max(y, 14.4)]]; }, [8, 8]), parM, { cast: false });
           add('battersEye', ribbon(run, () => [[9, 14.4], [9, 21.4]], [9, 7]), darkGlass);
           add('battersEye', ribbon(run, () => [[16, 24.4], [7.4, 22.4], [7.4, 21.4], [9, 21.4]], [8, 8]), canopyM);
           add('battersEye', ribbon(run, () => [[16, 24.4], [16, 28.4]], [9, 4]), darkGlass);
@@ -2253,8 +2266,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         add('dugouts', g, sharedMat('dugEnd', () => new THREE.MeshStandardMaterial({ color: 0x2a3a30, side: THREE.DoubleSide, roughness: 0.9 })));
       }
       // where the players stand along the rail (players.ts puts them there)
-      // (clear of the end walls, which stand at the first and last sections)
-      for (let k = 0; k < 7; k++) { const n = run.length - 1, x = Math.min(1, n / 2) + Math.max(0, n - 2) * k / 6, i = Math.min(n - 1, Math.floor(x)), s = run[i], { dir } = sdir(s), at = lerp2(s.a, run[i + 1].a, x - i), d = low ? 2.7 + (k % 3) * 0.9 + hash(k + side * 9) * 0.5 : 1.6 + (k % 3) * 1.3 + hash(k + side * 9) * 0.8;
+      // (clear of the end walls, which stand at the first and last sections; the short dugout before 1978 is used nearly to its ends)
+      for (let k = 0; k < 7; k++) { const n = run.length - 1, end = Math.min(low ? 0.28 : 1, n / 2), x = end + (n - 2 * end) * k / 6, i = Math.min(n - 1, Math.floor(x)), s = run[i], { dir } = sdir(s), at = lerp2(s.a, run[i + 1].a, x - i), d = low ? 2.7 + (k % 3) * 0.9 + hash(k + side * 9) * 0.5 : 1.6 + (k % 3) * 1.3 + hash(k + side * 9) * 0.8;
         spots.push([at[0] + dir[0] * d, at[1] + dir[1] * d, 1 - side, k, d < 2.4 ? -STEP : -FL]); }
     }
     park.userData.bench = spots;
