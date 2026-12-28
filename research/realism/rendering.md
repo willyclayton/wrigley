@@ -197,3 +197,16 @@ Measured with `tools/var.cjs` (one page, several light settings), `tools/patch.p
 - `city` and `field`: a large dark red-brown block at the right of the skyline is missing from the data; the lake's green edge is flat; walls are too evenly brown.
 
 **Not measured**: frame time after the longer people reach, denser trees and club furniture. 2018 and 2024 took 24 to 32 s to load, other years 5 to 8 s; the cause is not known. The thinner haze is not yet checked under overcast, at dusk or in the 1995 outfield view.
+
+**Scoreboard and center bleachers (28 December 2026)**
+
+- Fit the camera before judging a shape. The pavement photograph of the board's back was first set 150 ft away; three fits put it near
+  70 ft, and the board that had seemed too high was right. Its bow was the real error: 11.5 ft, not 6.
+- A crowd in straight columns gives a stand away at once. Seats were spaced alike in every row, so people lined up. Each bench row is now
+  shifted along by up to a third of a seat and each person by a fifth more (`seating.ts`); chairs get a tenth. No extra cost.
+- White ribs on distant towers came from the light window tint on thin geometry: ribs now carry their own kind in `far.ts`.
+- Capping a curved wall below a box needs two faces: from the walk the gap between them shows the cap's inside (`holes.mjs` found it).
+- Still different: the sky behind the board is darker and more violet-blue than the 2025 photograph; too many salmon shirts; the 1995 view has
+  cumulus where the photograph is clear, solid green panels beside the upper stand where it has chain-link, and lighter grass.
+- Readings from the older shots still to act on: 1970, the row on Sheffield should be dark red-brown; 2016 at dusk, the rear wall and arches
+  are too white; 2024, the road is too dark and brown (photograph about 166 165 162).

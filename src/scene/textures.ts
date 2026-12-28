@@ -426,39 +426,47 @@ export function winFlagTexture(white: boolean): THREE.CanvasTexture {
  *  Umpires' and other clubs' pitchers' numbers are not known and stay blank. */
 export function scoreboardTexture(year: number, home: string, vis: string): THREE.CanvasTexture {
   const green = year >= 1944, games = year < 1961 ? 4 : year < 1969 ? 5 : 6, own = year >= 1969 && year < 1988 ? 3 : games - 1, ruled = year >= 1988, red0 = year >= 1969;
-  const W = 2048, H = 738, F = W / 75, X = (ft: number) => ft * F, Y = X, ink = '#f4f2ea', slot = '#0b130f', hot = '#ffd23c', top = 3.9, bot = 24.6, rh = (bot - top) / (games * 2), px = Math.min(34, rh * F * 0.74);
-  const L = 1.6, R = 44.0, xi = (x0: number, i: number) => x0 + 13.4 + i * 1.52; // centre of inning slot i (1..10)
+  // Two layouts, both measured in feet from the top left corner of the 75 x 27 ft face. To 1968: league names at the outer ends, the
+  // inning numbers over four pairs of rows (outfield-postcard-1954.jpg; its yellow bottom line at the sides is not legible and is left
+  // out). From 1988 in sandberg-at-bat-1988.jpg, outfield-from-home-1995.jpg, scoreboard-2003.jpg and center-field-scoreboard-2025.jpg,
+  // which agree within half a foot: league names toward the middle, up on the raised part of the top edge, inning numbers at the foot.
+  // The change is put at 1969, when six games a side needed the room: an assumption. The canvas begins 2 ft above the ends of the face.
+  const early = year < 1969, W = 2048, H = 792, F = W / 75, X = (ft: number) => ft * F, S = X, Y = (ft: number) => (ft + 2) * F, ink = '#f4f2ea', slot = '#0b130f', hot = '#ffd23c', top = early ? 8.6 : 2.7, bot = early ? 24 : 24.9, rh = (bot - top) / (games * 2), px = Math.min(41, rh * F * 0.8);
+  const L = early ? 1.5 : 1.9, R = early ? 45.6 : 45.8, xi = (x0: number, i: number) => x0 + 12.54 + i * 1.51; // centre of inning slot i (1..10)
   const sans = (p: number, wt = 800) => `${wt} ${p}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
   const text = (c: CanvasRenderingContext2D, t: string, x: number, y: number, p: number, align: CanvasTextAlign = 'center', col = ink, squeeze = 0.82, max?: number) => { c.save(); c.translate(X(x), Y(y)); c.scale(squeeze, 1); c.font = sans(p); c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(t, 0, 0, max && X(max) / squeeze); c.restore(); };
   const face = backdrop(W, H, c => {
     const line = (x0: number, y0: number, x1: number, y1: number, col = ink, wd = 0.22) => { c.strokeStyle = col; c.lineWidth = wd * F; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
     // green face: a lighter olive before the 2010 repaint (1977 and 1997 photographs), a darker blue-green after (2013 and
     // 2025 photographs; research/catalog/scoreboard.md 3.2)
-    c.fillStyle = green ? (year >= 2010 ? '#243833' /* reads 41,58,57 in center-field-scoreboard-2025.jpg */ : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 6000, 0.04);
-    text(c, 'NATIONAL', 18.5, 2.1, 62, 'center', ink, 0.9); text(c, 'AMERICAN', 56.5, 2.1, 62, 'center', ink, 0.9); text(c, 'UMPIRES', 37.5, 2.4, 40);
+    c.fillStyle = green ? (year >= 2010 ? '#243833' /* reads 41,58,57 in center-field-scoreboard-2025.jpg */ : year >= 1988 ? '#35483f' /* dark blue-green in 1988, 1995 and 1997 */ : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 6000, 0.04);
+    // the league names are set to their measured widths: 14.9 and 14.4 ft from 1988, about 14 and 15 in 1954
+    const wide = (t: string, x: number, y: number, cap: number, w: number) => { c.save(); c.translate(X(x), Y(y)); c.font = `800 ${cap * F / 0.72}px "Helvetica Neue", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink; c.scale(S(w) / c.measureText(t).width, 1); c.fillText(t, 0, S(cap * 0.04)); c.restore(); };
+    if (early) { wide('NATIONAL', 11.9, 3.4, 2.4, 14); wide('AMERICAN', 62.5, 3.4, 2.4, 15); wide('UMPIRES', 37.9, 1.1, 1.3, 8); } else { wide('NATIONAL', 22.5, 0.5, 2.7, 14.9); wide('AMERICAN', 53, 0.5, 2.7, 14.4); wide('UMPIRES', 37.9, 0.8, 1.5, 7.8); }
     for (const x0 of [L, R]) {
-      if (ruled) { for (let g = 0; g <= games; g++) line(x0, top + g * 2 * rh, x0 + 29.4, top + g * 2 * rh); for (const i of [3.5, 6.5, 9.5, 10.5]) line(xi(x0, i), top, xi(x0, i), bot); }
-      if (red0 && (x0 === L || !ruled)) for (const g of [own, own + 1]) line(x0, top + g * 2 * rh, x0 + 29.4, top + g * 2 * rh, '#d8352a', 0.3);
-      text(c, 'SP', x0 + 1.3, 25.7, 26); text(c, 'RP', x0 + 3.7, 25.7, 26); text(c, 'INNING', x0 + 5.4, 25.7, 26, 'left');
-      for (let i = 1; i <= 10; i++) text(c, String(i), xi(x0, i), 25.7, 30);
+      if (early) for (let g = 1; g < games; g++) line(x0, top + g * 2 * rh, x0 + 28.6, top + g * 2 * rh, '#b9cfc4', 0.3);
+      if (ruled) { for (let g = 0; g <= games; g++) line(x0, top + g * 2 * rh, x0 + 28.3, top + g * 2 * rh); for (const i of [3.5, 6.5, 9.5, 10.5]) line(xi(x0, i), top, xi(x0, i), bot); }
+      if (red0 && (x0 === L || !ruled)) for (const g of [own, own + 1]) line(x0, top + g * 2 * rh, x0 + 28.3, top + g * 2 * rh, '#d8352a', 0.3);
+      const yl = early ? 7.5 : 25.9; text(c, 'SP', x0 + 1.2, yl, 36); text(c, 'RP', x0 + 4.1, yl, 36); if (early) text(c, 'INNINGS', x0 + 21.5, 5.4, 40); else text(c, 'INNING', x0 + 5.7, yl, 36, 'left');
+      for (let i = 1; i <= 10; i++) text(c, String(i), xi(x0, i), yl, 38);
     }
-    for (const [i, lab] of ['PLATE', '1ST', '2ND', '3RD'].entries()) text(c, lab, 33.2 + i * 2.9, 4.2, 17);
-    text(c, 'BATTER', 37.5, 7.6, 44); text(c, 'BALL', 34.6, 12.9, 26); text(c, 'STRIKE', 40.4, 12.9, 26); text(c, 'OUT', 37.5, 17.6, 26);
-    for (const [x, y, w, h] of [[36.4, 10.1, 1.9, 2.6], [38.6, 10.1, 1.9, 2.6], [34.6, 15, 1.7, 2.4], [40.4, 15, 1.7, 2.4], [37.5, 19.7, 1.7, 2.4]]) { c.fillStyle = slot; c.globalAlpha = 0.55; c.fillRect(X(x - w / 2), Y(y - h / 2), X(w), Y(h)); c.globalAlpha = 1; }
+    for (const [i, lab] of ['PLATE', '1ST', '2ND', '3RD'].entries()) text(c, lab, 32.5 + i * 3.6, early ? 2.7 : 2.35, 24);
+    wide('BATTER', 37.8, early ? 6.2 : 5.5, 1.5, 6.4); text(c, 'BALL', 33.5, 12.6, 36); text(c, 'STRIKE', 42.4, 12.6, 36); text(c, 'OUT', 38, 18.3, 36);
+    for (const [x, y, w, h] of [[36.5, 8.5, 1.9, 2.8], [39.0, 8.5, 1.9, 2.8], [33.5, 14.8, 1.9, 3], [38, 14.8, 1.9, 3], [42.4, 14.8, 1.9, 3], [38, 20.8, 1.9, 3]]) { c.fillStyle = slot; c.globalAlpha = 0.4; c.fillRect(X(x - w / 2), Y(y - h / 2), X(w), S(h)); c.globalAlpha = 1; }
     // the yellow hits line: read in the 1983, 1997 and 2025 photographs, there but not legible in the 1951 aerial, held back to 1944
-    if (green) { text(c, 'VIS', 33.7, 23.6, 28, 'center', '#f0c93a'); text(c, 'HITS', 37.6, 23.6, 26, 'center', '#f0c93a'); text(c, 'CUBS', 41.6, 23.6, 28, 'center', '#f0c93a'); }
+    if (green) { text(c, 'VIS', 32.9, 24, 44, 'center', '#f0c93a'); text(c, 'HITS', 38, 24, 40, 'center', '#f0c93a'); text(c, 'CUBS', 43.2, 24, 44, 'center', '#f0c93a'); }
   });
   return liveTexture(W, H, (c, _w, _h, now) => {
     c.drawImage(face, 0, 0, W, H);
     const rows = (x0: number, at: number, p: Pair, sp?: (number | null)[][]) => {
-      const y = (r: number) => top + (at * 2 + r + 0.5) * rh, put = (t: string, i: number, r: number, col = ink) => text(c, t, xi(x0, i), y(r), px, 'center', col), dark = (i: number, r: number) => { c.fillStyle = slot; c.fillRect(X(xi(x0, i) - 0.55), Y(y(r) - rh * 0.36), X(1.1), Y(rh * 0.72)); };
-      for (const r of [0, 1]) { text(c, boardClub(r ? p.home : p.vis, year), x0 + 5.4, y(r), px, 'left', ink, 0.82, 7.5); (sp?.[r] ?? []).forEach((n, k) => { if (n !== null) text(c, String(n), x0 + (k ? 3.7 : 1.3), y(r), px); }); }
+      const y = (r: number) => top + (at * 2 + r + 0.5) * rh, put = (t: string, i: number, r: number, col = ink) => text(c, t, xi(x0, i), y(r), px, 'center', col), dark = (i: number, r: number) => { c.fillStyle = slot; c.fillRect(X(xi(x0, i) - 0.55), Y(y(r) - rh * 0.36), X(1.1), S(rh * 0.72)); };
+      for (const r of [0, 1]) { text(c, boardClub(r ? p.home : p.vis, year), x0 + 5.7, y(r), px, 'left', ink, 0.82, 7.5); (sp?.[r] ?? []).forEach((n, k) => { if (n !== null) text(c, String(n), x0 + (k ? 4.1 : 1.2), y(r), px); }); }
       if (p.say === 'nite' || p.say === 'none') { [...(p.say === 'nite' ? 'NITE' : 'NO')].forEach((l, k) => put(l, k + (p.say === 'nite' ? 1 : 1.4), 0)); [...'GAME'].forEach((l, k) => put(l, k + 5, 1)); return; }
       if (p.say !== 'line') return;
       for (const r of [0, 1]) { const l = p.line[r], from = Math.max(0, l.length - (p.final ? 9 : 10)); l.slice(from).forEach((n, k) => put(String(n), k + 1, r)); if (p.final) put(String(p.final[r]), 10, r); else if (p.hot?.[0] === r) put(String(p.hot[1]), Math.min(10, l.length + 1 - from), r, hot); }
       if (!p.final) dark(Math.min(10, p.line[p.done % 2].length + 1), p.done % 2 ? 1 : 0), p.hot && put(String(p.hot[1]), Math.min(10, p.line[p.hot[0]].length + 1), p.hot[0], hot);
     };
-    if (!now) { text(c, vis.replace(/ \(.*/, '').toUpperCase(), L + 5.4, top + (own * 2 + 0.5) * rh, px, 'left'); text(c, year >= 1969 ? 'CUBS' : home.toUpperCase(), L + 5.4, top + (own * 2 + 1.5) * rh, px, 'left'); return; }
+    if (!now) { text(c, vis.replace(/ \(.*/, '').toUpperCase(), L + 5.7, top + (own * 2 + 0.5) * rh, px, 'left'); text(c, year >= 1969 ? 'CUBS' : home.toUpperCase(), L + 5.7, top + (own * 2 + 1.5) * rh, px, 'left'); return; }
     // the Cubs' own rows, then the other games of the date, each on its home club's side while there is room there
     const open = now.phase === 'game' && !now.between, all = now.line[0].length + now.line[1].length, l = now.line.map((x, h) => open && h === now.half ? x.slice(0, now.inning - 1) : x) as [number[], number[]];
     const run = open ? now.line[now.half][now.inning - 1] ?? 0 : 0;
@@ -469,9 +477,9 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
     const take = [0, 1].map(s => rest.filter(p => (p.lg === 1 ? 1 : 0) === s)); [0, 1].forEach(s => { late.push(...take[s].splice(free[s].length)); }); [0, 1].forEach(s => { while (take[s].length < free[s].length && late.length) take[s].push(late.shift()!); });
     [0, 1].forEach(s => take[s].forEach((p, k) => rows(s ? R : L, free[s][k], p)));
     // the middle: the man at bat, the count, the outs, the hits
-    const n = now.bat?.num; if (n != null) { if (n > 9) eyelets(c, String(n)[0], X(36.4), Y(10.1), Y(2.2)); eyelets(c, String(n).slice(-1), X(38.6), Y(10.1), Y(2.2)); }
-    if (now.balls) eyelets(c, String(now.balls), X(34.6), Y(15), Y(2)); if (now.strikes) eyelets(c, String(now.strikes), X(40.4), Y(15), Y(2)); if (now.outs) eyelets(c, String(now.outs), X(37.5), Y(19.7), Y(2));
-    if (green && now.phase !== 'pre') { text(c, String(now.hits[0]), 35.6, 23.6, 28, 'center', '#f0a53a'); text(c, String(now.hits[1]), 39.7, 23.6, 28, 'center', '#f0a53a'); }
+    const n = now.bat?.num; if (n != null) { if (n > 9) eyelets(c, String(n)[0], X(36.5), Y(8.5), S(2.5)); eyelets(c, String(n).slice(-1), X(39.0), Y(8.5), S(2.5)); }
+    if (now.balls) eyelets(c, String(now.balls), X(33.5), Y(14.8), S(2.5)); if (now.strikes) eyelets(c, String(now.strikes), X(42.4), Y(14.8), S(2.5)); if (now.outs) eyelets(c, String(now.outs), X(38), Y(20.8), S(2.5));
+    if (green && now.phase !== 'pre') { text(c, String(now.hits[0]), 35.3, 24, 44, 'center', '#f0a53a'); text(c, String(now.hits[1]), 40.7, 24, 44, 'center', '#f0a53a'); }
   }, false);
 }
 

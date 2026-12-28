@@ -72,7 +72,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
     fragmentShader: common + /* glsl */`
       varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec3 vWall; uniform float thin;
       void main() {
-        vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0; bool tree = ${kind === 'tree' ? 'true' : 'vWall.z < -0.5'};
+        vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0; bool rib = abs(vWall.z) < 0.5 && vWall.y < -8.0, high = vWall.z > 2.5 || rib; bool tree = ${kind === 'tree' ? 'true' : 'vWall.z < -0.5'};
         if (tree) { // leaves: clumps of light and dark at three sizes, each fading out where it gets too small to see
           float px = length(fwidth(vW)), f1 = 1.0 - smoothstep(0.5, 1.6, px), f2 = 1.0 - smoothstep(1.6, 5.0, px), f3 = 1.0 - smoothstep(5.0, 16.0, px);
           vec2 qa = vW.xz * 0.9 + vec2(vW.y * 0.77, -vW.y * 0.61), qb = vW.zx * 0.31 + vec2(-vW.y * 0.27, vW.y * 0.23), qc = vW.xz * 0.115 + vW.y * 0.09;
@@ -145,14 +145,14 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
           }
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
-        float amb = tree ? 0.92 + 0.22 * n.y : vWall.z > 2.5 ? 0.60 + 0.10 * n.y : 0.82 - 0.06 * n.y; // the flats' shaded walls against the 17 June 2022 aerial
-        c *= amb * dayAmb * (vWall.z > 2.5 ? vec3(1.0) : tree ? vec3(0.98, 1.0, 1.12) : vec3(0.92, 1.0, 1.22)) + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
-        ${kind === 'bld' || kind === 'block' ? 'c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, tree ? 0.70 : 0.7); if (tree) c *= mix(1.0, 1.2, sunK); else c *= mix(1.0, n.y > 0.9 && vWall.z < 0.5 ? 1.25 : vWall.z > 2.5 ? 1.35 : 1.8, sunK); // under a bright sky the walls and roofs light one another' : ''}
+        float amb = tree ? 0.92 + 0.22 * n.y : high ? 0.60 + 0.10 * n.y : 0.82 - 0.06 * n.y; // the flats' shaded walls against the 17 June 2022 aerial
+        c *= amb * dayAmb * (high ? vec3(1.0) : tree ? vec3(0.98, 1.0, 1.12) : vec3(0.92, 1.0, 1.22)) + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
+        ${kind === 'bld' || kind === 'block' ? 'c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, tree ? 0.70 : 0.7); if (tree) c *= mix(1.0, 1.2, sunK); else c *= mix(1.0, n.y > 0.9 && vWall.z < 0.5 ? 1.25 : high ? 1.35 : 1.8, sunK); // under a bright sky the walls and roofs light one another' : ''}
         c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.62'};
         ${kind === 'bld' || kind === 'block' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
         // The haze uniform is already display-referred. Lift the shaded masonry
         // before blending it into the sky, keeping the darker base of each tower.
-        if (vWall.z > 2.5) {
+        if (high) {
           c = pow(max(c, vec3(0.0)), vec3(0.90)) * (0.81 + 0.19 * smoothstep(20.0, 350.0, vW.y));
           c = mix(c, haze, 0.12 * smoothstep(800.0, 3500.0, length(vW - cameraPosition)));
         }
@@ -211,16 +211,16 @@ class FB {
       if (kind >= 3 && len > 38 && y1 - base > 85 && Math.hypot(p[2*i], p[2*i+1]) < 4900) {
         const dx = (p[2*j] - p[2*i]) / len, dz = (p[2*j+1] - p[2*i+1]) / len;
         const pt = (x: number, h: number, out: number) =>
-          P(p[2*i] + dx*x + dz*out, p[2*i+1] + dz*x - dx*out, h);
-        const rib = wallK.clone().multiplyScalar(1.38);
+          P(p[2*i] + dx*x + dz*out, p[2*i+1] + dz*x - dx*out, h); // the -9 below marks these faces for the shader: lit as the tower they stand on, not as a house wall
+        const rib = wallK.clone().multiplyScalar(1.25);
         const strip = (x: number, a: number, b: number, y: number) =>
-          this.quad(pt(x,base,a),pt(y,base,b),pt(y,y1,b),pt(x,y1,a),rib,0,0,0,0,0);
+          this.quad(pt(x,base,a),pt(y,base,b),pt(y,y1,b),pt(x,y1,a),rib,0,0,-9,-9,0);
         const bays = Math.round(len / 23);
         for (let k = 0; k <= bays; k++) {
           const left = k * (len - 2.6) / bays, right = left + 2.6;
           strip(left,0,1.3,left); strip(left,1.3,1.3,right); strip(right,1.3,0,right);
         }
-        this.quad(pt(0,y1-4,1.4), pt(len,y1-4,1.4), pt(len,y1,1.4), pt(0,y1,1.4), rib,0,0,0,0,0);
+        this.quad(pt(0,y1-4,1.4), pt(len,y1-4,1.4), pt(len,y1,1.4), pt(0,y1,1.4), rib,0,0,-9,-9,0);
       }
       s += len;
     }

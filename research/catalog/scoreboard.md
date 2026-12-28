@@ -23,7 +23,7 @@ File names below are in that folder unless a path is given.
 | Item | Value | Basis |
 |---|---|---|
 | Face (front) | 75 ft wide x 27 ft high, flat | documented size; aspect measured 2.60:1 in `1997_front_cubswin.jpg` (630 x 242 px, slightly oblique), consistent with 2.78 |
-| Back | NOT flat: a shallow convex curve in plan (bowed toward the street corner), same 75 ft chord, same 27 ft height. Sagitta roughly 5-7 ft (top edge appears as an arc in every low view; drone view `2024_back_drone_night.jpg` shows the roof as a D / segment shape, flat side to the field) | `2012_back_sign_crop.jpg`, `2018_back_gate_axial_day.jpg`, `2024_back_drone_night.jpg`. Sagitta is an estimate |
+| Back | NOT flat: a shallow convex curve in plan (bowed toward the street corner), same 75 ft chord, same 27 ft height. Sagitta **about 11.5 ft** (camera fits: 11.1-11.3 from the pavement photograph, 10.9-13.3 from the June 2022 aerial; the earlier 5-7 ft was an eye estimate) (top edge appears as an arc in every low view; drone view `2024_back_drone_night.jpg` shows the roof as a D / segment shape, flat side to the field) | `2012_back_sign_crop.jpg`, `2018_back_gate_axial_day.jpg`, `2024_back_drone_night.jpg`. Sagitta is an estimate |
 | Depth (front to back) | about 6-8 ft at the ends, about 12-14 ft at the centre of the bow | end views `1977_end_sheffield_wall_winflag.jpg`, `2007_back_oblique_Lflag.jpg`; estimate, +/- 2 ft |
 | Ends | vertical, flat, each with a vertical stack of louvred / shuttered openings: 7 panels visible on the Waveland (north-west) end in 1977 (the NATIONAL end; the file name says Sheffield, see streetwalls.md 1a); 5 visible on the Waveland end in 2007 (top ones hidden). Each panel about 3 ft wide x 2.5 ft high | `1977_end_...jpg`, `2007_back_oblique_Lflag.jpg`, `2013_front_oblique_S_end.jpg` |
 | Back cladding | vertical sheet-steel panels with standing seams at about 2.5 ft centres (about 30 seams across the 75 ft), running full height | `2012_back_sign_crop.jpg` (seams countable on the left third), `2008_back_10000_flags.jpg` |
@@ -366,3 +366,29 @@ starts 25 minutes after the first; the yellow figures are held for the years bef
    documentary only).
 9. Licence/author metadata for most Commons files was not retrieved (API throttled); the JSON gives the file-page
    URL for each. Check before publishing any of them.
+
+## Measured layout of the face, 28 December 2026
+
+Feet from the left end of the 75 ft face and down from the top of its two ends. Read from `center-field-scoreboard-2025.jpg`
+(15.65 px/ft), checked against 1988, 1995 and 2003; the 1954 column from `outfield-postcard-1954.jpg` (17 px/ft enlarged).
+
+| Item | 1988-2025 | c.1954 |
+|---|---|---|
+| Raised middle of the top edge | x 12.7-62.5, 1.6-1.7 high, round corners | same |
+| Shoulders of the clock | 12 wide, about 2.2 above the raised part | same |
+| Clock centre | 6.5 above the ends, radius 4.85 | same |
+| NATIONAL | x 15.0-30.0, y -0.9 to 1.9 | x 4.7-19.1, y 2-4.5 |
+| AMERICAN | x 45.8-60.2 | x 55.3-70.3 |
+| Inning numbers | y 25.8, under the rows | y 7.1, over the rows, INNINGS above them |
+| Games a side | six, rules between, red round the Cubs' row | four pairs, white rules at y 11.5, 15.1, 18.8 |
+| BATTER / BALL, STRIKE / OUT | y 5.6 / 12.2 / 18.3 | y 5.6 / 11.8 / about 18 |
+| VIS HITS CUBS | y 23.8 | a yellow line right across at y 23.4, not legible |
+
+- Lamps, feet from the middle: small ones at -32, -23, -14, -5.5, 7, 16, 24.5, 31.5 (1988, 1995, 2025); dark floods at -30, -8.5, 33
+  (1988, 1995, 2003); grey floods at -34, -7.8, 8.2, 33.7 (2022, 2025).
+- Mast about 42 ft above the ends, yard 24.2 ft wide at 26.5; it stands near the bowed edge, not behind the face (2022 aerial, 2003).
+- Pennants 2025, top down: DODGERS PADRES GIANTS D-BACKS ROCKIES / BREWERS CUBS REDS CARDINALS PIRATES / PHILLIES METS MARLINS BRAVES
+  NATIONALS. June 2022: the standings of that day.
+- No cross-bracing on the field side between the four columns, and no railing across the foot of the face (1954, 1995, 2025): both were
+  in the model and are gone.
+- Not known: when the 1954 layout gave way (held to 1968); what the yellow 1954 line says; how long the 1954 loudspeakers stood.

@@ -176,7 +176,10 @@ export function buildSeating(add: AddFn, spec: SeatSpec, crowd?: Crowd): number 
       if (crowd && (fA > 0 || fB > 0)) {
         const dSeat = kind === 'chair' ? pitch - BT - 0.72 : pitch - 0.35 - BENCH_D * 0.5, ySeat = kind === 'chair' ? 1.3 : BENCH_H;
         for (let k = 0; k < nSeats; k++) {
-          const t = t0 + (t1 - t0) * (k + 0.5) / nSeats;
+          // nobody on a bench sits squarely behind the person in front: each row is shifted along, and each person a little more; in a
+          // chair they only lean (crowds of 1995 and 2025, outfield-from-home-1995.jpg, center-field-scoreboard-2025.jpg)
+          const off = kind === 'chair' ? (hash(i * 7.7 + r * 3.1 + k * 11.3 + seed) - 0.5) * 0.24 : (hash(r * 5.9 + seed * 2.3) - 0.5) * 0.7 + (hash(i * 7.7 + r * 3.1 + k * 11.3 + seed) - 0.5) * 0.4;
+          const t = t0 + (t1 - t0) * (k + 0.5 + off) / nSeats;
           const hsh = hash(i * 131.3 + r * 17.7 + k * 3.9 + seed * 7.1);
           // people come in groups, and some sections sell better than others
           const group = hash(i * 13.1 + r * 5.3 + Math.floor(k / 3) * 9.7 + seed);
@@ -224,11 +227,12 @@ function palette(year: number): Palette {
   // 1990-2007: still mostly white and pale shirts, with red and a little blue (outfield-from-home-1995.jpg: strong blue under 1% of the
   // bleachers' pixels, red 12%; grandstand-from-right-1997.jpg: white 64%; junipers-2005.jpg: white 24%, blue 4%). The years between are assumed.
   if (year < 2008) return {
-    cloth: mute([['#f3f0e8', 44], ['#dcd6c8', 9], ['#b9bdc2', 8], ['#c0392f', 9], ['#a9bfd8', 7], ['#2a4c94', 6], ['#26282d', 5], ['#c7a98a', 6], ['#33415c', 3], ['#d8bf66', 2], ['#5a8a63', 2], ['#8a6b9a', 1]], 0.25),
+    cloth: mute([['#f3f0e8', 35], ['#cf9f80', 9] /* bare backs and shoulders in July: skin fills far more of the 1995 stand than shirts alone gave */, ['#dcd6c8', 9], ['#b9bdc2', 8], ['#c0392f', 9], ['#a9bfd8', 7], ['#2a4c94', 6], ['#26282d', 5], ['#c7a98a', 6], ['#33415c', 3], ['#d8bf66', 2], ['#5a8a63', 2], ['#8a6b9a', 1]], 0.25),
     hat: mute([['#1d3f8f', 38], ['#f1eee6', 34], ['#c2302f', 12], ['#cdb890', 8], ['#26282d', 8]], 0.3), hatShare: 0.32, brim: false,
   };
   return {
-    cloth: mute([['#0e3386', 30], ['#f1eee6', 20], ['#cc3433', 9], ['#9aa3ad', 9], ['#23262c', 8], ['#6fa0d8', 7], ['#1b2a4e', 6], ['#3f7a4d', 2], ['#e3c24a', 2], ['#d98a3a', 2], ['#b58aa8', 2], ['#7a5a40', 3]], 0.45),
+    // black, navy and grey sized to center-field-scoreboard-2025.jpg, where half the stand is dark; red few and strong, not salmon
+    cloth: mute([['#0e3386', 24], ['#f1eee6', 20], ['#c02427', 6], ['#9aa3ad', 11], ['#1e2126', 16], ['#7fa8d6', 8], ['#1b2a4e', 9], ['#3f7a4d', 2], ['#e3c24a', 2], ['#d98a3a', 2], ['#b58aa8', 2], ['#7a5a40', 3]], 0.25),
     hat: mute([['#0e3386', 62], ['#f1eee6', 14], ['#cc3433', 10], ['#1b1d22', 14]], 0.45), hatShare: 0.4, brim: false,
   };
 }

@@ -1,7 +1,7 @@
 import { castPlayer, type Man } from './bronze';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { P2, Station } from './geom';
+import { P2, Station, lerp } from './geom';
 import * as T from './textures';
 import { blockText, ironTex, signTex } from './texturesExt';
 import { Kit, Path } from './exterior';
@@ -17,31 +17,61 @@ export function bleacherGateSpec(year: number): GateSpec {
 }
 
 /** The lower deck round the gate since 2015: its floor, and how far in from its edge the front of the food stand on it is. */
-const DECK15 = 20, STAND_F = 19;
+const DECK15 = 20;
+/** Where the front of the food stand stands: six points of its foot read off the 2022 aerial (camera solved from the field and the
+ *  street lines; a few feet either way), field feet, from Sheffield round to Waveland. */
+const STAND_FOOT: P2[] = [[393.4, 230.6], [393.7, 265.6], [385.5, 293.5], [366.9, 317.8], [343.1, 332.8], [309.5, 340.1]];
+/** The stand's line against the street line `op`: how far out its front is at a distance along it (negative: inside), its two ends and
+ *  the opening in its middle. */
+function standLine(op: Path, sGate: number) {
+  const pts = STAND_FOOT.map(p => { const s = op.nearest(p), q = op.at(s).p; return [s, -Math.hypot(p[0] - q[0], p[1] - q[1])] as P2; }).sort((a, b) => a[0] - b[0]);
+  const front = (s: number) => { if (s <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (s <= pts[i][0]) { const k = (s - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]); return lerp(pts[i - 1][1], pts[i][1], k); } return pts[pts.length - 1][1]; };
+  return { front, S0: pts[0][0], S1: pts[pts.length - 1][0], M0: sGate - 7, M1: sGate + 27 };
+}
 /** What stands on the lower deck behind the bleacher gate since the 2015 rebuilding, from the 2022 aerial (public/photos/aerial-from-
  *  center-field-2022.jpg; the camera solved, so the places are good to a few feet): a curved one-storey food stand under a pale
- *  roof, open in the middle, its windows under the blue boards (2021 photograph of the gate at dusk, 2018 photograph); a stair at
- *  each end up to the walk behind the center-field rows; green bins and standing tables along the rail. */
+ *  roof, about 220 ft long, open in the middle under a trellis, its windows under the blue boards (2021 photograph of the gate at dusk,
+ *  2018 photograph); queue posts before the counters; a stair at each end up to the walk behind the center-field rows; green bins
+ *  and standing tables along the rail. */
 function deck2015(kit: Kit, x: Ctx) {
-  const { op, sGate } = x, H = 56, N = 24, w = (2 * H) / N, y = DECK15 - 0.1, back = -STAND_F - 14.5;
-  const frontM = sharedMat('deckStand', () => mat({ map: T.canvasTex('deckStandTex', 256, 256, (c, W, h) => {
+  const { op, sGate } = x, y = DECK15 - 0.1, { front, S0, S1, M0, M1 } = standLine(op, sGate);
+  const back = (s: number) => front(s) - lerp(17, 14, Math.min(1, Math.abs(s - sGate - 10) / 100));
+  const frontM = sharedMat('deckStand2', () => mat({ map: T.canvasTex('deckStandTex2', 256, 256, (c, W, h) => {
     // one bay, about 4.7 ft wide and 10 ft high: brown-grey boards, a dark serving window over a pale counter
-    c.fillStyle = '#5c564a'; c.fillRect(0, 0, W, h); c.fillStyle = '#24493b'; c.fillRect(0, h * 0.68, W, h * 0.32);
-    c.fillStyle = '#16191a'; c.fillRect(W * 0.06, h * 0.24, W * 0.88, h * 0.40); c.fillStyle = '#3a3c38'; for (const k of [0.2, 0.52]) c.fillRect(W * k, h * 0.27, W * 0.24, h * 0.13);
+    c.fillStyle = '#8b7a63'; c.fillRect(0, 0, W, h); c.fillStyle = 'rgba(50,38,26,0.35)'; for (let k = 0; k < 10; k++) c.fillRect(0, k * h / 10, W, 2);
+    c.fillStyle = '#16191a'; c.fillRect(W * 0.1, h * 0.26, W * 0.8, h * 0.38); c.fillStyle = '#3a3c38'; for (const k of [0.2, 0.52]) c.fillRect(W * k, h * 0.27, W * 0.24, h * 0.13);
     c.fillStyle = '#c9c4b4'; c.fillRect(0, h * 0.64, W, h * 0.035); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, 0, W, h * 0.05); c.fillRect(0, h * 0.675, W, h * 0.02);
   }), roughness: 0.75 })), roofM = concreteMat('#c9c5b8'), edgeM = steelMat(0x27473a), inM = sharedMat('deckIn', () => new THREE.MeshStandardMaterial({ color: 0x3b3a34, roughness: 0.95, side: THREE.DoubleSide }));
+  // flat faces between points of the stand's own line: (distance along the street line, feet out from it, height)
+  type Q = [number, number, number]; const v = (q: Q) => op.pos(q[0], q[1], q[2]);
+  const face = (m: THREE.Material, a: Q, b: Q, c: Q, d: Q, uv: number[] = [0, 0, 1, 1]) => { // a, b, c, d counter-clockwise as seen when `op` is handed +1
+    const p = op.handed > 0 ? [a, b, c, d] : [b, a, d, c], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap(q => v(q).toArray()), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); kit.raw(g, m); };
+  const N = 48, w = (S1 - S0) / N, EAVE = 3.4;
   for (let i = 0; i < N; i++) {
-    const s = sGate - H + (i + 0.5) * w, a = s - w / 2, b = s + w / 2, mid = Math.abs(s - sGate) < 7;
-    if (!mid) { kit.wall(op, a, b, y, y + 10, frontM, -STAND_F); kit.wall(op, a, b, y, y + 10.4, inM, back); }
-    // the roof, a little higher at the back, over the counters
-    if (!mid) { kit.slab(op, a, b, y + 10.9, -STAND_F + 3.4, back, roofM); kit.slab(op, a, b, y + 10.1, -STAND_F + 3.4, back, inM, false); kit.wall(op, a, b, y + 10.1, y + 10.9, edgeM, -STAND_F + 3.4); }
-    else { kit.slab(op, a, b, y + 0.05, -STAND_F, back, inM); kit.wall(op, a, b, y + 7.8, y + 10.4, edgeM, -STAND_F + 0.6); }
+    const a = S0 + i * w, b = a + w, fa = front(a), fb = front(b), ba = back(a), bb = back(b), mid = (a + b) / 2 > M0 && (a + b) / 2 < M1;
+    if (!mid) {
+      face(frontM, [a, fa, y], [b, fb, y], [b, fb, y + 10], [a, fa, y + 10]);
+      for (const m of [1, -1]) if (m > 0) face(inM, [b, bb, y], [a, ba, y], [a, ba, y + 10.8], [b, bb, y + 10.8]);
+      // the roof over the counters, and its dark underside and edge
+      face(roofM, [a, fa + EAVE, y + 10.9], [b, fb + EAVE, y + 10.9], [b, bb, y + 11.3], [a, ba, y + 11.3], [0, 0, w / 10, 2]);
+      face(inM, [b, fb + EAVE, y + 10.1], [a, fa + EAVE, y + 10.1], [a, ba, y + 10.4], [b, bb, y + 10.4]);
+    }
+    face(edgeM, [a, fa + EAVE, y + 10.1], [b, fb + EAVE, y + 10.1], [b, fb + EAVE, y + 10.95], [a, fa + EAVE, y + 10.95]); // the green edge beam runs on across the opening
   }
+  for (const s of [S0, S1, M0, M1]) { const f = front(s), d = f - back(s); kit.box(op, s, 0.6, 10.8, d, y, inM, back(s)); }
+  // the opening between the two roofs: a trellis of green beams over the way through, a dark hatch behind it
+  for (let i = 0; i <= 4; i++) { const s = lerp(M0, M1, i / 4), f = front(s) + EAVE, d = i % 4 ? 11 : f - back(s); kit.box(op, s, 0.5, 0.8, d, y + 10.15, edgeM, f - d); }
+  for (const s of [lerp(M0, M1, 0.33), lerp(M0, M1, 0.67)]) kit.box(op, s, 0.6, 10.2, 0.6, y, edgeM, front(s) + 1);
+  { const s = (M0 + M1) / 2; kit.box(op, s, 12, 9.4, 7, y, frontM, back(s) + 0.5); kit.box(op, s, 12.6, 0.7, 7.6, y + 9.4, sharedMat('deckHatch', () => mat({ color: 0x1b1d1d, roughness: 0.8 })), back(s) + 0.2); }
+  // counters: a pale shelf under the windows
+  for (const [p, q] of [[S0, M0], [M1, S1]]) for (let i = 0; i < 12; i++) { const s = lerp(p, q, (i + 0.5) / 12); kit.box(op, s, (q - p) / 12 * 0.8, 0.25, 1.1, y + 3.5, roofM, front(s) - 0.1); }
+  // posts for the queues on the deck in front of the counters
+  for (let s = S0 + 8; s < S1 - 6; s += 8.5) if (s < M0 - 3 || s > M1 + 3) for (const o of [5.5, 9]) { kit.box(op, s, 0.16, 3.2, 0.16, y, edgeM, front(s) + o); kit.box(op, s, 0.9, 0.12, 0.9, y, edgeM, front(s) + o - 0.4); }
   for (const sg of [-1, 1]) {
-    for (const s of [sGate + sg * H, sGate + sg * 2 * w * 0.75]) kit.box(op, s, 0.6, 10.4, 14.5, y, inM, back);
     // the stair: 7 ft wide, its foot toward the corner of the deck, climbing toward the scoreboard to the walk behind the rows
-    const s0 = sGate + sg * (H + 26), s1 = sGate + sg * (H + 4), r1 = x.rim(s1), top = Math.max(y + 8, Math.min(y + 17, r1.top)), n = Math.round((top - y) / 0.62), stepM = concreteMat('#b7b2a6');
-    const o = (_k: number) => -STAND_F - 9;
+    const end = sg < 0 ? S0 : S1, s0 = end + sg * 30, s1 = end + sg * 7, r1 = x.rim(s1), top = Math.max(y + 8, Math.min(y + 17, r1.top)), n = Math.round((top - y) / 0.62), stepM = concreteMat('#b7b2a6');
+    const o = (_k: number) => front(end) - 9;
     for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; kit.box(op, s0 + (s1 - s0) * k, Math.abs(s1 - s0) / n + 0.1, 0.62, 7, y + (top - y) * (i / n), stepM, o(k)); }
     // its sloping stringers and rails
     const ds = (s1 - s0) * op.handed, L = Math.hypot(ds, top - y), tilt = Math.atan2(top - y, ds), flip = ds < 0 ? tilt - Math.PI : tilt;
@@ -284,13 +314,14 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
       for (const sg of [-1, 1]) { const s = sGate + sg * (gate.half + 14); kit.panel(op, s, 14, 1.7, 9.4, lit('ticketsBand', ticketsTex()), 0.12); for (let k = -1; k <= 1; k++) kit.panel(op, s + k * 4.2, 3.2, 5, 3.4, lit('tktWin', ticketWindowTex()), 0.12); }
       deck2015(kit, x);
       const yP14 = DECK15 + 8.7;
-      kit.panel(op, sGate, 9, 1.3, yP14, lit('platform14', signTex('platform14', { w: 512, h: 72, bg: '#1f2f5e', border: '#e9e6da', borderW: 3, lines: [], extra: (c, w, h) => { blockText(c, 'PLATFORM 14', w / 2, h / 2, h * 0.5, { gap: 0.35 }); } })), -STAND_F + 0.9);
+      kit.panel(op, sGate, 9, 1.3, yP14, lit('platform14', signTex('platform14', { w: 512, h: 72, bg: '#1f2f5e', border: '#e9e6da', borderW: 3, lines: [], extra: (c, w, h) => { blockText(c, 'PLATFORM 14', w / 2, h / 2, h * 0.5, { gap: 0.35 }); } })), standLine(op, sGate).front(sGate) + 3.6);
       // the concession stands' names on smaller blue boards over their windows either side, as read from outside in the
       // 2018 photograph (research/img/p2/scoreboard/2018_back_gate_axial_day.jpg): left PULLED PORK, BAR-B-QUE, SANDWICHES,
       // BAR-B-QUE; right MEATBALLS, ITALIAN, SANDWICHES. Spacing scaled from it (+-20%); held back to 2015 with PLATFORM 14.
       const stand = (t: string) => lit('stand' + t, signTex('stand' + t, { w: 384, h: 64, bg: '#1f2f5e', border: '#e9e6da', borderW: 3, lines: [], extra: (c, w, h) => { blockText(c, t, w / 2, h / 2, h * 0.42, { gap: 0.25 }); } }));
+      const sf = standLine(op, sGate).front;
       ([[-13, 'PULLED PORK'], [-25, 'BAR-B-QUE'], [-36, 'SANDWICHES'], [-46, 'BAR-B-QUE'], [13, 'MEATBALLS'], [25, 'ITALIAN'], [36, 'SANDWICHES']] as [number, string][])
-        .forEach(([k, t]) => kit.panel(op, side(k), 6.5, 1.1, yP14 - 0.1, stand(t), -STAND_F + 0.25));
+        .forEach(([k, t]) => kit.panel(op, side(k), 6.5, 1.1, yP14 - 0.1, stand(t), sf(side(k)) + 0.25));
     }
     // Harry Caray, moved here from Addison and Sheffield in 2010
     if (year >= 2010) { const st = carayStatue(), p = op.pos(sGate, 13, 0); st.position.copy(p); st.rotation.y = op.yaw(sGate); park.add(st); }
