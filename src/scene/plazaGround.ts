@@ -10,11 +10,13 @@ import { mat, sharedMat, standStations } from './park';
 // The floor of Gallagher Way and what is built on it, 2017 on: the clay pavers and their bands, the lawn, the splash pad, the brick
 // planters along Clark with their seat steps, the pylon, the garden and stage, the masts. Places are city grid feet (east, north).
 // Measured through cameras fitted to
+//  - the June 2022 aerial (research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg, 17 June 2022), flattened to a plan and checked against
+//    OpenStreetMap, good to 2 or 3 ft: the bandstand, both planters and their seat steps, the bands south of the lawn, the pad's jets;
 //  - the August 2022 aerial (research/img/1988-2025/Wrigley_Field_NE.jpg), good to about 3 ft; it reads some 3 percent short to the
 //    north, which is allowed for here;
 //  - 2018_plaza-office-banks-statue_42488187655.jpg and 2018_gallagher-way-pylon-zachary_43344242442.jpg (summer 2018);
 //  - 2024_west-curve-looking-north_8465.jpg and 2024_west-plaza-paving_8489.jpg (September 2024), all in research/img/p2/facade-new;
-// and on OpenStreetMap's outlines (ways 1265774517, -521, -523, -538 and -539, ODbL). The floor as a whole is held from 2018-24 back to
+// and on OpenStreetMap's outlines (ways 1265774514 to -519, -521, -523, -538 and -539, ODbL). The floor as a whole is held from 2018-24 back to
 // the opening in 2017. What no photograph settles is marked as an assumption where it is drawn.
 
 const hash = (x: number) => { const s = Math.sin(x * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
@@ -22,27 +24,34 @@ const K = (h: number) => new THREE.Color(h), WHITE = K(0xffffff);
 const F = 'gallagher';
 
 /** The lawn, its south side slanting along the path from Clark (2022). Its west end lies under the hotel's roof in the aerial: an assumption. */
-export const LAWN: P2[] = [[-276, 207], [-362, 207], [-362, 129.6], [-349.6, 109], [-308, 118], [-286, 122.6], [-284, 122.6], [-269, 137], [-266, 141], [-267, 194.7]];
-const PAD: P2[] = [[-267.5, 58.7], [-267.5, 74.7], [-275, 73.6], [-283, 72.6], [-294, 69.5], [-307.8, 63.3], [-302, 50], [-296, 52.5], [-287, 56.4], [-276, 58.7]];
+export const LAWN: P2[] = [[-276, 207], [-362, 207], [-362, 129.6], [-352.1, 130.3], [-344.6, 114.1], [-339.6, 115.7], [-334.3, 116], [-329.3, 115.2], [-324.3, 112.9], [-318.9, 109.8], [-316.4, 110.2], [-311.4, 111.9], [-305, 113.9], [-297.9, 115.9], [-288.6, 117.4], [-284, 122.6], [-269, 137], [-266, 141], [-267, 194.7]];
+const PAD: P2[] = [[-267, 57.8], [-267, 72.8], [-280.7, 72.6], [-291.4, 70.8], [-312.7, 62.7], [-304.9, 49.9], [-295, 53.8], [-280.7, 56.7]];
 /** Banks's place from 2018 to 2021, facing down Clark (42488187655). */
 export const BANKS: { at: P2; to: P2 } = { at: [-258, -37], to: [0.49, -0.87] };
 const PYLON: P2 = [-291.7, -9.7];
 const SOUTH_BED: P2[] = [[-277, -22], [-285, -26], [-281, -34], [-273, -30]];
 const NORTH_BED: P2[] = [[-344, 76], [-303, 4], [-295, 9], [-300, 18], [-305, 15], [-319, 41], [-315, 44], [-322, 57], [-327, 54], [-333, 66], [-329, 69], [-333, 77], [-337, 77], [-340, 78]];
-/** Seat steps let into the long bed: front edge on the plaza, then the back. */
-const STEPS: [P2, P2, P2, P2][] = [[[-322, 57], [-329, 69], [-333, 66], [-327, 54]], [[-300, 18], [-315, 44], [-319, 41], [-305, 15]]];
-/** Its south wall runs from a round tip in the west to past -260 east (42488187655); the far side is hidden there, an assumption. */
-const GARDEN: P2[] = [[-286.5, 9.5], [-281.6, 5.4], [-275.2, 6.9], [-268.5, 7], [-264.1, 9.2], [-259.6, 12.2], [-260.2, 17], [-266.8, 22], [-270, 32], [-273.5, 42], [-279, 42], [-283, 30], [-287, 20], [-288, 13]];
+/** The planter north of it, between Clark's sidewalk and the lawn (way 1265774514; June 2022). Before 2022 an assumption. */
+const NORTH_BED2: P2[] = [[-387.5, 168.8], [-394.4, 164.8], [-358.1, 101.7], [-357.6, 102], [-353.7, 104.1], [-353.9, 106.3], [-352.2, 108.3], [-357, 117], [-360.8, 114.8], [-369.2, 129.1], [-365.4, 131.3], [-374.4, 146.3], [-378, 144.2], [-386.4, 158.6], [-382.7, 160.6]];
+/** Seat steps let into the long beds, two to each: front edge on the plaza, then the back. */
+const STEPS: [P2, P2, P2, P2][] = [[[-322, 57], [-329, 69], [-333, 66], [-327, 54]], [[-300, 18], [-315, 44], [-319, 41], [-305, 15]], [[-357, 117], [-365.4, 131.3], [-369.2, 129.1], [-360.8, 114.8]], [[-374.4, 146.3], [-382.7, 160.6], [-386.4, 158.6], [-378, 144.2]]];
+/** The bandstand at the plaza's south end (way 1265774539; June 2022): a brick floor three low steps up, facing the lawn, its south side
+ *  first; a garden along its back; a ring of paving round that; a low round wall with a pale cap outside it all. The wall's south side and the
+ *  plants over it are also in 42488187655 (2018); that the rest stood by 2018, and in 2017, is an assumption, as is the ring's level. */
+const STAND: P2[] = [[-287.8, 22], [-266, 30.3], [-266.2, 39.6], [-271.1, 39.2], [-277, 38.6], [-282.9, 37.4], [-288.7, 35.7], [-294.9, 31.9]];
+const ROUND_WALL: P2[] = [[-294.5, 26.5], [-293.1, 24.6], [-289.3, 18.9], [-287.6, 15.8], [-285.8, 13.8], [-284, 12], [-281.4, 10.3], [-277.9, 9.3], [-274.6, 9.4], [-271.1, 11], [-267.3, 14.1], [-264.8, 17.4], [-263.9, 20.4], [-263.7, 26.5], [-262.6, 31.7]];
+const GARDEN: P2[] = [[-270.4, 28.6], [-287.8, 22], [-284.5, 17.2], [-281.2, 14.5], [-277.1, 13.7], [-272.5, 14.9], [-270.4, 18.9]];
 /** The 2018 stage, seen from behind over Banks's shoulder; how far north it stands along that sight line is an assumption. */
 const STAGE: P2[] = [[-330, 100], [-311, 100], [-311, 109.5], [-330, 109.5]];
-const NORTH_LOW: P2[] = [[-325, 217], [-325, 214], [-298, 215], [-255, 215], [-254, 218], [-298, 219]];
+const NORTH_LOW: P2[] = [[-325.3, 217.2], [-324.8, 213.7], [-298.2, 215.3], [-273.7, 214.7], [-273.3, 218.1], [-298.2, 218.8]];
 const MASTS: P2[] = [57, 97, 158, 197].map((n): P2 => [-251.5, n]);
-/** The columnar trees in the brick beds: one in the south bed (2018), a row along Clark (2022, 2024, 8489); some of the row are moved 4 to 6 ft
- *  from where the aerial puts them, to stand in the soil behind the seat steps. The third is missing in 2018 (43344242442), where the
- *  mast stands; the last three were out of that photograph. */
-export const columns = (year: number): P2[] => [[-279, -28], [-299, 10], ...(year >= 2022 ? [[-316, 31] as P2] : []), [-318.5, 47], [-330.4, 57.5], [-335, 73]];
+/** Shorter masts with four floodlights round the head, in the beds along Clark: the first from the summer 2018 photograph (43344242442), all
+ *  three in June 2022. */
+const CLARK_MASTS: P2[] = [[-312.5, 26.5], [-366.5, 119], [-383, 149]];
+/** The columnar trees in the brick beds (June 2022, about 29 ft high then; the southern ones also in 2018, the rest held back from 2022). */
+export const COLUMNS: P2[] = [[-279, -29], [-302, 6], [-322, 42], [-335.5, 67.6], [-357.5, 107], [-369, 131], [-372, 140]];
 /** What nobody can stand on: beds, steps, garden, stage, pylon. */
-export const BLOCKED: P2[][] = [SOUTH_BED, NORTH_BED, ...STEPS, GARDEN, STAGE, NORTH_LOW, [[-297, -15], [-286, -15], [-286, -4], [-297, -4]]];
+export const BLOCKED: P2[][] = [SOUTH_BED, NORTH_BED, NORTH_BED2, ...STEPS, [...ROUND_WALL, ...STAND.slice(2)], STAGE, NORTH_LOW, [[-297, -15], [-286, -15], [-286, -4], [-297, -4]]];
 
 /** Pushes a closed outline (counter-clockwise) out by d, its corners mitred. */
 function grow(p: P2[], d: number): P2[] {
@@ -51,6 +60,16 @@ function grow(p: P2[], d: number): P2[] {
     const n1: P2 = [(q[1] - a[1]) / la, -(q[0] - a[0]) / la], n2: P2 = [(b[1] - q[1]) / lb, -(b[0] - q[0]) / lb], c = 1 + n1[0] * n2[0] + n1[1] * n2[1], k = d / Math.max(c, 0.4);
     return [q[0] + (n1[0] + n2[0]) * k, q[1] + (n1[1] + n2[1]) * k];
   });
+}
+/** The same with a distance of its own for each side (side i runs from corner i), inward. */
+function inset(p: P2[], ds: number[]): P2[] {
+  const m = p.length, nr = p.map((a, i): P2 => { const b = p[(i + 1) % m], L = dist(a, b); return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
+  return p.map((q, i) => { const h = (i + m - 1) % m, [a, b] = nr[h], [c, d] = nr[i], det = a * d - b * c, x = ds[h], y = ds[i]; return Math.abs(det) < 0.02 ? [q[0] + c * y, q[1] + d * y] : [q[0] + (x * d - b * y) / det, q[1] + (a * y - c * x) / det]; });
+}
+/** A line made into a closed outline, hw to each side of it. */
+function thick(l: P2[], hw: number): P2[] {
+  const side = (s: number) => l.map((q, i): P2 => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = dist(a, b); return [q[0] + (b[1] - a[1]) / L * s, q[1] - (b[0] - a[0]) / L * s]; });
+  return [...side(hw), ...side(-hw).reverse()];
 }
 const area = (p: P2[]) => p.reduce((s, q, i) => { const b = p[(i + 1) % p.length]; return s + q[0] * b[1] - b[0] * q[1]; }, 0) / 2;
 const ccw = (p: P2[]) => (area(p) < 0 ? p.slice().reverse() : p);
@@ -129,20 +148,33 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
     const s = o.pier(k), out = (d: number) => off(s, d), far = [out(0.3), out(130)];
     if (k === 18) band([out(0.3), out(10), ...G([[-264, -1], [-268.4, -0.9], [-273.1, -1.4], [-276.8, -2.8], [-280.3, -4.7], [-284.2, -6.9], [-287, -9]])]); // to the pylon
     else if (k === 19) band([out(0.3), out(10), ...G([[-256, -18.8], [-262, -18.7], [-269, -19.8], [-274, -22]])]); // to the south bed
-    else band((k < 23 && until(far, k >= 20 ? clark : k >= 14 && k <= 16 ? third : second)) || [out(0.3), out(34)]);
+    else band((k < 23 && until(far, k >= 20 ? clark : second)) || [out(0.3), out(34)]);
   }
-  // north of the splash pad, and round the lawn's north side (2022)
-  for (const l of [[[-309, 84], [-300, 86], [-290, 89.3], [-280, 91.7], [-270, 92.5], [-257, 92.5]], [[-281.5, 100.5], [-276.5, 95.5], [-272, 92.8]], [[-312, 102], [-283, 104]], [[-273, 206], [-240, 206]], [[-291, 225], [-288.6, 246]], [[-274.3, 220], [-272.7, 245]]] as P2[][]) band(G(l));
+  // Beyond the second band the cross bands are drawn where the June 2022 plan has them; the piers they leave the wall at stand up to 7 ft
+  // north of the real ones there, so they jog at that band.
+  for (const [n, e0, e1] of [[18.5, -251.9, -263.4], [37.8, -252.2, -265.9], [56.2, -252.6, -265.9], [74.5, -253, -265.9]]) band(G([[e0, n], [e1, n]]));
+  // round the splash pad and up to the lawn, and one curving round the terrace west of the tables (June 2022)
+  for (const l of [[[-305.4, 47.5], [-295, 51.6], [-280.7, 55.3], [-267.9, 56.2]], [[-313.6, 64.2], [-302, 69.7], [-287.9, 73.8], [-267, 74.7]], [[-324.6, 78.5], [-316.4, 83.4], [-300, 88.9], [-287.9, 91.9], [-275, 92.9], [-256.5, 92.8]],
+    [[-324.3, 78.9], [-320.7, 81.6], [-316.4, 85.2], [-313.6, 90.3], [-312.5, 97.1], [-313.6, 105.2], [-316, 109.9]], [[-286.3, 118], [-286.3, 111], [-283.5, 104.7], [-279, 99], [-274.5, 94.6]], [[-287.9, 105.6], [-299.3, 103.7], [-310.7, 101.1]],
+    [[-324.3, 78.9], [-314.3, 63.7], [-305.4, 47.5], [-300.7, 38.6], [-296.5, 32.8]], [[-351.4, 96.4], [-343.9, 80]], [[-306.4, 46.4], [-313.9, 42.1]], [[-313.6, 63.4], [-321, 59.7]], [[-298.6, 27.2], [-303, 25.1]], [[-347.5, 111.9], [-350.5, 109.9]],
+    [[-273, 206], [-240, 206]], [[-291, 225], [-288.6, 246]], [[-274.3, 220], [-272.7, 245]]] as P2[][]) band(G(l)); // the last three by the lawn's north side (August 2022)
+  // across Clark's sidewalk from the curb, four seen (June 2022)
+  for (const p of G([[-367.5, 103.3], [-354.6, 86], [-346.4, 66], [-313.6, 2.4]])) {
+    let best = 1e9, at: P2 = p, to: P2 = [0, 0]; for (const [a, b] of o.rim) { const L = dist(a, b), t: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], s = Math.max(0, Math.min(L, (p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1])), q: P2 = [a[0] + t[0] * s, a[1] + t[1] * s], d = dist(p, q); if (d < best) { best = d; at = q; to = [-t[1], t[0]]; } }
+    band([[at[0] + to[0] * 9.6, at[1] + to[1] * 9.6], [at[0] - to[0] * 0.9, at[1] - to[1] * 0.9]]);
+  }
 
   const stone = B(F, 'gwStone', CT.groundMat('gwStone', () => CT.paving('alleyConc'), 7, 0.4), false), plain = B(F, 'plain'), steel = B(F, 'steel'), brick = B(F, 'planterBrick', CT.groundMat('planterBrick', CT.planterBrick, 0, 0.4));
   const flatUV = (ft: number) => (q: P2): P2 => [q[0] / ft, q[1] / ft];
   /** The way the grid's east runs, in the field's frame. */
   const gA = Math.atan2(-0.0842, 0.9964);
   /** A closed kerb of pale stone round a patch, w wide and level with the floor. */
-  const rimOf = (p: P2[], w: number, k: THREE.Color) => { const inn = grow(p, -w), n = p.length, V = (q: P2) => [q[0], floor(q) + 0.05, -q[1]]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; stone.quad(V(p[i]), V(p[j]), V(inn[i]), V(inn[j]), [0, 0, dist(p[i], p[j]) / 12, w / 12], k); } };
+  const rimOf = (p: P2[], w: number, k: THREE.Color, y?: number) => { const inn = grow(p, -w), n = p.length, V = (q: P2) => [q[0], y ?? floor(q) + 0.05, -q[1]]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; stone.quad(V(p[i]), V(p[j]), V(inn[i]), V(inn[j]), [0, 0, dist(p[i], p[j]) / 12, w / 12], k); } };
   const patch = (p: P2[], key: string, map: () => THREE.CanvasTexture, ft: number, k: THREE.Color, lift: number, layer: number) => B(F, 'gwPatch' + key, CT.groundMat(key, map, layer, 0.6), false).poly(p, flat + lift, k, flatUV(ft));
-  { const p = ccw(G(LAWN)); patch(p, 'lawn', () => CT.grassTex('lawn'), 40, K(0xb8c4b0), 0.03, 4); rimOf(p, 1.3, K(0xb9b6ac)); } // a grey stone edge (2018, 2022)
-  { const p = ccw(G(PAD)); patch(p, 'setts', () => CT.paving('setts'), 30, K(0x7d8188), 0.04, 6); rimOf(p, 1, K(0xcbb79a)); } // dark paving in a buff border (2022); back to 2017 an assumption
+  { const p = ccw(G(LAWN)); patch(p, 'lawn', () => CT.grassTex('lawn'), 40, K(0xc2c39a), 0.03, 4); rimOf(p, 1.6, K(0xb0aea6)); } // a grey stone edge (2018, 2022)
+  { const p = ccw(G(PAD)); patch(p, 'setts', () => CT.paving('setts'), 30, K(0x7d8188), 0.04, 6); } // dark paving, the bands its border (2022); back to 2017 an assumption
+  // small pale plates let into the floor (June 2022; what they cover is not known)
+  for (const q of G([[-346.8, 115], [-338.9, 100.2], [-330.7, 85.5], [-314.3, 56.4], [-305.9, 41.8], [-262.4, 68.8], [-262.5, 52.3], [-262.7, 35.3], [-262.9, 9.3], [-284.6, 3.7]])) stone.box(q[0], q[1], floor(q) + 0.01, 1, 0.055, 0.7, gA, K(0xe2e0d8));
   // grey setts by the old brick building at the north end of the park's west wall (2022)
   patch(ccw(G([[-251, 246], [-226, 246], [-226, 362], [-251, 362]])), 'setts', () => CT.paving('setts'), 30, K(0x8a8b90), 0.045, 6);
 
@@ -168,17 +200,23 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
     for (let i = 0; i + 1 < line.length; i++) { const a = line[i], b = line[i + 1], L = dist(a, b), n = Math.ceil(L / 2.6), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
       for (let j = 0; j < n; j++) { const r = hash(a[0] + j * 3.3), t = (j + 0.5) / n, H = h * (0.95 + 0.09 * r), W = w * (0.94 + 0.12 * hash(a[1] + j * 7.7)); leaf.box(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, y0, L / n + 0.25, H, W, ang + (r - 0.5) * 0.05, WHITE, { side: [r, 0, r + 0.9, H / 3], end: [0, r, W / 3, r + H / 3], roof: [r, r, r + 0.9, r + W / 3] }); } }
   };
-  const south = ccw(G(SOUTH_BED)), north = ccw(G(NORTH_BED)); bed(south); bed(north);
+  const south = ccw(G(SOUTH_BED)), north = ccw(G(NORTH_BED)), north2 = ccw(G(NORTH_BED2)); bed(south); bed(north); bed(north2);
   plant(grow(south, -1.2), T1, 1.3, lilies); plant(grow(north, -1.2), T1, 1.35, (h, g) => (g[1] < 22 ? lilies(h) : h < 0.6 ? PLANT.hosta : PLANT.sedge));
-  hedge(G([[-303.5, 8.5], [-341.5, 75]]), 1.7, T1 - 0.1, 2.4); // clipped, behind the steps (8489)
-  // three dark treads with a rail at each end in the notches of the long bed (8489)
+  plant(grow(north2, -1.2), T1, 1.7, h => (h < 0.35 ? PLANT.hosta : h < 0.6 ? PLANT.sedge : -1));
+  // a strip of low yellow-green shrubs along the sidewalk's side, behind the steps (43344242442, June 2022)
+  for (const l of [[[-306.4, 12.6], [-341.5, 75]], [[-357.2, 104.2], [-391.4, 163.6]]] as P2[][]) {
+    const [a, b] = G(l), L = dist(a, b); hedge([a, b], 1.5, T1, 1.1);
+    for (let s = 0.4; s < L; s += 0.85) for (const w of [-0.75, 0.1, 0.85]) { const h = hash(s * 3.3 + w * 7 + a[0]), x = s + (h - 0.5) * 0.7; o.clumps.push({ u: a[0] + ((b[0] - a[0]) * x - (b[1] - a[1]) * w) / L, v: a[1] + ((b[1] - a[1]) * x + (b[0] - a[0]) * w) / L, y: T1, kind: PLANT.shrub, w: 2.1 + h * 0.7, h: 1.75 + 0.5 * hash(s * 5.1 + w), rot: h * 6 }); }
+  }
+  // Three seats in the notches of the beds, brown slats on a dark frame, a rail at each end (43344242442, June 2022; the rails 8489)
   for (const [a, b, c, d] of STEPS.map(s => G(s) as [P2, P2, P2, P2])) {
-    const mix = (p: P2, q: P2, t: number): P2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], ang = Math.atan2(c[1] - b[1], c[0] - b[0]);
-    for (let i = 0; i < 3; i++) prism(plain, ccw([mix(a, d, i / 3), mix(b, c, i / 3), c, d]), base, 0.62 + i * 1.08, K(0x4a3f39), 4);
+    const mix = (p: P2, q: P2, t: number): P2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], ang = Math.atan2(c[1] - b[1], c[0] - b[0]), run2 = Math.atan2(b[1] - a[1], b[0] - a[0]), W = dist(a, b), D = dist(b, c) / 3, N = Math.round(W / 3.4);
+    for (let i = 0; i < 3; i++) {
+      const y = 0.4 + i * 1.08; prism(plain, ccw([mix(a, d, i / 3), mix(b, c, i / 3), c, d]), base, y, K(0x2e2823), 4);
+      for (let j = 0; j < N; j++) for (const [z, dz] of [[0.27, 0.46], [0.75, 0.44]]) { const t = (j + 0.5) / N, q = mix(mix(a, b, t), mix(d, c, t), (i + z) / 3), h = hash(j * 3.1 + i * 7.7 + z * 5 + a[0]); plain.box(q[0], q[1], y, W / N - 0.1, 0.22, D * dz, run2, K(0xa07a55).multiplyScalar(0.86 + 0.28 * h)); }
+    }
     for (const [p, q] of [[a, d], [b, c]]) { const m = mix(p, q, 0.5), L = dist(p, q); for (const t of [0.08, 0.92]) { const r = mix(p, q, t); steel.box(r[0], r[1], base, 0.14, 4.1 + (t > 0.5 ? 1.9 : 0), 0.14, 0, K(0x1a1a1a)); } const g = new THREE.BoxGeometry(L, 0.13, 0.13); g.rotateZ(Math.atan2(1.9, L * 0.84)); g.rotateY(ang); g.translate(m[0], 4.4, -m[1]); steel.add(g, K(0x1a1a1a)); }
   }
-  // Clark's edge north of the long bed is in no photograph or map: a clipped hedge along the lawn's side, an assumption
-  hedge(G([[-352, 90], [-372, 128], [-409, 196]]), 2.6, base, 3.6);
   // a brown gate of thin bars folded against each bed's end, about 5.7 ft long (2018: 42488187655, 43344242442; held)
   { const br = K(0x4a3f35); for (const [p, q] of [[[-301.8, 3.2], [-297.8, 7.2]], [[-272.4, -27.6], [-272.4, -21.9]]] as [P2, P2][]) { const a = fromG(p), b = fromG(q), L = dist(a, b), t: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], ang = Math.atan2(t[1], t[0]), m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     for (const y of [0.3, 3.55]) steel.box(m[0], m[1], flat + y, L, 0.13, 0.13, ang, br); for (let i = 0, c = Math.round(L / 0.36); i <= c; i++) { const x = L * i / c, end = i === 0 || i === c; steel.box(a[0] + t[0] * x, a[1] + t[1] * x, end ? base : flat + 0.4, end ? 0.2 : 0.07, end ? 4.4 : 3.2, end ? 0.2 : 0.07, ang, br); } } }
@@ -205,17 +243,24 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
     }
   }
 
-  // ---- Banks's round of paving, 2018-21 (42488187655) -------------------------------------------------------------------------------
-  if (year >= 2018 && year < 2022) { const c = fromG(BANKS.at), ring = (r: number): P2[] => Array.from({ length: 40 }, (_, i) => [c[0] + Math.cos(i * Math.PI / 20) * r, c[1] + Math.sin(i * Math.PI / 20) * r]); stone.poly(ring(7.5), flat + 0.055, K(0x6a5a52), flatUV(12)); stone.poly(ring(6.3), flat + 0.065, K(0xb7b2a6), flatUV(12)); }
+  // ---- Banks's round of paving, 2018-21 (42488187655: one pale disc) ---------------------------------------------------------------------
+  if (year >= 2018 && year < 2022) { const c = fromG(BANKS.at); stone.poly(Array.from({ length: 40 }, (_, i): P2 => [c[0] + Math.cos(i * Math.PI / 20) * 6.3, c[1] + Math.sin(i * Math.PI / 20) * 6.3]), flat + 0.065, K(0xc4b193), flatUV(12)); }
 
-  // ---- the garden and the stage behind it (2018; under the hotel's roof in the 2022 aerial, held) ------------------------------------------
+  // ---- the bandstand and its garden ---------------------------------------------------------------------------------------------------
   {
-    const p = ccw(G(GARDEN)); prism(plain, grow(p, 0.2), base, -0.1, PALE); prism(plain, p, -0.1, 1.35, K(0x9c9284)); plain.poly(grow(p, -0.9), 1.42, SOIL, flatUV(4));
-    // round boxwoods and tall grasses by turns along the south wall, more grasses behind (42488187655)
-    const ball = (e: number, n: number, r: number) => { const q = o.at(e, n), g = new THREE.IcosahedronGeometry(r * 0.78, 2), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const s = 0.94 + 0.1 * hash(Math.round(a.getX(i) * 40) + Math.round(a.getY(i) * 40) * 1.7 + Math.round(a.getZ(i) * 40) * 2.3); a.setXYZ(i, a.getX(i) * s, a.getY(i) * s * 0.92, a.getZ(i) * s); } g.computeVertexNormals(); g.translate(q[0], 1.4 + r * 0.75, -q[1]); leaf.add(g, K(0x9a9a80)); for (let i = 0; i < 7; i++) { const a = i * 0.9 + e, d = r * (i ? 0.42 : 0); o.clumps.push({ u: q[0] + Math.cos(a) * d, v: q[1] + Math.sin(a) * d, y: 1.35, kind: PLANT.box, w: r * 2.05, h: r * (1.95 - 0.12 * (i % 3)), rot: a * 1.7 }); } };
-    for (const [e, n, r] of [[-282.6, 10, 1.6], [-273.6, 10.1, 1.45], [-262.6, 13.4, 1.35], [-278, 19, 1.3]]) ball(e, n, r);
-    for (const [e, n] of [[-279.6, 8.6], [-277.4, 9.2], [-276.6, 11.4], [-270.4, 9.4], [-268.4, 9.8], [-266.4, 10.6], [-267.6, 12.6]]) { const q = o.at(e, n), h = hash(e * 3.1 + n); o.clumps.push({ u: q[0], v: q[1], y: 1.4, kind: PLANT.bright, w: 3 + h, h: 2.9 + h * 0.6, rot: h * 6 }); o.clumps.push({ u: q[0] + 0.7, v: q[1] + 0.5, y: 1.4, kind: PLANT.bright, w: 2.6 + h, h: 2.4 + h * 0.6, rot: h * 9 }); }
-    plant(grow(p, -1.6), 1.4, 2.1, (h, g) => (g[1] < 14 ? -1 : h < 0.55 ? PLANT.fountain : PLANT.mixed));
+    const st = G(STAND), step = 1.8, up = 0.45, top = flat + 3 * up, level = (i: number) => inset(st, st.map((_, j) => (j ? i * step : 0)));
+    for (let i = 0; i < 2; i++) { prism(plain, level(i), base, flat + up * (i + 1), K(0x3d3b38), 4, false); plain.poly(level(i), flat + up * (i + 1), K(0x8f8d88), flatUV(4)); }
+    { const f = level(2); prism(plain, f, base, top, K(0x3d3b38), 4, false); run.poly(f, top, WHITE, q => { const w = o.grid(q); return [w[1] / 16, w[0] / 16]; }); rimOf(f, 1, K(0x9a9892), top + 0.03); }
+    { const w = G(ROUND_WALL); prism(plain, thick(w, 0.65), base, flat + 1.2, K(0x9c9284), 4, false); prism(plain, thick(w, 0.74), flat + 1.2, flat + 1.4, K(0xb9b4a8), 4); }
+    const p = ccw(G(GARDEN)); prism(plain, p, base, flat + 1.4, K(0x8b8983), 4); plain.poly(grow(p, -0.45), flat + 1.45, K(0x4a3d2e), flatUV(4));
+    // clipped boxwoods and bright grasses by turns, seen over the wall in 2018 (42488187655) and from above in June 2022
+    const ball = (e: number, n: number, r: number) => {
+      const q = o.at(e, n), y0 = flat + 1.45, g = new THREE.IcosahedronGeometry(r, 5), a = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < a.count; i++) { const h = hash(Math.round(a.getX(i) * 40) + Math.round(a.getY(i) * 40) * 1.7 + Math.round(a.getZ(i) * 40) * 2.3), s = 0.9 + 0.12 * h; a.setXYZ(i, a.getX(i) * s, a.getY(i) * s * 0.88, a.getZ(i) * s); uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 3); }
+      g.computeVertexNormals(); g.translate(q[0], y0 + r * 0.72, -q[1]); leaf.add(g, K(0xb8bf86));
+      for (let i = 0; i < 9; i++) { const w = i * 2.4 + e, d = r * 0.8; o.clumps.push({ u: q[0] + Math.cos(w) * d, v: q[1] + Math.sin(w) * d, y: y0 + r * (0.1 + 0.55 * hash(i * 3.7 + e)), kind: PLANT.box, w: r * 0.75, h: r * 0.62, rot: w * 1.7 }); }
+    };
+    for (const [e, n, r] of [[-282.4, 17.4, 1.6], [-279.5, 18.4, 1.35], [-275.5, 19.3, 1.45], [-273.1, 19.9, 1.3], [-271.6, 23, 1.4]]) ball(e, n, r);
+    for (const [e, n] of [[-284, 19.4], [-280.8, 15.6], [-278.9, 15.2], [-277.2, 16.6], [-274.6, 15.8], [-272.6, 16.6], [-271.8, 18.6]]) { const q = o.at(e, n), h = hash(e * 3.1 + n); o.clumps.push({ u: q[0], v: q[1], y: flat + 1.42, kind: PLANT.bright, w: 2.7 + h, h: 2.7 + h * 0.6, rot: h * 6 }); o.clumps.push({ u: q[0] + 0.5, v: q[1] + 0.4, y: flat + 1.42, kind: PLANT.bright, w: 2.4 + h, h: 2.3 + h * 0.6, rot: h * 9 }); }
   }
   if (year >= 2018 && year < 2022) {
     // the stage, seen from behind: a low open rig, dark, with a pale edge along its back and two red banners over that (42488187655). It is
@@ -257,9 +302,9 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
       for (const x of [-3.9, 6.2]) { const L = Math.hypot(x, 3), w = new THREE.BoxGeometry(L, 0.05, 0.05); w.rotateZ(-Math.atan2(3, Math.abs(x)) * Math.sign(x)); w.translate(x / 2, 0, 0); w.rotateY(gA); w.translate(q[0], 16.2, -q[1]); plain.add(w, pale); }
     }
   }
-  // one more in the long bed by Clark, shorter, with four floodlights round its head and a thin spike over them: its place and height are
-  // where the sight lines of the summer 2018 photograph (43344242442) and the August 2022 aerial meet, good to about 2 ft
-  if (year >= 2018) { const q = fromG([-312.5, 26.5]); steel.box(q[0], q[1], base, 0.9, 30.2, 0.9, gA, dark); steel.box(q[0], q[1], 29.5, 0.1, 2.6, 0.1, gA, dark); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) flood(q, 28.9, x * 0.95, z * 0.95); heads.push(new THREE.Vector3(q[0], 29.4, -q[1])); }
+  // the shorter ones in the beds by Clark, with a thin spike over the floodlights: place and height of the first are where the sight lines
+  // of the summer 2018 photograph (43344242442) and the August 2022 aerial meet, good to about 2 ft
+  if (year >= 2018) for (const g of CLARK_MASTS) { const q = fromG(g); steel.box(q[0], q[1], base, 0.9, 30.2, 0.9, gA, dark); steel.box(q[0], q[1], 29.5, 0.1, 2.6, 0.1, gA, dark); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) flood(q, 28.9, x * 0.95, z * 0.95); heads.push(new THREE.Vector3(q[0], 29.4, -q[1])); }
   return heads;
 }
 

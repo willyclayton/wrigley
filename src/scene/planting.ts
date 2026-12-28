@@ -7,8 +7,8 @@ import * as THREE from 'three';
  *  few purple and pink flowers in 2024 (public/photos/west-facade-gallagher-way-2024.jpg); clipped boxwood and a yellow-green grass by
  *  turns in the garden by Banks in 2018 (2018_plaza-office-banks-statue_42488187655.jpg, whose colours are sampled). Which plant stands where in a bed is made up. */
 
-export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4, fountain: 5, mixed: 6, box: 7, bright: 8 } as const;
-const CELLS = 9;
+export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4, fountain: 5, mixed: 6, box: 7, bright: 8, shrub: 9 } as const;
+const CELLS = 10;
 export type Clump = { u: number; v: number; y: number; kind: number; w: number; h: number; rot: number };
 export const PLANT_SHEET: [number, number] = [CELLS * 256, 256];
 
@@ -57,6 +57,9 @@ export function drawPlants(c: CanvasRenderingContext2D, W: number, H: number): v
     for (let p = 0; p < 5; p++) for (let i = 0; i < 520; i++) { const a = Math.PI * r(), d = Math.sqrt(r()), y = Math.sin(a) * d; c.fillStyle = `hsl(${74 + r() * 20},${34 + r() * 14}%,${9 + p * 4 + y * 14 + r() * 8}%)`; c.beginPath(); c.ellipse(Math.cos(a) * d * 118, -y * 218 - 8, 6, 3.8, r() * 3, 0, 7); c.fill(); }
   });
   cell(PLANT.bright, () => { for (let i = 0; i < 340; i++) strap((r() - 0.5) * 200, 130 + r() * 100, 2.2, `hsl(${66 + r() * 14},${36 + r() * 18}%,${22 + (i / 340) * 20 + r() * 10}%)`); });
+  cell(PLANT.shrub, () => {
+    for (let p = 0; p < 5; p++) for (let i = 0; i < 300; i++) { const a = Math.PI * r(), d = Math.sqrt(r()), y = Math.sin(a) * d; c.fillStyle = `hsl(${68 + r() * 18},${46 + r() * 14}%,${11 + p * 5 + y * 12 + r() * 9}%)`; c.beginPath(); c.ellipse(Math.cos(a) * d * 114, -y * (165 + 62 * r()) - 8, 9.5, 4.6, r() * 3, 0, 7); c.fill(); }
+  });
   cell(PLANT.gold, () => mound([84, 34, 20], () => `hsl(${36 + r() * 12},${76 + r() * 14}%,${44 + r() * 12}%)`));
 }
 

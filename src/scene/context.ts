@@ -3,7 +3,7 @@ import { modernMat, PANE, SKIN } from './modern';
 import { AC_FOOT, AC_POD, AC_TOP, AC_UP, addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
 import { hotelZachary } from './zachary';
 import { plazaPeople, plazaThings } from './plaza';
-import { BANKS, columns, plazaGround } from './plazaGround';
+import { BANKS, COLUMNS, plazaGround } from './plazaGround';
 import { Clump, PLANT, PLANT_SHEET, drawPlants, plantCards, plantMat } from './planting';
 import { roofKit } from './roofs';
 import * as THREE from 'three';
@@ -308,6 +308,8 @@ const nets = new WeakMap<ContextData, Net>();
 
 /** On the park's block of Sheffield or Waveland since 2015: the distance from the street's centreline to the new curb, if `sg` is the
  *  park's side of the piece; otherwise null. */
+/** Clark beside Gallagher Way and the hotel, whose lamps and paint are placed by hand from 2018. */
+const besideHotel = (street: string, [, n]: P2) => /Clark/.test(street) && n > -212 && n < 366;
 const narrowed = (year: number, pc: Piece): boolean => { if (year < 2015) return false; const [e, n] = toGrid(pc.m); return /Sheffield/.test(pc.r.name) ? n > ADDISON_N && n < 405 : /Waveland/.test(pc.r.name) && e > W15 && e < SHEFFIELD_E; };
 const parkCurb = (year: number, pc: Piece, sg: number, q: P2 = pc.m): number | null => {
   if (!narrowed(year, pc)) return null;
@@ -564,12 +566,19 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const a: P2 = [pc.a[0] + (pc.b[0] - pc.a[0]) * f0, pc.a[1] + (pc.b[1] - pc.a[1]) * f0], b: P2 = [pc.a[0] + (pc.b[0] - pc.a[0]) * f1, pc.a[1] + (pc.b[1] - pc.a[1]) * f1];
       const o = (q: P2, d: number) => [q[0] + pc.n[0] * d, py, -(q[1] + pc.n[1] * d)]; ring(paint, [o(a, off - wd / 2), o(b, off - wd / 2), o(b, off + wd / 2), o(a, off + wd / 2)], k, 8);
     };
+    // Clark between the plaza and the hotel (June 2022, research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg): a double yellow line from Addison to
+    // the pylon, then only worn yellow dashes; a row of short white dashes on the hotel's side of it; no lane lines. Held from 2018 on, and
+    // the dashes on to Waveland, by assumption.
+    if (year >= 2018) {
+      const seg = (n0: number, n1: number, off: number, wd: number, k: THREE.Color) => { const a = fromGrid(clarkE(n0), n0), b = fromGrid(clarkE(n1), n1), L = dist(a, b), nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, V = (q: P2, d: number) => [q[0] + nx * d, py, -(q[1] + ny * d)]; ring(paint, [V(a, off - wd / 2), V(a, off + wd / 2), V(b, off + wd / 2), V(b, off - wd / 2)], k, 8); };
+      for (const off of [-0.45, 0.45]) { seg(-212, -122, off, 0.35, yellow); seg(-122, -14, off, 0.35, yellow); } for (let n = -5; n < 340; n += 19.1) seg(n, n + 4.4, 0, 0.35, K(0xb09a62)); for (let n = -99; n < -31; n += 7) seg(n, n + 2.2, -4, 0.35, white);
+    }
     // Centre lines. The 1951 aerial (research/img/neighborhood/loc_1951_aerial_grogan_full.jpg) shows one continuous white line
     // along Addison, streetcar tracks and no line on Clark, and no line on Sheffield or Waveland. So before 1971: Addison a solid
     // white line, Sheffield and Racine none (both held from 1951 over 1935-70, an assumption), Clark after the streetcars a dashed
     // white line (no photograph). The 1935 start and the double yellow from 1971 are assumptions; no photograph dates them.
     if (year >= 1935) for (const pc of net.pieces) {
-      const r = pc.r; if (!r.main || !pc.clear || !pc.inNear || narrowed(year, pc)) continue; // no paint on the narrowed block (2022 aerial)
+      const r = pc.r; if (!r.main || !pc.clear || !pc.inNear || narrowed(year, pc) || (year >= 2018 && besideHotel(r.name, toGrid(pc.m)))) continue; // no paint on the narrowed block (2022 aerial)
       const tracks = /Clark/.test(r.name) && year <= FEATURES.streetcar.to!;
       if (!tracks) {
         if (year >= 1971) { line(pc, -0.45, 0.35, yellow); line(pc, 0.45, 0.35, yellow); }
@@ -2155,7 +2164,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           const q: P2 = [pc.m[0] + pc.n[0] * sg * (r.hw + 4.4), pc.m[1] + pc.n[1] * sg * (r.hw + 4.4)];
           if (!pc.open[si] || hash(ts * 5.1) > tDens * (r.green ? 1 : year >= 1995 ? 0.6 : 0.12) || inPark(q) || inLots(q) || inOther(net, q, r.name, 16)) return;
           if (year >= 1990) { const e = toGrid(q); if (e[1] > 415 && e[1] < 445 && e[0] > -235 && e[0] < 45) return; } // no trees before the rooftop buildings (2008 photograph)
-          if (/Clark/.test(r.name)) { const e = toGrid(q); if (e[1] > -125 && e[1] < 370 && e[0] > clarkE(e[1])) return; if (year >= 2018 && e[1] > 60 && e[1] < 260) return; if (year >= 1985 && e[1] < -200 && e[1] > -420) return; } // none on the park's side of Clark (c.2002, 2007; lamps, planters and the trees in the brick beds only in 42488187655 and 43344242442, 2018, and 2024_west-curve-looking-north_8465), before the hotel (43344242442; its ends are estimated, and held after) or south of Addison (2010, 2018)
+          if (/Clark/.test(r.name)) { const e = toGrid(q); if (e[1] > -125 && e[1] < 370 && e[0] > clarkE(e[1])) return; if (year >= 2018 && e[1] > -200 && e[1] < 260) return; if (year >= 1985 && e[1] < -200 && e[1] > -420) return; } // none on the park's side of Clark (c.2002, 2007; lamps, planters and the trees in the brick beds only in 42488187655 and 43344242442, 2018, and 2024_west-curve-looking-north_8465), before the hotel (43344242442, and all along it in the June 2022 aerial) or south of Addison (2010, 2018)
           // the kerbs facing the outfield, 1932-67: thin trees topping out at the 2nd storey, one per ~50 ft (1951 aerial, c.1954 postcard)
           const eg = toGrid(q), facing = year >= 1932 && year < 1968 && ((eg[1] > 385 && eg[1] < 478 && eg[0] > -240 && eg[0] < 475) || (eg[0] > 392 && eg[0] < 478 && eg[1] > -262 && eg[1] < 478));
           if (facing && hash(ts * 3.7) > 0.42) return;
@@ -2172,9 +2181,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       if (data.buildings.some(b => pointInPoly(q, b.p))) continue;
       tree(q, i + 900, 0.85);
     }
-    // Narrow upright trees in the brick beds on the Clark edge: about 17 ft in the 2018 photograph (43344242442), well over the wall
-    // by September 2024 (54288845330); the growth between, and that they stood in 2017, are assumptions. Places in plazaGround.ts.
-    if (year >= 2017) { const cols = columns(year).map(([e, n], i): Place => { const q = fromGrid(e, n); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)) * (i ? i === 1 ? 1.08 : 1 : 1.18), y: 2.9, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher', season(game.date))) put(m); }
+    // Narrow upright trees in the brick beds on the Clark edge: about 19 ft in the 2018 photograph (43344242442), 29 ft in the June 2022 aerial;
+    // the growth between and after, and that they stood in 2017, are assumptions. Places in plazaGround.ts.
+    if (year >= 2017) { const cols = COLUMNS.map(([e, n], i): Place => { const q = fromGrid(e, n); return { u: q[0], v: q[1], ang: i * 1.9, s: (year < 2022 ? 0.5 + 0.07 * Math.max(0, year - 2018) : 0.78 + 0.02 * (year - 2022)) * (0.93 + 0.14 * hash(n * 2.7)) * (i ? i === 1 ? 1.08 : 1 : 1.18), y: 2.9, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher', season(game.date))) put(m); }
     // three small trees on the office's roof terrace, behind the rail (2018 photograph; held after)
     if (year >= 2018) for (const [e, n, s] of [[-372, 293, 0.24], [-326, 294, 0.32], [-316, 296, 0.2]]) { const q = fromGrid(e, n); trees.push({ u: q[0], v: q[1], ang: e, s, y: 72, color: tk[2] }); }
     for (const m of treeMeshes(vase ? 'elm' : 'round', trees, 'streets', season(game.date))) put(m);
@@ -2204,12 +2213,20 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           // colour holds the 2010 green, and 2017 the 2016 black, both assumptions; before 2007 the cobra heads are held.
           const ca = /Clark|Addison/.test(r.name), gq = toGrid(q);
           if (globes && ca && gq[1] > -240 && gq[1] < (/Clark/.test(r.name) ? -95 : -220) && gq[0] > clarkE(gq[1]) && gq[0] < SHEFFIELD_E - 20) return; // the globe posts' stretch
+          if (year >= 2018 && besideHotel(r.name, gq)) return; // measured, below
           const kind: LampKind = year < 1956 ? 'post' : ca && year >= 2018 ? 'scroll' : ca && year >= 2016 ? 'davitB' : ca && year >= 2007 ? 'davitG' : year >= 2008 && r.main ? 'acorn' : year < 2000 ? 'cobraRod' : 'cobra';
           if (!lamps.has(kind)) lamps.set(kind, []); lamps.get(kind)!.push({ u: q[0], v: q[1], ang });
           if (kind === 'acorn' || kind === 'scroll') { const k2: LampKind = kind === 'scroll' ? 'davitN' : 'cobra', q2: P2 = [q[0] + pc.t[0] * 52, q[1] + pc.t[1] * 52]; if (!inOther(net, q2, r.name, 6)) { if (!lamps.has(k2)) lamps.set(k2, []); lamps.get(k2)!.push({ u: q2[0], v: q2[1], ang }); } }
           if (year < 1936 && r.green) { const q3: P2 = [q[0] + pc.t[0] * 60, q[1] + pc.t[1] * 60]; if (!inOther(net, q3, r.name, 8)) poles.push({ u: q3[0], v: q3[1], ang, y: 0 }); }
         });
       }
+    }
+    // Beside the plaza and the hotel the scroll-arm lamps are where the June 2022 aerial has them, about 95 ft apart on the plaza's side and 88 on
+    // the hotel's, with nothing between them; two of them agree with 2018 (43344242442). From the fourth of each row north, and the first of
+    // the plaza's, the spacing is carried on by assumption.
+    if (year >= 2018) {
+      const list = lamps.get('scroll') ?? []; lamps.set('scroll', list);
+      for (const [side, at] of [[-1, [[-245, -122], [-289.6, -40], [-334.5, 41.6], [-381.5, 126], [-428, 211], [-475, 296]]], [1, [[-296.7, -140], [-335, -62], [-377.9, 16.4], [-421, 93], [-464, 170], [-507, 247]]]] as [number, P2[]][]) for (const [e, n] of at) { const q = fromGrid(e, n), a = fromGrid(0, 0), b = fromGrid(0.8692 * side, 0.4945 * side); list.push({ u: q[0], v: q[1], ang: Math.atan2(b[1] - a[1], b[0] - a[0]) }); }
     }
     if (year >= 2018) put(lampBanners(lamps.get('scroll') ?? [], year));
     for (const [kind, places] of lamps) put(instances(lampGeo(kind), CT.mat('props'), places, 'streets'));
@@ -2228,7 +2245,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         for (let i = 0; i < 8; i++) { const h = hash(n * 3.1 + i * 7.7), t = -1.8 + (i % 4) * 1.2 + (h - 0.5) * 0.3, x = i < 4 ? -0.55 : 0.55, tall = now && (i === 1 || i === 2 || i === 6); clumps.push({ u: q[0] - wv[1] * t + wv[0] * x * (tall ? 0.4 : 1), v: q[1] + wv[0] * t + wv[1] * x * (tall ? 0.4 : 1), y: Y_BASE + 2.8, kind: tall ? PLANT.fountain : now ? PLANT.mixed : year === 2018 ? PLANT.gold : PLANT.red, w: tall ? 3.4 + h : 1.7 + h * 0.4, h: tall ? 2.6 + h * 0.8 : 0.95 + h * 0.4, rot: h * 6 }); }
       }
     }
-    if (clumps.length) { const m = new THREE.Mesh(plantCards(clumps), plantMat(canvasMat('bedPlants9', ...PLANT_SHEET, drawPlants, 0, true) as THREE.MeshStandardMaterial)); m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m); }
+    if (clumps.length) { const m = new THREE.Mesh(plantCards(clumps), plantMat(canvasMat('bedPlants10', ...PLANT_SHEET, drawPlants, 0, true) as THREE.MeshStandardMaterial)); m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m); }
     { // the lamps' glow after dark
       // Their colour: plain bulbs, then mercury vapour (blue-white, 1950s-60s), orange sodium from the 1970s (Chicago Public Library,
       // "Streetlights: photos from the archives") until the city's white LEDs, begun in September 2017 (City of Chicago press release).
