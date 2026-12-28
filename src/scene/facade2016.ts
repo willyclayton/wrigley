@@ -1,0 +1,249 @@
+import * as THREE from 'three';
+import * as T from './textures';
+import { hash } from './geom';
+import { blockText } from './texturesExt';
+import { Kit, Path } from './exterior';
+import { alphaMat, concreteMat, mat, sharedMat, steelMat } from './park';
+
+// The street storey of the 2016-17 restoration, piece by piece: stucco piers on plinths, ticket windows, blank panels, the clay-tile
+// band and its pier caps. Heights and widths are read with a fitted camera from the 2024 photograph of the ticket bays (research/img/
+// p2/facade-new/2024_west-elevation-tickets-grilles_8506.jpg; an ultra-wide lens 28 ft from the wall) and checked against the 2018
+// close-up (2018_ticket-windows-close_43344250662.jpg), 2017_west-tickets-grilles_185032.jpg and, on Addison, the 2022 aerial
+// (public/photos/aerial-clark-addison-2022.jpg). See catalog/facade-new.md 2.
+
+/** Foot of the wall. The plaza's paving lies about 0.45 ft under the sidewalk. */
+const FOOT = -0.6;
+/** Foot of the tile band, top of its ridge caps, top of the pier caps, and the outer face of the piers. */
+export const TILE0 = 9.35, TILE1 = 12, CAP1 = 13.4, PIER = 0.75;
+const PIER_W = 3.7, TILE_W = 0.95;
+
+type P3 = [number, number, number];
+/** One bay laid flat between its column lines: x in feet from its middle, left to right from the street; o feet out; y up. */
+export class Front {
+  readonly w: number; private c: THREE.Vector3; private t: THREE.Vector3; private n: THREE.Vector3;
+  constructor(private kit: Kit, path: Path, s0: number, s1: number) {
+    const a = path.pos(s0, 0, 0), b = path.pos(s1, 0, 0), d = b.clone().sub(a);
+    this.w = d.length(); this.c = a.clone().add(b).multiplyScalar(0.5); this.t = d.normalize(); this.sm = (s0 + s1) / 2;
+    this.n = new THREE.Vector3(-this.t.z, 0, this.t.x); if (path.pos(this.sm, 1, 0).sub(path.pos(this.sm, 0, 0)).dot(this.n) < 0) this.n.negate();
+  }
+  readonly sm: number;
+  at([x, o, y]: P3) { return new THREE.Vector3(this.c.x + this.t.x * x + this.n.x * o, y, this.c.z + this.t.z * x + this.n.z * o); }
+  /** Four points, bottom left first and on round to the right as seen from the side it faces. */
+  quad(p: P3[], m: THREE.Material, uv = [0, 0, 1, 0, 1, 1, 0, 1]) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap(q => this.at(q).toArray()), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); this.kit.raw(g, m);
+  }
+  /** Upright face toward the street, its texture in feet (10 ft to a tile) unless given. */
+  face(x0: number, x1: number, y0: number, y1: number, o: number, m: THREE.Material, uv?: number[]) {
+    if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return; const a = (this.sm + x0) / 10, b = (this.sm + x1) / 10;
+    this.quad([[x0, o, y0], [x1, o, y0], [x1, o, y1], [x0, o, y1]], m, uv ?? [a, y0 / 10, b, y0 / 10, b, y1 / 10, a, y1 / 10]);
+  }
+  /** Box without a back, from the wall line out. */
+  box(x: number, w: number, y0: number, h: number, o0: number, d: number, m: THREE.Material) {
+    const l = x - w / 2, r = x + w / 2, o1 = o0 + d, y1 = y0 + h, e = [0, y0 / 10, d / 10, y0 / 10, d / 10, y1 / 10, 0, y1 / 10], f = [0, 0, w / 10, 0, w / 10, d / 10, 0, d / 10];
+    this.face(l, r, y0, y1, o1, m); this.quad([[l, o0, y0], [l, o1, y0], [l, o1, y1], [l, o0, y1]], m, e); this.quad([[r, o1, y0], [r, o0, y0], [r, o0, y1], [r, o1, y1]], m, e);
+    this.quad([[l, o1, y1], [r, o1, y1], [r, o0, y1], [l, o0, y1]], m, f); this.quad([[l, o0, y0], [r, o0, y0], [r, o1, y0], [l, o1, y0]], m, f);
+  }
+  /** Wall with square openings `d` deep in it, each closed at the back by its own panel. */
+  pierced(x0: number, x1: number, y0: number, y1: number, o: number, m: THREE.Material, holes: { x: number; w: number; y0: number; y1: number; d: number; back: THREE.Material; flat?: boolean }[]) {
+    let at = x0;
+    for (const h of [...holes].sort((a, b) => a.x - b.x)) {
+      const l = h.x - h.w / 2, r = h.x + h.w / 2, q = o - h.d, e = [0, h.y0 / 10, h.d / 10, h.y0 / 10, h.d / 10, h.y1 / 10, 0, h.y1 / 10], f = [0, 0, h.w / 10, 0, h.w / 10, h.d / 10, 0, h.d / 10];
+      this.face(at, l, y0, y1, o, m); this.face(l, r, y0, h.y0, o, m); this.face(l, r, h.y1, y1, o, m); at = r;
+      this.quad([[l, o, h.y0], [l, q, h.y0], [l, q, h.y1], [l, o, h.y1]], m, e); this.quad([[r, q, h.y0], [r, o, h.y0], [r, o, h.y1], [r, q, h.y1]], m, e);
+      this.quad([[l, o, h.y0], [r, o, h.y0], [r, q, h.y0], [l, q, h.y0]], m, f); this.quad([[l, q, h.y1], [r, q, h.y1], [r, o, h.y1], [l, o, h.y1]], m, f);
+      this.face(l, r, h.y0, h.y1, q, h.back, h.flat ? undefined : [0, 0, 1, 0, 1, 1, 0, 1]);
+    }
+    this.face(at, x1, y0, y1, o, m);
+  }
+  /** One course of clay tiles along a line in plan from `a` toward `d`, leaning on a wall that faces `n`: foot at y0 and `f0` ft off it,
+   *  head at y1 and f1 ft off. Each tile is a raised round rib beside a flat pan; the butts show their thickness from below. */
+  course(a: [number, number], d: [number, number], n: [number, number], L: number, y0: number, f0: number, y1: number, f1: number, m: THREE.Material, row: number) {
+    const k = Math.max(1, Math.round(L / TILE_W)), prof = [[0, 0], [0.14, 0.12], [0.4, 0.12], [0.55, 0.01]], pos: number[] = [], uv: number[] = [], idx: number[] = [], low: number[] = [], luv: number[] = [], lidx: number[] = [];
+    const xs: [number, number][] = []; for (let i = 0; i < k; i++) for (const [q, b] of prof) xs.push([(i + q) / k * L, b]); xs.push([L, 0]);
+    const put = (l: number[], x: number, off: number, y: number) => l.push(...this.at([a[0] + d[0] * x + n[0] * off, a[1] + d[1] * x + n[1] * off, y]).toArray());
+    const shift = Math.floor(hash(row * 7.3 + this.sm) * 8) / 8;
+    xs.forEach(([x, b], i) => {
+      put(pos, x, f0 + b, y0 - b * 0.35); put(pos, x, f1 + b * 0.8, y1); const u = x / L * k / 8 + shift; uv.push(u, row / 4, u, (row + 1) / 4);
+      put(low, x, f0 + b, y0 - b * 0.35); put(low, x, f0 - 0.22, y0); luv.push(u, row / 4, u, row / 4);
+      if (i) { const j = i * 2; idx.push(j - 2, j, j + 1, j - 2, j + 1, j - 1); lidx.push(j - 1, j + 1, j, j - 1, j, j - 2); }
+    });
+    for (const [p, t, ix] of [[pos, uv, idx], [low, luv, lidx]]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(ix); g.computeVertexNormals(); this.kit.raw(g, m); }
+  }
+  /** Half-round ridge caps laid end to end from x0 to x1. */
+  ridge(x0: number, x1: number, o: number, y: number, r: number, m: THREE.Material) {
+    const n = Math.max(1, Math.round((x1 - x0) / 1.25)), w = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) {
+      const a = x0 + i * w - (i ? 0.1 : 0), b = x0 + (i + 1) * w, pos: number[] = [], uv: number[] = [], idx: number[] = [], u = Math.floor(hash(i * 3.7 + this.sm) * 8) / 8;
+      for (let j = 0; j <= 6; j++) { const g = Math.PI * j / 6; for (const [x, q, e] of [[a, r * 0.88, 0], [b, r, 1]]) { pos.push(...this.at([x, o + Math.cos(g) * q, y + Math.sin(g) * q]).toArray()); uv.push(u + e * 0.12, 0.05 + j / 40); } if (j) { const k = j * 2; idx.push(k - 2, k - 1, k + 1, k - 2, k + 1, k); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); this.kit.raw(g, m);
+    }
+  }
+}
+
+/** Tone of the tiles, eight across and four courses: burnt orange-red with paler and darker ones among them (2018 and 2024). */
+function tileToneTex(base: string): THREE.CanvasTexture {
+  return T.canvasTex('tile16' + base, 256, 128, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 4; r++) for (let q = 0; q < 8; q++) {
+      const k = hash(r * 9.1 + q * 3.3); c.fillStyle = k > 0.5 ? `rgba(236,178,142,${(k - 0.5) * 0.5})` : `rgba(48,14,8,${(0.5 - k) * 0.5})`; c.fillRect(q * 32, r * 32, 32, 32);
+      const g = c.createLinearGradient(0, r * 32, 0, r * 32 + 32); g.addColorStop(0, 'rgba(30,8,4,0.32)'); g.addColorStop(0.3, 'rgba(30,8,4,0)'); c.fillStyle = g; c.fillRect(q * 32, r * 32, 32, 32);
+    }
+    T.speckle(c, w, h, 1600, 0.07, 5);
+  });
+}
+const tileMat = (base: string) => sharedMat('f16Tile' + base, () => mat({ map: tileToneTex(base), roughness: 0.82, side: THREE.DoubleSide }));
+
+/** Ticket window: metal frame, dark glass, a round speaker at mid height and a half-round slot at the foot (2018 close-up). In 2024 a
+ *  small printed card at the lower left of the glass. */
+function windowTex(card: boolean): THREE.CanvasTexture {
+  return T.canvasTex('f16Win' + card, 160, 320, (c, w, h) => {
+    c.fillStyle = '#9d937f'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(10, 10, w - 20, h - 20);
+    const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#232b30'); g.addColorStop(0.5, '#141a1d'); g.addColorStop(1, '#0d1113'); c.fillStyle = g; c.fillRect(14, 14, w - 28, h - 28);
+    c.fillStyle = '#d9dad6'; c.beginPath(); c.arc(w / 2, h * 0.52, 15, 0, 7); c.fill(); c.fillStyle = '#6d716f'; for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(w / 2 + Math.cos(i * 0.524) * 9, h * 0.52 + Math.sin(i * 0.524) * 9, 1.6, 0, 7); c.fill(); }
+    c.fillStyle = '#b9bdba'; c.beginPath(); c.arc(w / 2, h - 14, 24, Math.PI, 0); c.fill(); c.fillStyle = '#0a0d0e'; c.beginPath(); c.arc(w / 2, h - 14, 20, Math.PI, 0); c.fill();
+    if (card) { c.fillStyle = '#e4e2da'; c.fillRect(20, h - 74, 26, 34); c.fillStyle = '#23262a'; for (let i = 0; i < 25; i++) if (hash(i * 2.3) > 0.45) c.fillRect(25 + (i % 5) * 3.4, h - 66 + Math.floor(i / 5) * 3.4, 3, 3); }
+  }, false);
+}
+/** The lit word at the head of a ticket window (SALES, SCANNING and MOBILE are read in the 2017 and 2024 photographs). */
+const wordMat = (t: string) => sharedMat('f16Word' + t, () => { const map = T.canvasTex('f16Word' + t, 256, 48, (c, w, h) => { c.fillStyle = '#0c1012'; c.fillRect(0, 0, w, h); blockText(c, t, w / 2, h / 2, h * 0.56, { gap: 0.28, weight: 0.16, color: '#eef2f0', maxW: w * 0.94 }); }, false); return mat({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.55, roughness: 0.4 }); });
+
+/** Poster in a black frame: WRIGLEY FIELD over a seating map or a season's schedule. The titles are read in the 2017 and 2018
+ *  photographs only; in other years the space is left without words. */
+function posterTex(kind: 'map' | 'sched', year: number): THREE.CanvasTexture {
+  const title = year === 2018 && kind === 'map' ? ['2018 SEATING MAP'] : (year === 2017 || year === 2018) && kind === 'sched' ? [`${year} SEASON`, 'SCHEDULE'] : [];
+  return T.canvasTex('f16Poster' + kind + title.join(), 224, 352, (c, w, h) => {
+    c.fillStyle = '#121414'; c.fillRect(0, 0, w, h); c.fillStyle = '#e9e7df'; c.fillRect(12, 12, w - 24, h - 24);
+    c.fillStyle = '#1f3f7a'; c.fillRect(12, 12, w - 24, 44); blockText(c, 'WRIGLEY FIELD', w / 2, 34, 16, { gap: 0.3, weight: 0.17, color: '#f2f1ec', maxW: w - 50 });
+    title.forEach((t, i) => blockText(c, t, w / 2, 72 + i * 20, 12, { gap: 0.3, weight: 0.17, color: '#b3242b', maxW: w - 56 }));
+    const y0 = 64 + title.length * 20 + 12;
+    if (kind === 'map') { // the stands round the field in blocks of colour
+      const cx = w / 2, cy = y0 + (h - 24 - y0) * 0.44, R = 82, col = ['#c8453c', '#e0a53a', '#4f7fb8', '#5e9a55', '#9a6fb0'];
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 18; i++) { const a = Math.PI * (0.02 + i * 0.96 / 17); c.fillStyle = col[(r * 2 + Math.floor(i / 3)) % 5]; c.beginPath(); c.arc(cx, cy, R - r * 15, a, a + 0.15); c.arc(cx, cy, R - r * 15 - 12, a + 0.15, a, true); c.fill(); }
+      c.fillStyle = '#5a8a48'; c.beginPath(); c.moveTo(cx, cy + 30); c.lineTo(cx - 40, cy - 12); c.quadraticCurveTo(cx, cy - 58, cx + 40, cy - 12); c.fill(); c.fillStyle = '#b98a5a'; c.beginPath(); c.moveTo(cx, cy + 30); c.lineTo(cx - 14, cy + 14); c.lineTo(cx, cy - 1); c.lineTo(cx + 14, cy + 14); c.fill();
+      c.fillStyle = '#8d8f8c'; for (let i = 0; i < 6; i++) c.fillRect(26, h - 74 + i * 8, (w - 52) * (0.55 + hash(i) * 0.45), 3);
+    } else for (let i = 0; i < 6; i++) { // six months, each a small table
+      const x = 24 + (i % 2) * 92, y = y0 + Math.floor(i / 2) * (h - 30 - y0) / 3, hh = (h - 30 - y0) / 3 - 10; c.fillStyle = '#c33a3a'; c.fillRect(x, y, 84, 9);
+      for (let r = 0; r < 5; r++) for (let q = 0; q < 7; q++) { const k = hash(i * 40 + r * 7 + q); c.fillStyle = k > 0.55 ? '#2c5a9c' : k > 0.25 ? '#c9d3de' : '#f4f3ee'; c.fillRect(x + q * 12, y + 11 + r * (hh - 10) / 5, 11, (hh - 10) / 5 - 1); }
+    }
+  }, false);
+}
+
+/** TICKETS, spaced to about 11 ft: green steel channel letters, on the front layer a white tube in a dark face (2024 photograph). */
+function lettersTex(front: boolean): THREE.CanvasTexture {
+  return T.canvasTex('f16Tix' + front, 1024, 88, (c, w, h) => {
+    c.clearRect(0, 0, w, h); const o = { gap: 0.72, aspect: 1.35, maxW: w * 0.985 };
+    blockText(c, 'TICKETS', w / 2, h / 2, h * 0.96, { ...o, weight: 0.24, color: '#2f5240' }); if (!front) return;
+    blockText(c, 'TICKETS', w / 2, h / 2, h * 0.9, { ...o, weight: 0.15, color: '#1c2a23' }); blockText(c, 'TICKETS', w / 2, h / 2, h * 0.84, { ...o, weight: 0.055, color: '#eef0ea' });
+  });
+}
+/** Black double-hung window of the storey over bays 6-8 (2018 lawn photograph, 2024_west-north-end-sandberg). */
+function sashTex(): THREE.CanvasTexture {
+  return T.canvasTex('f16Sash', 128, 256, (c, w, h) => {
+    c.fillStyle = '#17191a'; c.fillRect(0, 0, w, h);
+    for (const [y0, y1] of [[10, h / 2 - 5], [h / 2 + 5, h - 12]]) { const g = c.createLinearGradient(0, y0, w, y1); g.addColorStop(0, '#46545b'); g.addColorStop(0.5, '#232b2f'); g.addColorStop(1, '#14191b'); c.fillStyle = g; c.fillRect(11, y0, w - 22, y1 - y0); }
+  }, false);
+}
+/** Quilted black cover hung over an opening in two halves (2018 and 2024). */
+function quiltTex(): THREE.CanvasTexture {
+  return T.canvasTex('f16Quilt', 256, 256, (c, w, h) => {
+    c.fillStyle = '#1b1c1d'; c.fillRect(0, 0, w, h); T.blotches(c, w, h, 16, 0.12, 4, 20, 70);
+    c.strokeStyle = 'rgba(0,0,0,0.75)'; c.lineWidth = 3; for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * 32, 0); c.lineTo(i * 32, h); c.moveTo(0, i * 32); c.lineTo(w, i * 32); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 2; for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(0, i * 32 + 6); c.lineTo(w, i * 32 + 6); c.stroke(); }
+  });
+}
+/** Half-round fan of bunting: a blue middle with stars, white, then red, in pleats (2024). */
+function fanTex(): THREE.CanvasTexture {
+  return T.canvasTex('f16Fan', 256, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    for (const [r, col] of [[126, '#b3202c'], [92, '#efece4'], [58, '#22396f']] as [number, string][]) { c.fillStyle = col; c.beginPath(); c.arc(w / 2, 0, r, 0, Math.PI); c.fill(); }
+    c.fillStyle = '#f0eee6'; for (let i = 0; i < 7; i++) { const a = Math.PI * (i + 0.5) / 7; c.beginPath(); c.arc(w / 2 + Math.cos(a) * 42, Math.sin(a) * 42, 4, 0, 7); c.fill(); }
+    c.save(); c.beginPath(); c.arc(w / 2, 0, 126, 0, Math.PI); c.clip(); for (let i = 0; i < 22; i++) { const a = Math.PI * i / 22; c.strokeStyle = 'rgba(0,0,0,0.24)'; c.lineWidth = 3; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2 + Math.cos(a) * 130, Math.sin(a) * 130); c.stroke(); } c.restore();
+  });
+}
+
+/** Words at the window heads, left to right, by bay (2017 photograph of bay 20, 2024 of 19-21; bay 22's are not readable). */
+const WORDS: Record<number, string[]> = { 19: ['SALES', 'SALES', 'SALES', 'SALES'], 20: ['SALES', 'SALES', 'SCANNING', 'SCANNING'], 21: ['MOBILE', 'MOBILE', 'MOBILE', 'MOBILE'] };
+
+export interface Street16 { kit: Kit; path: Path; year: number; stucco: string; steel: number; tile: string }
+
+/** Wall of the street storey between the columns of bay k: ticket windows, or blank panels set back in the stucco. */
+export function streetWall16(x: Street16, k: number, s0: number, s1: number, kind: 'tix' | 'recess' | 'plain', top: number, lowCanopy: boolean) {
+  const { kit, path, year } = x, f = new Front(kit, path, s0, s1), hw = f.w / 2, stuccoM = concreteMat(x.stucco, 0.9), steel = steelMat(x.steel), O = 0.02, west = k <= 22, corner = k >= 23 && k <= 33;
+  const joint = sharedMat('f16Joint', () => mat({ color: 0x5b5850, roughness: 1 }));
+  if (kind === 'plain') f.face(-hw, hw, FOOT, top, O, stuccoM);
+  else if (kind === 'recess') {
+    // two blank panels to a bay on the west side (2024_west-grilles-stairtower_8503.jpg); three taller ones along Addison, and by the
+    // curve a green door in the place of one (2022 aerial, whose camera is fitted)
+    const pan = (c: number, y0: number, y1: number) => ({ x: c, w: 2.4, y0, y1, d: 0.3, back: stuccoM, flat: true });
+    const door = { x: -4.64, w: 3.4, y0: 0, y1: 7, d: 0.35, back: sharedMat('f16Door', () => mat({ map: T.canvasTex('f16Door', 128, 256, (c, w, h) => { c.fillStyle = '#2f4f40'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 5; c.strokeRect(3, 3, w - 6, h - 3); c.fillStyle = '#c0c2bc'; c.fillRect(w - 26, h * 0.53, 12, 5); }, false), roughness: 0.6 })) };
+    f.pierced(-hw, hw, FOOT, top, O, stuccoM, west ? [pan(-2.95, 3.6, 7.2), pan(2.95, 3.6, 7.2)] : k === 35 ? [door, pan(0, 1.2, 6.3), pan(4.64, 1.2, 6.3)] : [pan(-4.4, 1.2, 6.3), pan(0, 1.2, 6.3), pan(4.4, 1.2, 6.3)]);
+  } else {
+    // four windows to a bay, three posters between them, a flat green canopy with small lamps under it and TICKETS on its front edge.
+    // Under the tile roofs of the curve bays (2016-18) it hangs lower
+    const cy = lowCanopy ? 7.6 : 8.3, head = Math.min(7.85, cy - 0.45), xs = [-5.8, -1.93, 1.93, 5.8], winM = sharedMat('f16Win' + (year >= 2024), () => mat({ map: windowTex(year >= 2024), roughness: 0.16, metalness: 0.1 }));
+    f.pierced(-hw, hw, FOOT, top, O, stuccoM, xs.map(c => ({ x: c, w: 2.15, y0: 3.55, y1: head, d: 0.35, back: winM })));
+    const sill = sharedMat('f16Sill', () => mat({ color: 0x9a968c, roughness: 0.85 })), black = steelMat(0x16191a), words = year >= 2017 ? WORDS[k] : undefined;
+    xs.forEach((c, i) => { f.box(c, 2.9, 3.28, 0.27, O, 0.5, sill); if (words) f.face(c - 0.72, c + 0.72, head - 0.5, head - 0.23, O - 0.33, wordMat(words[i]), [0, 0, 1, 0, 1, 1, 0, 1]); });
+    ([['map', -3.87], ['sched', 0], ['map', 3.87]] as ['map' | 'sched', number][]).forEach(([p, c]) => { f.box(c, 1.8, 3.72, 2.8, O, 0.12, black); f.face(c - 0.88, c + 0.88, 3.74, 6.5, O + 0.13, sharedMat('f16Poster' + p + (year === 2017 || year === 2018 ? year : ''), () => mat({ map: posterTex(p, year), roughness: 0.35 })), [0, 0, 1, 0, 1, 1, 0, 1]); });
+    f.box(0, f.w - PIER_W - 0.1, cy, 0.2, O, 1.5, steel); f.box(0, 13.9, cy + 0.2, 0.14, 1, 0.42, steel);
+    f.box(0, 13.7, cy + 0.22, 0.07, 1.42, 0.05, sharedMat('f16Tube', () => mat({ color: 0xf3f1ea, emissive: 0xfff6e6, emissiveIntensity: 0.25, roughness: 0.4 })));
+    const lampM = sharedMat('f16Down', () => mat({ color: 0xf4efe0, emissive: 0xffe9c4, emissiveIntensity: 0.5, roughness: 0.4 })); for (const c of xs) { const q = 0.16; f.quad([[c - q, 0.7, cy - 0.01], [c + q, 0.7, cy - 0.01], [c + q, 0.7 + q * 2, cy - 0.01], [c - q, 0.7 + q * 2, cy - 0.01]], lampM); }
+    for (const [o, front] of [[1.12, 0], [1.19, 0], [1.26, 0], [1.33, 1]]) f.face(-5.65, 5.65, cy + 0.32, cy + 1.29, o, alphaMat('f16Tix' + front, lettersTex(!!front), { roughness: 0.5, metalness: 0.2, depthWrite: true, transparent: false, alphaTest: 0.5 }), [0, 0, 1, 0, 1, 1, 0, 1]);
+  }
+  // the joint over the plinth
+  if (!corner) for (const [a, b] of kind === 'recess' && k === 35 ? [[-hw, -6.34], [-2.94, hw]] : [[-hw, hw]]) f.face(a, b, 0.98, 1.05, O + 0.012, joint);
+}
+
+/** Stucco pier on column line s: a plinth, a dark joint, and near its head a small flat-shaded lamp (2017, 2018; the 2022 aerial on
+ *  Addison), in 2024 a pale disc in its place on the west side (held on the lamps to 2023 and the discs after: an assumption). */
+export function pier16(x: Street16, k: number, s: number, top: number, fitting: boolean) {
+  const { kit, path, year } = x, stuccoM = concreteMat(x.stucco, 0.9), joint = sharedMat('f16Joint', () => mat({ color: 0x5b5850, roughness: 1 }));
+  kit.box(path, s, PIER_W, top - FOOT, PIER + 0.4, FOOT, stuccoM, -0.4, 10); kit.box(path, s, PIER_W + 0.4, 0.95 - FOOT, PIER + 0.6, FOOT, stuccoM, -0.4, 10); kit.box(path, s, PIER_W + 0.05, 0.08, PIER + 0.42, 0.97, joint, -0.4);
+  if (!fitting) return;
+  if (year >= 2024 && k <= 22) { const g = new THREE.CylinderGeometry(0.33, 0.33, 0.12, 20); g.rotateX(Math.PI / 2); kit.put(path, s, g, sharedMat('f16Disc', () => mat({ color: 0xd8d5cb, roughness: 0.6 })), PIER + 0.06, 8.45); return; }
+  const lampM = sharedMat('fGooseneck', () => mat({ color: 0x1c1f1e, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }));
+  kit.box(path, s, 0.3, 0.42, 0.12, 7.75, lampM, PIER); kit.box(path, s, 0.1, 0.1, 0.6, 7.95, lampM, PIER + 0.1);
+  const shade = new THREE.ConeGeometry(0.46, 0.24, 16, 1, true); kit.put(path, s, shade, lampM, PIER + 0.72, 7.9);
+  const bulb = new THREE.CircleGeometry(0.2, 10); bulb.rotateX(Math.PI / 2); kit.put(path, s, bulb, sharedMat('f16Down', () => mat({ color: 0xf4efe0, emissive: 0xffe9c4, emissiveIntensity: 0.5, roughness: 0.4 })), PIER + 0.72, 7.82);
+}
+
+/** The steep clay-tile band between two piers: two courses, a row of ridge caps, and the thin ledge the grille stands on. */
+export function tileBand16(x: Street16, s0: number, s1: number) {
+  const f = new Front(x.kit, x.path, s0, s1), hw = f.w / 2, tile = tileMat(x.tile), ledge = sharedMat('f16Ledge', () => mat({ color: 0x8f8f88, roughness: 0.9 }));
+  f.quad([[-hw, 0, TILE0 + 0.05], [hw, 0, TILE0 + 0.05], [hw, 0.95, TILE0 + 0.05], [-hw, 0.95, TILE0 + 0.05]], concreteMat(x.stucco, 0.9), [0, 0, 2, 0, 2, 0.1, 0, 0.1]);
+  f.course([-hw, 0], [1, 0], [0, 1], f.w, TILE0, 1, TILE0 + 1.4, 0.62, tile, 0); f.course([-hw, 0], [1, 0], [0, 1], f.w, TILE0 + 1.25, 0.82, TILE1 - 0.2, 0.36, tile, 1);
+  f.ridge(-hw + 1.6, hw - 1.6, 0.34, TILE1 - 0.24, 0.24, tile);
+  f.box(0, f.w, TILE1 - 0.02, 0.22, 0, 0.3, ledge);
+}
+
+/** Tile cap over a pier: three courses, returned round both its sides, closed on top. */
+export function pierCap16(x: Street16, s: number) {
+  const f = new Front(x.kit, x.path, s - 4, s + 4), tile = tileMat(x.tile), hw = PIER_W / 2 - 0.1, F = PIER - 0.05, H = (CAP1 - TILE0) / 3;
+  for (let r = 0; r < 3; r++) {
+    const y0 = TILE0 + r * H - (r ? 0.12 : 0), y1 = TILE0 + (r + 1) * H, a = 0.62 - r * 0.13, b = a - 0.26, w = hw + a;
+    f.course([-w, F], [1, 0], [0, 1], w * 2, y0, a, y1, b, tile, r); f.course([-hw, 0], [0, 1], [-1, 0], F + a, y0, a, y1, b, tile, r + 1); f.course([hw, F + a], [0, -1], [1, 0], F + a, y0, a, y1, b, tile, r + 2);
+  }
+  const t = hw + 0.14; f.quad([[-t, F + 0.12, CAP1 - 0.02], [t, F + 0.12, CAP1 - 0.02], [t, 0, CAP1 - 0.02], [-t, 0, CAP1 - 0.02]], tile, [0, 0, 0.5, 0, 0.5, 0.2, 0, 0.2]);
+  const u = hw + 0.6; f.quad([[-u, 0, TILE0 + 0.03], [u, 0, TILE0 + 0.03], [u, F + 0.58, TILE0 + 0.03], [-u, F + 0.58, TILE0 + 0.03]], concreteMat(x.stucco, 0.9));
+}
+
+/** Storey of three tall black windows to a bay over bays 6-8, about 14 to 19.6 ft up (2018 and 2024 photographs). */
+export function sashWall16(x: Street16, s0: number, s1: number, y0: number, y1: number) {
+  const f = new Front(x.kit, x.path, s0, s1), hw = f.w / 2, back = sharedMat('f16Sash', () => mat({ map: sashTex(), roughness: 0.25 }));
+  f.pierced(-hw, hw, y0, y1, 0.02, concreteMat(x.stucco, 0.9), [0.21, 0.51, 0.82].map(q => ({ x: (q - 0.5) * f.w, w: 2.6, y0: 14.2, y1: 19.6, d: 0.3, back })));
+}
+
+/** Fittings of the west side seen in single photographs: covers over the openings, boxes at the column heads, bunting. */
+export function fittings16(x: Street16, k: number, s0: number, s1: number, railTop: number, openTop: number) {
+  const { kit, path, year } = x, sm = (s0 + s1) / 2, steel = steelMat(x.steel);
+  // black quilted covers in two halves over the upper openings of bays 6 and 7: 2018 and 2024, held for 2017-25
+  if (year >= 2017 && (k === 6 || k === 7)) { const f = new Front(kit, path, s0, s1), m = sharedMat('f16QuiltM', () => mat({ map: quiltTex(), roughness: 0.85, side: THREE.DoubleSide })); for (const q of [-1, 1]) f.face(q < 0 ? -f.w / 2 + 0.8 : 0.08, q < 0 ? -0.08 : f.w / 2 - 0.8, railTop - 3.5, openTop - 2, 0.12, m, [0, 0, 1, 0, 1, 1.2, 0, 1.2]); }
+  if (year < 2024) return;
+  // green steel boxes at the head of every west column, and red, white and blue fans on the rail by the curve (2024_west-elevation-
+  // tickets-grilles_8506.jpg, 2024_west-grilles-stairtower_8503.jpg); held for 2025
+  if (k <= 22) kit.box(path, s0, 1.3, 1.8, 0.9, openTop - 2.1, steel, 0.7);
+  if (k >= 21 && k <= 23) kit.panel(path, sm, 5.4, 2.7, railTop - 2.75, alphaMat('f16Fan', fanTex(), { roughness: 0.85, depthWrite: true, transparent: false, alphaTest: 0.5 }), 0.16);
+  // a white conduit bundle beside the first ticket bay's column (8506)
+  if (k === 19) for (const q of [0, 0.2, 0.4]) kit.box(path, s0 + 0.95 + q, 0.13, openTop - 13.6, 0.13, 13.5, sharedMat('f16Pipe', () => mat({ color: 0xd9d7cf, roughness: 0.6 })), 0.72);
+}

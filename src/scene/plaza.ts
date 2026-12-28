@@ -68,7 +68,9 @@ export function plazaThings(o: PlazaOpts) {
     const g = new THREE.CylinderGeometry(0.05, 0.11, 3.2, 8, 8, true); g.translate(0, 1.6, 0); const jets = new THREE.InstancedMesh(g, water(), JETS.length), M = new THREE.Matrix4(); JETS.forEach((q, i) => { const p = o.at(q[0], q[1]); jets.setMatrixAt(i, M.makeTranslation(p[0], Y + 0.05, -p[1])); }); jets.userData.feature = F; jets.frustumCulled = false; o.put(jets);
     const u = (water() as THREE.MeshStandardMaterial).userData.t as { value: number }; o.ticks.push(t => { u.value = t % 3600; }); }
   if (o.year < 2024) return;
-  tent(-243, 193, 0xf1f1ee); tent(-244, 122, 0x2a62b4, 0x1a2036); box(-236, 131, 0, 3.4, 1.5, 1.7, 0xc0242c); box(-236, 131, 1.5, 3.5, 0.2, 1.8, 0xe6e4df);
+  tent(-243, 193, 0xf1f1ee); tent(-249, 122, 0x2a62b4, 0x1a2036); box(-236, 131, 0, 3.4, 1.5, 1.7, 0xc0242c); box(-236, 131, 1.5, 3.5, 0.2, 1.8, 0xe6e4df);
+  // by Toyota's container, a white tent and a purple one beyond it toward Clark (2024_west-from-clark_54299887611.jpg, 2024_west-plaza-paving_8489.jpg)
+  tent(-249, 9, 0xf1f1ee); tent(-263, 6, 0x4f438c);
   for (const [e, n] of ROUND) { tube(e, n, 2.3, 1.5, 1.5, 0.12, 0x2b2b2c, 18); tube(e, n, 0, 0.9, 0.9, 0.12, 0x232324, 14); tube(e, n, 0, 0.09, 0.09, 9.4, 0x3a3a3c, 6); tube(e, n, 5.1, 0.42, 0.16, 4, 0x1d2440, 8); for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2 + 0.5, x = Math.cos(a), z = Math.sin(a); box(e + x * 2.5, n + z * 2.5, 1.42, 1.3, 0.1, 1.3, 0x252527, a); box(e + x * 3.15, n + z * 3.15, 1.5, 0.08, 1.4, 1.3, 0x252527, a); for (const s of [-0.5, 0.5]) box(e + x * 2.5 - z * s, n + z * 2.5 + x * s, 0, 1.2, 1.4, 0.07, 0x252527, a); } }
   // the boards: four feet by two, the far end a foot high, a hole near it; a few bags
   for (const [a, b] of BOARDS) for (const [p, q] of [[a, b], [b, a]]) {

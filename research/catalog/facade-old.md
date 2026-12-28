@@ -217,14 +217,17 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 - **Windows:** two per bay, 2.5 ft x 5 ft, one-over-one, white frames, plain projecting stone-coloured sill 3.5 ft
   wide; sill height 14 ft. Under the marquee there are four in two bays.
 - Some bays have a metal louvre (4 x 2.5 ft) near the top instead of a window (Addison, east of Gate F).
-- **Wall lamps:** at every column, a black cast bracket at 22 ft carrying a white acorn globe (globe 1.5 ft dia.).
-  Small bullet floodlights under the upper beam, two per bay.
-- **Flag poles:** silver poles about 14 ft long angled 45° out from the columns at mezzanine level, 2006-2014,
-  carrying team/blue pennants (`2009_addison_chainlink_flags_wisley.jpg`).
+- **Wall lamps:** on every second column (corrected 27 Dec 2026 from the full 2007 picture), a black cast bracket
+  carrying a white acorn globe, the globe at 24.1 ft. One small bullet floodlight in mid bay at 23.9 ft.
+- **Flag poles:** silver poles angled out from the columns at mezzanine level, seen 2005-2014, feet at 16 and 32 ft,
+  tilted about 37° from upright (measured on the 2007 picture), carrying team/blue pennants
+  (`2009_addison_chainlink_flags_wisley.jpg`).
 
 ### 7.6 Concourse band, 25-42 ft
 - **Clark side of the corner** (4-5 bays north of the marquee): flat **stucco-finished infill panels**, same grey,
   with a horizontal joint at 2/3 height; the top 4 ft left open with chain-link. One bay is all chain-link.
+- **The model from 27 Dec 2026** draws the band bay by bay from `2007_clark_addison_overall_highsm64239.jpg`: stucco panel,
+  sheet metal, or chain link on pale pipe frames with the ramps' stucco parapets behind, over a pale ledge.
 - **Behind and east of the marquee, and all along Addison:** **chain-link fencing** the full height of the band,
   galvanised, on a frame of 2-in. pipes dividing each bay into 2 columns x 4 rows; the ramps and their solid grey
   parapets show through as diagonals (`2007_addison_chainlink_fascia_dormer...`).
@@ -284,7 +287,13 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 ### 7.9 Sidewalk and Clark side north of the corner
 - Sidewalk: grey concrete in 2007 at the corner; **red brick pavers in herringbone/running pattern** on the Clark
   plaza and at Gate D by 2008-2010 (`#91766E` sampled overcast) and at the corner by 2010-2014.
-- Street lamps: black fluted cast posts 14 ft high with a single white acorn globe, at about 40 ft spacing.
+- Street lamps: black fluted cast posts 14 ft high with a single white acorn globe, at about 40 ft spacing, along the
+  **park's kerb only**. Seen 17 Dec 2005 (`realism-new/flickr473079285.jpg`), 2007, June 2014
+  (`flickr14688144454.jpg`) and 27 Oct 2016 (`Wrigley_Field_at_dusk`). Two stand on Clark 41 ft apart and six on Addison
+  in the 2007 picture, placed by bearing on the model's kerb; tops come out at 13.2 ft. The green davits are on the far sides.
+- Corner furniture, 2007: Gate F frame about 10 x 2.4 x 1 ft, cream, turned halfway between Clark and Addison (its
+  south side shows beside its face from the west; the Dec 2005 picture sees it edge-on). Gone by June 2014. Red hydrant
+  with a yellow band, blue-headed bus sign, dark litter bin, two sign posts seen from behind.
 - **Ernie Banks statue (2008)**: on the Clark Street plaza **north of the ticket windows, in front of the open ramp
   frame**, not under the marquee. Bronze figure about 7 ft, batting stance, on a **black polished granite plinth
   about 4.5 ft cube**, inscribed "ERNIE BANKS / "MR. CUB"" on the west face and ""LETS PLAY TWO"" on the south
@@ -299,8 +308,7 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 
 ### 7.10 Differences between 1988-2005 and 2006-2014
 - 2003/2005 photos show the same windows, beam, panels and chain-link as 2007 `[P]`. I found no visible change at
-  the corner in 2006 apart from: angled flag poles and gate pylon signs (present 2006-07, not visible in the 2005
-  photo), brick pavers (2008-10), Banks statue (2008), stucco repair and repaint (March 2010,
+  the corner in 2006 apart from: angled flag poles and gate pylon signs (both already there on 17 Dec 2005, `flickr473079285.jpg`), brick pavers (2008-10), Banks statue (2008), stucco repair and repaint (March 2010,
   `2010_gateF_scaffold...`), centennial dressing (2014).
 
 ---
