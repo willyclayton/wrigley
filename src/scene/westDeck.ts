@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as T from './textures';
-import { brickBond, brickBondNormal } from './texturesExt';
+import { blockText, brickBond, brickBondNormal } from './texturesExt';
 import { Kit, Path } from './exterior';
 import { mat, sharedMat, steelMat } from './park';
 
@@ -132,8 +132,18 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
   // south stair: the plan of its landing from the map and the 2022 aerial, 18-20 ft up; the rest repeats the north one, an assumption
   stair(ks, 14.95, 15.55, 7.4, 20);
 
-  // ---- two flat-roofed green stands on the deck (2022 aerial, roofs taken as 35.5 ft up; their bays are good to about half a bay) ----
-  for (const [k0, k1, o0, o1] of [[11.45, 12.4, 5, 16.5], [13.2, 14.2, 5, 14]]) {
+  // ---- what stands on the deck ----
+  // Summer 2018, seen from the lawn: a blue BUD LIGHT counter under a sign on posts at the north end, a small lantern-topped post and a
+  // high round table south of it. 2017 and 2019-21 are given the same by assumption.
+  if (year <= 2021) {
+    const blue = sharedMat('wdBud', () => mat({ map: T.canvasTex('wdBud', 512, 192, (c, w, h) => { c.fillStyle = '#2b86bd'; c.fillRect(0, 0, w, h); c.fillStyle = '#4fa8d6'; c.fillRect(0, 0, w, h * 0.3); blockText(c, 'BUD LIGHT', w / 2, h * 0.64, h * 0.42, { weight: 0.22, color: '#f3f7fa', align: 'center', maxW: w * 0.9 }); }, false), roughness: 0.6 })), s = 11.8 * bw, o = 19, thin = steelMat(0x8f979b);
+    kit.box(path, s, 7.4, 3.3, 3.6, FLOOR, boxM, o); kit.panel(path, s, 7.4, 3.3, FLOOR, blue, o + 3.65); kit.box(path, s, 7.7, 0.15, 4, FLOOR + 3.3, thin, o - 0.2);
+    for (const x of [-3.6, 3.6]) kit.box(path, s + x, 0.16, 8.2, 0.16, FLOOR, thin, o + 3.4); kit.box(path, s, 7.4, 0.14, 0.14, FLOOR + 8.1, thin, o + 3.4); kit.box(path, s - 0.4, 4, 1.4, 0.3, FLOOR + 6.7, boxM, o + 3.3); kit.panel(path, s - 0.4, 4, 1.4, FLOOR + 6.7, blue, o + 3.65);
+    const wood = sharedMat('wdHut', () => mat({ color: 0x8c4b42, roughness: 0.85 })), q = 12.17 * bw; kit.box(path, q, 1.9, 1, 1.4, FLOOR, wood, 21); for (const x of [-0.5, 0.5]) kit.box(path, q + x, 0.14, 5.4, 0.14, FLOOR + 1, thin, 21.6); kit.box(path, q, 1.5, 1.1, 1.3, FLOOR + 6.2, thin, 21); const cap = new THREE.ConeGeometry(1.5, 1, 4); cap.rotateY(Math.PI / 4); kit.put(path, q, cap, wood, 21.7, FLOOR + 7.8);
+    const t = 12.78 * bw, top = new THREE.CylinderGeometry(1.25, 1.25, 0.14, 18), leg = new THREE.CylinderGeometry(0.1, 0.1, 5, 8); kit.put(path, t, top, sharedMat('wdTable', () => mat({ color: 0xd8c48c, roughness: 0.6 })), 21.5, FLOOR + 5); kit.put(path, t, leg, thin, 21.5, FLOOR + 2.5);
+  }
+  // Two flat-roofed green stands from 2022 (August 2022 aerial, roofs taken as 35.5 ft up; their bays are good to about half a bay).
+  if (year >= 2022) for (const [k0, k1, o0, o1] of [[11.45, 12.4, 5, 16.5], [13.2, 14.2, 5, 14]]) {
     const w = (k1 - k0) * bw, m = (k0 + k1) / 2 * bw; kit.box(path, m, w, 8.4, o1 - o0, FLOOR, boxM, o0); kit.box(path, m, w + 0.8, 0.35, o1 - o0 + 0.8, FLOOR + 8.4, roofM, o0 - 0.4);
     kit.panel(path, m, w * 0.8, 3.6, FLOOR + 3.4, sharedMat('wdHatch', () => mat({ color: 0x1c2523, roughness: 0.5 })), o1 + 0.05);
   }

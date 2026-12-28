@@ -106,6 +106,14 @@ export function standStations(): Station[] {
   });
 }
 
+/** A point on the street wall a fraction `t` of its length round from the left-field end, with the way out to the street. */
+export function streetWallAt(t: number): { p: P2; n: P2 } {
+  const w = standStations().map(s => s.b); let L = 0; for (let i = 1; i < w.length; i++) L += dist(w[i - 1], w[i]);
+  let d = Math.max(0, Math.min(1, t)) * L, i = 1; while (i < w.length - 1 && d > dist(w[i - 1], w[i])) d -= dist(w[i - 1], w[i++]);
+  const a = w[i - 1], b = w[i], l = dist(a, b) || 1, x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l;
+  return { p: [a[0] + x * d, a[1] + y * d], n: [y, -x] };
+}
+
 /** Outfield wall, left-field pole to right-field pole. */
 export function wallLine(): P2[] {
   const arc = smooth([[98, 337], [250, 302], [282, 284], [309, 259], [327, 228], [336, 192], [339, 96]], 5).slice(5, 26);
@@ -2275,7 +2283,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
 
   // ---- marquee (1934) ----------------------------------------------------------------------------
   if (year >= 1934) {
-    const g = marquee(year, steel); g.position.copy(V(-162, -162, 0)); g.rotation.y = -Math.PI / 4; g.translateX(-7.9); // on the chord of the corner, over bays 27 and 28, which it covers exactly in the 2007, 2019 and November 2025 photographs (placed on the 2022 aerial)
+    const g = marquee(year, steel); g.position.copy(V(-162, -162, 0)); g.rotation.y = -Math.PI / 4; g.translateX(-7.9); g.translateZ(3); // on the chord of the corner, clear of the column behind its middle, which runs down behind it in the 2019 photograph; over bays 27 and 28, which it covers exactly in the 2007, 2019 and November 2025 photographs (placed on the 2022 aerial)
     park.add(g);
   } else {
     // Before the marquee: an open-letter sign on the roof at the corner. The January 1923 photograph

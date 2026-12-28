@@ -108,8 +108,11 @@ float skyShare( vec4 s, vec3 n ) {
 		#if NUM_DIR_LIGHTS > 0
 		{ // what the sunlit ground throws back up: a wall in open shade gets about as much from the street in front of it as from
 		  // the sky (pavement, turf and brick return a fifth of the light; bleacher-gate-2012.jpg: the shaded wall is plainly red)
+			// The underside of a roof sees no sky but is lit by what lies below, so it asks how open it is 12 ft further down: in
+			// first-base-grandstand-2012.jpg it is 13 to 34 of 255 beside sunlit turf of 155, and at first came out here at 3.
+			float below = smoothstep( 0.0, 0.5, skyS.x ); if ( skyWN.y < -0.25 ) below = max( below, 0.8 * smoothstep( 0.0, 0.14, skySeen( skyWP - vec3( 0.0, 12.0, 0.0 ), skyWN ).x ) );
 			float up = max( ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).y, 0.0 );
-			irradiance += directionalLights[ 0 ].color * vec3( 0.21, 0.195, 0.165 ) * ( up * ( 0.5 - 0.5 * skyWN.y ) * smoothstep( 0.0, 0.5, skyS.x ) );
+			irradiance += directionalLights[ 0 ].color * vec3( 0.21, 0.195, 0.165 ) * ( up * ( 0.5 - 0.5 * skyWN.y ) * below );
 		}
 		#endif
 		#if NUM_LIGHT_PROBE_GRIDS > 1

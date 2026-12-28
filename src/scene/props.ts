@@ -70,9 +70,9 @@ const proto = (key: string, make: () => THREE.BufferGeometry) => { let g = proto
 const cyl = (r0: number, r1: number, h: number, y: number, k: THREE.Color, seg = 10) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1, true); g.translate(0, y + h / 2, 0); return paint(g, k); };
 const bx = (w: number, h: number, d: number, x: number, y: number, z: number, k: THREE.Color) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return paint(g, k); };
 
-export type LampKind = 'post' | 'cobra' | 'cobraRod' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll' | 'scrollBare';
+export type LampKind = 'post' | 'cobra' | 'cobraRod' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll' | 'scrollBare' | 'globe';
 /** Where the light of each kind of lamp sits, in the lamp's own frame (x toward the roadway). */
-export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], cobraRod: [10.2, 29], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4], scrollBare: [4.3, 22.4] };
+export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], cobraRod: [10.2, 29], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4], scrollBare: [4.3, 22.4], globe: [0, 13.9] };
 /** Street lamps. The arm or lantern reaches toward +x (the roadway). */
 export function lampGeo(kind: LampKind): THREE.BufferGeometry {
   return proto('lamp' + kind, () => {
@@ -103,6 +103,13 @@ export function lampGeo(kind: LampKind): THREE.BufferGeometry {
       if (kind === 'scrollBare') { g.push(bx(4.6, 0.1, 0.1, 0, 15.85, 0, k), bx(4.6, 0.1, 0.1, 0, 9.15, 0, k)); return fuse(g); }
       g.push(bx(4.2, 0.1, 0.1, 0, 14.6, 0, k), bx(4.2, 0.1, 0.1, 0, 9.6, 0, k), bx(1.6, 4.9, 0.06, -1.25, 12.1, 0, bn), bx(1.6, 4.9, 0.06, 1.25, 12.1, 0, bn));
       return fuse(g);
+    }
+    if (kind === 'globe') {
+      // the park's own kerb posts at Clark and Addison: a black cast post on a stepped, flared foot, one white acorn globe with a small
+      // finial, 15 ft over all by the 2007 photograph (research/img/p2/facade-old/2007_clark_addison_overall_highsm64239.jpg)
+      const k = C(0x141617), g: THREE.BufferGeometry[] = [cyl(0.78, 0.8, 0.45, 0, k, 12), cyl(0.5, 0.72, 0.5, 0.45, k, 12), cyl(0.33, 0.5, 1.1, 0.95, k, 12), cyl(0.38, 0.38, 0.16, 2.05, k, 12), cyl(0.21, 0.3, 9.9, 2.2, k, 12), cyl(0.34, 0.21, 0.45, 12.1, k, 12), cyl(0.46, 0.34, 0.25, 12.55, k, 12), cyl(0.02, 0.46, 0.03, 12.8, k, 12)];
+      const globe = new THREE.LatheGeometry([[0.4, 12.8], [0.66, 13.15], [0.77, 13.6], [0.74, 13.95], [0.55, 14.3], [0.26, 14.52], [0.12, 14.6], [0.13, 14.75], [0.06, 14.9], [0, 15]].map(q => new THREE.Vector2(q[0], q[1])), 16);
+      g.push(paint(globe, C(0xf6f3ea))); return fuse(g);
     }
     if (kind === 'cobraRod') {
       // a plain round pole, its long arm of two rods that meet two thirds of the way out, rising a little to the lamp (Sheffield, 6 August

@@ -21,7 +21,8 @@ import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import type { Man } from './bronze';
 import { Crowd } from './seating';
-import { twoFaced, viewSpots } from './park';
+import { streetWallAt, twoFaced, viewSpots } from './park';
+import { bayLine } from './facade';
 import { walkFor } from './arrival';
 import { streetVendors } from './streetVendors';
 import { Path, clipLine, joinLines, joinTracks, trains } from './city';
@@ -2069,7 +2070,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         }
       };
       for (let R = 270; R <= 630; R += 40) { const pts: P2[] = [], k = Math.ceil(R * 1.6 / 1.5); for (let i = 0; i <= k; i++) { const a = 2.2 + 1.6 * i / k; pts.push([R * Math.cos(a), R * Math.sin(a)]); } run(pts, Y_FLAT + 0.035); }
-      for (let deg = 130; deg <= 216; deg += 6) { const a = deg * Math.PI / 180, pts: P2[] = []; for (let R = 240; R <= 660; R += 1.5) pts.push([R * Math.cos(a), R * Math.sin(a)]); run(pts, Y_FLAT + 0.045); }
+for (let deg = 130; deg <= 150; deg += 6) { const a = deg * Math.PI / 180, pts: P2[] = []; for (let R = 240; R <= 660; R += 1.5) pts.push([R * Math.cos(a), R * Math.sin(a)]); run(pts, Y_FLAT + 0.045); }
+      // South of the lawn a band starts at every pier of the park's wall and runs straight out, across the drain (2018_ticket-windows-close_
+      // 43344250662.jpg, 2024_west-plaza-paving_8489.jpg); that every second one goes on past the first arc to Clark is an assumption.
+      for (let k = 14; k <= 27; k++) { const { p, n } = streetWallAt(bayLine(k) / 56), pts: P2[] = []; for (let o = 0.9; o <= 230; o += 1.5) { const q: P2 = [p[0] + n[0] * o, p[1] + n[1] * o]; if (k % 2 && Math.hypot(q[0], q[1]) > 270) break; pts.push(q); } run(pts, Y_FLAT + 0.045); }
     }
     // grey setts round the old brick building at the north end of the park's west wall (2022 aerial; #54555a)
     flatLayer('gallagher', gp([[-257, 245], [-226, 245], [-226, 362], [-257, 362]]), 'setts', () => CT.paving('setts'), flatUV(30), K(0x8a8b90), 4, Y_FLAT + 0.03);
@@ -2138,26 +2142,20 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         for (const [nr, a, b, w] of [[wv, 1.55, 0, 3.4], [neg(wv), -1.55, 0, 3.4], [tv, 0, 1.75, 3], [neg(tv), 0, -1.75, 3]] as [P2, number, number, number][]) plate('gallagher', at(a, b), nr, 17.8, w, 6, gwPylonMat('top'), false);
       }
     }
-    // five slim black lamp masts about 34 ft high along the park side of the plaza, about 60 ft apart (June 2017 photograph
-    // research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg; 2018; 2022 aerial; 2024)
-    { const st = B('gallagher', 'steel'), mk = K(0x1b1c1e); for (const n of [-20, 40, 100, 160, 220]) { const q = fromGrid(-252, n); st.box(q[0], q[1], Y_BASE, 0.8, 34, 0.8, ANG_E, mk); st.box(q[0], q[1], 34, 1.5, 0.9, 1.5, ANG_E, mk); } }
+    // five square dark masts about 34 ft high along the park side of the plaza, about 60 ft apart (June 2017 photograph
+    // research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg; 2018; 2022 aerial; 2024). In 2018 each carried two floodlights
+    // at the top and, about 15 ft up, a pale arm on wires with a lamp hung from its end (2018_west-toyota-booth-stair_42488180875.jpg);
+    // 2024_west-from-clark_54299887611.jpg shows no arms: that they went by 2022 is an assumption.
+    { const st = B('gallagher', 'steel'), pk = B('gallagher', 'plain'), mk = K(0x2a2623), ak = K(0x8d887c), arms = year >= 2017 && year <= 2021;
+      for (const n of [-20, 40, 100, 160, 220]) {
+        const q = fromGrid(-252, n), at = (e: number, m: number) => fromGrid(-252 + e, n + m); st.box(q[0], q[1], Y_BASE, 1.05, 34.4, 1.05, ANG_E, mk);
+        for (const [e, m] of [[0.75, 0.5], [-0.75, -0.5]]) { const h = at(e, m); st.box(h[0], h[1], 32.7, 0.9, 0.9, 0.9, ANG_E, mk); }
+        if (arms) { const c = at(1.2, 0), h = at(5.4, 0); pk.box(c[0], c[1], 14.6, 10.4, 0.22, 0.3, ANG_E, ak); pk.box(h[0], h[1], 13.5, 0.06, 1.1, 0.06, ANG_E, ak); pk.box(h[0], h[1], 12.9, 1.1, 0.6, 1.1, ANG_E, mk);
+          for (const x of [-3.9, 6.2]) { const L = Math.hypot(x, 3), w = new THREE.BoxGeometry(L, 0.05, 0.05); w.rotateZ(-Math.atan2(3, Math.abs(x)) * Math.sign(x)); w.translate(x / 2, 0, 0); w.rotateY(ANG_E); w.translate(q[0], 16.2, -q[1]); pk.add(w, ak); } }
+      } }
     { const heads = [-20, 40, 100, 160, 220].map(n => { const q = fromGrid(-252, n); return new THREE.Vector3(q[0], 33.6, -q[1]); }), gl = lampGlows(heads, 0xfff0dc, 8); if (gl) g.add(gl); } // twin floodlights on each (2024); that they are lit at night is an assumption
     plazaThings({ year, B: B as Parameters<typeof plazaThings>[0]['B'], at: fromGrid, ground: Y_FLAT, put, ticks: cityTicks, pad: q => flatLayer('gallagher', q.map(p => fromGrid(p[0], p[1])), 'setts', () => CT.paving('setts'), flatUV(30), K(0x7d8188), 5, Y_FLAT + 0.035) });
-    // the Toyota kiosk against the park-side walkway, about level with the Banks statue (its place is read from the 2017-18
-    // photographs and the 2022 aerial, about +-20 ft); its faces in toyotaKioskMat
-    {
-      const c = fromGrid(-241, 124), kk = B('gallagher', 'plain'), s: P2 = [-GN[0], -GN[1]], w: P2 = [-GE[0], -GE[1]], o = (d: P2, k: number): P2 => [c[0] + d[0] * k, c[1] + d[1] * k];
-      if (year <= 2021) {
-        kk.box(c[0], c[1], Y_BASE, 8, 9, 16, ANG_E, K(0x2f4a28)); kk.box(c[0], c[1], 9, 8.4, 0.4, 16.4, ANG_E, K(0x3a3633));
-        plate('gallagher', o(s, 8), s, 0.4, 7.6, 7.2, toyotaKioskMat(year === 2017 ? 'open' : 'ivyRoundel'), false); plate('gallagher', o(s, 8), s, 7.6, 7.6, 1.3, toyotaKioskMat('band'), false);
-        plate('gallagher', o(w, 4), w, 0.4, 15.6, 8.4, toyotaKioskMat('ivy'), false);
-      } else {
-        kk.box(c[0], c[1], Y_BASE, 8, 9, 16, ANG_E, K(0x202224)); kk.box(c[0], c[1], 9, 8.4, 0.7, 16.4, ANG_E, K(0xc8202a));
-        plate('gallagher', o(w, 4), w, 6.9, 15.4, 1.9, toyotaKioskMat('band2022'), false);
-        const r = o(s, 9.5), dm = canvasMat('roundelDisc', 256, 256, (x, W, H) => { x.clearRect(0, 0, W, H); cubsRoundel(x, W / 2, H / 2, W / 2 - 2); }, 0, true);
-        for (const sg of [1, -1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40), dm), nr: P2 = [w[0] * sg, w[1] * sg]; m.position.set(r[0] + w[0] * 3 + nr[0] * 0.05, 3.2, -(r[1] + w[1] * 3 + nr[1] * 0.05)); m.rotation.y = Math.atan2(nr[0], -nr[1]); m.userData.feature = 'gallagher'; g.add(m); }
-      }
-    }
+    // Toyota's container, the DRINKS bars, café tables and the drain along the wall are in plazaWest.ts, placed off the wall itself
     // the lawn, its one rounded corner at the south-east, toward the park and the marquee (2022 aerials)
     flatLayer('gallagher', gp([[-262, 157], [-262, 212], [-362, 212], [-362, 142], [-277, 142], [-271.3, 143.1], [-266.4, 146.4], [-263.1, 151.3]]), 'lawn', () => CT.grassTex('lawn'), flatUV(40), K(0xb8c4b0), 4, Y_FLAT + 0.02);
   }
@@ -2414,7 +2412,16 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     for (const m of treeMeshes(vase ? 'elm' : 'round', trees, 'streets', season(game.date))) put(m);
 
     // street lamps and line poles
-    const lamps = new Map<LampKind, Place[]>(), poles: Place[] = [];
+    const lamps = new Map<LampKind, Place[]>(), poles: Place[] = [], globes = year >= 2005 && year <= 2017;
+    // Black posts with one white globe along the park's kerb at Clark and Addison, about 50 ft apart: seen on 17 December 2005
+    // (research/img/realism-new/flickr473079285.jpg), in 2007 (2007_clark_addison_overall_highsm64239.jpg, two on Clark and four on
+    // Addison, placed where their bearings cross the kerb), June 2014 (flickr14688144454.jpg) and on 27 October 2016
+    // (Wrigley_Field_at_dusk). None is drawn before 2005, 2017 is held, and how far they ran north on Clark and east on Addison is
+    // an assumption. Until 27 Dec 2026 tall davits stood here, which the photographs show only on the far sides.
+    if (globes) {
+      const at: P2[] = []; for (let n = -208.3; n < -100; n += 43.5) at.push(fromGrid(clarkE(n) + 30.7, n)); for (let e = -149; e < SHEFFIELD_E - 34; e += 47) at.push(fromGrid(e, -227.5));
+      lamps.set('globe', at.map(q => ({ u: q[0], v: q[1], ang: 0 })));
+    }
     for (const r of net.roads) {
       const next = [20, r.service ? 1e9 : 75];
       for (const pc of net.pieces) {
@@ -2427,7 +2434,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           if (!pc.open[si] || (inPark(q) && r.green)) return;
           // Clark and Addison from 2007: davit poles, then scroll-arm lamps between bare davits from 2018 (props.ts lampGeo). The 2011-15
           // colour holds the 2010 green, and 2017 the 2016 black, both assumptions; before 2007 the cobra heads are held.
-          const ca = /Clark|Addison/.test(r.name);
+          const ca = /Clark|Addison/.test(r.name), gq = toGrid(q);
+          if (globes && ca && gq[1] > -240 && gq[1] < (/Clark/.test(r.name) ? -95 : -220) && gq[0] > clarkE(gq[1]) && gq[0] < SHEFFIELD_E - 20) return; // the globe posts' stretch
           const kind: LampKind = year < 1956 ? 'post' : ca && year >= 2018 ? 'scroll' : ca && year >= 2016 ? 'davitB' : ca && year >= 2007 ? 'davitG' : year >= 2008 && r.main ? 'acorn' : year < 2000 ? 'cobraRod' : 'cobra';
           if (!lamps.has(kind)) lamps.set(kind, []); lamps.get(kind)!.push({ u: q[0], v: q[1], ang });
           if (kind === 'acorn' || kind === 'scroll') { const k2: LampKind = kind === 'scroll' ? 'davitN' : 'cobra', q2: P2 = [q[0] + pc.t[0] * 52, q[1] + pc.t[1] * 52]; if (!inOther(net, q2, r.name, 6)) { if (!lamps.has(k2)) lamps.set(k2, []); lamps.get(k2)!.push({ u: q2[0], v: q2[1], ang }); } }
@@ -2458,7 +2466,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       // "Streetlights: photos from the archives") until the city's white LEDs, begun in September 2017 (City of Chicago press release).
       // The years here are 1976 and 2018; when these blocks were changed is not known. The acorn lanterns of 2008 on are held white: an assumption.
       const byColor = new Map<number, THREE.Vector3[]>(), up = new THREE.Vector3(0, 1, 0);
-      const hue = (k: LampKind) => k === 'acorn' ? 0xfff0dc : year < 1956 ? 0xffdca8 : year < 1976 ? 0xd4e8e2 : year < 2018 ? 0xffa856 : 0xfff0dc;
+      const hue = (k: LampKind) => k === 'acorn' || k === 'globe' ? 0xfff0dc : year < 1956 ? 0xffdca8 : year < 1976 ? 0xd4e8e2 : year < 2018 ? 0xffa856 : 0xfff0dc;
       for (const [kind, places] of lamps) for (const p of places) { let heads = byColor.get(hue(kind)); if (!heads) byColor.set(hue(kind), heads = []); heads.push(new THREE.Vector3(LAMP_HEAD[kind][0], LAMP_HEAD[kind][1], 0).applyAxisAngle(up, p.ang).add(new THREE.Vector3(p.u, p.y ?? 0, -p.v))); }
       for (const [color, heads] of byColor) { const gl = lampGlows(heads, color, 9); if (gl) g.add(gl); }
     }
@@ -2472,8 +2480,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // 2015 (research/catalog/clark.md, street by era). Drawn from 2000, the start of the era the green poles belong to: the first
     // photograph is 2006 and nothing earlier shows the corner's signals, so earlier years have none. Clark and Waveland from
     // 2018, black, with a green Waveland / 3700 N sign over Clark (research/img/p2/clark/42488124325.jpg), held to 2025. Clark's
-    // heads show green, the cross street's red. The ADDISON sign is drawn from 2010, the year it is seen; its address line is
-    // too small to read and is left off. The lamps change with the street simulation's cycle (traffic.ts light): green 30 s,
+    // heads show green, the cross street's red. The ADDISON sign is drawn from 2005: W ADDISON ST over 3600 N on
+    // a plate about 3 ft wide at the top of the pole (17 December 2005, flickr473079285.jpg; there again in October 2016). The lamps change with the street simulation's cycle (traffic.ts light): green 30 s,
     // amber 3.5 s, 2 s all red, each way in turn; the timings are assumptions. Without the simulation Clark shows green.
     {
       const legsAt = (X: P2) => {
@@ -2493,45 +2501,52 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const cyl = (u: number, v: number, y0: number, hh: number, r0: number, r1: number, k: THREE.Color) => { const c = new THREE.CylinderGeometry(r1, r0, hh, 10); c.translate(u, y0 + hh / 2, -v); pl.add(c, k); };
       /** Lit lamps, one mesh per crossing, street faced and lamp (0 red, 1 amber, 2 green), shown by the light's state. */
       const lamps = new Map<string, GB>(), centres: P2[] = [];
-      /** A three-lamp head with a back plate, its lenses facing f (toward the traffic on `street`), bottom at y0. */
-      const head = (p: P2, y0: number, f: P2, street: string, xi: number) => {
-        const ang = Math.atan2(f[0], -f[1]);
-        pl.box(p[0], p[1], y0, 1.15, 3.7, 0.95, ang, headK); pl.box(p[0] - f[0] * 0.55, p[1] - f[1] * 0.55, y0 - 0.45, 2.1, 4.6, 0.08, ang, headK);
-        for (let k = 0; k < 3; k++) {
-          const q: P2 = [p[0] + f[0] * 0.5, p[1] + f[1] * 0.5], y = y0 + 2.72 - k * 1.2, key = xi + '|' + street + '|' + k;
-          pl.box(q[0], q[1], y, 0.78, 0.78, 0.12, ang, lens[k]);
+      /** A three-lamp head, its lenses facing f (toward the traffic on `street`), bottom at y0: with a back plate, or the smaller bare one
+       *  on the poles at Clark and Addison with the walk signal under it (2007 photograph: head about 1 by 3 ft, the hand's box 2 ft down). */
+      const head = (p: P2, y0: number, f: P2, street: string, xi: number, bare = false) => {
+        const ang = Math.atan2(f[0], -f[1]), z = bare ? 0.82 : 1, face = (k: number, y: number, w: number, d: THREE.Color, l: THREE.Color) => {
+          const q: P2 = [p[0] + f[0] * 0.5 * z, p[1] + f[1] * 0.5 * z], key = xi + '|' + street + '|' + k;
+          pl.box(q[0], q[1], y, w, w, 0.12, ang, d);
           if (!lamps.has(key)) lamps.set(key, new GB());
-          lamps.get(key)!.box(q[0] + f[0] * 0.04, q[1] + f[1] * 0.04, y, 0.78, 0.78, 0.12, ang, on[k]);
-        }
+          lamps.get(key)!.box(q[0] + f[0] * 0.04, q[1] + f[1] * 0.04, y, w, w, 0.12, ang, l);
+        };
+        pl.box(p[0], p[1], y0, 1.15 * z, 3.7 * z, 0.95 * z, ang, headK); if (!bare) pl.box(p[0] - f[0] * 0.55, p[1] - f[1] * 0.55, y0 - 0.45, 2.1, 4.6, 0.08, ang, headK);
+        for (let k = 0; k < 3; k++) face(k, y0 + (2.72 - k * 1.2) * z, 0.78 * z, lens[k], on[k]);
+        if (bare) { pl.box(p[0], p[1], y0 - 2.1, 1.4, 1.75, 0.7, ang, headK); for (let k = 0; k < 3; k++) face(k, y0 - 1.6, 0.7, K(0x2a1d18), K(k === 2 ? 0xf2f4f6 : 0xff5a22)); }
       };
-      const signals = (Xg: P2, poleK: THREE.Color, sign: (A: { t: P2; r: Road }) => string[] | null, short: boolean) => {
+      const signals = (Xg: P2, poleK: THREE.Color, sign: (A: { t: P2; r: Road }) => string[] | null, corner: boolean) => {
         const xi = centres.length; centres.push(fromGrid(Xg[0], Xg[1]));
         const X = fromGrid(Xg[0], Xg[1]), legs = legsAt(X); if (legs.length < 3) return;
         const best = (w: P2) => legs.reduce((b, l) => l.t[0] * w[0] + l.t[1] * w[1] > b.t[0] * w[0] + b.t[1] * w[1] ? l : b);
         for (const A of legs) {
           const d: P2 = [-A.t[0], -A.t[1]], O = best(d), R = best([d[1], -d[0]]);
           if (O === R || O === A || R === A || O.t[0] * d[0] + O.t[1] * d[1] < 0.7) continue;
-          const s = Math.abs(O.t[0] * R.t[1] - O.t[1] * R.t[0]) || 1, P: P2 = [X[0] + (O.t[0] * (R.r.hw + 3) + R.t[0] * (O.r.hw + 3)) / s, X[1] + (O.t[1] * (R.r.hw + 3) + R.t[1] * (O.r.hw + 3)) / s];
-          const a: P2 = [-R.t[0], -R.t[1]], L = short ? 10.5 : (O.r.hw * 1.4 + 3) / s;
-          cyl(P[0], P[1], 0, 1.6, 0.62, 0.5, poleK); cyl(P[0], P[1], 0, 17.6, 0.36, 0.2, poleK);
+          const s = Math.abs(O.t[0] * R.t[1] - O.t[1] * R.t[0]) || 1, Q: P2 = [X[0] + (O.t[0] * (R.r.hw + 3) + R.t[0] * (O.r.hw + 3)) / s, X[1] + (O.t[1] * (R.r.hw + 3) + R.t[1] * (O.r.hw + 3)) / s];
+          // Clark and Addison is measured on the 2007 photograph: the park corner's pole, 18.7 ft high, stands a little north of where the
+          // kerbs would meet, its arm reaches 27 ft over Clark with heads at 24 and 8 ft and their lower edge 15.4 ft up. That camera
+          // looks across the north-west corner and shows no mast on it; none is drawn there to 2015, an assumption for the other years.
+          if (corner && year <= 2015 && dist(Q, [-257.1, -208.1]) < 12) continue;
+          const P: P2 = corner && dist(Q, [-196.2, -206.1]) < 12 ? [-196.2, -206.1] : Q, a: P2 = [-R.t[0], -R.t[1]], L = corner ? 27 : (O.r.hw * 1.4 + 3) / s;
+          cyl(P[0], P[1], 0, 1.6, 0.62, 0.5, poleK); cyl(P[0], P[1], 0, corner ? 18.7 : 17.6, 0.36, 0.2, poleK);
           const ac: P2 = [P[0] + a[0] * L / 2, P[1] + a[1] * L / 2]; pl.box(ac[0], ac[1], 16.7, L, 0.26, 0.26, Math.atan2(a[1], a[0]), poleK);
-          for (const k of short ? [L - 0.6, 1.5] : [L - 1.2, L * 0.55]) head([P[0] + a[0] * k, P[1] + a[1] * k], 13.6, A.t, A.r.name, xi);
-          head([P[0] + A.t[0] * 0.95, P[1] + A.t[1] * 0.95], 8.8, A.t, A.r.name, xi);
-          head([P[0] + R.t[0] * 0.95, P[1] + R.t[1] * 0.95], 8.8, R.t, R.r.name, xi);
+          for (const k of corner ? [24, 8.2] : [L - 1.2, L * 0.55]) head([P[0] + a[0] * k, P[1] + a[1] * k], corner ? 15.4 : 13.6, A.t, A.r.name, xi);
+          head([P[0] + A.t[0] * 0.95, P[1] + A.t[1] * 0.95], corner ? 11.2 : 8.8, A.t, A.r.name, xi, corner);
+          head([P[0] + R.t[0] * 0.95, P[1] + R.t[1] * 0.95], corner ? 11.2 : 8.8, R.t, R.r.name, xi, corner);
           const words = sign(A); if (!words) continue;
-          const sc: P2 = [P[0] + a[0] * L * 0.3, P[1] + a[1] * L * 0.3], th = Math.atan2(A.t[0], -A.t[1]);
-          const m = canvasMat('streetName' + words.join('|'), 384, 96, (c, w, h) => {
+          const sc: P2 = [P[0] + a[0] * (corner ? 0.4 : L * 0.3), P[1] + a[1] * (corner ? 0.4 : L * 0.3)], th = Math.atan2(A.t[0], -A.t[1]);
+          const [pw, ph, py] = corner ? [3, 1.5, 18.1] : [6.4, 1.6, 16.3], m = canvasMat('streetName2' + words.join('|'), corner ? 256 : 384, corner ? 128 : 96, (c, w, h) => {
             c.fillStyle = '#0d6b3c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f4f4f0'; c.lineWidth = 4; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#ffffff'; c.textBaseline = 'middle';
+            if (corner) { c.textAlign = 'center'; c.font = '700 34px "Arial Narrow", Arial, sans-serif'; c.fillText(words[0], w / 2, h * 0.36, w - 30); c.font = '700 28px "Arial Narrow", Arial, sans-serif'; c.fillText(words[1], w / 2, h * 0.7); return; }
             c.font = '700 54px Arial, Helvetica, sans-serif'; c.textAlign = words.length > 1 ? 'left' : 'center'; c.fillText(words[0], words.length > 1 ? 22 : w / 2, h / 2 + 2, w * 0.62);
             if (words[1]) { c.font = '700 28px Arial, Helvetica, sans-serif'; c.textAlign = 'right'; c.fillText(words[1], w - 20, h / 2 + 2); }
           });
           for (const [sg, mm] of [[1, m], [-1, flatMat(0x0d6b3c)]] as const) {
-            const pm = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), mm); pm.position.set(sc[0] + A.t[0] * 0.3 * sg, 16.3, -(sc[1] + A.t[1] * 0.3 * sg)); pm.rotation.y = th + (sg < 0 ? Math.PI : 0); pm.userData.feature = 'streets'; g.add(pm);
+            const pm = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mm); pm.position.set(sc[0] + A.t[0] * (corner ? 0.36 + 0.03 * sg : 0.3 * sg), py, -(sc[1] + A.t[1] * (corner ? 0.36 + 0.03 * sg : 0.3 * sg))); pm.rotation.y = th + (sg < 0 ? Math.PI : 0); pm.userData.feature = 'streets'; g.add(pm);
           }
         }
       };
       const fromSouth = (A: { t: P2 }) => toGrid(A.t)[1] < -0.5; // the leg south of the crossing, whose traffic comes north
-      if (year >= 2000) signals([-194, -254], K(year >= 2015 ? 0x17191b : 0x22382c), A => year >= 2010 && /Clark/.test(A.r.name) && !fromSouth(A) ? ['ADDISON'] : null, true);
+      if (year >= 2000) signals([-194, -254], K(year >= 2015 ? 0x17191b : 0x1a2521), A => year >= 2005 && /Clark/.test(A.r.name) && !fromSouth(A) ? ['W ADDISON ST', '3600 N'] : null, true);
       if (year >= 2018) signals([-572, 407], K(0x17191b), A => /Clark/.test(A.r.name) && fromSouth(A) ? ['Waveland', '3700 N'] : null, false);
       const sim = g.userData.sim as Traffic['sim'] | undefined, shown: { m: THREE.Mesh; k: number; ix: Traffic['sim']['ixs'][number] | undefined; name: string }[] = [];
       for (const [key, gb] of lamps) {
@@ -2542,6 +2557,39 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       if (sim && shown.length) cityTicks.push(() => {
         for (const q of shown) if (q.ix) { const [st] = sim.light(q.ix, q.ix.a.name === q.name ? q.ix.a : q.ix.b, sim.t); q.m.visible = 'RYG'.indexOf(st) === q.k; }
       });
+
+      // The park's corner of the crossing in 2005-15, from the 2007 photograph (2007_clark_addison_overall_highsm64239.jpg) with the
+      // nights and days of December 2005 and 2006 agreeing: a cream frame on two legs, about 10 by 2.4 by 1 ft, with a green arched
+      // panel saying gate F and a notice board between the legs, turned halfway between the two streets; a red hydrant with a yellow
+      // band; the bus stop's blue-headed sign; a dark litter bin; two more sign posts, seen only from behind. The frame is gone by
+      // June 2014 (flickr14688144454.jpg): 2008-13 is held, and so is the rest from 2008 to 2015. The board's print is drawn as lines.
+      if (year >= 2005 && year <= 2015) {
+        const plate = (p: P2, y0: number, w: number, hh: number, f: P2, out: number, m: THREE.Material) => { const pm = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), m); pm.position.set(p[0] + f[0] * out, y0 + hh / 2, -(p[1] + f[1] * out)); pm.rotation.y = Math.atan2(f[0], -f[1]); pm.userData.feature = 'streets'; g.add(pm); };
+        const neg = (f: P2): P2 => [-f[0], -f[1]];
+        if (year <= 2013) {
+          const a = 145 * Math.PI / 180, f: P2 = [Math.cos(a), Math.sin(a)], w: P2 = [f[1], -f[0]], wa = Math.atan2(w[1], w[0]), G0: P2 = [-191.4, -196.4], cream = K(0xe9e6da);
+          for (const sg of [-1, 1]) pl.box(G0[0] + w[0] * 0.93 * sg, G0[1] + w[1] * 0.93 * sg, 0, 0.54, 7.4, 1, wa, cream);
+          const sh = new THREE.Shape(); sh.moveTo(-1.2, 0); sh.lineTo(1.2, 0); sh.lineTo(1.2, 2.15); sh.quadraticCurveTo(1.17, 2.32, 1, 2.38); sh.quadraticCurveTo(0, 2.86, -1, 2.38); sh.quadraticCurveTo(-1.17, 2.32, -1.2, 2.15); sh.closePath();
+          const top = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 8 }); top.translate(0, 7.35, -0.5); top.rotateY(Math.atan2(f[0], -f[1])); top.translate(G0[0], 0, -G0[1]); pl.add(top, cream);
+          const gate = canvasMat('gateFpylon', 224, 264, (c, cw, ch) => {
+            c.clearRect(0, 0, cw, ch); c.fillStyle = '#1c4f48'; c.beginPath(); c.moveTo(0, ch); c.lineTo(0, 46); c.quadraticCurveTo(cw / 2, -34, cw, 46); c.lineTo(cw, ch); c.closePath(); c.fill();
+            c.fillStyle = '#f0ead2'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = '700 58px "Gill Sans", "Trebuchet MS", Arial, sans-serif'; c.fillText('gate', cw / 2, 88); c.font = '700 168px "Gill Sans", "Trebuchet MS", Arial, sans-serif'; c.fillText('F', cw / 2, 228);
+          }, 0, true), board = canvasMat('gateFboard', 128, 256, (c, cw, ch) => {
+            c.fillStyle = '#5b6468'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#c9cdc8'; c.fillRect(8, 8, cw - 16, ch * 0.5); c.strokeStyle = '#3c7a5c'; c.lineWidth = 9; c.beginPath(); c.moveTo(74, 30); c.lineTo(74, 86); c.quadraticCurveTo(80, 116, 112, 112); c.stroke();
+            c.fillStyle = '#7f8789'; for (let i = 0; i < 6; i++) c.fillRect(14, 24 + i * 17, 34 + (i % 3) * 7, 4); c.fillStyle = '#b98a5e'; c.fillRect(12, ch * 0.57, 40, 30); c.fillStyle = '#c9cdc8'; c.fillRect(60, ch * 0.56, 58, ch * 0.38); c.fillRect(12, ch * 0.73, 40, ch * 0.21);
+          });
+          pl.box(G0[0], G0[1], 2, 1.36, 3.15, 0.3, wa, K(0x4c5557));
+          for (const q of [f, neg(f)]) { plate(G0, 7.5, 2.12, 2.45, q, 0.52, gate); plate(G0, 2.08, 1.3, 3, q, 0.165, board); }
+        }
+        const HY: P2 = [-189.3, -213.9], red = K(0xb0202c);
+        cyl(HY[0], HY[1], 0, 0.2, 0.48, 0.48, red); cyl(HY[0], HY[1], 0.2, 1.35, 0.36, 0.34, red); cyl(HY[0], HY[1], 1.4, 0.16, 0.44, 0.44, K(0xd8b52a)); cyl(HY[0], HY[1], 1.55, 0.45, 0.4, 0.14, red); cyl(HY[0], HY[1], 2, 0.16, 0.1, 0.1, red); pl.box(HY[0], HY[1], 0.95, 1.1, 0.32, 0.32, 0.6, red);
+        const bin: P2 = fromGrid(-126, -226.5); cyl(bin[0], bin[1], 0, 3, 0.78, 1, K(0x343c3a)); cyl(bin[0], bin[1], 2.9, 0.14, 1.08, 1.08, K(0x2a302f)); cyl(bin[0], bin[1], 2.95, 0.12, 0.9, 0.9, K(0x101211));
+        // the bus sign faces the traffic coming east along Addison
+        const west: P2 = [-GE[0], -GE[1]], BS: P2 = fromGrid(-162, -227.5); cyl(BS[0], BS[1], 0, 9.6, 0.09, 0.09, K(0x5b6163));
+        const bus = canvasMat('busStop05', 128, 156, (c, cw, ch) => { c.fillStyle = '#eceeeb'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#1f4f9c'; c.fillRect(0, 0, cw, ch * 0.3); c.fillStyle = '#dfe6f0'; c.fillRect(18, 16, 62, 7); c.fillStyle = '#9aa0a2'; for (let i = 0; i < 5; i++) c.fillRect(16, ch * 0.4 + i * 17, 60 + (i % 2) * 26, 6); });
+        plate(BS, 7.4, 1.75, 2.1, west, 0.12, bus); plate(BS, 7.4, 1.75, 2.1, neg(west), -0.1, flatMat(0xb9bdbc));
+        for (const [e, w, h, y1] of [[-140, 1.6, 1.9, 9.7], [-120, 2.6, 1.7, 10.4]]) { const q = fromGrid(e, -227.5); cyl(q[0], q[1], 0, y1, 0.08, 0.08, K(0x6b7173)); plate(q, y1 - h, w, h, west, 0.1, flatMat(0xa3a8a8)); plate(q, y1 - h, w, h, neg(west), -0.12 + 0.2, flatMat(0xe8e9e4)); }
+      }
 
       // The south-east corner of Clark and Addison in 2010 (research/img/p2/clark/4515963344.jpg, looking south from Sports
       // World's door): at the kerb a black post with a round foot and a white sign, TURNING TRAFFIC MUST YIELD TO PEDESTRIANS,
@@ -2618,11 +2666,6 @@ const signMat = (key: string, w: number, h: number, bg: string, lines: [string, 
   c.fillStyle = bg; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
   lines.forEach(([t, col, size], i) => { c.fillStyle = col; c.font = `700 ${size}px Arial, Helvetica, sans-serif`; c.fillText(t, W / 2, H * (i + 0.5) / lines.length, W * 0.92); });
 });
-/** Toyota's emblem: a wide ellipse round two crossing ones, as on the 2017 board. */
-function toyotaEmblem(c: CanvasRenderingContext2D, x: number, y: number, s: number, col: string) {
-  c.strokeStyle = col; c.lineWidth = s * 0.11;
-  for (const [rx, ry, dy] of [[1, 0.64, 0], [0.36, 0.64, 0], [0.74, 0.23, -0.33]]) { c.beginPath(); c.ellipse(x, y + dy * s, rx * s, ry * s, 0, 0, 7); c.stroke(); }
-}
 /** The Gallagher Way pylon on Clark (research/catalog/gallagher.md row 5):
  *   plaza face, 2018: black, the globe, and "Gallagher Way" down it in pale pink
  *     (research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg);
@@ -2647,28 +2690,6 @@ const gwPylonMat = (kind: 'plaza' | 'advocate' | 'top' | 'led2018' | 'led2024' |
     c.fillStyle = 'rgba(0,0,0,0.16)'; for (let x = 0; x < w; x += 5) c.fillRect(x, 0, 1, h);
   }
 }, kind.startsWith('led') ? 0.9 : 0);
-/** The Toyota kiosk by the park wall (research/catalog/gallagher.md row 12). 2017-21: faux ivy with a brick band lettered
- *  "TOYOTA OFFICIAL VEHICLE" after the emblem (June 2017 and summer 2018 photographs); its south end shows the display car
- *  in 2017 and a Cubs roundel on the ivy in 2018. 2022 on: charcoal with a red top, a black band with the red emblem square
- *  and "TOYOTA" at its south end; the smaller words before them are not read (2022 aerial; 2024_west-from-clark_54299887611.jpg). */
-const toyotaKioskMat = (kind: 'band' | 'ivy' | 'ivyRoundel' | 'open' | 'band2022') => canvasMat('toy' + kind, kind.startsWith('band') ? 512 : 256, kind.startsWith('band') ? 64 : 256, (c, w, h) => {
-  c.textBaseline = 'middle';
-  if (kind === 'band') {
-    c.fillStyle = '#7c3f33'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(200,190,175,0.35)'; for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 1);
-    toyotaEmblem(c, 40, h / 2, 16, '#ffffff'); c.fillStyle = '#ffffff'; c.font = '700 30px Arial, sans-serif'; c.textAlign = 'left'; c.fillText('TOYOTA  OFFICIAL VEHICLE', 72, h / 2 + 1, w - 84);
-  } else if (kind === 'band2022') {
-    c.fillStyle = '#121314'; c.fillRect(0, 0, w, h); c.fillStyle = '#d0202a'; c.fillRect(w * 0.6, 8, 52, h - 16); toyotaEmblem(c, w * 0.6 + 26, h / 2, 14, '#ffffff');
-    c.fillStyle = '#ffffff'; c.font = '700 34px Arial, sans-serif'; c.textAlign = 'left'; c.fillText('TOYOTA', w * 0.6 + 66, h / 2 + 1);
-    c.fillStyle = 'rgba(230,230,230,0.55)'; c.fillRect(w * 0.05, h / 2 - 4, w * 0.42, 8);
-  } else if (kind === 'open') {
-    c.fillStyle = '#1d1f20'; c.fillRect(0, 0, w, h); c.fillStyle = '#5a6f88'; c.fillRect(w * 0.15, h * 0.55, w * 0.7, h * 0.3); c.fillStyle = '#2b2f33'; c.fillRect(w * 0.2, h * 0.42, w * 0.5, h * 0.16);
-  } else {
-    const r = (s: number) => { s = Math.sin(s * 12.9898) * 43758.5453; return s - Math.floor(s); };
-    c.fillStyle = '#28401f'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { c.fillStyle = ['#3d5a2c', '#4c6b34', '#2f4a25', '#5a7a3c', '#1f3319'][Math.floor(r(i) * 5)]; c.beginPath(); c.arc(r(i + 0.5) * w, r(i + 0.25) * h, 2 + r(i + 0.75) * 4, 0, 7); c.fill(); }
-    if (kind === 'ivyRoundel') cubsRoundel(c, w / 2, h * 0.52, w * 0.3);
-  }
-});
 /** "Gallagher Way" in white letters with the globe, on the office's terrace fascia from 2018 (42488187655). */
 const gwFasciaMat = () => canvasMat('gwFascia', 1024, 160, (c, w, h) => {
   c.clearRect(0, 0, w, h); gwGlobe(c, 84, h / 2, 62); c.fillStyle = '#ffffff'; c.strokeStyle = '#1a2233'; c.lineWidth = 5; c.font = '700 112px Georgia, serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
