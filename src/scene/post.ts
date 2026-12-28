@@ -89,8 +89,10 @@ export class Post {
       vec3 b = texture2D(glowT, uv0).rgb; c = mix(c, b, glow);
       float seen = exp(texture2D(eyeT, vec2(0.5)).r), want = mix(eyeDay, 0.16, night);
       c *= clamp(pow(want / max(seen, 0.002), 0.42), 0.88, mix(2.1, 1.35, night));
-      // a little more contrast about middle grey, a little more colour
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.06); c = max(c, 0.0); float l1 = max(l, 1e-4); c *= pow(l1 / 0.45, 0.055);
+      // a little more contrast about middle grey, a little more colour (more by night, where the lamps make the turf and the clay
+      // burn: night-from-rooftop-2004.jpg); and the foot of the tone curve, which takes nine tenths of the light from the deepest
+      // shade, opened by up to two fifths, so that seats and trusses show in it (first-base-grandstand-2012.jpg)
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, mix(1.06, 1.20, night)); c = max(c, 0.0); float l1 = max(l, 1e-4); c *= pow(l1 / 0.45, 0.055) * (1.0 + (1.0 - night) * 0.4 * 0.03 / (l1 + 0.03));
       vec2 v = (uv0 - 0.5) * vec2(min(aspect, 1.4), 1.0); c *= 1.0 - 0.24 * smoothstep(0.12, 0.95, dot(v, v));
       c *= 1.0 + (ign(gl_FragCoord.xy) - 0.5) * 0.016;
       gl_FragColor = vec4(c, 1.0); }`, { t: { value: null }, aoT: { value: null }, glowT: { value: null }, eyeT: { value: null }, px: { value: new THREE.Vector2() }, glow: { value: 0 }, aoK: { value: 1 }, night: { value: 0 }, aspect: { value: 1 }, eyeDay: { value: 0.3 } });
@@ -120,7 +122,7 @@ export class Post {
     if (!this.hold) { e.t.value = this.mips[3].texture; e.was.value = old.texture; e.k.value = this.eyeFresh || !this.dt ? 1 : 1 - Math.exp(-this.dt * 2.2); this.eyeFresh = false; this.draw(r, this.mEye, nw); this.eyeI = 1 - this.eyeI; }
     for (let i = MIPS - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.big.value = this.mips[i].texture; this.draw(r, this.mUp, this.ups[i]); src = this.ups[i]; }
     const u = this.mEnd.uniforms; u.t.value = read.texture; u.aoT.value = useAO ? this.aoA.texture : this.white; u.aoK.value = useAO ? 0.9 : 0; u.glowT.value = src.texture; u.eyeT.value = nw.texture; u.px.value.set(1 / this.w, 1 / this.h);
-    u.glow.value = this.glow + 0.05 * this.night; u.night.value = this.night; u.aspect.value = this.w / this.h; this.draw(r, this.mEnd, write);
+    u.glow.value = this.glow + 0.075 * this.night; u.night.value = this.night; u.aspect.value = this.w / this.h; this.draw(r, this.mEnd, write);
     r.shadowMap.needsUpdate = need; r.autoClear = auto; r.toneMapping = tm; info.calls = calls; info.triangles = tris;
   }
 }

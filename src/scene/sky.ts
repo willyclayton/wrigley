@@ -109,7 +109,8 @@ const SKY_FRAG = /* glsl */`varying vec3 d; uniform vec3 sun, zen, low, haze, su
       vec3 lit = toScene(cloud * 0.955) * 1.12, shade = mix(toScene(mix(zen, low, 0.62)), vec3(dot(toScene(low), vec3(0.3333))), 0.45);
       vec3 body = (lit * k.r + shade * k.g) / max(k.a, 0.02);
       // after dark the city lights them from below: a little paler and warmer than the sky, thickest where the cloud is
-      if (night > 0.01) { body = mix(body, toScene(haze * vec3(1.02, 0.98, 0.96)) * (0.86 + 0.55 * k.a), night); hide *= mix(1.0, 0.72, night); }
+      // under the lamps' exposure the night sky is nearly black, #090a0c to #12141b, clouds or none (night-from-rooftop-2004.jpg)
+      if (night > 0.01) { body = mix(body, toScene(haze * vec3(0.52, 0.53, 0.60)) * (0.86 + 0.55 * k.a), night); hide *= mix(1.0, 0.72, night); }
       // far clouds sink into the same haze as the city
       body = mix(toScene(haze), body, smoothstep(0.0, 0.26, n.y) * 0.9 + 0.1);
       L = mix(L, body, hide);
