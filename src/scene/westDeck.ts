@@ -8,7 +8,7 @@ import { kitSteel, mat, sharedMat, steelMat } from './park';
 // under it, iron gates between its legs and a stair at either end. Measured with fitted cameras on the 2018 photograph from the lawn
 // (2018_west-from-plaza-lawn_43344192702.jpg) and the 2024 one of the north end (2024_west-north-end-sandberg_54288845405.jpg), which
 // agree on the north leg to 0.1 bay and on heights to about 1 ft; the plan of its front edge from OpenStreetMap (relation 17238872) and
-// the August 2022 aerial (Wrigley_Field_NE.jpg). See catalog/facade-new.md. No 2016 photograph shows this stretch: leaving it out of
+// the 17 June 2022 aerial (Wrigley_Field_NE.jpg). See catalog/facade-new.md. No 2016 photograph shows this stretch: leaving it out of
 // 2016 is an assumption, and so is 2025, held from 2024.
 
 /** Heights in feet: deck floor and the foot of its girder, mid level floor and the foot of its beam, top of the gates. */
@@ -52,10 +52,11 @@ function gallagherTex(): THREE.CanvasTexture {
 export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, railM: THREE.Material, steel: THREE.Material) {
   if (year < 2017) return;
   const under = sharedMat('wdUnder', () => mat({ color: 0x3c5247, roughness: 0.8, side: THREE.DoubleSide }));
-  const floorM = sharedMat('wdFloor', () => mat({ color: 0x9a978e, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
+  // the deck's floor is pale and yellowish from the air (17 June 2022); taken to be so from the start
+  const floorM = sharedMat('wdFloor2', () => mat({ color: 0xc4bb99, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
   const plate = sharedMat('wdPlate', () => mat({ color: STEEL16, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
   const brickM = sharedMat('fBrickBand', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), normalMap: brickBondNormal('running'), roughness: 0.92 }));
-  const boxM = steelMat(0x3f5a4c), roofM = sharedMat('wdRoof', () => mat({ color: 0xb4b4ae, roughness: 0.9 }));
+  const boxM = steelMat(0x3f5a4c), roofM = sharedMat('wdRoof', () => mat({ color: 0x55585a, roughness: 0.9 }));
   /** Quad through [bay, feet out, height] points, the texture running along the first edge. */
   const quad = (pts: [number, number, number][], m: THREE.Material, uv = [0, 0, 1, 0, 1, 1, 0, 1]) => {
     const g = new THREE.BufferGeometry(), v = pts.map(q => path.pos(q[0] * bw, q[1], q[2]));
@@ -136,7 +137,7 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
   const brickQ = sharedMat('wdBrickQ', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), roughness: 0.92, side: THREE.DoubleSide }));
   // north stair measured in both photographs, the high landing about 20 ft up in 2024's and 22 ft in 2018's
   stair(kn, 10.8, 10.37, 7.4, 21, LANES.n);
-  // South stair, measured in the 2018 photograph on the plane of the deck's edge, 22 ft out, where the August 2022 aerial with its own
+  // South stair, measured in the 2018 photograph on the plane of the deck's edge, 22 ft out, where the 17 June 2022 aerial with its own
   // fitted camera also has the brick (both to about 0.4 bay): the brick falls from under the mid level to the low landing, whose
   // corner is at 15.27, and the high landing reaches in to about 8 ft from the wall. Its flights climb in the north one's order.
   stair(ks, 14.8, 15.27, 7.9, 20.8, LANES.s);
@@ -151,10 +152,14 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
     const wood = sharedMat('wdHut', () => mat({ color: 0x8c4b42, roughness: 0.85 })), q = 12.17 * bw; kit.box(path, q, 1.9, 1, 1.4, FLOOR, wood, 21); for (const x of [-0.5, 0.5]) kit.box(path, q + x, 0.14, 5.4, 0.14, FLOOR + 1, thin, 21.6); kit.box(path, q, 1.5, 1.1, 1.3, FLOOR + 6.2, thin, 21); const cap = new THREE.ConeGeometry(1.5, 1, 4); cap.rotateY(Math.PI / 4); kit.put(path, q, cap, wood, 21.7, FLOOR + 7.8);
     const t = 12.78 * bw, top = new THREE.CylinderGeometry(1.25, 1.25, 0.14, 18), leg = new THREE.CylinderGeometry(0.1, 0.1, 5, 8); kit.put(path, t, top, sharedMat('wdTable', () => mat({ color: 0xd8c48c, roughness: 0.6 })), 21.5, FLOOR + 5); kit.put(path, t, leg, thin, 21.5, FLOOR + 2.5);
   }
-  // Two flat-roofed green stands from 2022 (August 2022 aerial, roofs taken as 35.5 ft up; their bays are good to about half a bay).
+  // Two flat-roofed green stands from 2022 (17 June 2022 aerial, roofs taken as 35.5 ft up; their bays are good to about half a bay).
   if (year >= 2022) for (const [k0, k1, o0, o1] of [[11.45, 12.4, 5, 16.5], [13.2, 14.2, 5, 14]]) {
-    const w = (k1 - k0) * bw, m = (k0 + k1) / 2 * bw; kit.box(path, m, w, 8.4, o1 - o0, FLOOR, boxM, o0); kit.box(path, m, w + 0.8, 0.35, o1 - o0 + 0.8, FLOOR + 8.4, roofM, o0 - 0.4);
-    kit.panel(path, m, w * 0.8, 3.6, FLOOR + 3.4, sharedMat('wdHatch', () => mat({ color: 0x1c2523, roughness: 0.5 })), o1 + 0.05);
+    const w = (k1 - k0) * bw, m = (k0 + k1) / 2 * bw; // open over a counter all round, on corner posts, with a darker back bar inside
+    const dp = o1 - o0, dark = sharedMat('wdHatch', () => mat({ color: 0x1c2523, roughness: 0.6 })), t = 0.35;
+    kit.box(path, m, w, 3.4, t, FLOOR, boxM, o1 - t); for (const s of [-1, 1]) kit.box(path, m + s * (w - t) / 2, t, 3.4, dp, FLOOR, boxM, o0); kit.box(path, m, w, 8.2, t, FLOOR, boxM, o0);
+    kit.box(path, m, w * 0.7, 5.6, 1.6, FLOOR, dark, o0 + 1); kit.box(path, m, w + 0.5, 0.16, 1.5, FLOOR + 3.4, dark, o1 - 1.1);
+    for (const s of [-1, 0, 1]) for (const o of [o0 + 0.1, o1 - 0.4]) kit.box(path, m + s * (w / 2 - 0.2), 0.3, 8.4, 0.3, FLOOR, boxM, o);
+    kit.box(path, m, w + 0.8, 0.35, dp + 0.8, FLOOR + 8.4, roofM, o0 - 0.4); kit.box(path, m, w + 0.8, 0.9, 0.2, FLOOR + 7.5, boxM, o1 + 0.2);
   }
 
   // ---- "Gallagher Way" standing on the mid level's rail, in front of the third leg (2018): globe about 13.5-17.3 ft up ----

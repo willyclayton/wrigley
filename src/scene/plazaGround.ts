@@ -12,7 +12,7 @@ import { mat, sharedMat, standStations } from './park';
 // Measured through cameras fitted to
 //  - the June 2022 aerial (research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg, 17 June 2022), flattened to a plan and checked against
 //    OpenStreetMap, good to 2 or 3 ft: the bandstand, both planters and their seat steps, the bands south of the lawn, the pad's jets;
-//  - the August 2022 aerial (research/img/1988-2025/Wrigley_Field_NE.jpg), good to about 3 ft; it reads some 3 percent short to the
+//  - the 17 June 2022 aerial (research/img/1988-2025/Wrigley_Field_NE.jpg), good to about 3 ft; it reads some 3 percent short to the
 //    north, which is allowed for here;
 //  - 2018_plaza-office-banks-statue_42488187655.jpg and 2018_gallagher-way-pylon-zachary_43344242442.jpg (summer 2018);
 //  - 2024_west-curve-looking-north_8465.jpg and 2024_west-plaza-paving_8489.jpg (September 2024), all in research/img/p2/facade-new;
@@ -159,7 +159,7 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
   for (const l of [[[-305.4, 47.5], [-295, 51.6], [-280.7, 55.3], [-267.9, 56.2]], [[-313.6, 64.2], [-302, 69.7], [-287.9, 73.8], [-267, 74.7]], [[-324.6, 78.5], [-316.4, 83.4], [-300, 88.9], [-287.9, 91.9], [-275, 92.9], [-256.5, 92.8]],
     [[-324.3, 78.9], [-320.7, 81.6], [-316.4, 85.2], [-313.6, 90.3], [-312.5, 97.1], [-313.6, 105.2], [-316, 109.9]], [[-286.3, 118], [-286.3, 111], [-283.5, 104.7], [-279, 99], [-274.5, 94.6]], [[-287.9, 105.6], [-299.3, 103.7], [-310.7, 101.1]],
     [[-324.3, 78.9], [-314.3, 63.7], [-305.4, 47.5], [-300.7, 38.6], [-296.5, 32.8]], [[-351.4, 96.4], [-343.9, 80]], [[-306.4, 46.4], [-313.9, 42.1]], [[-313.6, 63.4], [-321, 59.7]], [[-298.6, 27.2], [-303, 25.1]], [[-347.5, 111.9], [-350.5, 109.9]],
-    [[-273, 206], [-240, 206]], [[-291, 225], [-288.6, 246]], [[-274.3, 220], [-272.7, 245]]] as P2[][]) band(G(l)); // the last three by the lawn's north side (August 2022)
+    [[-273, 206], [-240, 206]], [[-291, 225], [-288.6, 246]], [[-274.3, 220], [-272.7, 245]]] as P2[][]) band(G(l)); // the last three by the lawn's north side (17 June 2022)
   // across Clark's sidewalk from the curb, four seen (June 2022)
   for (const p of G([[-367.5, 103.3], [-354.6, 86], [-346.4, 66], [-313.6, 2.4]])) {
     let best = 1e9, at: P2 = p, to: P2 = [0, 0]; for (const [a, b] of o.rim) { const L = dist(a, b), t: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], s = Math.max(0, Math.min(L, (p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1])), q: P2 = [a[0] + t[0] * s, a[1] + t[1] * s], d = dist(p, q); if (d < best) { best = d; at = q; to = [-t[1], t[0]]; } }
@@ -173,12 +173,13 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
   /** A closed kerb of pale stone round a patch, w wide and level with the floor. */
   const rimOf = (p: P2[], w: number, k: THREE.Color, y?: number) => { const inn = grow(p, -w), n = p.length, V = (q: P2) => [q[0], y ?? floor(q) + 0.05, -q[1]]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; stone.quad(V(p[i]), V(p[j]), V(inn[i]), V(inn[j]), [0, 0, dist(p[i], p[j]) / 12, w / 12], k); } };
   const patch = (p: P2[], key: string, map: () => THREE.CanvasTexture, ft: number, k: THREE.Color, lift: number, layer: number) => B(F, 'gwPatch' + key, CT.groundMat(key, map, layer, 0.6), false).poly(p, flat + lift, k, flatUV(ft));
-  { const p = ccw(G(LAWN)); patch(p, 'lawn', () => CT.grassTex('lawn'), 40, K(0xc2c39a), 0.03, 4); rimOf(p, 1.6, K(0xb0aea6)); } // a grey stone edge (2018, 2022)
+  { const p = ccw(G(LAWN)); patch(p, 'lawn', () => CT.grassTex('lawn'), 40, new THREE.Color(1.05, 0.58, 0.45) /* dry, yellowish turf: (132,145,76) from the air, 17 June 2022; the 2018 ground photographs agree */, 0.03, 4); rimOf(p, 1.6, K(0xb0aea6)); } // a grey stone edge (2018, 2022)
   { const p = ccw(G(PAD)); patch(p, 'setts', () => CT.paving('setts'), 30, K(0x7d8188), 0.04, 6); } // dark paving, the bands its border (2022); back to 2017 an assumption
   // small pale plates let into the floor (June 2022; what they cover is not known)
   for (const q of G([[-346.8, 115], [-338.9, 100.2], [-330.7, 85.5], [-314.3, 56.4], [-305.9, 41.8], [-262.4, 68.8], [-262.5, 52.3], [-262.7, 35.3], [-262.9, 9.3], [-284.6, 3.7]])) stone.box(q[0], q[1], floor(q) + 0.01, 1, 0.055, 0.7, gA, K(0xe2e0d8));
   // grey setts by the old brick building at the north end of the park's west wall (2022)
-  patch(ccw(G([[-251, 246], [-226, 246], [-226, 362], [-251, 362]])), 'setts', () => CT.paving('setts'), 30, K(0x8a8b90), 0.045, 6);
+  // pale grey setts from the office's corner past the caretaker's house to a strip of brick at Waveland, as far as the park's wall (June 2022)
+  for (const q of [[[-251, 246], [-226, 246], [-226, 360], [-251, 360]], [[-226, 246], [-206, 246], [-206, 288.5], [-226, 288.5]], [[-226, 288.5], [-219.6, 288.5], [-218.8, 360], [-226, 360]]] as P2[][]) patch(ccw(G(q)), 'greySetts', () => CT.paving('greySetts'), 16, K(0xffffff), 0.045, 6);
 
   // ---- raised beds --------------------------------------------------------------------------------------------------------
   /** A wall round an outline from y0 to y1, closed on top. */
@@ -191,8 +192,8 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
     const us = p.map(q => q[0]), vs = p.map(q => q[1]);
     for (let u = Math.min(...us); u < Math.max(...us); u += step) for (let v = Math.min(...vs); v < Math.max(...vs); v += step) {
       const h = hash(u * 1.7 + v * 5.3), q: P2 = [u + (h - 0.5) * step * 0.6, v + (hash(u * 2.9 + v) - 0.5) * step * 0.6]; if (!pointInPoly(q, p)) continue;
-      const k = kind(hash(Math.floor(u / 4.6) * 3.7 + Math.floor(v / 4.6) * 9.1), o.grid(q)); if (k < 0) continue; const big = 0.85 + h * 0.35, tall = k === PLANT.fountain ? 2.6 : k === PLANT.lily ? 2.2 : k === PLANT.hosta ? 1.6 : 1.5;
-      o.clumps.push({ u: q[0], v: q[1], y, kind: k, w: (k === PLANT.fountain ? 3 : 2.5) * big, h: tall * big * (k === PLANT.fountain ? high : 1), rot: h * 6 });
+      const k = kind(hash(Math.floor(u / 4.6) * 3.7 + Math.floor(v / 4.6) * 9.1), o.grid(q)); if (k < 0) continue; const big = 0.85 + h * 0.35, tall = k === PLANT.fountain ? 2.6 : k === PLANT.lily || k === PLANT.ember || k === PLANT.spire ? 2.2 : k === PLANT.hosta ? 1.6 : 1.5;
+      o.clumps.push({ u: q[0], v: q[1], y, kind: k, w: (k === PLANT.fountain ? 3 : 2.5) * big, h: tall * big * (k === PLANT.fountain || k === PLANT.lily || k === PLANT.ember || k === PLANT.spire ? high : 1), rot: h * 6 });
     }
   };
   const lilies = (h: number) => (h < 0.42 ? (year >= 2024 ? PLANT.hosta : PLANT.lily) : h < 0.75 ? PLANT.hosta : PLANT.sedge);
@@ -203,7 +204,9 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
       for (let j = 0; j < n; j++) { const r = hash(a[0] + j * 3.3), t = (j + 0.5) / n, H = h * (0.95 + 0.09 * r), W = w * (0.94 + 0.12 * hash(a[1] + j * 7.7)); leaf.box(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, y0, L / n + 0.25, H, W, ang + (r - 0.5) * 0.05, WHITE, { side: [r, 0, r + 0.9, H / 3], end: [0, r, W / 3, r + H / 3], roof: [r, r, r + 0.9, r + W / 3] }); } }
   };
   const south = ccw(G(SOUTH_BED)), north = ccw(G(NORTH_BED)), north2 = ccw(G(NORTH_BED2)); bed(south); bed(north); bed(north2);
-  plant(grow(south, -1.2), T1, 1.3, lilies); plant(grow(north, -1.2), T1, 1.35, (h, g) => (g[1] < 22 ? lilies(h) : h < 0.6 ? PLANT.hosta : PLANT.sedge));
+  // 2018: orange daylilies at the south corner, yellow ones next to them, then pale flower spikes (42488187655, 43344242442)
+  plant(grow(south, -1.2), T1, 1.1, (h, q) => { if (year >= 2022) return lilies(h); const d = Math.hypot(q[0] + 280, q[1] + 33) + 2 * h; return d < 4 ? PLANT.ember : d < 8 ? PLANT.lily : PLANT.spire; }, year < 2022 ? 1.12 : 1);
+  plant(grow(north, -1.2), T1, 1.35, (h, g) => (g[1] < 22 ? lilies(h) : h < 0.6 ? PLANT.hosta : PLANT.sedge));
   plant(grow(north2, -1.2), T1, 1.7, h => (h < 0.35 ? PLANT.hosta : h < 0.6 ? PLANT.sedge : -1));
   // a strip of low yellow-green shrubs along the sidewalk's side, behind the steps (43344242442, June 2022)
   for (const l of [[[-306.4, 12.6], [-341.5, 75]], [[-357.2, 104.2], [-391.4, 163.6]]] as P2[][]) {
@@ -323,7 +326,7 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
     }
   }
   // the shorter ones in the beds by Clark, with a thin spike over the floodlights: place and height of the first are where the sight lines
-  // of the summer 2018 photograph (43344242442) and the August 2022 aerial meet, good to about 2 ft
+  // of the summer 2018 photograph (43344242442) and the 17 June 2022 aerial meet, good to about 2 ft
   if (year >= 2018) for (const g of CLARK_MASTS) { const q = fromG(g); steel.box(q[0], q[1], base, 0.9, 30.2, 0.9, gA, dark); steel.box(q[0], q[1], 29.5, 0.1, 2.6, 0.1, gA, dark); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) flood(q, 28.9, x * 0.95, z * 0.95); heads.push(new THREE.Vector3(q[0], 29.4, -q[1])); }
   return heads;
 }

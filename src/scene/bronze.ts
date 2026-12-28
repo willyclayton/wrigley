@@ -35,7 +35,7 @@ const MEN: Record<Man, Cast> = {
   // before the belt, knees nearly straight, feet close. His joints, hands, cap and bat were put on the photograph's own points through its
   // solved camera (2018_plaza-office-banks-statue_42488187655.jpg): most fall within 3 in., the near shoulder and elbow about 7 in. off
   banks: {
-    year: 1958, seed: 14, bat: true, lefty: false, turn: -1.126, under: true, belt: DARK, facial: 0, head: 'm3', look: [9, 3.6, 12], grip: true, metal: '#a5896a', tint: '#6d6b70', size: 1.37, heavy: 0.55,
+    year: 1958, seed: 14, bat: true, lefty: false, turn: -1.126, under: true, belt: DARK, facial: 0, head: 'm3', look: [9, 3.6, 12], grip: true, metal: '#a5896a', tint: '#6d6b70', size: 1.3, heavy: 0.55,
     pose: {
       pel: [-0.255, 2.926, -0.036], pelRot: [13.4 * D, 0, 0], spine: [38.3 * D, 18.3 * D, 0], head: [-34 * D, 12.5 * D, 0],
       fL: [0.082, 0.327, 8 * D], fR: [-0.259, -0.165, -8 * D], kL: [0.08, 0, 1], kR: [-0.08, 0, 1],

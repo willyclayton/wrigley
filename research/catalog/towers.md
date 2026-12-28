@@ -75,3 +75,12 @@ Other OSM colours and materials are used as tagged. The rest follow their decade
   above. The model has only 3750 N LSD there. The others are probably under the 85 ft cut (left to the generic far city) or
   newer than 1954 (3950 N LSD 1955, 3900 N LSD 1960, if the postcard is later than its c.1954). Not modelled until named.
 - Demolished towers are not in OpenStreetMap; none is modelled.
+
+## Added 28 December 2026: read again on the 17 June 2022 aerial
+
+Average of each face in the photograph, haze included: Sherway 98 93 97, Montrose 64 76 94, 4540 Clarendon 115 118 124, The Boardwalk 87 99 115, Buena Shores 86 87 92, 820 Belle Plaine 93 95 100, Imperial Towers 98 106 116, 720 W Gordon 93 100 108, The Waterford 67 66 77, 732 Bittersweet 99 88 90, Lake Park Plaza 96 105 114, Viridian 74 82 91, Park Place Tower 96 100 103.
+
+- The colours in `towers.json` marked "my reading" are the bare wall as judged by eye from these, not samples.
+- Slabs were set for towers whose outline covers the whole lot. The Boardwalk's true width is not settled.
+- `slabs` has no effect on an entry that has a `parent`.
+- A large dark red-brown block at the right of this skyline is in neither the map data nor the model.

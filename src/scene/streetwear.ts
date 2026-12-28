@@ -62,8 +62,8 @@ export const wearMat = () => wearV ??= new THREE.MeshStandardMaterial({ map: wea
 
 type V2 = readonly [number, number];
 export interface Stretch { a: V2; b: V2; m: V2; n: V2; t: V2; s: number; r: { hw: number; name: string }; open: readonly [boolean, boolean] }
-/** The wear on one stretch of street, both halves of it, at height y. */
-export function wear(gb: GB, p: Stretch, y: number) {
+/** The wear on one stretch of street, both halves of it, at height y; `fresh`: a street newly surfaced, with only its manholes, covers and inlets. */
+export function wear(gb: GB, p: Stretch, y: number, fresh = false) {
   const key = p.r.name.length * 13.7 + p.r.hw, L = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]);
   const quad = (q: number[][], uv: number[]) => { // three.js x and z, in ring order, turned to face up
     const up = (q[1][1] - q[0][1]) * (q[3][0] - q[0][0]) - (q[1][0] - q[0][0]) * (q[3][1] - q[0][1]) > 0, n = gb.pos.length / 3;
@@ -73,10 +73,10 @@ export function wear(gb: GB, p: Stretch, y: number) {
   ([1, -1] as const).forEach((sg, si) => {
     if (!p.open[si]) return;
     const col = hash(key + si * 3.1) < 0.5 ? 0 : 1, u0 = (col * COL + 3) / W, u1 = ((col + 1) * COL - 3) / W, v0 = p.s / 64 + hash(key + si) , v1 = v0 + sg * 0 + L / 64, at = (q: V2, d: number) => [q[0] + p.n[0] * sg * d, -(q[1] + p.n[1] * sg * d)];
-    quad([at(p.a, 0.2), at(p.b, 0.2), at(p.b, p.r.hw), at(p.a, p.r.hw)], [u0, v0, u0, v1, u1, v1, u1, v0]);
+    if (!fresh) quad([at(p.a, 0.2), at(p.b, 0.2), at(p.b, p.r.hw), at(p.a, p.r.hw)], [u0, v0, u0, v1, u1, v1, u1, v0]);
     // single marks here and there
     const h = hash(p.s * 1.31 + key + si * 17); if (h > 0.24) return;
-    const kind = Math.floor(hash(p.s * 2.7 + key + si) * 7), d = kind === MARK.inlet ? p.r.hw - 0.9 : (0.2 + 0.5 * hash(p.s * 5.3 + si)) * p.r.hw, [w, l] = kind === MARK.manhole ? [2.7, 2.7] : kind === MARK.cover ? [1.6, 1.6] : kind === MARK.inlet ? [1.5, 3.2] : kind === MARK.oil ? [3.4, 4.6] : kind === MARK.crazed ? [6, 8] : [4 + h * 14, 5 + h * 36];
+    const kind = Math.floor(hash(p.s * 2.7 + key + si) * 7); if (fresh && kind !== MARK.manhole && kind !== MARK.cover && kind !== MARK.inlet) return; const d = kind === MARK.inlet ? p.r.hw - 0.9 : (0.2 + 0.5 * hash(p.s * 5.3 + si)) * p.r.hw, [w, l] = kind === MARK.manhole ? [2.7, 2.7] : kind === MARK.cover ? [1.6, 1.6] : kind === MARK.inlet ? [1.5, 3.2] : kind === MARK.oil ? [3.4, 4.6] : kind === MARK.crazed ? [6, 8] : [4 + h * 14, 5 + h * 36];
     const c: V2 = [p.m[0] + p.n[0] * sg * d, p.m[1] + p.n[1] * sg * d], e = (i: number, j: number) => [c[0] + p.n[0] * i * w / 2 + p.t[0] * j * l / 2, -(c[1] + p.n[1] * i * w / 2 + p.t[1] * j * l / 2)];
     const a0 = (W - BIT + 2) / W, a1 = (W - 2) / W, b0 = 1 - (kind * BIT + 2) / H, b1 = 1 - ((kind + 1) * BIT - 2) / H, inl = kind === MARK.inlet;
     quad([e(-1, -1), e(-1, 1), e(1, 1), e(1, -1)], inl ? [a0, b0, a1, b0, a1, b1, a0, b1] : [a0, b0, a0, b1, a1, b1, a1, b0]);

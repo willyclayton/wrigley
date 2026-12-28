@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 /** Flowers and leaves in the planters on Gallagher Way and along the Clark curb: crossed cards cut from one painted sheet.
- *  Seen in: daylilies in yellow bloom over hostas and grasses in the brick beds, summer 2018 (research/img/p2/facade-new/
+ *  Seen in: daylilies in orange and yellow bloom beside pale flower spikes, over hostas and grasses in the brick beds, summer 2018 (research/img/p2/facade-new/
  *  2018_gallagher-way-pylon-zachary_43344242442.jpg) and hostas and grass in September 2024 (2024_plaza-hotdog-cart_54288845330.jpg);
  *  gold flowers in the terracotta boxes on the curb in 2018 (research/img/p2/gallagher/45819183211.jpg), red ones over dark
  *  leaves in 2019 (2019_marquee-corner-from-clark_47996783347.jpg); fountain grass with bronze plumes over small-leaved green with a
  *  few purple and pink flowers in 2024 (public/photos/west-facade-gallagher-way-2024.jpg); clipped boxwood and a yellow-green grass by
  *  turns in the garden by Banks in 2018 (2018_plaza-office-banks-statue_42488187655.jpg, whose colours are sampled). Which plant stands where in a bed is made up. */
 
-export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4, fountain: 5, mixed: 6, box: 7, bright: 8, shrub: 9 } as const;
-const CELLS = 10;
+export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4, fountain: 5, mixed: 6, box: 7, bright: 8, shrub: 9, ember: 10, spire: 11 } as const;
+const CELLS = 12;
 export type Clump = { u: number; v: number; y: number; kind: number; w: number; h: number; rot: number };
 export const PLANT_SHEET: [number, number] = [CELLS * 256, 256];
 
@@ -20,13 +20,20 @@ export function drawPlants(c: CanvasRenderingContext2D, W: number, H: number): v
   /** An arching strap leaf from the root. */
   const strap = (reach: number, top: number, w: number, col: string) => { c.strokeStyle = col; c.lineWidth = w; const x0 = (r() - 0.5) * 70; c.beginPath(); c.moveTo(x0, 0); c.quadraticCurveTo(x0 + reach * 0.35, -top * 1.25, x0 + reach, -top * 0.62); c.stroke(); };
   const green = (l: number, h = 92) => `hsl(${h + r() * 16},${38 + r() * 16}%,${l + r() * 12}%)`;
-  cell(PLANT.lily, () => {
-    for (let p = 0; p < 3; p++) for (let i = 0; i < 34; i++) strap((r() - 0.5) * 210, 60 + r() * 90, 6.5 - p, green(15 + p * 8, 84));
-    for (let i = 0; i < 17; i++) {
-      const x0 = (r() - 0.5) * 60, x = (r() - 0.5) * 190, y = 125 + r() * 105; c.strokeStyle = '#5f7a35'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x0, 0); c.quadraticCurveTo(x0, -y * 0.6, x, -y); c.stroke();
-      const a0 = r() * 6.3, R = 11 + r() * 5; for (let k = 0; k < 6; k++) { const a = a0 + k * Math.PI / 3; c.fillStyle = `hsl(${44 + r() * 8},${88 + r() * 10}%,${50 + r() * 12}%)`; c.beginPath(); c.ellipse(x + Math.cos(a) * R * 0.55, -y + Math.sin(a) * R * 0.42, R * 0.62, R * 0.3, a, 0, 7); c.fill(); }
-      c.fillStyle = '#c98a1c'; c.beginPath(); c.arc(x, -y, 2.6, 0, 7); c.fill();
+  /** Daylilies: a thick mass of arching straps, bright where they bend over, the flowers a hand's breadth above. */
+  const daylily = (hue: number, span: number) => {
+    for (let p = 0; p < 4; p++) for (let i = 0; i < 46; i++) { const x0 = (r() - 0.5) * 170, reach = (r() - 0.5) * 120, top = 95 + r() * 75 - p * 9; c.strokeStyle = `hsl(${76 + r() * 14},${40 + r() * 14}%,${13 + p * 8 + r() * 9}%)`; c.lineWidth = 7.5 - p; c.beginPath(); c.moveTo(x0, 0); c.quadraticCurveTo(x0 + reach * 0.3, -top * 1.3, x0 + reach, -top * 0.7); c.stroke(); }
+    for (let i = 0; i < 24; i++) {
+      const x0 = (r() - 0.5) * 120, x = x0 * 0.8 + (r() - 0.5) * 100, y = 140 + r() * 88; c.strokeStyle = '#66803a'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x0, -60); c.quadraticCurveTo(x0, -y * 0.7, x, -y); c.stroke();
+      const a0 = r() * 6.3, R = 9 + r() * 4, h = hue + r() * span; for (let k = 0; k < 6; k++) { const a = a0 + k * Math.PI / 3; c.fillStyle = `hsl(${h},${84 + r() * 10}%,${46 + r() * 14}%)`; c.beginPath(); c.ellipse(x + Math.cos(a) * R * 0.55, -y + Math.sin(a) * R * 0.42, R * 0.66, R * 0.32, a, 0, 7); c.fill(); }
     }
+  };
+  cell(PLANT.lily, () => daylily(43, 9));
+  cell(PLANT.ember, () => daylily(18, 14));
+  cell(PLANT.spire, () => { // broad leaves with pale flower spikes over them
+    for (let p = 0; p < 4; p++) for (let i = 0; i < 40; i++) { const x0 = (r() - 0.5) * 150, reach = (r() - 0.5) * 120, top = 80 + r() * 60 - p * 8; c.strokeStyle = `hsl(${80 + r() * 14},${36 + r() * 12}%,${14 + p * 7 + r() * 9}%)`; c.lineWidth = 11 - p; c.beginPath(); c.moveTo(x0, 0); c.quadraticCurveTo(x0 + reach * 0.3, -top * 1.3, x0 + reach, -top * 0.7); c.stroke(); }
+    for (let i = 0; i < 15; i++) { const x0 = (r() - 0.5) * 140, x = x0 + (r() - 0.5) * 46, y = 165 + r() * 68; c.strokeStyle = '#7d8a5c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, -50); c.lineTo(x, -y); c.stroke();
+      for (let k = 0; k < 13; k++) { const t = r() * 0.36; c.fillStyle = `hsl(${280 + r() * 30},${12 + r() * 12}%,${72 + r() * 18}%)`; c.beginPath(); c.ellipse(x + (x0 - x) * t + (r() - 0.5) * 13, -y + (y - 50) * t, 4.6, 3, r() * 3, 0, 7); c.fill(); } }
   });
   cell(PLANT.hosta, () => {
     for (let p = 0; p < 4; p++) for (let i = 0; i < 20; i++) {

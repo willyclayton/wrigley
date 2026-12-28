@@ -141,7 +141,7 @@ export class Sky {
 
   /** Whose sky it is, by the date of the game: another part of the field of heaps overhead. Drawn at the next `ask`. */
   day(date: string) { let h = 2166136261; for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; this.at.set((h & 1023) / 1024, (h >>> 10 & 1023) / 1024);
-    const a = (Math.imul(h, 2654435761) >>> 16 & 255) / 255, b = (Math.imul(h, 2654435761) >>> 24) / 255; this.few = a < 0.45 ? 0.6 : 0.08 + 0.2 * (a - 0.45); this.ice = b < 0.3 ? 0 : (b - 0.3) / 0.7; }
+    const a = (Math.imul(h, 2654435761) >>> 16 & 255) / 255, b = (Math.imul(h, 2654435761) >>> 24) / 255; this.few = a < 0.45 ? 0.6 : 0.08 + 0.2 * (a - 0.45); this.ice = b < 0.62 ? 0 : (b - 0.62) / 0.38 * 0.7; }
   /** The sun or the weather may have moved: begin a new map if it has by enough. */
   ask(now = false) {
     const cover = skyNow() === 'cloudy' ? 1 : 0, sun = DAY.sun.value;

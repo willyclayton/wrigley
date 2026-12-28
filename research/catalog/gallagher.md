@@ -158,3 +158,17 @@ lawn's south-east corner: about 10 ft near there, 20 ft at the tents.
 | Hot dog cart | 2024_plaza-hotdog-cart_54288845330 | Beside a brick planter, the park's curve behind it to the left | moved to -350/112 |
 | Brick beds | 2018_gallagher-way-pylon-zachary_43344242442; 2024_plaza-hotdog-cart_54288845330 | One narrow upright tree in the middle, about 17 ft in 2018, in leaf almost to the ground; yellow daylilies over broad leaves; hostas and grass in 2024 | 2017 on; growth to 2025 assumed |
 | Curb boxes | p2/gallagher/45819183211 (2018), 2019_marquee-corner-from-clark_47996783347 | Terracotta, about 5 ft long and 2.8 ft high, wider foot, rolled lip, behind the curb on the sidewalk; gold flowers in 2018, red over dark leaves in 2019 | 2018 on; red held |
+
+## Added 28 December 2026: from the air, 17 June 2022, 10:55
+
+City grid feet, good to 2 or 3 ft. The picture is `Wrigley_Field_NE.jpg`; rows above that call it August 2022 are wrong about the date.
+
+- **Crowd**: a dense band from (-281,105)/(-252,95) to (-273,123)/(-254,123), and small groups up the lawn's east side. The time of first pitch (1:20) is from memory and not checked.
+- **Things**: dark red trailer e -247 to -238, n 155 to 169, 9 ft high; blue bins e -222 to -213, n 230 to 237. Drawn in 2022 only.
+- **Paving**: grey setts with dark joints beside the wall, about 5 by 9 inches.
+- **Addison & Clark**: podium and third floor 56 to 60 ft; west arm's parapet 65.0 to 69.7 ft. How far south that arm runs is hidden.
+- **Addison Street**: worn yellow dashes about 4.5 ft long; lampposts at (-62,-226), (50.7,-268), (125.8,-269.5); no street trees on the south side for e -194 to 130; a zebra across Waveland's mouth at Clark.
+- **Works at Addison and Sheffield**: pale steel frame, crane, toilets, barriers, cones, seven planter boxes. The fence sign can only be read in part ("Pepper Construction") and is left out. So is the marquee's "WENDELLA ..." message.
+- **Vehicles, not drawn**: white box trucks at e -82 to -45 and -23 to -5, n about -252; white pickup (-102,-246); black SUV (22,-251); tan sedan (47,-250.5); blue sedan (72,-250).
+- **Caretaker's house**: corners (-194,356), (-204,288), (-220,288), (-219,357); parapet about 19 ft; west windows 5.7 to 13.3 ft up, not drawn yet.
+- **2019** (`2019_marquee-corner-from-clark_47996783347.jpg`): terracotta planters with red flowers, double yellow line on Clark, bare angled poles.

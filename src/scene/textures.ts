@@ -38,7 +38,7 @@ export function fieldColors(year: number) {
   if (year < 2015) return { dirt: '#b3845c', grass: '#6d7d42', grass2: '#62713b' };
   // 2015-: set against the two 2022 aerials put into plan (Wrigley_Field_in_line_with_home_plate.jpg, Wrigley_Field_S.jpg:
   // dirt 171,117,85 and grass 109,132,58 in the pictures, where the model gave 200,151,108 and 119,141,82)
-  return { dirt: '#a2673f', grass: '#5e7431', grass2: '#53672b' };
+  return { dirt: '#a2673f', grass: '#5a6e27', grass2: '#506223' };
 }
 
 /** Top-down painting of the playing surface, drawn directly in field feet. Chalk lines are geometry (see `diamond`),
@@ -54,7 +54,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11; // 2022 aerials: about 10-11 ft
   // 1937-81: grass to the foot of the outfield wall and of the stands (outfield-postcard-1954.jpg, cubs-reds-1970.jpg, left-field-
   // rooftops-1978.jpg; back to 1937 an assumption). The dirt track is first seen in 1988 (sandberg-at-bat-1988.jpg); 1982 is an assumption.
-  return canvasTex('field8' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
+  return canvasTex('field9' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -83,7 +83,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
         c.save(); c.rotate(Math.PI / 4);
         if (inner) { const bw = era === 5 ? 11 : 4.5; bands(bw, true, 0.065); bands(bw, false, 0.065); }
         else if (era === 5) { bands(14, true, 0.07); bands(14, false, 0.05); }
-        else bands(14, true, 0.125);
+        else bands(14, true, 0.095); // June 2022 aerial: the bands differ less than they did
         c.restore();
       } else { // crossed bands parallel to the two foul lines
         const bw = inner ? 9 : 15;
@@ -1042,6 +1042,9 @@ export function grainNormal(): THREE.CanvasTexture {
 export function roofDetail(base: string): THREE.CanvasTexture {
   return canvasTex('roofD' + base, 512, 512, (c, w, h) => {
     c.fillStyle = base; c.fillRect(0, 0, w, h);
+    if (base === '#40413f') { // the newer sheet over the club: one smooth membrane with a few thin seams (June 2022 aerial)
+      blotches(c, w, h, 24, 0.02, 30, 90, 120); c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, h * 0.5, w, 1.2); c.fillRect(w * 0.22, 0, 1.2, h); c.fillRect(w * 0.72, 0, 1.2, h); speckle(c, w, h, 5000, 0.03, 3); return;
+    }
     blotches(c, w, h, 50, 0.035, 8, 20, 120);
     for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(0,0,0,0.20)'; c.fillRect(0, i * 32, w, 1.5); c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(0, i * 32 + 2, w, 1.5); }
     for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(hash(i * 7) * w, 0, 2, h); }
@@ -1093,8 +1096,8 @@ export function tileTexture(base: string): THREE.CanvasTexture {
 
 /** Street end of a ramp dormer, 20 x 16 ft: stucco with a segmental-arched opening about 12 x 9 ft - dark and open, or
  *  (`wire`) filled with chain-link and three pipe rails as in 2007 - and a trim line at the foot and the corners. */
-export function dormerTexture(wall: string, trim: string, wire = false, rail = '#9c9f9a'): THREE.CanvasTexture {
-  return canvasTex('dormer3' + wall + trim + wire + rail, 320, 256, (c, w, h) => {
+export function dormerTexture(wall: string, trim: string, wire = false, rail = '#9c9f9a', frame?: string): THREE.CanvasTexture {
+  return canvasTex('dormer4' + wall + trim + wire + rail + frame, 320, 256, (c, w, h) => {
     const X = (ft: number) => (ft + 10) / 20 * w, Y = (ft: number) => h - ft / 16 * h;
     c.fillStyle = wall; c.fillRect(0, 0, w, h);
     const arch = () => { c.beginPath(); c.moveTo(X(-7.9), Y(1.6)); c.lineTo(X(-7.9), Y(8.6)); c.quadraticCurveTo(X(0), Y(14), X(7.9), Y(8.6)); c.lineTo(X(7.9), Y(1.6)); c.closePath(); };
@@ -1105,7 +1108,7 @@ export function dormerTexture(wall: string, trim: string, wire = false, rail = '
       c.fillStyle = rail; for (const ft of [3.6, 5.8, 8]) c.fillRect(X(-7.9), Y(ft), X(7.9) - X(-7.9), 3); for (const x of [-4, 0, 4]) c.fillRect(X(x) - 1.5, Y(8), 3, Y(1.6) - Y(8));
       c.restore();
     }
-    c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 3; arch(); c.stroke();
+    c.strokeStyle = frame ?? 'rgba(0,0,0,0.25)'; c.lineWidth = frame ? 6 : 3; arch(); c.stroke();
     c.fillStyle = trim; c.fillRect(0, h - 6, w, 6);
     c.fillStyle = 'rgba(0,0,0,0.08)'; c.fillRect(0, 0, 6, h); c.fillRect(w - 6, 0, 6, h);
     speckle(c, w, h, 2200, 0.05);
@@ -1205,7 +1208,7 @@ export function cubsRoundel(c: CanvasRenderingContext2D, x: number, y: number, r
   // the C: a thick ring open to the right
   c.strokeStyle = '#cc3433'; c.lineWidth = r * 0.25; c.lineCap = 'butt';
   c.beginPath(); c.arc(0, 0, r * 0.6, Math.PI * 0.2, Math.PI * 1.8); c.stroke();
-  c.fillStyle = '#0e3386'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#cc3433'; c.textAlign = 'center'; c.textBaseline = 'middle'; // red like the C (the container and the plaza board in 2018, 42488187655)
   c.font = `900 ${Math.round(r * 0.42)}px "Arial Black", Arial, sans-serif`; c.fillText('UBS', r * 0.12, r * 0.03, r * 0.95);
   c.restore();
 }

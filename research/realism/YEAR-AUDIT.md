@@ -232,3 +232,13 @@ Pixel positions are in the photo as shown in the pair (1280 wide unless noted). 
 
 Photos read without a render of their own: the rest of `research/img/p2/facade-new`, `facade-old` and `public/photos`, on contact sheets or alone. Their cameras in `cameras.json` marked "guess" have not been checked in a render.
 
+
+
+## 5. Added 28 December 2026
+
+Changed on the local branch `realism`, not published. Evidence is in `rendering.md`, `facade-new.md` 14, `gallagher.md` and `towers.md`.
+
+- **Done, checked in renders**: D36 (club terrace, glass at bays 24 to 33); deep-shade floor; sunny haze; steel green; asphalt from 2017; stone setts; lawn and turf; roof sheets, plant and guardrail; caretaker's house; low city and tower colours; Addison Street and Addison & Clark in June 2022; gate deck floor and huts; plaza crowd; angled-pole flags; 2022-23 banners; Waveland zebra; works crane that had come apart.
+- **Seen, not done**: the crop list at the end of `rendering.md`.
+- **Not settled**: wall about 5 ft inside the real one at bays 43 to 48; west piers 6 to 9 ft north of the real ones at bays 13 to 18; cornice overhang (about 4 ft in the photograph, 1.2 to 1.3 in the model); a dormer at bay 1 in 2022.
+- **Side views rendered without regressions**: 1951, 2012 by day and night, 2018, 2024. Other years were not rendered after these changes.

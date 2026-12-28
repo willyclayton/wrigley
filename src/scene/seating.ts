@@ -508,15 +508,18 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3, zoom = 1): b
   if (human && !st.human) { for (const p of st.pools.values()) { p.parent?.remove(p); p.geometry.dispose(); p.dispose(); } st.pools.clear(); }
   st.human = human; st.lite = liteStep; const [reach, most, fine] = human ? nearHuman() : [NEAR_R, NEAR_N, 0];
   (st.at ??= new THREE.Vector3()).copy(cam); figures(st, cam);
+  // the street has few people and long sight lines (42488187655 looks 200 ft up the plaza), so there the detail goes farther out than in the
+  // seats, and farther still through a long lens, as the walkers' does (walkerDetail)
+  const street = human ? (LITE ? 45 : liteStep ? 90 : 150) * Math.min(1.6, Math.max(1, zoom)) : reach;
   // the nearest people: a far mesh's instances are in its own frame, which before 1923 is not the scene's
   const found: [number, number][] = [];
   st.far.forEach((f, fi) => {
     if (!f.parent!.visible || (!human && (f.userData.crowd as CrowdInfo).close)) return; // a street crowd that is not out at this hour; people already drawn close
-    f.updateWorldMatrix(true, false); const c = f.worldToLocal(nearTmp.copy(cam)), a = f.instanceMatrix.array, n = f.count;
-    if (f.boundingSphere && f.boundingSphere.distanceToPoint(c) > reach + 6) return;
+    f.updateWorldMatrix(true, false); const c = f.worldToLocal(nearTmp.copy(cam)), a = f.instanceMatrix.array, n = f.count, far = f.userData.feature === 'streets' ? street : reach;
+    if (f.boundingSphere && f.boundingSphere.distanceToPoint(c) > far + 6) return;
     for (let i = 0; i < n; i++) {
       const o = i * 16, dx = a[o + 12] - c.x, dy = a[o + 13] - c.y, dz = a[o + 14] - c.z, d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < reach * reach) found.push([d2, fi * 65536 + i]);
+      if (d2 < far * far) found.push([d2, fi * 65536 + i]);
     }
   });
   if (!found.length && !st.taken.size) return false;

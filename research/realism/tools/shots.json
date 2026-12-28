@@ -90,17 +90,17 @@
    "y": 2018,
    "photo": "research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg",
    "pos": [
-    -230.60860732935788,
-    1.6569430076533578,
-    4.670484835945886
+    -228.073,
+    -3.318,
+    4.729
    ],
    "look": [
-    -279.3152241878778,
-    7.006298398849481,
-    14.622865008348072
+    -276.3928270904528,
+    5.899354478640358,
+    13.686381668983124
    ],
-   "hfov": 55.744462670346955,
-   "roll": -1.47,
+   "hfov": 51.43,
+   "roll": -0.859,
    "extra": "&t=620"
   },
   {
@@ -118,7 +118,8 @@
     206.66
    ],
    "hfov": 70.45,
-   "roll": 0.82
+   "roll": 0.82,
+   "extra": "&t=655&w=sunny"
   },
   {
    "n": "hz22",
@@ -138,7 +139,7 @@
    "roll": -1.05,
    "shiftX": 0.09291666666666668,
    "shift": 0.05592592592592593,
-   "extra": "&t=654"
+   "extra": "&t=654&w=sunny"
   },
   {
    "n": "hc17",
@@ -228,7 +229,8 @@
     0
    ],
    "hfov": 65.9,
-   "roll": 0.1
+   "roll": 0.1,
+   "extra": "&t=655&w=sunny"
   },
   {
    "n": "w24",
@@ -751,6 +753,461 @@
     32
    ],
    "hfov": 70
+  }
+ ],
+ "all": [
+  {
+   "n": "t24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-elevation-tickets-grilles_8506.jpg",
+   "pos": [
+    -246.4,
+    -16.7,
+    6.9
+   ],
+   "look": [
+    -198.7,
+    -22.1,
+    20.9
+   ],
+   "hfov": 106.2,
+   "roll": 0.92,
+   "extra": "&w=overcast"
+  },
+  {
+   "n": "t18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_west-toyota-booth-stair_42488180875.jpg",
+   "pos": [
+    -277.3,
+    -3.1,
+    4.6
+   ],
+   "look": [
+    -244.9,
+    33.2,
+    16.1
+   ],
+   "hfov": 56.4,
+   "roll": 1.4
+  },
+  {
+   "n": "t17",
+   "y": 2017,
+   "photo": "research/img/p2/facade-new/2017_west-tickets-grilles_185032.jpg",
+   "pos": [
+    -233.5,
+    -46.0,
+    5.3
+   ],
+   "look": [
+    -214.3,
+    -1.1,
+    16.1
+   ],
+   "hfov": 54.7,
+   "roll": 5.68
+  },
+  {
+   "n": "p24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-plaza-paving_8489.jpg",
+   "pos": [
+    -228,
+    -78,
+    5.8
+   ],
+   "look": [
+    -236,
+    0,
+    10
+   ],
+   "hfov": 108
+  },
+  {
+   "n": "bk18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg",
+   "pos": [
+    -218.74,
+    -133.95,
+    4.77
+   ],
+   "look": [
+    -228.34,
+    -95.12,
+    9.39
+   ],
+   "hfov": 32.08,
+   "roll": 1.54,
+   "extra": "&t=637"
+  },
+  {
+   "n": "py18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg",
+   "pos": [
+    -228.073,
+    -3.318,
+    4.729
+   ],
+   "look": [
+    -276.3928270904528,
+    5.899354478640358,
+    13.686381668983124
+   ],
+   "hfov": 51.43,
+   "roll": -0.859,
+   "extra": "&t=620"
+  },
+  {
+   "n": "ae22",
+   "y": 2022,
+   "photo": "research/img/1988-2025/Wrigley_Field_NE.jpg",
+   "pos": [
+    -393.62,
+    -390.91,
+    216.93
+   ],
+   "look": [
+    -365.95,
+    -363.91,
+    206.66
+   ],
+   "hfov": 70.45,
+   "roll": 0.82,
+   "extra": "&t=655&w=sunny"
+  },
+  {
+   "n": "hz22",
+   "y": 2022,
+   "photo": "research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg",
+   "pos": [
+    -282.9,
+    358.6,
+    205.1
+   ],
+   "look": [
+    -305.3,
+    267.7,
+    169.85
+   ],
+   "hfov": 68.8,
+   "roll": -1.05,
+   "shiftX": 0.09291666666666668,
+   "shift": 0.05592592592592593,
+   "extra": "&t=654&w=sunny"
+  },
+  {
+   "n": "hc17",
+   "y": 2018,
+   "photo": "research/img/realism-new/Hotel_Zachary_under_construction_(26370796339).jpg.jpg",
+   "pos": [
+    -425.6,
+    -263.1,
+    4.8
+   ],
+   "look": [
+    -369.4,
+    -185.6,
+    33.7
+   ],
+   "hfov": 62.8,
+   "roll": -2.2,
+   "extra": "&t=600"
+  },
+  {
+   "n": "sw22",
+   "y": 2022,
+   "photo": "public/photos/aerial-clark-addison-2022.jpg",
+   "pos": [
+    -408.2,
+    -410.4,
+    223.5
+   ],
+   "look": [
+    197.3,
+    190.6,
+    0
+   ],
+   "hfov": 65.9,
+   "roll": 0.1,
+   "extra": "&t=655&w=sunny"
+  },
+  {
+   "n": "w24",
+   "y": 2024,
+   "photo": "public/photos/west-facade-gallagher-way-2024.jpg",
+   "pos": [
+    -300,
+    -60,
+    6
+   ],
+   "look": [
+    -190,
+    130,
+    32
+   ],
+   "hfov": 62,
+   "extra": "&w=overcast"
+  },
+  {
+   "n": "w18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_west-from-plaza-lawn_43344192702.jpg",
+   "pos": [
+    -396.9,
+    107.7,
+    6.0
+   ],
+   "look": [
+    -217.2,
+    189.6,
+    38.0
+   ],
+   "hfov": 53.04,
+   "roll": 0.6
+  },
+  {
+   "n": "o07",
+   "y": 2007,
+   "photo": "research/img/p2/facade-old/2007_clark_addison_overall_highsm64239.jpg",
+   "pos": [
+    -288.0,
+    -215.5,
+    4.8
+   ],
+   "look": [
+    -200.82999999999998,
+    -166.5,
+    4.8
+   ],
+   "hfov": 68.2,
+   "roll": 0,
+   "shift": -0.39906542056074773
+  },
+  {
+   "n": "s24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg",
+   "pos": [
+    -362.0,
+    116.5,
+    5.8
+   ],
+   "look": [
+    -198.9,
+    228.8,
+    33.9
+   ],
+   "hfov": 38.26,
+   "roll": 0.52
+  }
+ ],
+ "crops22": [
+  {
+   "n": "add",
+   "y": 2022,
+   "photo": "research/img/1988-2025/ne22_add.jpg",
+   "pos": [
+    -393.62,
+    -390.91,
+    216.93
+   ],
+   "look": [
+    -0.28,
+    -240.82,
+    0.0
+   ],
+   "hfov": 24.0,
+   "roll": 0,
+   "extra": "&t=655&w=sunny"
+  },
+  {
+   "n": "club",
+   "y": 2022,
+   "photo": "research/img/1988-2025/ne22_club.jpg",
+   "pos": [
+    -393.62,
+    -390.91,
+    216.93
+   ],
+   "look": [
+    -139.64,
+    -108.62,
+    45.0
+   ],
+   "hfov": 26.0,
+   "roll": 0,
+   "extra": "&t=655&w=sunny"
+  },
+  {
+   "n": "west",
+   "y": 2022,
+   "photo": "research/img/1988-2025/ne22_west.jpg",
+   "pos": [
+    -393.62,
+    -390.91,
+    216.93
+   ],
+   "look": [
+    -182.58,
+    95.71,
+    40.0
+   ],
+   "hfov": 26.0,
+   "roll": 0,
+   "extra": "&t=655&w=sunny"
+  },
+  {
+   "n": "field",
+   "y": 2022,
+   "photo": "research/img/1988-2025/ne22_field.jpg",
+   "pos": [
+    -393.62,
+    -390.91,
+    216.93
+   ],
+   "look": [
+    64.84,
+    54.73,
+    30.0
+   ],
+   "hfov": 36.0,
+   "roll": 0,
+   "extra": "&t=655&w=sunny"
+  },
+  {
+   "n": "city",
+   "y": 2022,
+   "photo": "research/img/1988-2025/ne22_city.jpg",
+   "pos": [
+    -393.62,
+    -390.91,
+    216.93
+   ],
+   "look": [
+    374.7,
+    871.5,
+    40.0
+   ],
+   "hfov": 40.0,
+   "roll": 0,
+   "extra": "&t=655&w=sunny"
+  }
+ ],
+ "side": [
+  {
+   "n": "t24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-elevation-tickets-grilles_8506.jpg",
+   "pos": [
+    -246.4,
+    -16.7,
+    6.9
+   ],
+   "look": [
+    -198.7,
+    -22.1,
+    20.9
+   ],
+   "hfov": 106.2,
+   "roll": 0.92,
+   "extra": "&w=overcast"
+  },
+  {
+   "n": "t18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_west-toyota-booth-stair_42488180875.jpg",
+   "pos": [
+    -277.3,
+    -3.1,
+    4.6
+   ],
+   "look": [
+    -244.9,
+    33.2,
+    16.1
+   ],
+   "hfov": 56.4,
+   "roll": 1.4
+  },
+  {
+   "n": "bk18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg",
+   "pos": [
+    -218.74,
+    -133.95,
+    4.77
+   ],
+   "look": [
+    -228.34,
+    -95.12,
+    9.39
+   ],
+   "hfov": 32.08,
+   "roll": 1.54,
+   "extra": "&t=637"
+  },
+  {
+   "n": "a51",
+   "y": 1951,
+   "photo": "research/img/p2/facade-old/1951_aerial_grandstand_grogan.jpg",
+   "pos": [
+    -1614.8,
+    -2054.5,
+    1174.8
+   ],
+   "look": [
+    -1442.7,
+    -1837.8,
+    1058.9
+   ],
+   "hfov": 16.05,
+   "roll": -0.5,
+   "quality": "estimate",
+   "note": "13 points, 20 px of 1024; plate and corner points hidden by the roof",
+   "rendered": false
+  },
+  {
+   "n": "f12",
+   "y": 2012,
+   "photo": "public/photos/first-base-grandstand-2012.jpg",
+   "pos": [
+    -50,
+    140,
+    14
+   ],
+   "look": [
+    170,
+    -60,
+    32
+   ],
+   "hfov": 62,
+   "quality": "guess",
+   "note": "placed by eye",
+   "rendered": false
+  },
+  {
+   "n": "f12n",
+   "y": 2012,
+   "photo": "public/photos/first-base-grandstand-2012.jpg",
+   "pos": [
+    -50,
+    140,
+    14
+   ],
+   "look": [
+    170,
+    -60,
+    32
+   ],
+   "hfov": 62,
+   "quality": "guess",
+   "note": "placed by eye",
+   "rendered": false,
+   "extra": "&t=1230&w=sunny"
   }
  ]
 }

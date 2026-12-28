@@ -17,7 +17,7 @@ import * as T from './textures';
 //  - from the plaza, June 2017 (2017_plaza-office-videoboard_185029.jpg): the same without the "Gallagher" signs;
 //  - from Clark and Waveland, 2022 (research/img/p2/gallagher/51816013785.jpg): two storeys of brick with tall narrow windows under
 //    three of terracotta boards with wide windows, a louvre beside each;
-//  - from the air, August 2022 (research/img/1988-2025/Wrigley_Field_NE_(Gallagher_Way_1).jpg): the park end, bronze too, the video
+//  - from the air, 17 June 2022 (research/img/1988-2025/Wrigley_Field_NE_(Gallagher_Way_1).jpg): the park end, bronze too, the video
 //    board at that end of the front, the terrace's plain deck, sedum on the set-back floor's roof.
 // Until 28 Dec 2026 it stood 4 to 8 ft too low, scaled by eye. Not photographed, and made up: the Waveland ground floor, the roof of
 // the box, what is on the terrace beyond the umbrellas, the shops' piers west of the sixtieth foot. The words are those the photographs
@@ -59,7 +59,8 @@ export function gallagherOffice(o: OfficeOpts) {
   const F = 'gallagher', W = o.B(F, 'modern') as Walls, pl = o.B(F, 'plain'), k = new THREE.Color(1, 1, 1), bld = 0.37, K = (h: number) => new THREE.Color(h), g = (q: P2) => o.at(q[0], q[1]);
   type Lv = [number, number, number, number];
   /** A stretch of wall cut in n equal bays, each with the same storeys: [from, to, opening, wall]. */
-  const wall = (line: P2[], n: number, lv: (i: number) => Lv[], seed: number) => { const L = len(line), pts = Array.from({ length: n + 1 }, (_, i) => g(along(line, L * i / n).p)); for (let i = 0; i < n; i++) for (const [y0, y1, op, sk] of lv(i)) W.panel(pts[i], pts[i + 1], y0, y1, op, sk, k, bld, (seed + i * 0.0713) % 1, L * i / n); return pts; };
+  const wall = (line: P2[], n: number, lv: (i: number) => Lv[], seed: number) => { const L = len(line), pts = Array.from({ length: n + 1 }, (_, i) => g(along(line, L * i / n).p)); for (let i = 0; i < n; i++) for (const [y0, y1, op, sk] of lv(i)) W.panel(pts[i], pts[i + 1], y0, y1, op, sk, y1 === 36.5 ? low : k, bld, (seed + i * 0.0713) % 1, L * i / n); return pts; };
+  const low = new THREE.Color(0.52, 0.5, 0.49); // the band the name stands on reads (43,43,45) where those above read (82,80,78) (42488187655)
   const pier = (line: P2[], s: number, w: number, out: number, y0: number, y1: number, sk: number, tint = k) => { const { p, t } = along(line, s); W.block(g([p[0] - t[0] * w / 2, p[1] - t[1] * w / 2]), g([p[0] + t[0] * w / 2, p[1] + t[1] * w / 2]), out, y0, y1, sk, tint, bld); };
   const BRONZE: Lv[] = [[SOFFIT, 36.5, PANE.none, SKIN.bronze], [36.5, 58, PANE.strip, SKIN.bronze], [58, 63, PANE.none, SKIN.bronze], [63, 71.2, PANE.strip, SKIN.bronze], [71.2, TOP, PANE.none, SKIN.bronze]];
   const TERRA = (pane: number): Lv[] => [33.3, 46.6, 59.9].map((y): Lv => [y, y + 13.3, pane, SKIN.terra]).concat([[73.2, TERRA_TOP, PANE.none, SKIN.terra]]);
@@ -175,7 +176,7 @@ export function gallagherOffice(o: OfficeOpts) {
   const Y9 = 123; TOWER.forEach((a, i) => { const b = TOWER[(i + 1) % 3]; W.panel(g(a), g(b), -0.7, 16, PANE.shop, SKIN.black, k, bld, 0.4, i * 27); W.panel(g(a), g(b), 16, Y6, PANE.curtain, SKIN.fascia, k, bld, 0.33 + i * 0.1, i * 30); W.panel(g(a), g(b), Y6, Y9, PANE.tower, SKIN.fascia, k, bld, 0.6 + i * 0.07); });
   W.run(TOWER.map(g), [[0, Y9 - 0.25], [0.12, Y9 - 0.25], [0.12, Y9 + 0.1], [-0.4, Y9 + 0.1]], SKIN.black, k, bld, true); pl.poly(TOWER.map(g), Y9 - 0.2, K(0x8fa3a3), q => [q[0] / 48, q[1] / 48]);
 
-  // ---- a bronze canopy over the terrace's corner by the park, on one post, first seen in the August 2022 aerial
+  // ---- a bronze canopy over the terrace's corner by the park, on one post, first seen in the 17 June 2022 aerial
   if (o.year >= 2022) { const c = g([-249.8, 247]), q = g([-247.8, 247.8]); pl.box(c[0], c[1], DECK - 1, 11.6, 1.3, 11.6, -0.0843, K(0x4e4742)); pl.box(q[0], q[1], -0.6, 0.6, DECK - 0.4, 0.6, -0.0843, K(0x3d3733)); }
 }
 const TOWER: P2[] = [[-503.5, 375.7], [-488.1, 350.1], [-472.5, 380.3]];

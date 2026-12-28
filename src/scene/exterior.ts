@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { P2, dist, hash } from './geom';
 
-/** The restoration's green paint, sampled against the stucco beside it: about #6e8375 in 2024 (research/img/p2/facade-new/2024_west-
- *  elevation-tickets-grilles_8506.jpg) and #4a7b7f in 2018 (2018_west-toyota-booth-stair_42488180875.jpg); this is between them. */
-export const STEEL16 = 0x5f7f74;
+/** The restoration's green paint, set by its brightness against sunlit stucco in the same light: 78, 97, 86 beside 209, 205, 184 in November
+ *  2025 and 54, 68, 55 beside 169, 168, 149 in the June 2022 aerial (public/photos/aerial-clark-addison-2022.jpg). Glancing views read paler:
+ *  about #6e8375 in 2024 (research/img/p2/facade-new/2024_west-elevation-tickets-grilles_8506.jpg), #4a7b7f in 2018 (42488180875). */
+export const STEEL16 = 0x4a6156;
 
 /** Share of the light a rolled member keeps on each side. The columns and beams are flanged, so from the street one looks past the lit
  *  front into the shade between the flanges: in 2017 a column's front reads 176 and its side 32 (2017_west-tickets-grilles_185032.jpg),

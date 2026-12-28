@@ -800,7 +800,7 @@ export class Engine {
   private draw() {
     const size = this.renderer.getSize(new THREE.Vector2()), info = this.renderer.info; info.reset(); this.sorted();
     if (this.post) this.post.camera = this.camera;
-    for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { this.visOf(w).visible = false; w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; w.lamps!.resolution.z = this.nightK; } w.pins.visible = this.pinsVisible && !this.overlay; }
+    for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { const v = this.visOf(w); v.visible = false; v.resolution.z = 0.25 + 0.2 * this.nightK; /* deep shade: near black by day (first-base-grandstand-2012.jpg, aerial-clark-addison-2022.jpg), readable by night */ w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; w.lamps!.resolution.z = this.nightK; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     for (const w of [a, b]) if (w) { w.outer ??= w.root.getObjectByName('outer-city'); if (w.outer) w.outer.visible = this.camera.position.y > 45; }
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)

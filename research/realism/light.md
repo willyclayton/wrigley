@@ -73,3 +73,7 @@ A grade per era in `post.ts`, off by default: black and white with soft highligh
 3. 2007: a green column runs in front of the marquee.
 4. The "CUBS" neon on the back of the board burns to cream at dusk; the photo is red-orange.
 5. The ivy is too bright a green in 1988 at night and in 1995.
+
+## Changed later on 28 December 2026
+
+Deep-shade floor 0.25 by day and 0.45 at night; sunny haze 0.55 of the old; the far city has its own light. Numbers and tests are in `rendering.md`, "The June 2022 aerial, crop by crop". The figures above were taken before this.

@@ -106,7 +106,9 @@ export type Sky = 'sunny' | 'cloudy' | 'overcast';
 /** cover: cloud from none to a full deck; sun: the share of direct sun that gets through; hemi, env: the extra skylight a
  *  bright cloud deck gives; fog: haze density against a fair day; pale: how far the blue sky pales toward the deck. */
 const WX: Record<Sky, { cover: number; sun: number; hemi: number; env: number; fog: number; pale: number }> = {
-  sunny: { cover: 0, sun: 1, hemi: 1, env: 1, fog: 1, pale: 0 },
+  // Fair-weather haze: at 1 the shaded openings of the park, 500 ft off, came out twice as light as on the clear morning of 17 June 2022
+  // (aerial-clark-addison-2022.jpg, darkest twentieth of the pixels 13 of 255 against 19; with no haze 15).
+  sunny: { cover: 0, sun: 1, hemi: 1, env: 1, fog: 0.55, pale: 0 },
   cloudy: { cover: 0.5, sun: 0.8, hemi: 1.4, env: 1.3, fog: 1.35, pale: 0.25 },
   overcast: { cover: 1, sun: 0.05, hemi: 2.25, env: 1.65, fog: 2.1, pale: 1 },
 };

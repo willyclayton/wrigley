@@ -66,7 +66,7 @@ function openSky(): THREE.Data3DTexture {
 export class SkyVis extends THREE.Light {
   readonly isLightProbeGrid = true;
   texture: THREE.Data3DTexture = openSky(); boundingBox = BOX; priority = 0;
-  /** What light.ts reads: how far off the surface to ask, ft; how much of the effect is in; the light left in deep shade. */
+  /** What light.ts reads: how far off the surface to ask, ft; how much of the effect is in; the light left in deep shade (only a start: engine.ts draw() sets 0.25 by day, 0.45 at night). */
   resolution = new THREE.Vector3(5, 0, 0.45);
   private sheet: THREE.WebGLRenderTarget | null = null; private vol: THREE.WebGL3DRenderTarget | null = null;
   private step = 0; private cams = dirs.map(() => new THREE.OrthographicCamera());

@@ -12,7 +12,7 @@ import { mat, sharedMat, steelMat } from './park';
 //  - 2017_west-tickets-grilles_185032.jpg (the container open at its south end, a car in it),
 //  - 2018_west-from-plaza-lawn_43344192702.jpg (the second bar, the tables),
 //  - 2024_west-from-clark_54299887611.jpg, 2024_west-plaza-paving_8489.jpg and 2024_west-elevation-tickets-grilles_8506.jpg.
-// 2019-21 are held from 2018 and 2025 from 2024 (assumptions); 2022 and 2023 follow the August 2022 aerial, which shows the black
+// 2019-21 are held from 2018 and 2025 from 2024 (assumptions); 2022 and 2023 follow the 17 June 2022 aerial, which shows the black
 // container with its red top.
 
 const G0 = -0.46;
@@ -45,9 +45,9 @@ function bandWords(c: CanvasRenderingContext2D, w: number, y: number, h: number,
 }
 function containerTex(year: number, face: Face): THREE.CanvasTexture {
   const kind = year >= 2022 ? 'black' : 'ivy', W = (face === 'west' ? 20 : 8) * PX, H = 10 * PX;
-  return T.canvasTex(`pwToy-${kind}-${face}`, W, H, (c, w, h) => {
+  return T.canvasTex(`pwToy2-${kind}-${face}`, W, H, (c, w, h) => {
     if (kind === 'ivy') {
-      ivy(c, 0, 0, w, h, face === 'west' ? 3 : 8);
+      ivy(c, 0, 0, w, h, face === 'west' ? 3 : 8); c.fillStyle = 'rgba(38,40,36,0.42)'; c.fillRect(0, 0, w, h); // greyer than live ivy
       for (let y = 105; y < h - 40; y += 62) { c.fillStyle = 'rgba(12,20,10,0.22)'; c.fillRect(0, y, w, 20); c.fillStyle = 'rgba(210,225,190,0.10)'; c.fillRect(0, y + 20, w, 4); }
       c.save(); c.beginPath(); c.rect(0, 0, w, 88); c.clip(); brickBandRow(c, w, 88); c.restore(); bandWords(c, w, 4, 80, face === 'west', false);
       if (face === 'west') {
@@ -57,7 +57,7 @@ function containerTex(year: number, face: Face): THREE.CanvasTexture {
         c.fillStyle = '#d9b92c'; c.font = '700 58px "Courier New", monospace'; ['3', '5', '5'].forEach((t, i) => c.fillText(t, 78, 168 + i * 56));
         for (const x of [16, 200, 478, 540, 800, 985]) { c.fillStyle = '#c6c9c4'; c.fillRect(x, 92, 7, h - 125); c.fillRect(x - 6, 100, 19, 9); c.fillRect(x - 6, h - 60, 19, 9); }
         c.fillStyle = '#aeb2ac'; c.fillRect(812, 330, 70, 7); c.fillRect(486, 322, 60, 7);
-      } else T.cubsRoundel(c, w * 0.54, 285, 126);
+      } else { c.fillStyle = '#eceae2'; c.beginPath(); c.arc(w * 0.5, 268, 103, 0, 7); c.fill(); T.cubsRoundel(c, w * 0.5, 268, 99); }
       c.fillStyle = '#5a2f22'; c.fillRect(0, h - 34, w, 34); c.fillStyle = '#6d3a29'; c.fillRect(0, h - 34, w, 5);
       for (const f of [0.27, 0.73]) { c.fillStyle = '#1f130f'; c.fillRect(w * f - 28, h - 24, 56, 14); }
       c.fillStyle = '#23402f'; c.fillRect(0, 0, w, 7);
@@ -118,7 +118,8 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
   }
 
   // ---- queue rails between the wall and the container (2018, 2024; barriers there in 2017 too) ----
-  { const a = S(18.95), b = S(17.05); railing(a, 1.4, a, 10.2); railing(a - 1, 4.4, b, 4.4); }
+  // in summer 2018 nothing stands across the container's foot, only a dark folded stack in the gap beside it (42488187655)
+  { const a = S(18.95), b = S(17.05); if (year !== 2018) railing(a, 1.4, a, 10.2); railing(a - (year === 2018 ? 8 : 1), 4.4, b, 4.4); }
 
   // ---- Toyota's container: 20 x 8 ft, about 10 high, end on to the ticket windows ----
   {

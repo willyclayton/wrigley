@@ -340,3 +340,24 @@ ornamental green gates under the lintel; a "mastercard" panel on the gate in 201
 8. When the west-side lattice truss was covered with fascia panels (2018–2024) and when the Toyota panel changed (2016–2019).
 9. Date the sportsbook opened and its exact footprint.
 10. Photo credits/licences for the Sept 2024, June 2017 and "Frozen Confines" files were not read from Commons (API throttled); the JSON marks them "verify".
+
+
+## 14. Upper rear, club terrace and roof from the air (17 June 2022, added December 2026)
+
+Source: `Wrigley_Field_NE.jpg`, camera solved with its lens distortion. Bays are the wall's 56 counted from Waveland. Places are good to about 2 to 5 ft.
+
+| Thing | Measured | Model |
+|---|---|---|
+| Club's glass | bays 24 to 33 | same, from 2019 (2019 to 2021 assumed) |
+| Terrace edge, feet in from the wall | 14.4 (bay 9.1), 10.7 (13.3), 12.6 (15.7), 11.9 (17.7), 10.4 (19.8), 12.7 (21.9) | follows these |
+| Foot of the deck's rear wall, feet in | 48.2 (6.6), 35.4 (13.8), 36.7 (15.1), 38.9 (17.7), 34.9 (20.5), 32.5 (22.1); top about 68 ft up | 34 to 42 ft in |
+| Huts on the terrace | bays 9.0-9.9, 15.6-16.7, 17.6-18.6, 19.5-20.5, 21.2-22.1; 12 to 26 ft in | same |
+| Hut lettering | ends in "BEER", the rest hidden | not drawn |
+| Roof over the club | near-black sheet | from 2019 |
+| Front guardrail over the club | none, only a pale strip | left out 2019 to 2022, back from 2023 (assumption; seen in 2024) |
+| Six angled poles at the marquee | flags in 2022; bare in June 2019 and November 2025 | plain cloth on game days from 2022 |
+| Huts under the plaza deck | north e -222 to -212, n 168 to 187; south e -228 to -214, n 107 to 130 | two open huts from 2022 |
+
+Colours in sun: rear wall 169 168 149; dormer face in shade 66 73 78; terrace floor 208 208 197; grey roof sheet 154 153 146; barrel roof 130 131 124; dormer roof 160 160 149; hut green 24 41 37; steel green 54 68 55; canopy tile about 200 85 50.
+
+The gate boards are green, checked in 2019, 2024 and 2025 photographs.

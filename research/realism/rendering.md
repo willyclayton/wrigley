@@ -137,3 +137,63 @@ Measured with `tools/var.cjs` (one page, several light settings), `tools/patch.p
 - Not measured: frame time of the five extra shadow lookups, and dusk, overcast and other years with this fill.
 - Match the weather before comparing: `8506` (`t24`) and `west-facade-gallagher-way-2024.jpg` (`w24`) are overcast, so render them with `&w=overcast`. Percentiles taken from them against a sunny render mean nothing.
 - With x2 fill, brightness percentiles 1/5/25/50/75/95/99, photo then model: `bk18` 13 22 56 110 191 207 227, 4 11 41 107 179 205 209; `py18` 20 32 80 139 178 202 239, 8 19 61 117 154 194 208; `o07` 1 9 55 83 126 198 230, 12 21 94 139 164 226 233 (the 2007 scan is printed dark, with a much deeper sky).
+
+## The June 2022 aerial, crop by crop (28 December 2026)
+
+`research/img/1988-2025/Wrigley_Field_NE.jpg` (same picture as `public/photos/aerial-clark-addison-2022.jpg`). All colours are sRGB medians, photograph | model.
+
+**Before comparing**
+
+- EXIF: 17 June 2022, 10:55:07. Clear. Render with `&t=655&w=sunny`. Older notes said August 2022, and older `ae22`, `sw22` and `hz22` comparisons used an afternoon under cloud: their colour numbers are void.
+- The lens bends the picture (radial k 0.1667); renders have no such bend. Things at the right edge looked misplaced for this reason only. `tools/warp22.py` makes straightened crops.
+- The model's sun was checked for that minute (altitude about 59.6 degrees, azimuth about 118) and is right.
+
+**Light and haze**
+
+| Test | Photo | Before | Chosen |
+|---|---|---|---|
+| Whole view, percentiles 1/5/25/50/75/95/99 | 5 13 54 104 173 209 243 | 8 19 49 97 156 212 218 | thinner haze, 0.55 of the old on a sunny day (no haze at all: 5 15 48 96 156 213 219) |
+| Dark openings under the decks | 7 10 18 | 25 33 39 | deep-shade floor 0.25 by day, 0.45 by night (`engine.ts` `draw`) |
+
+- The floor was tried at 0.45, 0.25 and 0.10. 0.25 gives the near-black depths of the 2012 picture without losing the seats.
+- Sky light and reflected sky each add a lot to a shaded wall. Shaded tower face, photo 66 73 77: model 117 121 120, without sky fill 88 90 90, without reflected sky as well 64 57 42. What is left is ground bounce, and it is brown.
+- One light setting does not suit the far city. It has its own: trees, walls, flat roofs and towers each with their own ambient and gain (`far.ts`).
+
+**Result on builds b31 to b33**
+
+| Patch | Photo | Model |
+|---|---|---|
+| Plaza lawn | 132 145 76 | 124 149 67 |
+| Paving setts in shade | 16 18 27 | 21 13 14 |
+| Hotel drum roof | 185 218 239 | 186 220 232 |
+| Outfield grass | 103 122 55 | 109 132 59 |
+| Low city | 88 93 71 | 80 85 51 |
+| Near trees | 62 75 43 | 52 71 30 |
+| Park Place Tower | 83 91 98 | 97 102 103 |
+| The Boardwalk | 96 98 105 | 72 83 93 |
+| Low sky | 171 198 217 | 189 215 230 |
+
+**Surfaces**
+
+- Asphalt: Clark reads 160 155 141 from the air; the model had 115 115 113. Paler, smooth, few patches from 2017 (`recent`). Tone before 2017 is not checked.
+- Brick paving: the brick-to-brick contrast was about half the photograph's, and the bands are only a shade darker than the field.
+- Steel green: 54 68 55 beside stucco 169 168 149 in the same sun. The lighter green used before was read from a glancing view.
+- Tree leaves: many overlapping leaves on one flat card read as one huge lobed leaf. Small twisted cards of three or four separate leaves cure it (about 4000 a tree, seven trees; cost not measured).
+- Wind turns leaves over and shows pale undersides. An earlier "lilac" reading of the plaza trees was this.
+- Glass: a bend that varies with height makes the level pools seen in the office's panes.
+- People in the street are drawn in detail to 150 ft (62 ft before); in the photographs they never turn into pegs.
+
+**Mistakes worth not repeating**
+
+- A duplicate key in `towers.json` makes the last entry win without a word. Search for the id first, and check the generated `towers.ts`.
+- "GATES 4&5", "GATES 1&2" and "GATE 3" boards are green (2019, 2024 and 2025 photographs). A note here once denied it from one enlarged crop: check a reading against other years.
+- `mdls` dates are download dates.
+
+**Still different, by crop**
+
+- `west`: caretaker's house slightly red and without its west windows; light-tower struts too few and thick; plaza crowd too loose; the shade on the plaza reaches 6 to 10 ft too far west, cause unknown; firehouse too light.
+- `club`: no people or furniture behind the glass; big green unit without ducts; mezzanine windows too large; terrace rail on a solid band where the photograph has a light lattice.
+- `add`: no vehicles, white barriers or people at the works; Sports World's roof needs to be whiter with stains; the board's face a greyer gold; the crane should be a large white truck crane.
+- `city` and `field`: a large dark red-brown block at the right of the skyline is missing from the data; the lake's green edge is flat; walls are too evenly brown.
+
+**Not measured**: frame time after the longer people reach, denser trees and club furniture. 2018 and 2024 took 24 to 32 s to load, other years 5 to 8 s; the cause is not known. The thinner haze is not yet checked under overcast, at dusk or in the 1995 outfield view.

@@ -65,7 +65,7 @@ function cracks(c: Ctx, w: number, h: number, n: number, color: string, r: () =>
 // ---------------------------------------------------------------- ground and paving
 
 /** Street surfaces. One tile is 64 ft. */
-export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'new' | 'cinder' | 'alleyDirt' | 'alleyConc' | 'gravel' | 'screenings'): THREE.CanvasTexture {
+export function paving(kind: 'brick' | 'setts' | 'greySetts' | 'macadam' | 'old' | 'mid' | 'new' | 'recent' | 'cinder' | 'alleyDirt' | 'alleyConc' | 'gravel' | 'screenings'): THREE.CanvasTexture {
   return tex('pave' + kind, 512, 512, (c, w, h) => {
     const r = rng(kind.length * 77 + kind.charCodeAt(0));
     if (kind === 'setts') {
@@ -74,6 +74,14 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
       const pal = ['#a29d93', '#989389', '#aca79c', '#8f8a80', '#a59f94', '#b3ada2'];
       for (let y = 0; y < h; y += 4) for (let x = -7 + (y / 4 % 2) * 3.5; x < w; x += 7) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x + 0.6, y + 0.6, 5.8, 2.8); }
       blotch(c, w, h, 26, 30, 110, '40,38,34', 0.22, r); grain(c, w, h, 5000, 0.08, r);
+      return;
+    }
+    if (kind === 'greySetts') {
+      // grey setts about 5 by 9 in with dark joints, one tile 16 ft (aerial-clark-addison-2022.jpg, 17 June 2022)
+      c.fillStyle = '#4a4846'; c.fillRect(0, 0, w, h);
+      const pal = ['#8f8d8a', '#7b7a79', '#a19e98', '#6d6d6e', '#96908a', '#84868a', '#b0aca4'];
+      for (let j = 0; j < 38; j++) for (let i = 0, y = j * h / 38; i < 21; i++) { const x = (i + (j % 2) * 0.5) * w / 21, dw = r() * 2; c.fillStyle = pal[Math.floor(r() * pal.length)]; for (const o of [0, -w]) c.fillRect(x + o + 1 + dw / 2, y + 1, w / 21 - 2 - dw, h / 38 - 2.2); }
+      blotch(c, w, h, 14, 20, 70, '40,38,36', 0.10, r); grain(c, w, h, 9000, 0.10, r, 1);
       return;
     }
     if (kind === 'brick') {
@@ -85,10 +93,10 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
       grain(c, w, h, 5000, 0.08, r);
       return;
     }
-    const base = { macadam: '#8f8676', old: '#77746e', mid: '#646463', new: '#5e5f5e', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad', screenings: '#a79f8e' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
+    const late = kind === 'new' || kind === 'recent', base = { macadam: '#8f8676', old: '#77746e', mid: '#646463', new: '#5e5f5e', /* worn pale: Clark reads (160,155,141) from the air on 17 June 2022 beside a sidewalk of the model's own tone */ recent: '#7f786c', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad', screenings: '#a79f8e' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
     c.fillStyle = base; c.fillRect(0, 0, w, h);
-    blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' || kind === 'screenings' ? 0.05 : 0.16, r);
-    blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : 0.09, r);
+    blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'recent' ? 0.035 : late ? 0.1 : kind === 'gravel' || kind === 'screenings' ? 0.05 : 0.16, r);
+    blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : kind === 'recent' ? 0.035 : 0.09, r);
     grain(c, w, h, 16000, kind === 'macadam' || kind === 'cinder' || kind === 'alleyDirt' ? 0.10 : 0.045, r, 1);
     if (kind === 'screenings') { grain(c, w, h, 14000, 0.09, r, 1); blotch(c, w, h, 16, 8, 26, '70,64,54', 0.05, r); } // stone screenings, rolled: a fine, even grain
     else if (kind === 'macadam' || kind === 'alleyDirt' || kind === 'cinder' || kind === 'gravel') {
@@ -101,8 +109,8 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
       cracks(c, w, h, 8, 'rgba(30,30,30,0.4)', r);
     } else {
       // patches, tar-sealed cracks, a utility cut
-      for (let i = 0; i < (kind === 'new' ? 4 : 7); i++) { const x = r() * w, y = r() * h, pw = 20 + r() * 70, ph = 14 + r() * 40; c.fillStyle = `rgba(${r() > 0.5 ? '20,20,22' : '150,150,150'},${0.1 + r() * 0.14})`; c.fillRect(x, y, pw, ph); c.strokeStyle = 'rgba(15,15,15,0.3)'; c.lineWidth = 1; c.strokeRect(x, y, pw, ph); }
-      cracks(c, w, h, kind === 'new' ? 7 : 14, kind === 'old' ? 'rgba(30,28,26,0.4)' : 'rgba(12,12,12,0.5)', r);
+      for (let i = 0; i < (kind === 'recent' ? 0 : late ? 4 : 7); i++) { const x = r() * w, y = r() * h, pw = 20 + r() * 70, ph = 14 + r() * 40; c.fillStyle = `rgba(${r() > 0.5 ? '20,20,22' : '150,150,150'},${0.1 + r() * 0.14})`; c.fillRect(x, y, pw, ph); c.strokeStyle = 'rgba(15,15,15,0.3)'; c.lineWidth = 1; c.strokeRect(x, y, pw, ph); }
+      cracks(c, w, h, kind === 'recent' ? 2 : late ? 7 : 14, kind === 'old' ? 'rgba(30,28,26,0.4)' : 'rgba(12,12,12,0.5)', r);
     }
   });
 }
@@ -233,24 +241,25 @@ export function brickPavers(late = false): THREE.CanvasTexture {
 /** Gallagher Way's clay pavers, 2017 on: 4 x 8 in, near half of them red, the rest grey-brown, the reds gathering in loose patches, with
  *  thin dark joints: in running bond or in herringbone. Colours sampled brick by brick against the drain's kerb in
  *  2024_west-elevation-tickets-grilles_8506.jpg and 2024_west-plaza-paving_8489.jpg; the average is the same in the 2017 photograph
- *  2017_west-tickets-grilles_185032.jpg. One tile is 16 ft: 48 courses. */
+ *  2017_west-tickets-grilles_185032.jpg. Seen from standing height in sun, a brick differs little from the next (summer 2018, 42488187655:
+ *  spread 6 of 255 over a patch where this drawing had 12), so the mix is kept close. One tile is 16 ft: 48 courses. */
 export function plazaPavers(lay: 'run' | 'zig'): THREE.CanvasTexture {
   const S = device.phone ? 480 : 960;
-  return tex('plazaPaversC' + lay + S, S, S, (c, w, h) => {
+  return tex('plazaPaversD' + lay + S, S, S, (c, w, h) => {
     const r = rng(61), p = w / 48, j = Math.max(0.5, p * 0.07); c.fillStyle = '#6d5a4e'; c.fillRect(0, 0, w, h);
-    const red = ['#a67d67', '#a67762', '#aa8167', '#9d725d', '#a37963'], grey = ['#927f69', '#8c7966', '#877460', '#94826d'], buff = ['#9b836a', '#a28a71'];
+    const red = ['#aa7d66', '#aa7962', '#ac8167', '#a4755e', '#a87b64'], grey = ['#9a826b', '#957d68', '#917964', '#9b856f'], buff = ['#a0866c', '#a48b71'];
     const lump = Array.from({ length: 64 }, () => r()), at = (x: number, y: number) => { const X = ((x / 6) % 8 + 8) % 8, Y = ((y / 6) % 8 + 8) % 8, i = Math.floor(X), k = Math.floor(Y), a = X - i, b = Y - k, L = (p: number, q: number) => lump[(p % 8) + (q % 8) * 8]; return (L(i, k) * (1 - a) + L(i + 1, k) * a) * (1 - b) + (L(i, k + 1) * (1 - a) + L(i + 1, k + 1) * a) * b; };
-    const brick = (x: number, y: number, a: number, b: number) => { const f = r() + (at(x, y) - 0.5) * 0.9, pal = f < 0.46 ? red : f < 0.87 ? grey : buff; c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x * p + j, y * p + j, a * p - 2 * j, b * p - 2 * j); const v = r() - 0.5; c.fillStyle = v > 0 ? `rgba(255,240,220,${(v * 0.15).toFixed(3)})` : `rgba(20,12,8,${(-v * 0.22).toFixed(3)})`; c.fillRect(x * p + j, y * p + j, a * p - 2 * j, b * p - 2 * j); };
+    const brick = (x: number, y: number, a: number, b: number) => { const f = r() + (at(x, y) - 0.5) * 0.9, pal = f < 0.46 ? red : f < 0.87 ? grey : buff; c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x * p + j, y * p + j, a * p - 2 * j, b * p - 2 * j); const v = r() - 0.5; c.fillStyle = v > 0 ? `rgba(255,240,220,${(v * 0.08).toFixed(3)})` : `rgba(20,12,8,${(-v * 0.12).toFixed(3)})`; c.fillRect(x * p + j, y * p + j, a * p - 2 * j, b * p - 2 * j); };
     if (lay === 'run') for (let y = 0; y < 48; y++) for (let x = -(y % 2); x < 48; x += 2) brick(x, y, 2, 1);
     else for (let y = 0; y < 48; y++) for (let x = (y % 4) - 4; x < 48; x += 4) { brick(x, y, 2, 1); brick(x + 3, y, 1, 2); if (y === 0) brick((x + 2) % 48, -1, 1, 2); }
     blotch(c, w, h, 16, 30, 130, '50,38,32', 0.08, r); grain(c, w, h, 9000, 0.05, r);
   });
 }
 /** One of the three strips a band across the plaza is laid from (8465): dark bricks end to end along its edge, buff ones inside them,
- *  charcoal ones across the middle three to the width; and the row of bricks set upright along the park's wall (8506). u runs along the band, 2.67 ft a tile, v across it. */
+ *  darker brown ones across the middle three to the width (only a shade under the field in 43344242442); and the row of bricks set upright along the park's wall (8506). u runs along the band, 2.67 ft a tile, v across it. */
 export function plazaStrip(kind: 'edge' | 'buff' | 'coal' | 'soldier'): THREE.CanvasTexture {
-  return tex('plazaStripB' + kind, 256, 256, (c, w, h) => {
-    const r = rng(73), pal = kind === 'edge' ? ['#665b53', '#6e6259', '#5e544d', '#695d55'] : kind === 'buff' ? ['#c8a07f', '#cfa886', '#c09775', '#cba382'] : kind === 'soldier' ? ['#a27c6b', '#8a7e6d', '#a47566', '#83776d', '#986e5f'] : ['#5f5650', '#6a6059', '#585049', '#71665e']; c.fillStyle = kind === 'buff' ? '#8f7360' : '#3d3531'; c.fillRect(0, 0, w, h);
+  return tex('plazaStripC' + kind, 256, 256, (c, w, h) => {
+    const r = rng(73), pal = kind === 'edge' ? ['#6e6056', '#74665b', '#685a51', '#716258'] : kind === 'buff' ? ['#c8a07f', '#cfa886', '#c09775', '#cba382'] : kind === 'soldier' ? ['#a27c6b', '#8a7e6d', '#a47566', '#83776d', '#986e5f'] : ['#7a6657', '#806c5c', '#746053', '#85705f']; c.fillStyle = kind === 'buff' ? '#8f7360' : '#54473e'; c.fillRect(0, 0, w, h);
     if (kind === 'soldier') for (let i = 0; i < 8; i++) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(i * w / 8 + 1.5, 2, w / 8 - 3, h - 4); }
     else if (kind === 'coal') for (let i = 0; i < 8; i++) for (let k = 0; k < 3; k++) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(i * w / 8 + 1.5, k * h / 3 + 1.5, w / 8 - 3, h / 3 - 3); }
     else { const rows = Math.round((kind === 'edge' ? 3.65 : 2.95) * 3); for (let k = 0; k < rows; k++) for (let i = -1; i < 4; i++) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect((i + (k % 2) * 0.5) * w / 4 + 1.5, k * h / rows + 1, w / 4 - 3, h / rows - 2); } }

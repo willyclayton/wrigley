@@ -79,7 +79,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
           float a = mix(0.5, vn(qa), f1), b = mix(0.5, vn(qb), f2), d = mix(0.5, vn(qc), f3);
           ${kind === 'tree' ? `// the edge of a crown is ragged and lets the sky through: past the noise nothing is drawn (2022 aerial)
           float rim = dot(n, normalize(cameraPosition - vW)); if (rim < (0.62 * b + 0.42 * a - 0.12) * (0.25 + 0.75 * f2) * (0.55 + thin) || a * 0.45 + b * 0.55 < thin * 0.55) discard;` : ''}
-          float deep = a * 0.3 + b * 0.45 + d * 0.25; c *= (0.42 + 1.2 * smoothstep(0.16, 0.8, deep)) * mix(vec3(0.86, 0.95, 1.06), vec3(1.1, 1.04, 0.86), smoothstep(0.2, 0.75, deep));
+          float deep = a * 0.3 + b * 0.45 + d * 0.25; c *= (0.62 + 0.84 * smoothstep(0.16, 0.8, deep)) * mix(vec3(0.90, 0.96, 1.06), vec3(1.06, 1.02, 0.94), smoothstep(0.2, 0.75, deep));
           n = normalize(n + (vec3(b, d, vn(qb + 9.0)) - 0.5) * 1.5 * f2);
         } else if (vWall.z < 0.5 && n.y > 0.9) { // flat roofs: patches, ponding and seams
           float fine = 1.0 - smoothstep(2.0, 9.0, length(fwidth(vW)));
@@ -89,7 +89,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
             float cop = clamp((1.1 - e) / w + 0.5, 0.0, 1.0) * min(1.0, 2.2 / w); vec2 sd2 = normalize(vec2(sun.x * ${GE[0]} - sun.z * ${GE[1]}, sun.x * ${GN[0]} - sun.z * ${GN[1]}) + 1e-4);
             float thrown = 2.6 * length(sun.xz) / max(sun.y, 0.15); vec2 se = vec2(hx, hz) - vWall.xy * sign(sd2) - 1.1; float sh = max(clamp((thrown * abs(sd2.x) - se.x) / w + 0.5, 0.0, 1.0), clamp((thrown * abs(sd2.y) - se.y) / w + 0.5, 0.0, 1.0)) * sunK;
             vec2 g = vWall.xy / 9.0 + hx * 3.7, i = floor(g), o = (fract(g) - 0.5) * 9.0 - 3.5 * vec2(hh(i) - 0.5, hh(i + 5.0) - 0.5); float k = hh(i + 9.0), s1 = 0.6 + 1.7 * hh(i + 2.0), mk = step(k, 0.30) * step(3.5, e) * clamp((s1 - max(abs(o.x), abs(o.y))) / w + 0.5, 0.0, 1.0) * near;
-            c = mix(c, c * 0.50, sh * 0.9 * min(1.0, 3.0 / w)); c = mix(c, hh(i + 1.0) < 0.5 ? vec3(0.24, 0.23, 0.22) : vec3(0.70, 0.71, 0.70), mk * 0.8); c = mix(c, vec3(0.55, 0.52, 0.47), cop * 0.85);
+            c = mix(c, c * 0.50, sh * 0.9 * min(1.0, 3.0 / w)); c = mix(c, hh(i + 1.0) < 0.5 ? vec3(0.27, 0.26, 0.24) : vec3(0.62, 0.62, 0.59), mk * 0.7); c = mix(c, vec3(0.62, 0.58, 0.52), cop * 0.85);
           }
         }
         ${kind !== 'tree' ? `
@@ -145,16 +145,16 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
           }
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
-        float amb = tree ? 0.42 + 0.24 * n.y : 0.60 + 0.10 * n.y;
-        c *= amb * dayAmb + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
-        ${kind === 'bld' || kind === 'block' ? 'if (!tree) c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * mix(1.0, 1.3, sunK); // under a bright sky the walls and roofs light one another' : ''}
+        float amb = tree ? 0.92 + 0.22 * n.y : vWall.z > 2.5 ? 0.60 + 0.10 * n.y : 0.82 - 0.06 * n.y; // the flats' shaded walls against the 17 June 2022 aerial
+        c *= amb * dayAmb * (vWall.z > 2.5 ? vec3(1.0) : tree ? vec3(0.98, 1.0, 1.12) : vec3(0.92, 1.0, 1.22)) + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
+        ${kind === 'bld' || kind === 'block' ? 'c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, tree ? 0.70 : 0.7); if (tree) c *= mix(1.0, 1.2, sunK); else c *= mix(1.0, n.y > 0.9 && vWall.z < 0.5 ? 1.25 : vWall.z > 2.5 ? 1.35 : 1.8, sunK); // under a bright sky the walls and roofs light one another' : ''}
         c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.62'};
         ${kind === 'bld' || kind === 'block' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
         // The haze uniform is already display-referred. Lift the shaded masonry
         // before blending it into the sky, keeping the darker base of each tower.
         if (vWall.z > 2.5) {
-          c = pow(max(c, vec3(0.0)), vec3(0.76)) * (0.81 + 0.19 * smoothstep(20.0, 350.0, vW.y));
-          c = mix(c, haze, 0.18 * smoothstep(800.0, 3500.0, length(vW - cameraPosition)));
+          c = pow(max(c, vec3(0.0)), vec3(0.90)) * (0.81 + 0.19 * smoothstep(20.0, 350.0, vW.y));
+          c = mix(c, haze, 0.12 * smoothstep(800.0, 3500.0, length(vW - cameraPosition)));
         }
         gl_FragColor = finish(c, vW);
       }`,
@@ -268,7 +268,7 @@ const FRAME = [0xd9d6cc, 0xb8bfb6, 0xc9c2a8, 0x9aa7a6, 0xd2c6b0].map(C);
 // pale gravel, near white in the sun, the rest dark tar; every one has a brick parapet with a lighter coping, and chimneys along
 // the party walls. 2022 aerials (public/photos/aerial-from-center-field-2022.jpg): white and silver membranes, pale gravel, some
 // still dark. The change is spread from 1975, an assumption; before 1951 the same mix is held.
-const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x454341, 0x9b968e].map(C), ROOF_NEW = [0x8f8d88, 0xa3a4a1, 0x504e4c, 0x85837e, 0xabacaa, 0x63615d, 0x979692, 0x787570].map(C), ROOF_NOW = [0xb4b5b2, 0x9d9e9b, 0x5a5856, 0xa8a7a2, 0xc4c5c3, 0x6c6a66, 0xd8d9d5, 0x85837e, 0xb0afaa, 0xcfd0cc].map(C), COPING = C(0x9c958a), COMMON = [0xa08a70, 0x937c63, 0xab967c, 0x8a7560].map(C);
+const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x454341, 0x9b968e].map(C), ROOF_NEW = [0x8f8d88, 0xa3a4a1, 0x504e4c, 0x85837e, 0xabacaa, 0x63615d, 0x979692, 0x787570].map(C), ROOF_NOW = [0xaeaca4, 0x9b9890, 0x68645f, 0xa5a198, 0xbab8b0, 0x77736c, 0xcac8c1, 0x8a867d, 0xaba79d, 0xc2c0b8].map(C), COPING = C(0x9c958a), COMMON = [0xa08a70, 0x937c63, 0xab967c, 0x8a7560].map(C);
 /** How far the low city is built: every lot to here, then repeated blocks, then blocks in outline; beyond, painted. */
 const OUTER = LITE ? 9500 : 13500, MIDDLE = LITE ? 5500 : 8200;
 let ROOF = ROOF_OLD; const SHINGLE = [0x4f4a46, 0x5c544d, 0x6a5a50, 0x4a4d50].map(C);
@@ -531,7 +531,7 @@ function land(year: number): THREE.Mesh {
         c = mix(c, asphalt, band(e - L.y, 50.0, fwE) * step(n, 13600.0));
         // sand and water by how much of the pixel each covers: from the air the beach is thinner than one, and a hard edge broke into dashes
         float ew = max(fwidth(e), 4.0), inSand = clamp((e - shore + 60.0) / ew + 0.5, 0.0, 1.0), inLake = clamp((e - shore) / ew + 0.5, 0.0, 1.0);
-        c = mix(mix(c, vec3(0.78, 0.74, 0.62), inSand), mix(vec3(0.40, 0.58, 0.62), vec3(0.24, 0.42, 0.56), smoothstep(0.0, 2600.0, e - shore)) + 0.04 * n2(f / 400.0), inLake);
+        c = mix(mix(c, vec3(0.78, 0.74, 0.62), inSand), mix(vec3(0.38, 0.60, 0.70), vec3(0.22, 0.46, 0.68), smoothstep(0.0, 2600.0, e - shore)) + 0.04 * n2(f / 400.0), inLake);
         c *= dayAmb * (0.6 + 0.4 * sunK);
         // street lights after dark: sodium orange on the grid and the arterials (incandescent before the 1950s), a glow
         // over the far carpet of the city

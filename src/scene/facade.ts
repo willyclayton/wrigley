@@ -146,7 +146,7 @@ function lookOf(era: FacadeEra, year = 2000): Look {
   // the ground storey. Green by the 1990 photograph of the grandstand end; the change date is not known more closely.
   if (era === 'p' && year < 1990) return { band: 0x1d2c4a, stucco: '#dddbd4', steel: 0x8fb0c2, frame: '#f2f1ec', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
   switch (era) {
-    case 'r': return { stucco: '#bdb8aa', steel: STEEL16, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#a05d56' };
+    case 'r': return { stucco: '#bdb8aa', steel: STEEL16, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#94503f' };
     case 'p': return { stucco: '#b9b6b0', steel: 0x1f3a2c, frame: '#eeeeea', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
     case 'g': return { stucco: '#cfccc2', steel: 0x3a4a44, frame: '#e6e2d6', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#8f4a34' };
     case 'c': return { stucco: '#e9dfc2', steel: 0x2f5a40, frame: '#2f5a40', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#9c4a2e' };
@@ -378,7 +378,9 @@ export function buildFacade(x: Ctx): Path {
     const brickM = sharedMat('fBrickBand', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), normalMap: brickBondNormal('running'), roughness: 0.92 }));
     const ironM = alphaMat('fIron' + era, ironTex(era === 'r' ? '#2c5c42' : '#2f5544', era === 'r' ? 'gate3' : era === 'o' ? 'picket' : 'bars'), { roughness: 0.6, metalness: 0.15, depthWrite: true, transparent: false, alphaTest: 0.5 });
 
-    const tileM = sharedMat('fTileRoof' + L.tile, () => mat({ map: T.tileTexture(L.tile || '#b4502f'), roughness: 0.8, side: THREE.DoubleSide }));
+    // the canopies' and awnings' tile is a stronger orange than the band's and the caps' (June 2022 aerial, enlarged; the 2024 ground
+    // photograph 8506 has 164, 96, 88): this is between the two
+    const roofTile = era === 'r' ? '#a85c42' : L.tile || '#b4502f', tileM = sharedMat('fTileRoof' + roofTile, () => mat({ map: T.tileTexture(roofTile), roughness: 0.8, side: THREE.DoubleSide }));
     const pipeM = steelMat(0xb7b4aa), ledgeM = sharedMat('fLedge', () => mat({ color: 0xb5aa94, roughness: 0.95 })), stuccoSlab = sharedMat('fRampStucco' + L.stucco, () => mat({ color: new THREE.Color(L.stucco), map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
     const awnM = sharedMat('fAwning', () => mat({ color: 0x2b3a33, roughness: 0.8, side: THREE.DoubleSide }));
     const chainM = alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 });

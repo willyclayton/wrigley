@@ -25,3 +25,10 @@ Added 28 December 2026 (light and shade):
 - `patch.py`: median colour of named patches, photograph against renders. Look at the crops first: a patch must sit on the same surface in both.
 - `pct.py`: brightness percentiles of a whole view against its photograph.
 - `pairc.py`: photograph and render side by side, with a crop.
+
+Added later on 28 December 2026 (June 2022 aerial):
+
+- `warp22.py`: straightens a piece of the aerial and saves it as `research/img/1988-2025/ne22_<name>.jpg`, with its camera in `crops22.json` (now `crops22` in `shots.json`).
+- `cmp2.py`: medians and percentiles of a box in a crop, photograph and render. `pr.py`: where a point of the park falls in a crop, and back. `shd.py`, `gl.py`: shade and glass bays on it.
+- `tw.py`: which tower is where in the `city` crop. `slabfit.py`: a tower's true width.
+- `shots.json` lists `all`, `crops22` and `side` carry the right hour and weather for each photograph.

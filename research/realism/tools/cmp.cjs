@@ -1,6 +1,6 @@
 // node cmp.cjs out shots.json [port] [only]; one reused tab in the shared Chrome
 const { chromium } = require('/tmp/wrig/pw/node_modules/playwright');const fs=require('fs'),{execFileSync,execSync}=require('child_process');
-const R='./';const zz=ms=>new Promise(r=>setTimeout(r,ms));
+const R='/Users/will.clayton/Desktop/Aside_project/wrigley/';const zz=ms=>new Promise(r=>setTimeout(r,ms));
 const busy=()=>{try{return execSync("ps -axo command | grep 'MacOS/Google Chrome ' | grep -- '--remote-debugging-pipe' | grep -v -- '--type=' | grep -v grep").toString().trim().length>0}catch{return false}};
 const LK='/tmp/wrig/render.lock';const take=async()=>{for(;;){try{fs.mkdirSync(LK);fs.writeFileSync(LK+'/pid',String(process.pid));return}catch{let d=0;try{const q=+fs.readFileSync(LK+'/pid');try{process.kill(q,0)}catch{d=1}}catch{}if(d)fs.rmSync(LK,{recursive:true,force:true});await zz(1500)}}};process.on('exit',()=>{try{if(+fs.readFileSync(LK+'/pid')===process.pid)fs.rmSync(LK,{recursive:true,force:true})}catch{}});
 const give=()=>{try{if(+fs.readFileSync(LK+'/pid')===process.pid)fs.rmSync(LK,{recursive:true,force:true})}catch{}};

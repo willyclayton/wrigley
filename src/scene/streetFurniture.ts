@@ -14,7 +14,9 @@ const CW = 316, CH = 896;
  *  on a navy strip, then a row with the club's roundel and his number and a row with the year's words. WILSON, 37 and EVERYBODY IN are
  *  read; HAPP is read on another post and his number is not, so it is a pale bar. 2019 to 2023 are held from 2018, without the words. */
 function drawBanner18(c: CanvasRenderingContext2D, k: number, year: number) {
-  const X = (t: number) => t * CW, Y = (t: number) => t * CH, navy = '#1d2d63', field = '#3e5491', white = '#f1efe9', shade = '#c9cbd3', royal = '#2450a8', skin = '#c08a68', words = year === 2018;
+  const X = (t: number) => t * CW, Y = (t: number) => t * CH, navy = '#101c4a', field = '#1c3272', white = '#f1efe9', shade = '#c9cbd3', royal = '#2450a8', skin = '#c08a68', words = year === 2018;
+  // 2022-23: banners nearly black, with a pale figure too small to make out from the air (aerial-clark-addison-2022.jpg, 17 June 2022)
+  if (year >= 2022) { c.fillStyle = '#14181f'; c.fillRect(0, 0, CW, CH); c.fillStyle = '#39414c'; c.beginPath(); c.ellipse(X(0.5), Y(0.42), X(0.26), Y(0.2), 0, 0, 7); c.fill(); c.fillStyle = '#6d6a63'; c.fillRect(X(0.18), Y(0.78), X(0.64), Y(0.06)); return; }
   c.fillStyle = navy; c.fillRect(0, 0, CW, CH); c.fillStyle = white; c.fillRect(X(0.09), Y(0.045), X(0.82), Y(0.935)); c.fillStyle = field; c.fillRect(X(0.13), Y(0.06), X(0.74), Y(0.765));
   c.save(); if (k === 0) { c.translate(CW, 0); c.scale(-1, 1); } // the batter is the pitcher's design the other way round
   const poly = (p: number[][], col: string) => { c.fillStyle = col; c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(X(q[0]), Y(q[1])) : c.moveTo(X(q[0]), Y(q[1])))); c.closePath(); c.fill(); };

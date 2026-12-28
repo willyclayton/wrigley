@@ -73,6 +73,13 @@ export function plazaThings(o: PlazaOpts) {
     box(e, n - 3.2, 2.35, 6, 0.12, 2.4, 0xd8d6d0); for (const s of [-2.7, 2.7]) box(e + s, n - 3.2, 0, 0.1, 2.4, 1.8, 0x73777a);
   };
   tent(-253, 209, 0xf1f1ee);
+  // a dark red trailer with a pale hatch in the wall's shade, and blue bins behind the deck (aerial-clark-addison-2022.jpg, 17 June 2022; the
+  // one day it is seen, so 2022 only; its lettering is not readable and is left out)
+  if (o.year === 2022) {
+    box(-243, 160.5, 1.3, 8, 7.4, 13.5, 0x7a1d1f, 0.05); box(-243, 160.5, 8.7, 8.3, 0.35, 13.8, 0x8f958c, 0.05); box(-243, 160.5, 0.5, 6.6, 0.8, 12.5, 0x1d1d1e, 0.05);
+    box(-245.4, 153.7, 2.6, 2.6, 5, 0.12, 0xd9d6cf, 0.05); box(-241.4, 153.7, 4.4, 3.4, 2.8, 0.12, 0x191a1c, 0.05); for (const s of [-4, 4]) for (const n of [156.5, 164]) box(-243 + s * 0.93, n, 0, 0.7, 2.2, 2.2, 0x141414);
+    for (const e of [-219.6, -214.6]) { box(e, 234, 0.4, 4.6, 4.4, 5.4, 0x2b6da8); box(e, 234, 4.8, 4.8, 0.2, 5.6, 0x3f86bf); }
+  }
   // the jets of the splash pad (its paving is in plazaGround.ts)
   { for (const q of JETS) box(q[0], q[1], 0.03, 0.8, 0.03, 0.8, 0x7e8488); // steel gratings
     const g = new THREE.CylinderGeometry(0.05, 0.11, 3.2, 8, 8, true); g.translate(0, 1.6, 0); const jets = new THREE.InstancedMesh(g, water(), JETS.length), M = new THREE.Matrix4(); JETS.forEach((q, i) => { const p = o.at(q[0], q[1]); jets.setMatrixAt(i, M.makeTranslation(p[0], Y + 0.05, -p[1])); }); jets.userData.feature = F; jets.frustumCulled = false; o.put(jets);
@@ -94,12 +101,21 @@ export function plazaThings(o: PlazaOpts) {
 /** The people; `full` is how full the park is, 0 to 1. */
 export function plazaPeople(year: number, full: number, coarse: boolean): Loiterer[] {
   const out: Loiterer[] = []; if (year < 2018 || year === 2020) return out; let s = year * 1.37; const r = () => hash(s += 0.619), much = (0.35 + 0.65 * full) * (coarse ? 0.5 : 1);
-  const add = (at: P2, to: P2, seat = 0, k = 1) => { if (r() < much && !BLOCKED.some(b => pointInPoly(at, b))) out.push({ at, to, seat, k, stays: r() < 0.34 }); };
+  const add = (at: P2, to: P2, seat = 0, k = 1, stay = 0.34) => { if (r() < much && !BLOCKED.some(b => pointInPoly(at, b))) out.push({ at, to, seat, k, stays: r() < stay }); };
   /** n people in a ring round a place, facing in, a little out of line. */
   const knot = (e: number, n: number, m: number, kids = 0) => { const R = 1.5 + m * 0.33, a0 = r() * 6.28; for (let i = 0; i < m; i++) { const a = a0 + (i + 0.4 * (r() - 0.5)) * 6.28 / m, d = R * (0.85 + 0.3 * r()); add([e + d * Math.cos(a), n + d * Math.sin(a)], [-Math.cos(a) + 0.5 * (r() - 0.5), -Math.sin(a) + 0.5 * (r() - 0.5)], 0, r() < kids ? 0.62 + 0.2 * r() : 1); } };
   for (let i = 0; i < 9; i++) knot(-374 + i * 13.5 + 5 * r(), 222 + 5 * r(), 2 + Math.floor(3 * r()), 0.15); // by the terrace (2018)
+  // people crossing the paving between the marquee corner and the lawn in the middle of the day, about thirty in 42488187655 (summer 2018),
+  // singly and in twos and threes, most of them going up or down the plaza; taken to be so in the other years
+  // nobody stands between that photograph's camera and Banks, whom it shows whole
+  const eye: P2 = [-206.7, -151.9], way: P2 = [-51.9 / 126.1, 114.9 / 126.1], inSight = (q: P2) => { const x = q[0] - eye[0], y = q[1] - eye[1], d = x * way[0] + y * way[1]; return d < 132 && Math.abs(x * way[1] - y * way[0]) < 2 + 0.05 * d; };
+  for (let i = 0; i < 17; i++) { const n = -95 + 155 * r(), e = -262 + 34 * r() - 0.14 * (n + 40), up = r() < 0.5 ? 1 : -1, m = 1 + Math.floor(2.4 * r()), t: P2 = [up * (0.25 * r() - 0.3), up];
+    for (let j = 0; j < m; j++) { const at: P2 = [e + j * 2.3, n + 0.9 * (r() - 0.5)]; if (!inSight(at) && !BLOCKED.some(b => pointInPoly(at, b)) && r() < (coarse ? 0.5 : 1)) out.push({ at, to: t, seat: 0, k: j && r() < 0.2 ? 0.6 + 0.2 * r() : 1, stays: true }); } }
   if (year < 2022) { for (let i = 0; i < 6; i++) knot(-330 + 78 * r(), 95 + 40 * r(), 2 + Math.floor(3 * r()), 0.2); return out; }
-  for (let i = 0; i < 62; i++) { const t = r(), w = (r() - 0.5) * 11; add([-298 + 42 * t + 0.7 * (w + 8), 114 + 34 * t - 0.7 * (w + 8)], r() < 0.6 ? [0.8, 0.5 - r()] : [r() - 0.5, r() - 0.5]); } // the knot along the lawn's south-east side
+  // the knot along the lawn's south-east side, already about seventy strong at 10:55 (first pitch taken as 1:20, not checked), and people in twos and
+  // threes up the lawn's east side between it and the tent (aerial-clark-addison-2022.jpg, 17 June 2022)
+  for (let i = 0; i < 84; i++) { const t = r(), w = (r() + r() - 1) * 13; add([-281 + 29 * t + 0.16 * w, 114 - 1.5 * t + w], r() < 0.6 ? [0.8, 0.5 - r()] : [r() - 0.5, r() - 0.5], 0, r() < 0.12 ? 0.7 : 1, 0.8); }
+  for (let i = 0; i < 11; i++) knot(-262 + 13 * r() - 0.06 * i, 132 + 6.5 * i, 2 + Math.floor(3 * r()), 0.2);
   for (let i = 0; i < 11; i++) add([-259 + 13 * r(), 201 + 14 * r()], [r() - 0.3, r() - 0.5]); knot(-246, 182, 4, 0.3); knot(-255, 224, 5); knot(-232, 222, 4);
   for (const [e, n] of PICNIC) for (const z of [-1, 1]) for (const x of [-1.8, 0, 1.8]) if (r() < 0.42) add(spun(e, n, x, z * 2.25, PLEAN), [z * Math.sin(PLEAN), -z * Math.cos(PLEAN)], 1.5, r() < 0.2 ? 0.75 : 1);
   for (const [e, n] of BARS) for (const z of [-1, 1]) for (const x of [-1.6, 1.4]) if (r() < 0.45) add(spun(e, n, x, z * 2.2, LEAN), [z * Math.sin(LEAN) + 0.2 * (r() - 0.5), -z * Math.cos(LEAN)]);

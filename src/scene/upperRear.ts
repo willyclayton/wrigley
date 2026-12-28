@@ -30,11 +30,15 @@ export const DORMER_BAYS = [1, 7, 16, 22, 31, 38, 47, 54];
 /** The middle of each of those bays along the stand. */
 export const DORMERS = [0.031, 0.1302, 0.3201, 0.4066, 0.5503, 0.6536, 0.8098, 0.9453];
 
+/** t at a street-wall bay (its middle is at .5), between the dormers either side. */
+export const bayT = (k: number) => { let i = 0; while (i < DORMERS.length - 2 && DORMER_BAYS[i + 1] + 0.5 < k) i++; const a = DORMER_BAYS[i] + 0.5, b = DORMER_BAYS[i + 1] + 0.5; return lerp(DORMERS[i], DORMERS[i + 1], (k - a) / (b - a)); };
+
 /** The steel's green since the 2015-16 rebuild: a greyed mid green. The green pixels of 27 photographs of 2017-25 have medians from
  *  40, 54, 46 in shade to 118, 145, 138 in sun (red, green, blue); November 2025 has 78, 97, 86 beside stucco of 209, 205, 184.
- *  June 2019 is the one clearly stronger green (73, 113, 95). 2016 is held as in 2017. */
+ *  June 2019 is the one clearly stronger green (73, 113, 95). 2016 is held as in 2017. Set from the steel against the stucco beside it in the
+ *  same light: November 2025 and the clear June 2022 aerial (54, 68, 55 beside 169, 168, 149); a lighter green used before came from a glancing view. */
 export const GREEN16 = '#' + STEEL16.toString(16);
-const GREEN = GREEN16, CREAM = '#c9c5b5';
+const GREEN = GREEN16, CREAM = '#b9b5a6';
 const FLOOR = 56, CLUB = 48.2, EDGE = 45.9; // the roofs stop behind the green cornice of the street wall, which shows whole in June 2019 and November 2025
 /** terraces, walkways to the end dormers, and the club, by t */
 const TERR: P2[] = [[0.137, 0.309], [0.331, 0.396], [0.561, 0.641], [0.664, 0.799]];
@@ -42,43 +46,46 @@ const WALK: P2[] = [[0.041, 0.12], [0.821, 0.935]];
 const CLUB_T: P2 = [0.4, 0.549];
 const within = (L: P2[]) => (s: Station) => L.some(r => s.t >= r[0] && s.t <= r[1]);
 
-/** Rear wall of the deck, 31 ft high from the ramps to the eave, one bay of 13 ft to the tile. */
-function rearTexture(kind: 'west' | 'addison' | 'club'): THREE.CanvasTexture {
-  return T.canvasTex('rear19b' + kind, 256, 512, (c, w, h) => {
+/** Rear wall of the deck behind the terraces and the club, 31 ft high from the ramps to the eave, one bay of about 13 ft to the tile. From the
+ *  17 June 2022 aerial, held back to 2019. a: stucco to 11.5 ft over the terrace, a dark green arched pipe over each opening above it, a green
+ *  beam, and mesh in pale frames under the eave: from the air the frames are what shows. p: the bay each side of a dormer, stucco up to the beam. c: over the club, one broad pair of
+ *  grey-teal panes with blinds to a street bay, in pale grey frames on a grey sill. */
+function rearTexture(kind: 'a' | 'p' | 'c'): THREE.CanvasTexture {
+  return T.canvasTex('rear19d' + kind, 256, 610, (c, w, h) => {
     const Y = (ft: number) => h - ft / 31 * h, X = (ft: number) => ft / 13 * w;
     const rect = (x0: number, x1: number, y0: number, y1: number, f: string | CanvasGradient) => { c.fillStyle = f; c.fillRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); };
-    c.fillStyle = CREAM; c.fillRect(0, 0, w, h);
-    const g = c.createLinearGradient(0, Y(30), 0, Y(17)); g.addColorStop(0, '#111615'); g.addColorStop(1, '#2a302e');
-    const mesh = (y0: number, y1: number) => { c.save(); c.beginPath(); c.rect(0, Y(y1), w, Y(y0) - Y(y1)); c.clip(); c.strokeStyle = 'rgba(160,168,160,0.35)'; c.lineWidth = 1; for (let k = -w; k < w * 2; k += 7) { c.beginPath(); c.moveTo(k, Y(y0)); c.lineTo(k + 120, Y(y0) - 120); c.moveTo(k, Y(y0)); c.lineTo(k - 120, Y(y0) - 120); c.stroke(); } c.restore(); };
-    if (kind === 'west') {
-      // a strip of mesh about 6 ft high between green posts, the seat backs behind it, over the cream wall (2024_west-north-end-sandberg_54288845405.jpg)
-      rect(0, 13, 23.8, 30, g); for (let x = 0.2; x < 13; x += 0.62) rect(x, x + 0.5, 24.6, 26, 'rgba(126,142,148,0.55)'); mesh(23.8, 30);
-      rect(0, 13, 23.3, 23.8, '#8c8b80'); rect(0, 0.45, 23.3, 30, GREEN); for (const x of [4.33, 8.67]) rect(x, x + 0.12, 23.8, 30, '#a9ada8');
-    } else if (kind === 'addison') {
-      // 2022: green segmental hoods over dark openings, a glazed strip under the eave
-      rect(0, 13, 17, 30, g); rect(0, 13, 16.7, 17.2, GREEN);
-      const gl = c.createLinearGradient(0, Y(30), 0, Y(26.5)); gl.addColorStop(0, '#8fa3aa'); gl.addColorStop(1, '#4b5a5e'); rect(0, 13, 26.5, 30, gl);
-      for (const x of [0, 3.25, 6.5, 9.75]) rect(x, x + 0.25, 26.5, 30, GREEN); rect(0, 13, 26.2, 26.6, GREEN);
-      c.strokeStyle = '#3f6b4f'; c.lineWidth = 9; c.beginPath(); c.moveTo(X(1.6), Y(17)); c.lineTo(X(1.6), Y(20.5)); c.quadraticCurveTo(X(6.6), Y(29), X(11.6), Y(20.5)); c.lineTo(X(11.6), Y(17)); c.stroke();
-      rect(0, 0.6, 17, 30, '#8c8877'); rect(6.4, 6.8, 17, 24.4, GREEN);
+    const down = (y1: number, y0: number, f: string, g: string) => { const q = c.createLinearGradient(0, Y(y1), 0, Y(y0)); q.addColorStop(0, f); q.addColorStop(1, g); return q; };
+    rect(0, 13, 0, 31, CREAM);
+    if (kind !== 'c') {
+      const foot = kind === 'a' ? 18 : 22.6;
+      rect(0, 13, foot, 30, down(30, foot, '#0f1413', '#262c2a'));
+      for (let x = 0.2; x < 13; x += 0.62) { rect(x, x + 0.45, 25, 26.2, 'rgba(110,126,130,0.6)'); rect(x + 0.2, x + 0.6, 27.2, 28.2, 'rgba(110,126,130,0.4)'); } // seat backs
+      c.strokeStyle = 'rgba(176,182,176,0.42)'; c.lineWidth = 1; c.save(); c.beginPath(); c.rect(0, Y(30), w, Y(24) - Y(30)); c.clip(); for (let k = -160; k < w + 160; k += 7) { c.beginPath(); c.moveTo(k, Y(24)); c.lineTo(k + 130, Y(24) - 130); c.moveTo(k, Y(24)); c.lineTo(k - 130, Y(24) - 130); c.stroke(); } c.restore();
+      for (const x of [0, 3.25, 6.5, 9.75]) rect(x, x + 0.3, 24, 30, '#b1b6ae'); rect(0, 13, 26.8, 27.05, '#b1b6ae'); rect(0, 13, 24, 24.3, '#b1b6ae');
+      rect(0, 13, 23, 24, '#33483d');
+      if (kind === 'a') {
+        rect(0, 0.7, foot, 23, '#33483d'); rect(0, 13, foot, foot + 0.25, '#d3cfc0');
+        c.strokeStyle = '#36423a'; c.lineWidth = 4; c.beginPath(); c.moveTo(X(0.5), Y(foot)); c.quadraticCurveTo(X(6.7), Y(27.4), X(12.9), Y(foot)); c.stroke();
+      } else rect(0, 13, foot, foot + 0.3, '#d3cfc0');
     } else {
-      // June 2019 and 2022: a flat strip of glass over the club, two panes to a pale frame
-      const gl = c.createLinearGradient(0, Y(30), 0, Y(22.5)); gl.addColorStop(0, '#5f7f98'); gl.addColorStop(0.6, '#8ca9b8'); gl.addColorStop(1, '#6f8a96');
-      rect(0, 13, 22.5, 29.8, '#d9dad5'); for (const x of [0.5, 6.7]) rect(x, x + 5.7, 23, 29.3, gl);
+      rect(0, 13, 22.4, 30, '#bcc3c2'); rect(0, 13, 21.8, 22.5, '#8f989b');
+      for (const x of [0.7, 6.75]) {
+        rect(x, x + 5.55, 23, 29.5, down(29.5, 23, '#46575c', '#7d9092'));
+        c.fillStyle = 'rgba(196,206,202,0.3)'; for (let y = 29.2; y > (x < 1 ? 23.4 : 25.4); y -= 0.42) c.fillRect(X(x), Y(y), X(5.55), 3);
+      }
+      rect(0, 0.5, 22.4, 30, '#8c9596');
     }
-    rect(0, 13, 30, 31, GREEN);
+    rect(0, 13, 30, 31, '#33483d');
     c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(0, Y(30), w, 5);
-    c.fillStyle = 'rgba(60,54,44,0.12)'; c.fillRect(0, Y(6.7), w, 6);
+    c.fillStyle = 'rgba(60,54,44,0.12)'; c.fillRect(0, Y(6.9), w, 7);
     T.speckle(c, w, h, 2400, 0.045);
   });
 }
-/** The club's street railing: a lattice frieze over mesh, green (June 2019 photograph). One tile is 8 ft. */
-const clubRail = () => T.canvasTex('clubRail', 256, 192, (c, w, h) => {
-  c.fillStyle = '#456053'; c.strokeStyle = '#456053'; c.lineWidth = 4;
-  c.globalAlpha = 0.72; c.fillRect(0, 62, w, h - 62); c.globalAlpha = 1;
-  c.save(); c.globalCompositeOperation = 'destination-out'; c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.55)'; for (let k = -h; k < w + h; k += 7) { c.beginPath(); c.moveTo(k, 66); c.lineTo(k + h, h + 66); c.moveTo(k, 66); c.lineTo(k - h, h + 66); c.stroke(); } c.restore();
-  for (const y of [0, 54, h - 10]) c.fillRect(0, y, w, 9); c.fillRect(0, 0, 9, h);
-  for (let x = 0; x < w; x += 64) { c.beginPath(); c.moveTo(x, 8); c.lineTo(x + 64, 56); c.moveTo(x + 64, 8); c.lineTo(x, 56); c.stroke(); c.fillRect(x, 6, 4, 50); }
+/** The club's street railing: a lattice frieze about 2 ft deep over a dark green panel (June 2019 photograph, 2022 aerial). One tile is 8 ft. */
+const clubRail = () => T.canvasTex('clubRail2', 256, 192, (c, w, h) => {
+  c.fillStyle = '#22362b'; c.fillRect(0, 62, w, h - 62); c.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 0; x < w; x += 8) c.fillRect(x, 62, 2, h);
+  c.fillStyle = c.strokeStyle = '#4d6b56'; c.lineWidth = 6; for (const y of [0, 56]) c.fillRect(0, y, w, 9); c.fillRect(0, 118, w, 5); c.fillRect(0, 0, 8, h);
+  for (let x = 0; x < w; x += 64) { c.beginPath(); c.moveTo(x, 6); c.lineTo(x + 64, 58); c.moveTo(x + 64, 6); c.lineTo(x, 58); c.stroke(); c.fillRect(x, 6, 5, 50); }
 });
 /** A plain team-blue flag, or one with a name in white capitals as read in November 2025. */
 const nameFlag = (name: string) => T.canvasTex('nameflag' + name, 200, 112, (c, w, h) => { c.fillStyle = '#1b4fa0'; c.fillRect(0, 0, w, h); c.fillStyle = '#f4f4f0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 46px Arial, Helvetica, sans-serif'; c.fillText(name, w / 2, h / 2 + 3, w - 30); }, false);
@@ -178,12 +185,21 @@ export function rearGlazed(o: Rear) {
 
 /** Rear wall from 2016, by its kind along the stand: open steel at the left-field end, then stucco under a strip of mesh; the glass over the corner to 2018. */
 export function rearWall(o: Rear) {
-  const { year, up, upB, roofB, CONC, add, fixUV } = o;
+  const { year, add } = o;
   if (year < REAR_NEW) return rearGlazed(o);
   { const { lots, cell } = wallCells<'x'>(o); for (let i = 0; i < 8; i++) cell('x', OPEN_N * i / 8, OPEN_N * (i + 1) / 8); for (const [k, g] of lots) add('upperDeck', mergeGeometries(g)!, sharedMat('rear19' + k, () => mat({ map: glazedBay(k, CREAM, GREEN), roughness: 0.9, side: THREE.DoubleSide }))); }
-  const kind = (s: Station) => (s.t < CLUB_T[0] ? 'west' : s.t < CLUB_T[1] ? 'club' : 'addison') as Parameters<typeof rearTexture>[0];
-  for (const k of ['west', 'club', 'addison'] as const) for (const run of splitRuns(up, s => s.t >= OPEN_N - 0.006 && kind(s) === k))
-    fixUV(add('upperDeck', ribbon(run, (D, s) => [[upB(D, s), roofB(D, s)], [upB(D, s), CONC + 4]], [13, 9999]), sharedMat('rearWall' + k, () => mat({ map: rearTexture(k) }))));
+  const { lots, cell } = wallCells<'a' | 'p' | 'c'>(o), HALF = 0.0095, SIDE = 0.0115;
+  const fill = (k: 'a' | 'p' | 'c', t0: number, t1: number, w: number) => { const n = Math.max(1, Math.round((t1 - t0) / w)); for (let i = 0; i < n; i++) cell(k, lerp(t0, t1, i / n), lerp(t0, t1, (i + 1) / n)); };
+  // a dormer's own width and a bay each side of it plain, arches between; glass over the corner
+  for (let i = 1; i < DORMERS.length; i++) {
+    const a = DORMERS[i], b = DORMERS[i + 1] ?? 1, last = i === DORMERS.length - 1;
+    // over the club the glass runs from bay 24 to bay 33, on behind the corner's dormer: a narrow pair, then one broad pair to each street bay
+    // (June 2022 aerial, corrected for its lens and read bay by bay); plain wall in the bays before it. Carried back to 2019 by assumption.
+    if (i === 3) { fill('p', a - HALF, bayT(24), 0.0118); cell('c', bayT(24.1), bayT(24.75)); cell('p', bayT(24), bayT(24.1)); cell('p', bayT(24.75), bayT(25)); for (let k = 25; k < 33; k++) cell('c', bayT(k), bayT(k + 1)); continue; }
+    cell('p', i === 1 ? OPEN_N : i === 4 ? bayT(33) : a - HALF, a + HALF); cell('p', a + HALF, a + HALF + SIDE);
+    if (last) fill('a', a + HALF + SIDE, b, 0.0118); else { fill('a', a + HALF + SIDE, b - HALF - SIDE, 0.0118); cell('p', b - HALF - SIDE, b - HALF); }
+  }
+  for (const [k, g] of lots) add('upperDeck', mergeGeometries(g)!, sharedMat('rearWall19d' + k, () => mat({ map: rearTexture(k), roughness: k === 'c' ? 0.55 : 0.92, side: THREE.DoubleSide })));
 }
 
 export function buildUpperRear(o: Rear) {
@@ -195,18 +211,21 @@ export function buildUpperRear(o: Rear) {
   const lay = (m: THREE.Material, g: THREE.BufferGeometry) => { const l = lots.get(m); if (l) l.push(g); else lots.set(m, [g]); };
   const box = (m: THREE.Material, s: At, d: number, y0: number, w: number, h: number, dp: number, x = 0) => { const g = new THREE.BoxGeometry(w, h, dp); g.translate(x, h / 2, 0); lay(m, place(g, s, d, y0)); };
 
-  const slab = concreteMat('#b4b1a8'), green = steelMat(STEEL16), stucco = sharedMat('clubStucco', () => mat({ color: 0xc9c5b5, roughness: 0.95 })), cream = sharedMat('rearCream', () => mat({ color: 0xbfbbac, roughness: 0.95 }));
-  const darkGlass = sharedMat('rearGlass', () => mat({ color: 0x1c2628, roughness: 0.25, metalness: 0.2 })), white = sharedMat('terPole', () => mat({ color: 0xf2f2ee, roughness: 0.5, metalness: 0.3 })), kiosk = sharedMat('kiosk', () => mat({ color: 0x20382c, roughness: 0.7 })), kioskRoof = sharedMat('kioskRoof', () => mat({ color: 0x333836, roughness: 0.9 }));
+  const slab = concreteMat('#b4b1a8'), green = steelMat(STEEL16), stucco = sharedMat('clubStucco', () => mat({ color: 0xb9b5a6, roughness: 0.95 })), cream = sharedMat('rearCream', () => mat({ color: 0xb5b1a2, roughness: 0.95 }));
+  const darkGlass = sharedMat('rearGlass', () => mat({ color: 0x1c2628, roughness: 0.25, metalness: 0.2 })), white = sharedMat('terPole', () => mat({ color: 0xf2f2ee, roughness: 0.5, metalness: 0.3 })), kiosk = sharedMat('kiosk', () => mat({ color: 0x20382c, roughness: 0.7 })), kioskRoof = sharedMat('kioskRoof', () => mat({ color: 0x33373d, roughness: 0.9 })), matRoof = sharedMat('clubMatRoof', () => mat({ color: 0x8c8b84, roughness: 0.95 })), cope = steelMat(0x3c6b4a), fascia = steelMat(0x23382c); // the bars' roofs, the blocks' mat roofs, their copings and the terraces' fascia: June 2022 aerial
   const rail = alphaMat('rail-terrace19', T.meshRailTexture('#456053')), pipe = alphaMat('rail-terrace', T.railTexture(GREEN));
-  const IN = 16; // the terraces' front edge, in from the street edge (12-19 ft measured)
+  // the terraces' front edge, in from the street edge, by bay: read off the 2022 aerial on the floor's height, with 1.7 ft added because the
+  // street edge itself reads that much too far out. The right-field terraces draw closer to the street as they go round.
+  const EDGES: P2[] = [[7, 16], [9, 16], [13.3, 12.5], [15.6, 14.3], [19.8, 12.5], [22, 14.4], [32.3, 19.3], [34, 19.6], [36, 15.7], [37.9, 14.1], [39.8, 11.7], [43.3, 9.8], [47, 9.5]], edgeT = EDGES.map(([k, d]): P2 => [bayT(k), d]);
+  const IN = (t: number) => { let i = 0; while (i < edgeT.length - 2 && edgeT[i + 1][0] < t) i++; const [a, b] = [edgeT[i], edgeT[i + 1]]; return lerp(a[1], b[1], Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])))); };
 
   // ---- floors and the roofs in front of them ----
   const terr = within(TERR), walk = within(WALK), club = within([CLUB_T]);
   for (const run of splitRuns(up, terr)) {
-    add('upperDeck', ribbon(run, (D, s) => [[upB(D, s), FLOOR], [D - IN, FLOOR]], [10, 10]), slab);
-    add('upperDeck', ribbon(run, D => [[D - IN, FLOOR + 0.1], [D - IN, FLOOR - 5]], [20, 20]), green);
-    add('upperDeck', ribbon(run, D => [[D - IN, FLOOR], [D - IN, FLOOR + 3.6]], [7, 3.6]), rail, { cast: false });
-    add('roof', ribbon(run, D => [[D - IN, FLOOR - 5], [D + 0.3, EDGE], [D + 0.3, EDGE - 0.3]], [28, 40]), roofMat);
+    add('upperDeck', ribbon(run, (D, s) => [[upB(D, s), FLOOR], [D - IN(s.t), FLOOR]], [10, 10]), slab);
+    add('upperDeck', ribbon(run, (D, s) => [[D - IN(s.t), FLOOR + 0.1], [D - IN(s.t), FLOOR - 4]], [20, 20]), fascia);
+    add('upperDeck', ribbon(run, (D, s) => [[D - IN(s.t), FLOOR], [D - IN(s.t), FLOOR + 3.6]], [7, 3.6]), rail, { cast: false });
+    add('roof', ribbon(run, (D, s) => [[D - IN(s.t) - 2, FLOOR - 4.5], [D + 0.3, EDGE], [D + 0.3, EDGE - 0.3]], [28, 40]), roofMat);
   }
   // the walk to the end dormers: a strip about 9 ft wide along the wall behind a green rail with pale posts
   for (const run of splitRuns(up, walk)) {
@@ -221,36 +240,87 @@ export function buildUpperRear(o: Rear) {
     add('upperDeck', ribbon(run, (D, s) => [[upB(D, s), CLUB], [D - 10.5, CLUB]], [10, 10]), slab);
     add('roof', ribbon(run, D => [[D - 10.5, CLUB], [D - 9, CLUB], [D - 9, 47.2], [D + 0.3, EDGE], [D + 0.3, EDGE - 0.3]], [28, 40]), roofMat);
     add('facade', ribbon(run, D => [[D - 10.5, CLUB], [D - 10.5, CLUB + 6]], [8, 6]), alphaMat('clubRail', clubRail(), { depthWrite: true, transparent: false, alphaTest: 0.45 }), { cast: false });
-    // a plain pipe rail along the street edge (2022 aerial, November 2025 photograph; not in June 2019)
-    if (year >= 2022) add('facade', ribbon(run, D => [[D - 0.8, EDGE], [D - 0.8, EDGE + 3.4]], [6, 3.4]), pipe, { cast: false });
+    add('facade', ribbon(run, D => [[D - 10.4, CLUB + 0.08], [D - 8.9, CLUB + 0.08], [D - 8.9, CLUB - 0.9]], [13, 13]), cream); // the pale ledge at its foot
+    // a plain pipe rail on that ledge (2022 aerial, November 2025 photograph; not in June 2019)
+    if (year >= 2022) add('facade', ribbon(run, D => [[D - 9.1, CLUB], [D - 9.1, CLUB + 3.4]], [6, 3.4]), pipe, { cast: false });
   }
   /** a stucco block with a green coping, between two t's: its street face `d` in from the edge */
   const block = (t0: number, t1: number, dIn: number, top: number) => {
     const n = 5, st: Station[] = Array.from({ length: n + 1 }, (_, i) => { const t = lerp(t0, t1, i / n), s = at(t); return { a: s.a, b: [s.a[0] + s.dir[0] * s.D, s.a[1] + s.dir[1] * s.D] as P2, t, ub: s.ub } as Station & { ub: number }; });
     const ub = (s: Station) => (s as Station & { ub: number }).ub;
     add('upperDeck', ribbon(st, (D, s) => [[ub(s), top], [D - dIn, top], [D - dIn, CLUB]], [13, 13]), stucco);
-    add('upperDeck', ribbon(st, (D, s) => [[ub(s), top + 0.05], [D - dIn - 0.6, top + 0.05]], [20, 20]), kioskRoof, { cast: false });
-    add('upperDeck', ribbon(st, D => [[D - dIn + 0.15, top - 0.5], [D - dIn + 0.15, top + 0.4], [D - dIn - 0.7, top + 0.4]], [20, 20]), green, { cast: false });
-    for (const t of [t0, t1]) { const s = at(t), dp = s.D - dIn - s.ub; box(stucco, s, s.ub + dp / 2, CLUB, 0.8, top - CLUB, dp); box(green, s, s.ub + dp / 2, top, 0.9, 0.4, dp); }
+    add('upperDeck', ribbon(st, (D, s) => [[ub(s), top + 0.05], [D - dIn - 0.6, top + 0.05]], [20, 20]), matRoof, { cast: false });
+    add('upperDeck', ribbon(st, D => [[D - dIn + 0.15, top - 0.5], [D - dIn + 0.15, top + 0.4], [D - dIn - 0.7, top + 0.4]], [20, 20]), cope, { cast: false });
+    for (const t of [t0, t1]) { const s = at(t), dp = s.D - dIn - s.ub; box(stucco, s, s.ub + dp / 2, CLUB, 0.8, top - CLUB, dp); box(cope, s, s.ub + dp / 2, top, 0.9, 0.4, dp); }
   };
-  block(0.411, 0.432, 24, 73); block(0.432, 0.4535, 23, 69); block(0.509, 0.541, 16.5, 69.5);
-  // four small units on the lower west roof, one large on the east (2022 aerial)
-  for (const t of [0.436, 0.44, 0.444, 0.448]) { const s = at(t); box(kiosk, s, s.D - 31, 69, 2.6, 2.6, 3); }
-  { const s = at(0.526); box(kiosk, s, s.D - 27, 69.5, 13, 5, 7); }
-  // the patio wall: doors and dark windows, two pale awnings over them, a bar under each
-  for (const t of [0.4615, 0.4725, 0.49, 0.501]) { const s = at(t); box(darkGlass, s, s.ub + 0.1, CLUB, 6, 8, 0.4); }
-  for (const t of [0.467, 0.4955]) { const s = at(t); box(white, s, s.ub + 4, CLUB + 10, 17, 0.35, 7); box(kiosk, s, s.ub + 6, CLUB, 14, 3.6, 2.2); box(white, s, s.ub + 6, CLUB + 3.6, 14.6, 0.25, 2.8); for (const x of [-8.2, 8.2]) box(white, s, s.ub + 7.2, CLUB, 0.3, 10, 0.3, x); }
-
-  // ---- kiosks, tables and doors on the terraces (2022 aerial) ----
-  // one at each end of the two long terraces, three on each short one
-  const busy = [0.155, 0.3, 0.341, 0.367, 0.389, 0.567, 0.605, 0.633, 0.675, 0.787];
-  for (const t of busy) {
-    const s = at(t), d = s.D - IN - 6.5;
-    box(kiosk, s, d, FLOOR, 12, 3.6, 8); box(darkGlass, s, d, FLOOR + 3.6, 11.2, 3.6, 7.2); box(kioskRoof, s, d, FLOOR + 7.2, 13.4, 1.1, 9.6);
+  // Measured on the 2022 aerial, on two or three heights each: the blocks' faces stand 27-28 ft in, their tops at 70.5, 66.5 and 66 ft, and the
+  // wall of the patio between them about 41 ft in, 66 ft high, with a flat roof behind it to the glass. The deck's own wall is 39-41 ft in
+  // here, so the patio wall is held 2.5 ft in front of it. The June 2019 photograph from Clark shows the same blocks; the rest is carried back from 2022.
+  const GAP: P2 = [bayT(25.2), 0.511], BACK = 37.5;
+  block(0.411, bayT(24.17), 27, 70.5); block(bayT(24.17), GAP[0], 27, 66.5); block(GAP[1], 0.5425, 25.5, 66);
+  block(GAP[0], GAP[1], BACK, 66);
+  { // the patio's flat dark roof, running back to the sill of the glass. In the aerial it is about 8 ft deep; the model's deck wall leaves 2.5, so it
+    // climbs to the sill instead of lying flat with a wall above it that the photograph doesn't have.
+    const st: Station[] = Array.from({ length: 9 }, (_, i) => { const t = lerp(GAP[0], GAP[1], i / 8), s = at(t); return { a: s.a, b: [s.a[0] + s.dir[0] * s.D, s.a[1] + s.dir[1] * s.D] as P2, t, ub: s.ub } as Station & { ub: number }; });
+    add('roof', ribbon(st, (D, s) => [[(s as Station & { ub: number }).ub + 0.2, CONC + 4 + 21.9], [D - BACK - 0.6, 66.3]], [20, 20]), sharedMat('patioRoof', () => mat({ color: 0x45464a, roughness: 0.95 })), { cast: false }); }
+  const trim = sharedMat('clubGreen', () => mat({ color: 0x23382c, roughness: 0.6, metalness: 0.2 })), tan = sharedMat('clubTan', () => mat({ color: 0x7d6a55, roughness: 0.8 })), steel = sharedMat('clubHeater', () => mat({ color: 0xb9bcbc, roughness: 0.3, metalness: 0.8 })), beige = sharedMat('clubAwning', () => mat({ color: 0xe4ddd0, roughness: 0.9 })), pale = sharedMat('clubPale', () => mat({ color: 0xe6e3da, roughness: 0.85 })), bottles = sharedMat('clubGoods', () => mat({ color: 0x8a5a3c, roughness: 0.6 }));
+  /** as box, by bay and feet in from the street edge */
+  const put = (m: THREE.Material, k: number, inn: number, y0: number, w: number, h: number, dp: number, x = 0) => { const s = at(bayT(k)); box(m, s, s.D - inn, y0, w, h, dp, x); };
+  /** a small white lamp on a wall, a warm patch of light not drawn */
+  const lamp = (k: number, inn: number, y: number) => put(white, k, inn - 0.4, y, 0.7, 0.55, 0.8);
+  // two tan doors, a white one and a dark sign on the left block, under a row of lamps
+  for (const k of [23.3, 23.85]) { put(cream, k, 26.9, CLUB, 5.6, 8.6, 0.3); put(tan, k, 26.8, CLUB, 4.4, 7.6, 0.4); }
+  put(pale, 24.55, 26.9, CLUB, 4, 7.6, 0.4); put(darkGlass, 24.96, 26.8, CLUB + 6.4, 3.8, 2.4, 0.5);
+  for (const k of [22.95, 23.5, 24.1, 24.75, 25.05]) lamp(k, 27, CLUB + 12.5);
+  for (const k of [29.5, 29.8, 30.45, 30.8]) lamp(k, 25.5, CLUB + 10.5);
+  for (let i = 0; i < 7; i++) lamp(25.45 + i * 0.54, BACK, 63.6);
+  // four small units stepping back along the side of the tall block, and one large with a duct on the right block
+  for (let i = 0; i < 4; i++) put(trim, 24.35, 30 + i * 2.7, 66.5, 1.8, 2.8, 2.2);
+  put(trim, 29.9, 33, 66.6, 12, 5.4, 6.5); put(green, 29.9, 33, 72, 12.4, 0.3, 6.9); put(trim, 30.55, 34, 69.6, 9, 1.5, 1.6); put(trim, 30.8, 31, 66.1, 2, 3.6, 2);
+  for (const x of [-3.6, 0, 3.6]) { const g = new THREE.CylinderGeometry(1.4, 1.4, 0.2, 14), s = at(bayT(29.9)); g.translate(x, 72.35, 0); lay(darkGlass, place(g, s, s.D - 33, 0)); }
+  // the stair to a landing with glazed doors behind it, green rails, and tall windows to its right
+  const LAND = CLUB + 4.6, ST = 26.43;
+  for (let i = 0; i < 8; i++) put(pale, ST, 27 + i * 0.85, CLUB, 11, (i + 1) * 0.575, 0.86);
+  put(stucco, ST, 35.5, CLUB, 11, 4.6, 4.2); for (const x of [-8.2, 8.2]) put(stucco, ST, 34.6, CLUB, 5.4, 4.6, 6, x);
+  { const s = at(bayT(ST)); // sloping rails
+    for (const x of [-5.6, 5.6]) for (const up2 of [1.7, 3.3]) { const g = new THREE.BoxGeometry(0.16, 0.16, 8.4); g.rotateX(0.594); g.translate(x, CLUB + 2.6 + up2, 0); lay(green, place(g, s, s.D - 30.2, 0)); }
+    for (const x of [-5.6, 5.6]) for (const [inn, y] of [[27, 0.4], [33.4, 4.6]]) box(green, s, s.D - inn, CLUB, 0.2, y + 3.4, 0.2, x);
+    for (const x of [-8.2, 8.2]) for (const y of [1.6, 3.3]) box(green, s, s.D - 31.8, LAND + y, 5.4, 0.16, 0.16, x);
+    for (const x of [-10.8, -8.2, 8.2, 10.8]) box(green, s, s.D - 31.8, LAND, 0.16, 3.4, 0.16, x); }
+  put(pale, ST, BACK - 0.1, LAND, 12.4, 8.9, 0.3); for (const x of [-4.5, -1.5, 1.5, 4.5]) put(darkGlass, ST, BACK - 0.25, LAND + 0.3, 2.6, 8.2, 0.3, x);
+  put(pale, 27.55, BACK - 0.1, CLUB + 2, 15.6, 9.6, 0.3); for (let i = 0; i < 5; i++) put(darkGlass, 27.55, BACK - 0.25, CLUB + 2.3, 2.75, 9, 0.3, (i - 2) * 3.05);
+  // the two bars: a pale counter, dark shelves behind, and an awning that slopes to the street
+  for (const [k, inn, w, aw, m] of [[25.6, 28, 11, 11, beige], [28.55, 30, 10.5, 15, pale]] as [number, number, number, number, THREE.Material][]) {
+    put(cream, k, inn, CLUB, w, 3.3, 1.6); put(white, k, inn - 0.1, CLUB + 3.3, w + 0.4, 0.2, 2.2); put(darkGlass, k, BACK - 0.6, CLUB, w + 1, 8.6, 1); for (const y of [4.2, 5.8]) put(bottles, k, BACK - 1.3, CLUB + y, w - 2, 0.8, 0.4);
+    const g = new THREE.BoxGeometry(aw, 0.18, 9), s = at(bayT(k)); g.rotateX(0.42); g.translate(0, CLUB + 11.4, 0); lay(m, place(g, s, s.D - BACK + 4.3, 0)); put(m, k, BACK - 8.4, CLUB + 8.7, aw, 0.9, 0.12);
   }
+  // round white tables with pale chairs, and steel patio heaters
+  const round = (m: THREE.Material, k: number, inn: number, y: number, r0: number, r1: number, h: number, seg = 12) => { const s = at(bayT(k)), g = new THREE.CylinderGeometry(r0, r1, h, seg); g.translate(0, y + h / 2, 0); lay(m, place(g, s, s.D - inn, 0)); };
+  for (const [k, inn] of [[23.4, 20], [23.95, 18.5], [24.5, 20], [25.1, 18], [27.1, 26], [27.55, 24.5], [27.25, 20.5], [27.75, 29.5], [28.1, 21], [28.7, 17.5], [29.5, 18.5], [30.2, 17.5]] as P2[]) {
+    round(white, k, inn, CLUB + 2.4, 1.35, 1.35, 0.12, 18); round(steel, k, inn, CLUB, 0.1, 0.1, 2.4, 6);
+    for (let i = 0; i < 3; i++) { const an = i * 2.1 + k * 7, x = Math.cos(an) * 2.3, z = Math.sin(an) * 2.3, s = at(bayT(k)); box(pale, s, s.D - inn + z, CLUB + 1.4, 1.2, 0.14, 1.2, x); box(pale, s, s.D - inn + z + 0.5 * Math.sign(z), CLUB + 1.4, 1.2, 1.4, 0.12, x); for (const q of [-0.5, 0.5]) box(steel, s, s.D - inn + z, CLUB, 0.08, 1.4, 1, x + q); }
+  }
+  for (const [k, inn] of [[23.35, 24.5], [25.15, 24], [26.05, 25.5], [27.4, 27.5], [28.95, 24]] as P2[]) { round(steel, k, inn, CLUB, 0.55, 0.8, 1.6, 4); round(steel, k, inn, CLUB + 1.6, 0.25, 0.5, 5, 4); round(steel, k, inn, CLUB + 6.6, 0.75, 0.75, 0.25, 4); }
+
+  // ---- bars, tables, bins and doors on the terraces (2022 aerial) ----
+  // Each bar: a flat dark roof about 64 ft up on thin posts, 17-22 ft long and 13 deep. c: a closed green box on the street side; o: a counter all
+  // round. One stands at each end of the two long terraces, three on each short one. The letters on two of the west roofs cannot be read whole.
+  const huts: [number, number, 'c' | 'o'][] = [[0.163, 17, 'o'], [0.3, 17, 'c'], [0.343, 18, 'o'], [0.3665, 17, 'o'], [0.3885, 16, 'c'], [0.5715, 20, 'c'], [0.6095, 20, 'o'], [0.632, 18, 'c'], [0.6765, 19, 'c'], [0.787, 18, 'o']];
+  for (const [t, w, form] of huts) {
+    const s = at(t), front = IN(t) + 0.8, d = s.D - front - 6.6;
+    { const g = new THREE.BoxGeometry(w + 1.4, 0.45, 14); g.rotateX(0.035); g.translate(0, FLOOR + 8.2, 0); lay(kioskRoof, place(g, s, d, 0)); }
+    for (const y of [7.85]) { box(steel, s, d + 6.9, FLOOR + y, w + 1.5, 0.3, 0.15); box(steel, s, d - 6.9, FLOOR + y - 0.3, w + 1.5, 0.3, 0.15); }
+    for (const x of [-w / 2, w / 2]) for (const z of [-6.2, 6.2]) box(steel, s, d + z, FLOOR, 0.25, 8, 0.25, x);
+    if (form === 'c') { box(kiosk, s, d + 3, FLOOR, w - 0.6, 7, 6); box(kiosk, s, d - 5, FLOOR, w - 0.6, 3.5, 1.4); box(darkGlass, s, d - 0.2, FLOOR + 1, w - 3, 5.6, 0.5); }
+    else { for (const z of [-5, 5]) box(kiosk, s, d + z, FLOOR, w - 0.6, 3.5, 1.4); for (const x of [-(w - 2) / 2, (w - 2) / 2]) box(kiosk, s, d, FLOOR, 1.4, 3.5, 8.8, x); box(darkGlass, s, d, FLOOR, w * 0.45, 6, 2.4); box(bottles, s, d, FLOOR + 6, w * 0.35, 0.8, 1.4); for (const z of [-5, 5]) box(steel, s, d + z, FLOOR + 3.5, w - 0.2, 0.12, 2); }
+  }
+  const clear = (t: number, by: number) => huts.every(([k]) => Math.abs(k - t) > by);
   for (const [t0, t1] of TERR) {
-    for (let t = t0 + 0.006; t < t1 - 0.004; t += 0.0075) if (busy.every(k => Math.abs(k - t) > 0.0085)) { const s = at(t); for (const [r, h, y] of [[0.12, 3.4, 0], [1.05, 0.14, 3.4]]) { const g = new THREE.CylinderGeometry(r, r, h, 10); g.translate(0, h / 2 + y, 0); lay(white, place(g, s, s.D - IN - 2, FLOOR)); } }
-    for (let t = t0 + 0.012; t < t1 - 0.006; t += 0.021) { const s = at(t); box(darkGlass, s, s.ub + 0.1, FLOOR, 5, 7.4, 0.35); box(white, s, s.ub + 0.5, FLOOR + 8.4, 0.8, 0.5, 0.9); }
+    // by the rail in turn: a tall white table, a green bin
+    for (let t = t0 + 0.006, i = 0; t < t1 - 0.004; t += 0.0062, i++) if (clear(t, 0.0115)) { const s = at(t), d = s.D - IN(t) - 2; if (i % 2) box(kiosk, s, d, FLOOR, 1.9, 3.3, 1.9); else for (const [r, h, y] of [[0.12, 3.4, 0], [1.05, 0.14, 3.4]]) { const g = new THREE.CylinderGeometry(r, r, h, 10); g.translate(0, h / 2 + y, 0); lay(white, place(g, s, d, FLOOR)); } }
+    // on the wall: a pair of dark doorways, a square dark screen, lamps on arms along the top
+    for (let t = t0 + 0.013, i = 0; t < t1 - 0.01; t += 0.0135, i++) { const s = at(t); if (i % 3 === 1) for (const x of [-3, 3]) box(darkGlass, s, s.ub + 0.1, FLOOR, 3.6, 7.8, 0.35, x); else if (i % 3 === 2) box(darkGlass, s, s.ub + 0.35, FLOOR + 5.6, 3, 2.2, 0.6); }
+    for (let t = t0 + 0.008, i = 0; t < t1 - 0.004; t += i % 2 ? 0.0085 : 0.003, i++) { const s = at(t); box(white, s, s.ub + 1.2, FLOOR + 10.2, 0.8, 0.4, 1.3); box(white, s, s.ub + 0.4, FLOOR + 10.1, 0.15, 0.15, 0.9); }
   }
   // queue posts by the stands of the two long terraces, and a green tent against the wall of the right-field one (2022 aerial)
   if (year >= 2022) {
@@ -303,7 +373,7 @@ export function teamFlags({ up, path, add }: Rear) {
 export function elevator({ add, upB, up, CONC }: Rear, end: 'lf' | 'rf', s?: At) {
   if (!s) s = sectionAt(up, upB, 0.048);
   const d = s.ub + 14.5, put = (w: number, h: number, dp: number, y: number, m: THREE.Material) => { const g = new THREE.BoxGeometry(w, h, dp); g.translate(0, h / 2, 0); g.rotateY(s!.rot); g.translate(s!.a[0] + s!.dir[0] * d, y, -(s!.a[1] + s!.dir[1] * d)); add('upperDeck', g, m); };
-  const cream = sharedMat('rearCream', () => mat({ color: 0xbfbbac, roughness: 0.95 })), y0 = end === 'rf' ? 57 : CONC + 1;
+  const cream = sharedMat('rearCream', () => mat({ color: 0xb5b1a2, roughness: 0.95 })), y0 = end === 'rf' ? 57 : CONC + 1;
   put(14, 71 - y0, 11, y0, cream); put(14.6, 0.7, 11.6, 71, sharedMat('elevCap', () => mat({ color: 0xb9b8b0, roughness: 0.9 })));
   if (end === 'rf') { put(17, 1, 14, 56, sharedMat('elevCap', () => mat({ color: 0xb9b8b0, roughness: 0.9 }))); put(15, 56 - CONC - 1, 12, CONC + 1, steelMat(STEEL16)); }
 }
@@ -312,15 +382,20 @@ export function elevator({ add, upB, up, CONC }: Rear, end: 'lf' | 'rf', s?: At)
  *  about 37 degrees out, the low ones from 16 ft up and the high ones from 32 (scaled from the 2007 photograph, which shows all six on
  *  these columns; one is in a 2005 photograph). Since the rebuild about 20 ft at 60 degrees, six of them (June 2019 and November 2025
  *  photographs): a low one on the column at each edge of the marquee and a low and a high one on the next column out.
- *  2016-18 is held as in 2019. */
+ *  2016-18 is held as in 2019. From 2022 they fly flags on game days (aerial-clark-addison-2022.jpg, 17 June 2022, and
+ *  p2/facade-new/2024_marquee-cubs-win_54300316640.jpg; bare in June 2019 and in November 2025): plain cloth in the colours
+ *  seen, because the designs hang in folds and cannot be read. */
 export function angledPoles(year: number, path: Path, add: Rear['add']) {
   if (year < 2005 || year === 2015) return;
   const bw = path.len / BAYS, L = year < 2016 ? 14 : 20, tilt = year < 2016 ? 0.65 : Math.PI / 6, rods: THREE.BufferGeometry[] = [], balls: THREE.BufferGeometry[] = [];
+  const cols = year >= 2024 ? [0x2c3f9c, 0xd3dbe2, 0xecece8, 0xb8232c, 0x2456a4, 0xb8232c] : [0x2450a8, 0xd3dbe2, 0xecece8, 0x2b2f6e, 0x2456a4, 0xb8232c]; let i = 0;
   for (const [k, y] of [[27, 19], [26, 19], [26, 36], [29, 19], [30, 19], [30, 36]]) {
     const p = path.pos(bayLine(k) * bw, 0.9, year < 2016 ? (y > 30 ? 32 : 16) : y), r = new THREE.CylinderGeometry(0.13, 0.2, L, 8), b = new THREE.SphereGeometry(0.36, 10, 8);
     r.translate(0, L / 2, 0); b.translate(0, L + 0.2, 0);
     for (const g of [r, b]) { g.rotateX(tilt); g.rotateY(path.yaw(bayLine(k) * bw)); g.translate(p.x, p.y, p.z); }
     rods.push(r); balls.push(b);
+    if (year >= 2022) { const t = new THREE.Vector3(0, L - 2.2, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), tilt).applyAxisAngle(new THREE.Vector3(0, 1, 0), path.yaw(bayLine(k) * bw)).add(p), f = flagGeo(5, 3, k + y, 0, 0.75); f.rotateY(WIND_YAW); f.translate(t.x, t.y, t.z); add('facade', f, sharedMat('angleFlag' + cols[i].toString(16), () => clothMat({ color: cols[i] })), { cast: false }); }
+    i++;
   }
   add('facade', mergeGeometries(rods)!, sharedMat('anglePole', () => mat({ color: 0xb9bcbd, roughness: 0.35, metalness: 0.6 })));
   add('facade', mergeGeometries(balls)!, sharedMat('angleBall', () => mat({ color: 0xc09a3e, roughness: 0.35, metalness: 0.7 })));

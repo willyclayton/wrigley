@@ -15,9 +15,10 @@ import { instances, type Place } from './props';
 export type TreeKind = 'round' | 'elm' | 'column';
 
 /** What the leaves are like on a date (yyyymmdd): `full`, the share of them out; `turn`, how far they have yellowed; `fresh`, the
- *  pale green of new ones. Chicago's street trees leaf out from late April and are bare by mid November; the days are a general
+ *  pale green of new ones; `wind`, the share of the leaves of the young trees on Gallagher Way turned pale side up, about 0.4 in the
+ *  two photographs of summer 2018 (43344242442, 42488187655), a tenth where not given, an assumption. Chicago's street trees leaf out from late April and are bare by mid November; the days are a general
  *  climate assumption, not read from a photograph. The ivy turns from 21 September as well (park.ts). */
-export interface Season { full: number; turn: number; fresh: number }
+export interface Season { full: number; turn: number; fresh: number; wind?: number }
 export function season(date = ''): Season {
   const m = +date.slice(4, 6), d = +date.slice(6, 8); if (!(m >= 1 && m <= 12)) return { full: 1, turn: 0, fresh: 0 };
   const n = m * 30.4 + d, ramp = (a: number, b: number) => Math.min(1, Math.max(0, (n - a) / (b - a))), D = (mm: number, dd: number) => mm * 30.4 + dd;
@@ -42,17 +43,18 @@ const SHAPES: Record<TreeKind, Shape[]> = {
     { height: 42, base: 15, wide: 16, trunk: 13, rad: 1.1, clumps: 42, size: 4.1, flat: 0.66, gap: 0.12, at: t => Math.pow(Math.sin(Math.PI * Math.pow(t * 0.9 + 0.08, 1.25)), 0.55) },
     { height: 37, base: 16, wide: 21, trunk: 10, rad: 1.3, clumps: 44, size: 4.4, flat: 0.55, gap: 0.16, at: t => Math.sqrt(Math.max(0.02, 1 - Math.pow(t * 0.96 - 0.05, 2) * 1.05)) },
   ],
-  // about half as wide as high, pointed: the trees by the pylon in 2018 (43344242442) and September 2024 (54299887611)
+  // narrow at the foot, widest a third of the way up, pointed, on limbs that climb steeply from low on the trunk: the trees by the
+  // pylon in summer 2018 (43344242442)
   column: [
-    { height: 34, base: 6.5, wide: 8.2, trunk: 7, rad: 0.5, clumps: 46, size: 2.7, flat: 0.85, gap: 0.03, at: t => Math.pow(Math.max(0, 1 - t), 0.62) * Math.min(1, 0.62 + t * 2.6) },
-    { height: 33, base: 7, wide: 8.9, trunk: 7.5, rad: 0.5, clumps: 46, size: 2.8, flat: 0.85, gap: 0.05, at: t => Math.pow(Math.max(0, 1 - t), 0.7) * Math.min(1, 0.55 + t * 2.4) },
+    { height: 31.5, base: 4.4, wide: 6.2, trunk: 5.5, rad: 0.42, clumps: 62, size: 2.3, flat: 1.15, gap: 0.03, at: t => 0.1 + 0.9 * Math.sin(Math.PI * Math.pow(t, 0.66)) },
+    { height: 30.5, base: 4.7, wide: 6.6, trunk: 6, rad: 0.42, clumps: 62, size: 2.4, flat: 1.15, gap: 0.04, at: t => 0.1 + 0.9 * Math.sin(Math.PI * Math.pow(t, 0.72)) },
   ],
 };
 /** Uv of wood: past the picture of the leaves; the shader takes it as bark (x) with the height up the tree (y). */
 const WOOD = 3;
 
-function treeGeo(form: TreeKind, k: number, full: number): THREE.BufferGeometry {
-  const key = form + k + '|' + full, hit = protos.get(key); if (hit) return hit;
+function treeGeo(form: TreeKind, k: number, full: number, wind = 0.1): THREE.BufferGeometry {
+  const key = form + k + '|' + full + '|' + wind, hit = protos.get(key); if (hit) return hit;
   const S = SHAPES[form][k]; let sd = 7654321 + k * 99991 + form.length * 31337; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; r(); r();
   const P: number[] = [], N: number[] = [], U: number[] = [], C: number[] = [], I: number[] = [];
   /** A tapered tube through the points, its radii at each. */
@@ -78,27 +80,28 @@ function treeGeo(form: TreeKind, k: number, full: number): THREE.BufferGeometry 
     const R = S.size * (0.72 + 0.56 * r()), w = Math.max(0, S.wide * S.at(t) * lump(a, t) - R * 0.55) * (inner ? 0.42 : 0.86 + 0.18 * r()), y = S.base + (H - S.base) * t, o = axis(y);
     const c = new V(o.x + Math.cos(a) * w, y - R * 0.3, o.z + Math.sin(a) * w); cs.push({ c, R, dim: inner ? 0.62 : 1 });
     // its limb, from the trunk or the leader, up and out
-    const y0 = form === 'elm' ? S.trunk * (0.86 + 0.14 * r()) : Math.min(lead * 0.96, Math.max(S.trunk * 0.8, c.y - w * (form === 'column' ? 0.5 : 0.62) - 1)), from = axis(y0), mid = from.clone().lerp(c, 0.5); mid.y += form === 'elm' ? w * 0.1 + 1.5 : -0.05 * w;
+    const y0 = form === 'elm' ? S.trunk * (0.86 + 0.14 * r()) : Math.min(lead * 0.96, Math.max(S.trunk * 0.8, c.y - w * (form === 'column' ? 1.7 : 0.62) - 1)), from = axis(y0), mid = from.clone().lerp(c, 0.5); mid.y += form === 'elm' ? w * 0.1 + 1.5 : -0.05 * w;
     if (form === 'elm') { mid.x = from.x + (mid.x - from.x) * 0.72; mid.z = from.z + (mid.z - from.z) * 0.72; }
-    if (i % 2 || form === 'elm') tube([from, mid, c], form === 'elm' ? [0.3, 0.2, 0.06] : [0.2, 0.13, 0.05], 3);
+    if (i % 2 || form !== 'round') tube([from, mid, c], form === 'elm' ? [0.3, 0.2, 0.06] : [0.2, 0.13, 0.05], 3);
   }
   // leaves: sprays lying over each clump like shingles, more of them on top than below, drooping at the edge
   const mid = new V(axis(H * 0.6).x, S.base + (H - S.base) * 0.42, axis(H * 0.6).z), half = (H - S.base) * 0.5;
   type Card = { p: number[]; n: number[]; u: number[]; c: number[] }; const cards: Card[] = [];
   for (const { c, R, dim } of cs) {
-    const nC = Math.round((form === 'column' ? 9 : 1.25) * R * R), warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
+    const nC = Math.round((form === 'column' ? 11 : 1.25) * R * R), pale = form === 'column' ? Math.min(0.95, 2 * wind * r()) : 0, warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
     for (let i = 0; i < nC; i++) {
-      const z = 1 - (i + 0.5) / nC * 1.72, a = i * 2.39996 + r() * 0.8, q = Math.sqrt(Math.max(0, 1 - z * z)), o = new V(Math.cos(a) * q, z, Math.sin(a) * q), deep = r() < 0.2 ? 0.45 : 0.72 + 0.34 * r();
+      const z = 1 - (i + 0.5) / nC * 1.72, a = i * 2.39996 + r() * 0.8, q = Math.sqrt(Math.max(0, 1 - z * z)), o = new V(Math.cos(a) * q, z, Math.sin(a) * q), deep = form === 'column' ? 0.35 + 0.85 * Math.sqrt(r()) : r() < 0.2 ? 0.45 : 0.72 + 0.34 * r();
       const at = c.clone().add(new V(o.x * R * deep, o.y * R * S.flat * deep, o.z * R * deep));
-      const az = r() * 6.3, tan = new V(Math.cos(az), 0, Math.sin(az)), out = new V(o.x, 0.15 * o.y + (r() - 0.42) * 1.1, o.z).addScaledVector(tan, 0.4 + r()).normalize();
+      const az = r() * 6.3, tan = new V(Math.cos(az), 0, Math.sin(az)), out = new V(o.x, form === 'column' ? 0.1 + 1.5 * r() : 0.15 * o.y + (r() - 0.42) * 1.1, o.z).addScaledVector(tan, 0.4 + r()).normalize();
       const side = new V().crossVectors(out, o.clone().add(new V((r() - 0.5) * 1.1, 0.5 + (r() - 0.5) * 0.8, (r() - 0.5) * 1.1)).normalize()); if (side.lengthSq() < 1e-3) side.set(1, 0, 0); side.normalize();
-      const L = (form === 'column' ? 0.5 : 1.65) * (0.78 + 0.5 * r()), W = L * 0.86, cell = Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
+      const L = (form === 'column' ? 0.72 : 1.65) * (0.78 + 0.5 * r()), W = L * 0.86, cell = form === 'column' ? (r() < pale ? 1 : 0) : Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
       const crown = new V((at.x - mid.x) / S.wide, (at.y - mid.y) / half, (at.z - mid.z) / S.wide), reach = Math.min(1, crown.length()); crown.normalize();
       const nn = o.clone().multiplyScalar(0.62).addScaledVector(crown, 0.55).normalize();
       // darker inside the crown, under each clump and low in the tree
       const lit = tone * dim * (0.42 + 0.58 * reach) * (0.66 + 0.34 * Math.max(-0.7, o.y)) * (deep < 0.5 ? 0.6 : 1) * (0.9 + 0.2 * r()), w2 = warm + (r() - 0.5) * 0.9;
+      const face = new V().crossVectors(side, out), twist = form === 'column' ? 0.5 * L * (r() - 0.5) : 0; // a shoot is not flat
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const v = at.clone().addScaledVector(side, sx * W).addScaledVector(out, sy * L); card.p.push(v.x, v.y, v.z); card.n.push(nn.x, nn.y, nn.z);
+        const v = at.clone().addScaledVector(side, sx * W).addScaledVector(out, sy * L).addScaledVector(face, sx * sy * twist); card.p.push(v.x, v.y, v.z); card.n.push(nn.x, nn.y, nn.z);
         card.u.push((cell + ((sx > 0) !== flip ? 0.985 : 0.015)) / 2, sy > 0 ? 0.99 : 0.01); const e = lit * (sy > 0 ? 1.08 : 0.86); card.c.push(e * (1 + 0.1 * w2), e * (1 + 0.02 * w2), e * (1 - 0.1 * w2));
       }
       cards.push(card);
@@ -147,10 +150,36 @@ function sprayTex(): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (sprayV = t);
 }
 
-let matsV: { tree: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } | null = null;
-function mats() {
-  if (matsV) return matsV;
-  const tree = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map: sprayTex(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
+let tuftV: THREE.CanvasTexture | null = null;
+/** Two short shoots of three or four oval leaves with clear air between them, for the young trees on Gallagher Way: some nine inches of twig
+ *  with the tree at half size, so that a leaf comes out at four or five. Green side up, and turned over by the wind to a pale cream
+ *  underside (43344242442, enlarged). More leaves than that on one card lie in one plane and read as a single lobed leaf. */
+function tuftTex(): THREE.CanvasTexture {
+  if (tuftV) return tuftV;
+  const S = 256, t = painted(S * 2, S, x => {
+    let sd = 9133; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.lineCap = 'round';
+    for (let cell = 0; cell < 2; cell++) {
+      x.save(); x.beginPath(); x.rect(cell * S + 2, 0, S - 4, S); x.clip(); x.translate(cell * S + S / 2, S);
+      x.strokeStyle = '#51452f'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(8, -S * 0.25, -2, -S * 0.5); x.stroke();
+      const leaves: [number, number, number, number][] = cell ? [[0.14, -1.0, 118, 0.3], [0.3, 0.95, 112, 0.24], [0.5, -0.12, 122, 0.29]] : [[0.1, 1.05, 112, 0.28], [0.24, -0.98, 120, 0.25], [0.42, 0.62, 104, 0.27], [0.5, -0.3, 118, 0.29]];
+      leaves.forEach(([f, lean, L, fat], i) => {
+        const under = cell === 1 && i !== 1, w = L * fat, hue = under ? 66 + 6 * r() : 76 + 12 * r(), sat = under ? 24 + 8 * r() : 36 + 10 * r(), l = under ? 78 + 7 * r() : [24, 34, 28, 40][i] + 4 * r();
+        x.save(); x.translate(0, -S * f); x.rotate(-Math.PI / 2 + lean);
+        const edge = (sg: number) => x.bezierCurveTo(L * 0.25, sg * w * 1.1, L * 0.72, sg * w * 1.05, L, 0);
+        x.fillStyle = `hsl(${hue},${sat}%,${l}%)`; x.beginPath(); x.moveTo(6, 0); edge(-1); x.moveTo(6, 0); edge(1); x.fill();
+        x.fillStyle = `hsla(${hue - 4},${sat}%,${l + 8}%,0.7)`; x.beginPath(); x.moveTo(6, 0); edge(-1); x.closePath(); x.fill(); // the half turned to the light
+        x.restore();
+      });
+      x.restore();
+    }
+  });
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (tuftV = t);
+}
+
+const matsV = new Map<boolean, { tree: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial }>();
+function mats(tuft = false) {
+  const held = matsV.get(tuft); if (held) return held; const map = tuft ? tuftTex() : sprayTex();
+  const tree = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
   tree.defines = { ...tree.defines, LEAFY: '' }; // the lamps after dark (light.ts)
   tree.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader
     .replace('void main() {', /* glsl */`float barkH( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
@@ -179,16 +208,16 @@ function mats() {
     // a flat card must not shine like a sheet of paper
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.35; reflectedLight.indirectSpecular *= 0.35;'); };
   tree.customProgramCacheKey = () => 'tree-v9';
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: sprayTex(), alphaTest: 0.4, side: THREE.DoubleSide });
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.4, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'if ( vMapUv.x > 1.5 ) diffuseColor.a = 1.0; else {\n#include <map_fragment>\n}'); };
   depth.customProgramCacheKey = () => 'tree-depth-v1';
-  return (matsV = { tree, depth });
+  const pair = { tree, depth }; matsV.set(tuft, pair); return pair;
 }
 
-const LEAFS: Record<TreeKind, number[]> = { round: [0xffffff, 0xe9efd2, 0xd2dcbc, 0xf4e9c6, 0xc3d2b4], elm: [0xf2f4dc, 0xdfe6c4, 0xcdd6b4, 0xf0e8c8], column: [0xd2dcc0, 0xc2ceb0] };
+const LEAFS: Record<TreeKind, number[]> = { round: [0xffffff, 0xe9efd2, 0xd2dcbc, 0xf4e9c6, 0xc3d2b4], elm: [0xf2f4dc, 0xdfe6c4, 0xcdd6b4, 0xf0e8c8], column: [0xf6f8d0, 0xe8eec0] };
 /** Instanced trees, trunk and leaves in one drawing. Each stands on its own: shape, turn, height and tone. */
 export function treeMeshes(form: TreeKind, places: Place[], feature: string, when: Season = { full: 1, turn: 0, fresh: 0 }): THREE.InstancedMesh[] {
-  const m = mats(), out: THREE.InstancedMesh[] = [], kinds = SHAPES[form].length, N = places.length > 30 ? 5 : 1, by: Place[][] = Array.from({ length: N * kinds }, () => []);
+  const m = mats(form === 'column'), out: THREE.InstancedMesh[] = [], kinds = SHAPES[form].length, N = places.length > 30 ? 5 : 1, by: Place[][] = Array.from({ length: N * kinds }, () => []);
   const full = Math.round(Math.min(1, when.full) * 20) / 20, k = new THREE.Color(), tones = LEAFS[form];
   // in sectors round the park, so that those behind the viewer are left out
   places.forEach((q, i) => {
@@ -197,7 +226,7 @@ export function treeMeshes(form: TreeKind, places: Place[], feature: string, whe
     by[Math.min(N - 1, Math.floor((Math.atan2(q.v - 150, q.u - 150) / (2 * Math.PI) + 0.5) * N)) * kinds + Math.floor(h(5) * kinds)].push({ ...q, s: s * (0.92 + 0.16 * h(6)), sy: (q.sy ?? s) * (0.88 + 0.24 * h(7)), color: k.getHex() });
   });
   by.forEach((at, i) => {
-    const o = instances(treeGeo(form, i % kinds, full), m.tree, at, feature); if (!o) return;
+    const o = instances(treeGeo(form, i % kinds, full, when.wind), m.tree, at, feature); if (!o) return;
     o.customDepthMaterial = m.depth; o.computeBoundingSphere(); o.frustumCulled = true; out.push(o);
   });
   return out;

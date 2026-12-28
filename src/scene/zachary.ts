@@ -36,6 +36,12 @@ const words = (text: string, font: string, fg: string, bg?: string) => (c: Canva
   l.forEach((t, i) => { c.font = font.replace('#', String(Math.round(s * 0.92))); const k = Math.min(1, w * 0.97 / c.measureText(t).width); c.save(); c.translate(w / 2, s * (i + 0.54)); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); });
 };
 
+/** Words that fill the board from edge to edge, capitals as tall as it is; `halo` a line of light round them. */
+const caps = (text: string, font: string, fg: string, halo?: string) => (c: CanvasRenderingContext2D, w: number, h: number) => {
+  c.clearRect(0, 0, w, h); c.font = font.replace('#', '200'); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const m = c.measureText(text), e = halo ? h * 0.07 : 1, a = m.actualBoundingBoxAscent, b = m.actualBoundingBoxDescent, l = m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight;
+  c.translate(e, e); c.scale((w - 2 * e) / (l + r), (h - 2 * e) / (a + b)); if (halo) { c.strokeStyle = halo; c.lineWidth = 22; c.lineJoin = 'round'; c.strokeText(text, l, a); } c.fillStyle = fg; c.fillText(text, l, a); c.setTransform(1, 0, 0, 1, 0, 0);
+};
+
 /** Builds the hotel on its mapped outline (counter-clockwise, field feet) and returns the height of the drum. */
 export function hotelZachary(k: Kit, p: P2[]): number {
   const mw = k.B(F, 'modern') as Walls, pl = k.B(F, 'plain'), rf = k.B(F, 'roof', undefined, false), rl = k.B(F, 'railing'), seen22 = k.year >= 2022;
@@ -48,9 +54,10 @@ export function hotelZachary(k: Kit, p: P2[]): number {
   const on = (a: SD, b: SD, t: number): SD => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
   // ---- tools: a wall faces the right of its direction, so north when D grows and Clark when s grows
-  const W = (a: SD, b: SD, y0: number, y1: number, pane: number, skin: number, x = 0, tint = WHITE) => { if (y1 - y0 > 0.02 && len(a, b) > 0.02) mw.panel(P(a), P(b), y0, y1, pane, skin, tint, BLD, hash(y0 * 1.7 + x * 0.31 + a[1] * 0.7), x + 393); };
+  const BRICK = new THREE.Color(0.8, 0.9, 0.97), GREY = new THREE.Color(0.72, 0.72, 0.73); // the podium's brick reads (135,75,60) from the air, the fascias (125,128,130) from the plaza (17 June 2022, summer 2018)
+  const W = (a: SD, b: SD, y0: number, y1: number, pane: number, skin: number, x = 0, tint = skin === SKIN.brick ? BRICK : skin === SKIN.fascia ? GREY : WHITE) => { if (y1 - y0 > 0.02 && len(a, b) > 0.02) mw.panel(P(a), P(b), y0, y1, pane, skin, tint, BLD, hash(y0 * 1.7 + x * 0.31 + a[1] * 0.7), x + 393); };
   /** A storey of wall with openings, their ends in feet from a; `x`: feet of wall before a, so that the courses run on. */
-  const wall = (a: SD, b: SD, y0: number, y1: number, skin: number, holes: Hole[] = [], x = 0, tint = WHITE) => {
+  const wall = (a: SD, b: SD, y0: number, y1: number, skin: number, holes: Hole[] = [], x = 0, tint?: THREE.Color) => {
     const L = len(a, b), at = (t: number) => on(a, b, t / L); let c = 0;
     for (const h of holes) {
       W(at(c), at(h.x0), y0, y1, PANE.none, skin, x + c, tint);
@@ -69,8 +76,10 @@ export function hotelZachary(k: Kit, p: P2[]): number {
   const bx = (s0: number, s1: number, d0: number, d1: number, y0: number, y1: number, c: THREE.Color, gb = pl) => { const m = P([(s0 + s1) / 2, (d0 + d1) / 2]); gb.box(m[0], m[1], y0, s1 - s0, y1 - y0, d1 - d0, ang, c); };
   const flat = (l: SD[], y: number, c: THREE.Color, gb = pl, ft = 10) => gb.poly(l.map(P), y, c, q => [q[0] / ft, q[1] / ft]);
   const rail = (a: SD, b: SD, y: number, c = BLACK, h = 3.5) => rl.wall(P(a), P(b), y, y + h, 0, len(a, b) / 3, 0, 1, c);
+  /** A balcony's rail: clear glass in a dark frame, a post every three feet or so. */
+  const pane = (a: SD, b: SD, y: number) => { const L = len(a, b), m = Math.max(1, Math.round(L / 3)); k.B(F, 'glassrail', k.glass(), false).wall(P(a), P(b), y + 0.25, y + 3.4, 0, 1, 0, 1, WHITE); mw.run([a, b].map(P), [[0, y + 3.4], [0.12, y + 3.4], [0.12, y + 3.55], [-0.05, y + 3.55]], SKIN.black, WHITE, BLD, false); for (let i = 0; i <= m; i++) { const q = on(a, b, i / m); post(q[0], q[1], y, y + 3.45, 0.06, BLACK, 4); } };
   const post = (s: number, d: number, y0: number, y1: number, r: number, c: THREE.Color, seg = 8) => { const g = new THREE.CylinderGeometry(r, r, y1 - y0, seg), q = P([s, d]); g.translate(q[0], (y0 + y1) / 2, -q[1]); pl.add(g, c); };
-  const sedum = (l: SD[], y: number) => flat(l, y, WHITE, k.green ? k.B(F, 'zach-green', k.green()) : pl, 20);
+  const sedum = (l: SD[], y: number) => flat(l, y, y > 60 ? new THREE.Color(0.53, 0.37, 0.8) : new THREE.Color(0.53, 0.53, 0.46), k.green ? k.B(F, 'zach-green', k.green()) : pl, 20);
   const sign = (key: string, a: SD, b: SD, y0: number, y1: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) => k.put(k.B(F, 'zs-' + key, k.sign('zach-' + key, len(a, b), y1 - y0, draw)), P(a), P(b), y0, y1);
   /** Flower boxes in an open window: orange and yellow over hanging green (2022). */
   const flowers = (a: SD, b: SD, x0: number, x1: number, y: number) => {
@@ -114,17 +123,20 @@ export function hotelZachary(k: Kit, p: P2[]): number {
     for (const d of [3.6, 9.3, 15]) bx(s0, s1, d - 0.12, d + 0.12, 30.4, 30.7, wood);
   };
   for (const [[ta, tb], parts, par] of [[T1, [[118.6, 137.2], [142, 163.8], [168.2, 187.6]], 19], [T2, [[220, 241.6], [245.4, 267], [271.4, 293.2]], 18.8]] as [number[], number[][], number][]) {
-    flat([[ta, 0.4], [tb, 0.4], [tb, 16], [ta, 16]], DECK, K(0xb7ab98)); W([tb, 1], [ta, 1], DECK, par, PANE.none, SKIN.brick); coping([[ta, 0], [tb, 0]], par);
+    flat([[ta, 0.4], [tb, 0.4], [tb, 16], [ta, 16]], DECK, K(0xb7ab98)); W([tb, 1], [ta, 1], DECK, par, PANE.none, SKIN.brick); coping([[ta, 0], [tb, 0]], par); rail([ta + 0.4, 0.35], [tb - 0.4, 0.35], par + 0.1, BLACK, 2.2);
     for (const [x, y] of parts) pergola(x, y);
     for (let i = 0; i < 2; i++) { const g0 = parts[i][1], g1 = parts[i + 1][0]; // the posts stand in bundles between the parts, deep beams across them
       for (const s of [g0 + 0.3, (g0 + g1) / 2, g1 - 0.3]) { for (const d of [2.6, 15.4]) bx(s - 0.25, s + 0.25, d - 0.25, d + 0.25, DECK, 30.4, wood); bx(s - 0.18, s + 0.18, 2, 16, 29.4, 30.4, wood); } }
-    // the back of the terrace: tall glass doors between brick piers under the parapet
-    const L = tb - ta, m = Math.round(L / 18); wall([ta, 16], [tb, 16], DECK, POD, SKIN.brick, Array.from({ length: m }, (_, i) => ({ x0: L * i / m + 1.6, x1: L * (i + 1) / m - 1.6, y0: DECK, y1: 26.5, pane: PANE.strip })), ta); coping([[ta, 16], [tb, 16]], POD);
+    // the back of the terrace: dark open bays some 20 ft wide between brick piers, up to 29.3 ft (2018 and 2022)
+    const L = tb - ta, m = Math.round(L / 23); wall([ta, 16], [tb, 16], DECK, POD, SKIN.brick, Array.from({ length: m }, (_, i) => ({ x0: L * i / m + 1.5, x1: L * (i + 1) / m - 1.5, y0: DECK, y1: 29.3, pane: PANE.open })), ta); coping([[ta, 16], [tb, 16]], POD);
     // tables and white seats, set out by rule
     for (let i = 0; i < 9; i++) for (const d of [4.2, 11.4]) { const s = ta + 4.5 + (L - 9) * i / 8, h = hash(i * 5.3 + d + ta); if (h < 0.2) continue;
       post(s, d, DECK, DECK + 2.4, 0.14, BLACK, 6); post(s, d, DECK + 2.4, DECK + 2.55, 1.35, K(0x8a6a4a), 14); for (const e of [-1, 1]) { bx(s + e * 2.3 - 0.8, s + e * 2.3 + 0.8, d - 0.8, d + 0.8, DECK, DECK + 1.45, PALE); bx(s + e * 2.95 - 0.12, s + e * 2.95 + 0.12, d - 0.8, d + 0.8, DECK + 1.45, DECK + 2.7, PALE); } }
   }
-  if (!seen22) for (const y of [19.4, 20.1, 20.8]) bx(T2[0] + 0.5, T2[1] - 0.5, 0.2, 0.34, y, y + 0.3, K(0xc9a64a)); // a straw-coloured rail in 2018
+  if (!seen22) { // a golden skirt of straw hung on the second terrace's rail, small warm bulbs over it (2018)
+    for (let s = T2[0] + 0.6, i = 0; s < T2[1] - 0.6; s += 0.42, i++) { const h = hash(i * 2.9 + 4); bx(s, s + 0.36, -0.12 - 0.1 * h, 0.02, 19.7 - 0.5 * h, 21.9 + 0.2 * h, new THREE.Color(0xc9a64a).multiplyScalar(0.7 + 0.5 * hash(i * 1.7))); }
+    for (let s = T2[0] + 1.5; s < T2[1]; s += 1.9) bx(s - 0.08, s + 0.08, 0.2, 0.36, 23.2, 23.4, K(0xffe2ae));
+  }
   // the shops under them, pier by pier (2022); the ones with a painted sill have it in the same red stone
   { const a: SD = [T1[0], 0], b: SD = [T1[1], 0], x = T1[0]; wall(a, b, -0.7, 19, SKIN.brick, [shop(122.5 - x, 140 - x, 4.7, 13.8), shop(143.4 - x, 150 - x, 0.8, 13), shop(151.5 - x, 165.8 - x, 2.6, 13), wide(170.5 - x, 187.6 - x, 4.5, 12.7, seen22 ? PANE.open : PANE.strip)], x);
     for (const [s0, s1, y] of [[122.5, 140, 4.7], [170.5, 187.6, 4.5]]) sillAt(a, b, s0 - x, s1 - x, y); bx(151.5, 165.8, -0.5, 0, 0, 2.5, K(0xb98479)); }
@@ -143,7 +155,7 @@ export function hotelZachary(k: Kit, p: P2[]): number {
     for (const [s, d] of [[ta + 11, 7], [ta + 19, 8]]) bx(s - 1.4, s + 1.4, d - 1.4, d + 1.4, T - 0.4, T + 0.5, PALE);
     bx(191.3, 214.2, -11, o, 11.7, 12.5, K(0x222021)); flat([[191.5, -10.8], [214, -10.8], [214, o], [191.5, o]], 12.54, K(0xe6e6e2));
     for (let i = 0; i < 9; i++) for (const d of [-9.5, -6.5, -3.5]) { const s = 193 + i * 2.45; bx(s - 0.11, s + 0.11, d - 0.11, d + 0.11, 11.45, 11.7, K(0xffe2ae)); } // warm bulbs under it (2018)
-    if (seen22) sign('name-canopy', [195, -11.02], [210.5, -11.02], 11.75, 12.45, words('ZACHARY', '700 #px Georgia, serif', '#d9a94c')); else sign('z-disc2', [189.6, o], [192, o], 8.4, 10.8, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#3a2f27'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.48, 0, 7); c.fill(); c.fillStyle = '#b9a482'; c.font = `700 ${h * 0.8}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Z', w / 2, h * 0.54); });
+    if (seen22) sign('name-canopy', [195, -11.02], [210.5, -11.02], 11.75, 12.45, words('ZACHARY', '700 #px Georgia, serif', '#d9a94c')); else sign('z-disc3', [200.1, o], [201.7, o], 14.9, 16.5, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#3a2f27'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.48, 0, 7); c.fill(); c.fillStyle = '#b9a482'; c.font = `700 ${h * 0.8}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Z', w / 2, h * 0.54); });
   }
 
   // ---- the podium's roof: a planted strip along the front, a white kerb, gravel in under the rooms
@@ -159,11 +171,11 @@ export function hotelZachary(k: Kit, p: P2[]): number {
   // ---- four rows of rooms. From the drum up Clark they are one front: fascias from end to end, the glass set back between them
   const arc = [...ring.slice(44), ...ring.slice(0, 12)], join: SD = [36.4, GL], front: SD[] = [...arc, join], a1 = on(q13, q14, 13.5 / len(q13, q14)), w0 = on(q13, q12, 7 / len(q12, q13));
   const inn: SD = (() => { const l = len(q13, q14); return [-(q14[1] - q13[1]) / l, (q14[0] - q13[0]) / l]; })(), r1: SD = [a1[0] + inn[0] * 6, a1[1] + inn[1] * 6];
-  const FASC: [number, number][] = [[-0.3, -3], [1.2, -3], [1.2, -1.62], [1.08, -1.55], [1.08, -1.45], [1.2, -1.38], [1.2, -0.2], [1.36, -0.2], [1.36, 0], [-0.3, 0.02]];
-  const fascia = (l: SD[], y: number) => { line(l, FASC.slice(0, 7).map(([o, h]): [number, number] => [o, y + h]), SKIN.fascia); line(l, FASC.slice(6).map(([o, h]): [number, number] => [o, y + h]), SKIN.trim, new THREE.Color(1.15, 1.18, 1.2)); };
+  const DARK = new THREE.Color(0.34, 0.35, 0.36); // smooth grey sheet with a thin dark line along its top and its foot (2018 and 2022)
+  const fascia = (l: SD[], y: number) => { line(l, [[1.2, y - 2.86], [1.2, y - 0.16]], SKIN.fascia, GREY); line(l, [[-0.3, y - 3], [1.2, y - 3], [1.2, y - 2.86]], SKIN.trim, DARK); line(l, [[1.2, y - 0.16], [1.3, y - 0.16], [1.3, y]], SKIN.trim, DARK); line(l, [[1.3, y], [-0.3, y + 0.02]], SKIN.fascia, GREY); };
   /** One row of glass along a line, cut at the breaks given in feet from its start. */
   const glass = (a: SD, b: SD, f: number, cuts: number[], x = 0) => { const L = len(a, b), c = [0, ...cuts.filter(t => t > 0.4 && t < L - 0.4), L]; for (let i = 0; i + 1 < c.length; i++) W(on(a, b, c[i] / L), on(a, b, c[i + 1] / L), sill(f), sill(f + 1) - 3, PANE.suite, SKIN.fascia, x + c[i]); };
-  const fin = K(0x9aa3a6), column = K(0xe4e6e3);
+  const fin = K(0xddd6c2), column = K(0xbfcfcf); // both sampled from the 2018 photograph
   const whole: SD[] = [w0, q13, q14, ...front, [NB[1], GL], [NB[1], WALL]];
   for (let f = 0; f <= NF; f++) fascia(whole, sill(f));
   // under the lowest fascia the rooms overhang the shops
@@ -175,34 +187,34 @@ export function hotelZachary(k: Kit, p: P2[]): number {
     for (const [sa, sb] of [[join[0], BAY[0]], [BAY[1], NB[0]]]) {
       const cuts: number[] = []; for (let s = 26.1; s < 360; s += 26.2) for (const o of big ? [0, 5.2, 13.1, 21] : [0, 8.5, 17.7]) cuts.push(s + o - sa);
       glass([sa, GL], [sb, GL], f, cuts, sa - 78.5 + 262);
-      for (const s of COL) { if (s > sa && s < sb) bx(s - 0.65, s + 0.65, 21.9, 22.5, y0, y1, column); for (const o of big ? [-5.2, 5.2] : [-8.5, 8.5]) if (s + o > sa + 1 && s + o < sb - 1) bx(s + o - 0.25, s + o + 0.25, 21.05, GL + 0.05, y0, y1, fin); }
+      for (const s of COL) { if (s > sa && s < sb) bx(s - 0.97, s + 0.97, 21.9, 22.5, y0, y1, column); for (const o of big ? [-5.2, 5.2] : [-8.5, 8.5]) if (s + o > sa + 1 && s + o < sb - 1) bx(s + o - 0.14, s + o + 0.14, 21.5, GL + 0.05, y0, y1, fin); }
     }
     // the bay of balconies over the entrance, two pairs of doors in orange brick, and the narrow one at the north end
     for (const [sa, sb, holes] of [[BAY[0], BAY[1], [[1.6, 9.4], [13.6, 21.4]]], [NB[0], NB[1], [[1.2, 6.4]]]] as [number, number, number[][]][]) {
       const n1 = sb === NB[1]; wall([sa, WALL], [sb, WALL], y0, y1, SKIN.brick, holes.map(([x0, x1]) => ({ x0, x1, y0, y1: y0 + 7, pane: n1 ? PANE.hall : PANE.suite })), sa);
       W([sa, GL], [sa, WALL], y0, y1, PANE.none, SKIN.fascia); if (!n1) { W([sb, WALL], [sb, GL], y0, y1, PANE.none, SKIN.fascia); bx(210.2, 210.8, 21.5, WALL, y0, y1, K(0x2b2826)); }
-      flat([[sa, 21.2], [sb, 21.2], [sb, WALL], [sa, WALL]], y0 + 0.03, K(0x8d8b86)); flat([[sa, 21.2], [sb, 21.2], [sb, WALL], [sa, WALL]], y1 - 0.02, K(0xb9b7b1)); rail([sa, 21.4], [sb, 21.4], y0);
+      flat([[sa, 21.2], [sb, 21.2], [sb, WALL], [sa, WALL]], y0 + 0.03, K(0x8d8b86)); flat([[sa, 21.2], [sb, 21.2], [sb, WALL], [sa, WALL]], y1 - 0.02, K(0xb9b7b1)); pane([sa, 21.4], [sb, 21.4], y0);
     }
     // the corner on Addison: a balcony in the angle, its wall set back 6 ft (2017)
     flat([w0, q13, a1, r1], y0 + 0.03, K(0x8d8b86)); flat([w0, q13, a1, r1], y1 - 0.02, K(0xb9b7b1)); wall(w0, r1, y0, y1, SKIN.brick, [{ x0: 4.5, x1: 11.5, y0, y1: y0 + 7, pane: PANE.suite }]); W(r1, a1, y0, y1, PANE.none, SKIN.fascia);
-    rail(w0, q13, y0); rail(q13, a1, y0);
+    pane(w0, q13, y0); pane(q13, a1, y0);
   }
   // the west wall beside it: solid from the ground, a pair of windows to each row, three to each storey of shops (2017)
   for (let f = 0; f < NF; f++) wall(q12, w0, sill(f) - 3, f + 1 < NF ? sill(f + 1) - 3 : LOW, SKIN.brick, [{ x0: 3, x1: 10, y0: sill(f), y1: sill(f) + 7.6, pane: PANE.suite }]);
   wall(q12, q13, -0.7, 17.2, SKIN.brick, [3, 14, 25].map(x => wide(x, x + 8, 3.8, 12.5))); wall(q12, q13, 17.2, sill(0) - 3, SKIN.brick, [3, 14, 25].map(x => wide(x, x + 8)));
 
   // ---- the high block: brick from the rooms' roof to 93 ft, ribbed where the name stands, and a white roof
-  const pier: SD = [350.7, WALL];
+  const pier: SD = [350.7, WALL], PALER = new THREE.Color(1.27, 1.55, 1.7); // the band's brick is lighter and greyer than the shops' (17 June 2022)
   W([NB[1], WALL], pier, POD, LOW, PANE.none, SKIN.brick, NB[1]); W([341.2, WALL], [NB[1], WALL], POD, sill(0) - 3, PANE.none, SKIN.brick, 341.2); // the brick pier north of the balconies runs from the ground to the top
-  wall([BAY[0], WALL], pier, LOW, 81.9, SKIN.brick, [], BAY[0]); W([BAY[0], WALL], [225.5, WALL], 81.9, 91.5, PANE.none, SKIN.brick, BAY[0]); W([225.5, WALL], pier, 81.9, 91.5, PANE.none, SKIN.groove, 225.5); wall([BAY[0], WALL], pier, 91.5, BAND, SKIN.brick, [], BAY[0]);
+  wall([BAY[0], WALL], pier, LOW, 81.9, SKIN.brick, [], BAY[0], PALER); W([BAY[0], WALL], [221.5, WALL], 81.9, 91.5, PANE.none, SKIN.brick, BAY[0], PALER); W([221.5, WALL], pier, 81.9, 91.5, PANE.none, SKIN.groove, 221.5, PALER); wall([BAY[0], WALL], pier, 91.5, BAND, SKIN.brick, [], BAY[0], PALER);
   const terr: SD[] = [[45, 31.5], [55, 35], [75, 66], [178, 66], [BAY[0], WALL]];
   for (let i = 0, x = 0; i + 1 < terr.length; i++) { wall(terr[i], terr[i + 1], LOW, BAND, SKIN.brick, i === 1 ? [{ x0: 14, x1: 17.4, y0: LOW, y1: LOW + 7.4, pane: PANE.open }] : [], x); x += len(terr[i], terr[i + 1]); }
   const high: SD[] = [[BAY[0], WALL], pier, q4, q5, q6, q7, q8, q9, q12, [40, 98.2], ...terr.slice(0, 4)];
-  wall(q3, q4, POD, BAND, SKIN.brick, [], 377); wall(q4, q5, -0.7, BAND, SKIN.brick, [], 454);
+  wall(q3, q4, POD, LOW, SKIN.brick, [], 377); wall(q3, q4, LOW, BAND, SKIN.brick, [], 377, PALER); wall(q4, q5, -0.7, BAND, SKIN.brick, [], 454);
   // the second wing on the west, small windows in brick (not photographed)
   for (const [a, b] of [[q5, q6], [q6, q7], [q7, q8]] as [SD, SD][]) { const L = len(a, b), m = Math.max(1, Math.round(L / 12)); wall(a, b, -0.7, POD, SKIN.brick, [], 470); for (let f = 0; f < NF; f++) for (let i = 0; i < m; i++) W(on(a, b, i / m), on(a, b, (i + 1) / m), POD + FL * f, POD + FL * (f + 1), PANE.sash, SKIN.brick, 470 + L * i / m); wall(a, b, POD + FL * NF, BAND, SKIN.brick, [], 470); }
   wall(q8, q12, -0.7, BAND, SKIN.brick, [], 560); wall(q12, [47, 98.5], LOW, BAND, SKIN.brick, [], 0);
-  line(high, [[0, BAND - 0.35], [0.12, BAND - 0.35], [0.12, BAND + 0.12], [-0.9, BAND + 0.12], [-0.9, BAND - 0.7]], SKIN.black, WHITE, true); flat(high, BAND - 0.6, K(0xeceeec), rf, 48);
+  line(high, [[0, BAND - 0.35], [0.12, BAND - 0.35], [0.12, BAND + 0.12], [-0.9, BAND + 0.12], [-0.9, BAND - 0.7]], SKIN.trim, WHITE, true); flat(high, BAND - 0.6, K(0xeceeec), rf, 48);
   // the low wing behind it, about 21 ft
   for (const [a, b] of [[q9, q10], [q10, q11], [q11, q12]] as [SD, SD][]) wall(a, b, -0.7, 21, SKIN.dark, [], 300); line([q9, q10, q11, q12], [[0, 20.7], [0.15, 20.7], [0.15, 21.1], [-0.8, 21.1], [-0.8, 20.4]], SKIN.black); flat([q12, q9, q10, q11], 20.5, K(0xd9dbd8), rf, 48);
 
@@ -217,9 +229,9 @@ export function hotelZachary(k: Kit, p: P2[]): number {
   box([[350.9, 27], [356.5, 27], [356.5, 84], [351.6, 84]], 2.9, true); box([[265, 99.1], [265, 104.2], [56, 104.2], [56, 98.7]], 4.4, false);
 
   // ---- the roof over the rooms: a terrace behind a rail, floodlights in pairs along the ledge north of it
-  flat([[36, 21.6], [BAY[0], 21.6], [BAY[0], WALL], [178, 66], [75, 66], [55, 35], [45, 31.5]], LOW + 0.06, K(0xc7bfae)); rail([61, 25], [195, 25], LOW + 0.06); rail([195, 25], [195, 33], LOW + 0.06); bx(BAY[0], NB[1], 21.4, WALL, LOW - 0.4, LOW + 0.1, K(0xdddcd6));
-  for (let s = 206.5; s < 349; s += 10.9) for (const e of [-0.7, 0.7]) { bx(s + e - 0.45, s + e + 0.45, 22.1, 22.7, LOW + 0.5, LOW + 1.3, K(0xe8e8e4)); bx(s + e - 0.06, s + e + 0.06, 22.4, 22.5, LOW, LOW + 0.5, BLACK); }
-  bx(206, 349, 23.6, 23.7, LOW + 2.2, LOW + 2.3, K(0xc4c6c4)); for (let s = 206; s < 349; s += 9.5) bx(s - 0.05, s + 0.05, 23.6, 23.7, LOW, LOW + 2.2, K(0xc4c6c4));
+  flat([[36, 21.6], [BAY[0], 21.6], [BAY[0], WALL], [178, 66], [75, 66], [55, 35], [45, 31.5]], LOW + 0.06, K(0xc7bfae)); for (const y of [1.2, 2.3, 3.4]) { bx(61, 195, 24.97, 25.03, LOW + y, LOW + y + 0.07, BLACK); bx(194.97, 195.03, 25, 33, LOW + y, LOW + y + 0.07, BLACK); } for (let s = 61; s <= 195; s += 134 / 29) post(s, 25, LOW, LOW + 3.5, 0.06, BLACK, 4); for (const d of [29, 33]) post(195, d, LOW, LOW + 3.5, 0.06, BLACK, 4); /* thin bars on posts (2018) */ bx(BAY[0], NB[1], 21.4, WALL, LOW - 0.4, LOW + 0.1, K(0xdddcd6));
+  if (seen22) for (let s = 206.5; s < 349; s += s < 306 ? 10.9 : 4.2) for (const e of [-0.7, 0.7]) { post(s + e, 22.4, LOW + 0.5, LOW + 1.4, 0.42, K(0xf0f0ec), 10); bx(s + e - 0.06, s + e + 0.06, 22.4, 22.5, LOW, LOW + 0.5, BLACK); }
+  if (seen22) bx(206, 349, 23.6, 23.7, LOW + 2.2, LOW + 2.3, K(0xc4c6c4)); if (seen22) for (let s = 206; s < 349; s += 9.5) bx(s - 0.05, s + 0.05, 23.6, 23.7, LOW, LOW + 2.2, K(0xc4c6c4));
   for (let d = 31; d < 83; d += 10.2) bx(355.4, 356, d - 0.45, d + 0.45, LOW + 0.4, LOW + 1.2, K(0x26282a));
 
   // ---- the drum's top: tall clear glass with green columns inside it, a frosted band, a grey rim, the light blue roof
@@ -231,15 +243,15 @@ export function hotelZachary(k: Kit, p: P2[]): number {
   const ge = k.G(1, 0), gn = k.G(0, 1), toE = (q: P2) => q[0] * ge[0] + q[1] * ge[1], toN = (q: P2) => q[0] * gn[0] + q[1] * gn[1];
   // twelve pixels to the foot, north up; the word and the globe are placed by the June 2022 aerials (the firm's sign, drawn by hand)
   const roof = k.sign('zach-drumtop', 54, 28.5, (c, w, h) => {
-    const X = (e: number) => (e - CE + 54) * 12, Y = (m: number) => (CN + 28.5 - m) * 12, ink = '#2b3c4a';
-    c.fillStyle = '#97cde8'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,0.10)'; for (let e = -380; e < -276; e += 10) c.fillRect(X(e), 0, 3, h); // the laps of the sheet
-    c.save(); c.translate(X(-331), Y(-182)); c.scale(1, 0.44); c.fillStyle = '#c5e2ef'; c.beginPath(); c.arc(0, 0, 176, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 9;
+    const X = (e: number) => (e - CE + 54) * 12, Y = (m: number) => (CN + 28.5 - m) * 12, ink = '#3c4549';
+    c.fillStyle = '#78bde3'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,0.10)'; for (let e = -380; e < -276; e += 10) c.fillRect(X(e), 0, 3, h); // the laps of the sheet
+    c.save(); c.translate(X(-331), Y(-182)); c.scale(1, 0.44); c.fillStyle = '#b4d8ea'; c.beginPath(); c.arc(0, 0, 176, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 9;
     for (const a of [-0.45, 0.45]) { c.beginPath(); c.moveTo(-176 * Math.cos(a), 176 * Math.sin(a)); c.lineTo(176 * Math.cos(a), 176 * Math.sin(a)); c.stroke(); }
     for (const a of [55, 118]) { c.beginPath(); c.ellipse(0, 0, a, 176, 0, 0, 7); c.stroke(); } c.beginPath(); c.moveTo(0, -176); c.lineTo(0, 176); c.stroke();
     c.strokeStyle = ink; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 178, 0, 7); c.stroke(); c.lineWidth = 44; c.beginPath(); c.arc(0, 0, 150, 0.05, 5.45); c.stroke(); c.fillStyle = ink; c.fillRect(20, -22, 152, 50); c.restore();
     c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = '700 170px Rockwell, "Roboto Slab", Georgia, serif'; const s = 78 * 12 / c.measureText('Gallagher').width; c.save(); c.translate(X(-329), Y(-208)); c.scale(s, 0.95); c.fillText('Gallagher', 0, 0); c.restore();
   });
-  flat(ring, 98.35, K(0x97cde8), rf, 48); // solid under the picture
+  flat(ring, 98.35, K(0x78bde3), rf, 48); // solid under the picture
   k.B(F, 'zach-drumtop', roof, false).poly(ring.map(P), 98.5, WHITE, q => [(toE(q) - CE) / 108 + 0.5, (toN(q) - CN) / 57 + 0.5]);
   for (let i = 0; i < 8; i++) { const q = sd(k.G(-366 + i * 10.5, -196 + (i % 2) * 1.5)); post(q[0], q[1], 98.5, 101.2, 0.12, K(0x3b4046), 6); }
   for (let i = 0; i < 7; i++) { const q = sd(k.G(-362 + i * 10, CN + 24.5 - Math.abs(i - 3) * 0.8)); post(q[0], q[1], 98.5, 101, 0.12, K(0x3b4046), 6); }
@@ -255,26 +267,27 @@ export function hotelZachary(k: Kit, p: P2[]): number {
   for (const [s, d] of [[72.7, 97], [165.9, 93.5], [234, 90], [341, 73], [321, 54], [335.6, 64.5], [323, 78], [301.4, 82], [221.5, 52]]) { bx(s - 1, s + 1, d - 1, d + 1, RY, RY + 1.6, K(0xd4d7d6)); bx(s - 1.3, s + 1.3, d - 1.3, d + 1.3, RY + 1.6, RY + 1.9, K(0xb9bdbc)); }
 
   // ---- the name in dark letters on the ribs near the north end, and a Z round the corner
-  const slab = '700 #px Rockwell, "Roboto Slab", Georgia, serif', ink = '#1f2329';
-  sign('hotel', [324, WALL], [336.4, WALL], 91, 92.5, words('HOTEL', slab, ink)); sign('zachary', [314, WALL], [347, WALL], 85.2, 90, words('ZACHARY', slab, ink)); sign('way', [319.5, WALL], [342, WALL], 83, 84.2, words('AT GALLAGHER WAY', slab, ink));
-  sign('z', on(q3, q4, 4.5 / 77), on(q3, q4, 11 / 77), 84, 91, words('Z', slab, ink));
+  const slab = '700 #px Rockwell, "Roboto Slab", Georgia, serif', ink = '#171d2c';
+  for (const d of [0.15, -0.05, -0.25]) { const D = WALL + d; // three sheets one behind another give the letters their thickness
+    sign('hotel2', [324, D], [336, D], 89.75, 91.6, caps('HOTEL', slab, ink)); sign('zachary2', [314, D], [346.9, D], 84.3, 88.5, caps('ZACHARY', slab, ink)); sign('way2', [319.5, D], [342, D], 82, 83.2, caps('AT GALLAGHER WAY', slab, ink)); }
+  sign('z2', on(q3, q4, 5 / 77), on(q3, q4, 10 / 77), 83.6, 91.4, caps('Z', 'italic 400 #px Georgia, serif', '#14161a'));
 
   // ---- the shops: what each photograph shows, and no more
   sign('mcd', [97, 0], [112, 0], 13.6, 15.6, words("McDonald's", '700 #px Arial, sans-serif', '#ffffff', '#1d1f22')); bx(92.5, 97, -0.35, 0, 13.6, 15.6, K(0x1d1f22)); bx(112, 113.5, -0.35, 0, 13.6, 15.6, K(0x1d1f22));
   sign('arches', [93.6, -0.1], [96.4, -0.1], 13.7, 15.5, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = '#f2b61b'; c.lineWidth = w * 0.13; c.lineCap = 'butt'; for (const x of [0.29, 0.71]) { c.beginPath(); c.ellipse(w * x, h * 0.96, w * 0.2, h * 0.86, 0, Math.PI, 0); c.stroke(); } });
-  bx(143, 166, -0.3, 0, 13.6, 17.8, K(0x2b2624)); sign('wintrust' + (seen22 ? '22' : '18'), [147, -0.25], [161, -0.25], 13.9, 17.5, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f2f0ea'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (seen22) { c.font = `600 ${h * 0.6}px Georgia, serif`; const s = w * 0.96 / c.measureText('WINTRUST').width; c.save(); c.translate(w / 2, h * 0.42); c.scale(s, 1); c.fillText('WINTRUST', 0, 0); c.restore(); c.fillRect(w * 0.02, h * 0.82, w * 0.96, h * 0.05); }
+  bx(143, 166, -0.3, 0, 13.6, 17.8, K(0x2b2624)); sign('wintrust' + (seen22 ? '22b' : '18b'), [147, 0], [161, 0], 13.9, 17.5, (c, w, h) => { c.fillStyle = '#2b2624'; c.fillRect(0, 0, w, h); c.fillStyle = '#f2f0ea'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (seen22) { c.font = `600 ${h * 0.6}px Georgia, serif`; const s = w * 0.96 / c.measureText('WINTRUST').width; c.save(); c.translate(w / 2, h * 0.42); c.scale(s, 1); c.fillText('WINTRUST', 0, 0); c.restore(); c.fillRect(w * 0.02, h * 0.82, w * 0.96, h * 0.05); }
     else { c.font = `600 ${h * 0.5}px Georgia, serif`; const s = w * 0.96 / c.measureText('WINTRUST').width; c.save(); c.translate(w / 2, h * 0.32); c.scale(s, 1); c.fillText('WINTRUST', 0, 0); c.restore(); c.fillRect(w * 0.02, h * 0.62, w * 0.96, h * 0.02); c.fillRect(w * 0.02, h * 0.66, w * 0.96, h * 0.02); c.font = `600 ${h * 0.22}px Georgia, serif`; c.textAlign = 'right'; c.fillText('BANK', w * 0.98, h * 0.83); } });
   sign('westtown2', [175.6, -0.3], [184.8, -0.3], 13.4, 17.8, (c, w, h) => { // a painted board in the shape of a cloud
     c.clearRect(0, 0, w, h); c.fillStyle = '#17181a'; c.beginPath(); for (const [x, y, r] of [[0.16, 0.6, 0.15], [0.34, 0.36, 0.17], [0.55, 0.3, 0.16], [0.76, 0.4, 0.16], [0.86, 0.62, 0.13], [0.5, 0.7, 0.2], [0.3, 0.7, 0.16], [0.7, 0.72, 0.16]]) { c.moveTo(w * x + w * r, h * y); c.arc(w * x, h * y, w * r, 0, 7); } c.fill();
     for (const [x, y, k] of [[0.1, 0.5, '#c8553a'], [0.14, 0.62, '#d9a63c'], [0.09, 0.7, '#4d8f8a']] as [number, number, string][]) { c.fillStyle = k; c.beginPath(); c.ellipse(w * x, h * y, w * 0.03, h * 0.05, 0.5, 0, 7); c.fill(); } // a small coloured pattern
     c.fillStyle = '#f3f1ea'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [t, y, f] of [['WESTTOWN', 0.34, 0.2], ['BAKERY', 0.58, 0.26], ['+ TAP', 0.82, 0.18]] as [string, number, number][]) { c.font = `italic 700 ${h * f * 1.1}px "Brush Script MT", "Snell Roundhand", cursive`; c.fillText(t, w * 0.54, h * y, w * 0.78); } });
-  sign('bbq', [250, 0], [257.4, 0], 13.5, 16.4, words('BBQ', '900 #px Arial, sans-serif', '#f4f2ec'));
+  sign('bbq2', [250, 0], [257.3, 0], 13.4, 16.5, caps('BBQ', '900 #px Arial, sans-serif', '#f4f2ec'));
   if (seen22) {
-    sign('blues', [264.8, 0], [276, 0], 13.5, 16.2, words('BLUES', '900 #px Arial, sans-serif', '#f4f2ec')); sign('beer', [283, 0], [292, 0], 13.5, 16.2, words('BEER', '900 #px Arial, sans-serif', '#f4f2ec'));
+    sign('blues2', [264.8, 0], [276, 0], 13.5, 16.2, caps('BLUES', '900 #px Arial, sans-serif', '#f4f2ec')); sign('beer2', [283, 0], [292, 0], 13.5, 16.2, caps('BEER', '900 #px Arial, sans-serif', '#f4f2ec'));
     const star = words('BIG STAR', '900 #px Arial, sans-serif', '#e6b422'), nf = (x: number) => on(q3, q4, x / 77); sign('star22', [298.7, 0], [310, 0], 14.7, 16.8, star); sign('star22', on(q1, q2, 3 / 25.3), on(q1, q2, 13 / 25.3), 14.7, 16.8, star); sign('star22', nf(31), nf(49), 14.8, 17.4, star);
     // the patio round the north corner: a low painted wall 4 ft out from the pier, tables and yellow chairs
     bx(354, 354.7, 4, 75, 0, 3, K(0x5d7b80)); rail([341, 1.2], [354, 1.2], 0, BLACK, 3);
     for (let i = 0; i < 5; i++) { const s = 346, d = 3.6 + i * 4.4; post(s, d, 0, 2.4, 0.1, BLACK, 6); post(s, d, 2.4, 2.5, 1.2, K(0x6b5a48), 12); for (const e of [-2.1, 2.1]) { bx(s + e - 0.65, s + e + 0.65, d - 0.65, d + 0.65, 1.3, 1.5, K(0xd9b32a)); bx(s + e * 1.3 - 0.06, s + e * 1.3 + 0.06, d - 0.65, d + 0.65, 1.5, 2.9, K(0xd9b32a)); } }
-  } else sign('star18', [298.7, 0], [310, 0], 14.7, 16.8, words('BIG STAR', '900 #px Arial, sans-serif', '#e6b422', '#f2efe6'));
+  } else sign('star18b', [298.7, 0], [310, 0], 14.6, 16.9, caps('BIG STAR', '900 #px Arial, sans-serif', '#e6b422', '#f2efe6')); // on the bare brick, edged in white
   return DRUM;
 }
