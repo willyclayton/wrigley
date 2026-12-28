@@ -1,7 +1,9 @@
 import { boardAt, CLOCKS, gallagherOffice, railGlass } from './office';
 import { modernMat, PANE, SKIN } from './modern';
 import { AC_FOOT, AC_POD, AC_TOP, AC_UP, addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
+import { hotelZachary } from './zachary';
 import { plazaPeople, plazaThings } from './plaza';
+import { BANKS, columns, plazaGround } from './plazaGround';
 import { Clump, PLANT, PLANT_SHEET, drawPlants, plantCards, plantMat } from './planting';
 import { roofKit } from './roofs';
 import * as THREE from 'three';
@@ -21,7 +23,7 @@ import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import type { Man } from './bronze';
 import { Crowd } from './seating';
-import { streetWallAt, twoFaced, viewSpots } from './park';
+import { streetWallLength, twoFaced, viewSpots } from './park';
 import { bayLine } from './facade';
 import { walkFor } from './arrival';
 import { streetVendors } from './streetVendors';
@@ -443,7 +445,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   };
   const put = (o: THREE.Object3D | null) => { if (o) g.add(o); };
   /** Things that move on the city clock (engine.ts cityT): called with the time and the step, in seconds. */
-  const cityTicks: ((t: number, dt: number) => void)[] = [], clumps: Clump[] = [], treesAt: P2[] = [];
+  const WAVE_S = 366; // south edge of Waveland's sidewalk
+  const cityTicks: ((t: number, dt: number) => void)[] = [], clumps: Clump[] = [], treesAt: P2[] = [], gwRim: [P2, P2][] = []; // gwRim: the plaza's edge along Clark's sidewalk, 2017 on, northward
   let trainArrivals = (_t0: number, _t1: number) => 0;
   /** A flat or sloping four-cornered face given as three.js points in ring order, turned to face `want`. */
   const ring = (gb: GB, q: number[][], k: THREE.Color, uvFt: number, want: number[] = [0, 1, 0], uv?: number[]) => {
@@ -475,7 +478,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // the ballpark's own block is paved wherever the park does not cover it
     // red clay pavers inside the property line from 2008: the Clark plaza and Gate D by 2008-10, the corner by 2010-14
     // (research/catalog/facade-old.md; the corner is paved with the rest from 2008, an assumption)
-    if (year >= 2008) B('streets', 'apronBrick', CT.groundMat('apronBrick', CT.brickPavers, 0, 0.5), false).poly(PARK_BLOCK, -0.45, WHITE, flatUV(64));
+    if (year >= 2008) B('streets', 'apronBrick', CT.groundMat(year >= 2017 ? 'apronBrick17' : 'apronBrick', year >= 2017 ? CT.brickPavers17 : () => CT.brickPavers(), 0, 0.5), false).poly(PARK_BLOCK, -0.45, WHITE, flatUV(64));
     // to 1929: light, even stone screenings, rolled. No photograph shows this ground, so the surface is an assumption; what is
     // documented is that it was open space, kept for shops never built and used for automobiles (research/catalog/early-outside.md)
     else B('streets', 'apron', CT.groundMat('apron3' + (year < 1930), () => CT.paving(year < 1930 ? 'screenings' : 'alleyConc'), 0, 0.5), false).poly(PARK_BLOCK, -0.45, K(year < 1930 ? 0xf2eee4 : 0xd0cec8), flatUV(64));
@@ -506,8 +509,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
 
     // the park-side sidewalks are red pavers: Waveland and Sheffield from the 2006 bleacher rebuild (2006-07 street-wall
     // photographs), Clark and Addison from 2015 (handoff 3C.6; research/catalog/facade-old.md)
-    const pavers = B('streets', 'walkBrick', CT.groundMat('walkBrick', CT.brickPavers, 1, 0.5), false);
+    const pavers = B('streets', 'walkBrick', CT.groundMat(year >= 2017 ? 'walkBrick17' : 'walkBrick', year >= 2017 ? CT.brickPavers17 : () => CT.brickPavers(), 1, 0.5), false);
     const parkSide = (pc: Piece, sg: number, d: number) => pointInPoly([pc.m[0] + pc.n[0] * sg * d, pc.m[1] + pc.n[1] * sg * d], PARK_BLOCK);
+    /** Clark's east side along Gallagher Way, 2017 on: the plaza's own pavers up to the curb (plazaGround.ts). */
+    const gwSide = (pc: Piece, sg: number) => { const [e, n] = toGrid(pc.m); return year >= 2017 && /Clark/.test(pc.r.name) && n > -138 && n < WAVE_S && toGrid([pc.m[0] + pc.n[0] * sg * 10, pc.m[1] + pc.n[1] * sg * 10])[0] > e; };
     const parkWalk = (pc: Piece, sg: number, d: number) => parkSide(pc, sg, d)
       && (/Waveland|Sheffield/.test(pc.r.name) ? year >= 2006 : /Clark|Addison/.test(pc.r.name) ? year >= 2015 : false);
     // No grass on the park side of Waveland and Sheffield from 1923: the Tribune's photograph of the bombed ticket booths (October 1923,
@@ -522,7 +527,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const out = parkCurb(year, pc, sg), oa = out == null ? 0 : parkCurb(year, pc, sg, pc.a)! - out, ob = out == null ? 0 : parkCurb(year, pc, sg, pc.b)! - out; // the new curb is not parallel to the street everywhere
         const band = (gb: GB, d0: number, y0: number, d1: number, y1: number, k: THREE.Color, want = [0, 1, 0]) => { const f = (d: number, o: number) => (d < r.hw + r.walk ? d + o : d); ring(gb, [at(pc.a, f(d0, oa), y0), at(pc.b, f(d0, ob), y0), at(pc.b, f(d1, ob), y1), at(pc.a, f(d1, oa), y1)], k, 20, want); };
         const bare = year >= 1923 && /Waveland|Sheffield/.test(r.name) && (out != null || parkSide(pc, sg, r.hw + r.walk + 4));
-        const pw = r.green && !bare ? Math.min(8, r.walk * 0.42) : 0, d0 = out ?? r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = r.hw + r.walk;
+        const gw = gwSide(pc, sg), pw = r.green && !bare && !gw ? Math.min(8, r.walk * 0.42) : 0, d0 = out ?? r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = r.hw + r.walk;
         band(walk, d0, Y_ROAD, d0, 0, curbK, [-pc.n[0] * sg, 0.2, pc.n[1] * sg]); band(walk, d0, 0, d1, 0, curbK);
         if (pw) band(grass, d1, 0, d2, 0, green);
         // The verge on Sheffield's far side stands inside a low rail of dark pipe, knee high, along the curb and along the walk with a
@@ -532,9 +537,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           const [e, n] = toGrid([pc.m[0] + pc.n[0] * sg * d1, pc.m[1] + pc.n[1] * sg * d1]);
           if (e > SHEFFIELD_E && n > ADDISON_N + 34 && n < 366) verge(B('streets', 'plain'), pc.a, pc.b, pc.n, sg, d1 + 0.5, d2 - 0.25);
         }
-        if (out != null || parkWalk(pc, sg, d3 + 4)) band(pavers, d2, 0, d3, 0, WHITE); else band(walk, d2, 0, d3, 0, conc);
+        if (!gw) { if (out != null || parkWalk(pc, sg, d3 + 4)) band(pavers, d2, 0, d3, 0, WHITE); else band(walk, d2, 0, d3, 0, conc); }
         // the run-off beyond the sidewalk lies over the park's apron on the park side: brick with it from 2008
-        if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pavers, d3, 0, d3 + 13, Y_BASE, WHITE);
+        if (gw) { const e = (q: P2, o: number): P2 => [q[0] + pc.n[0] * sg * (d3 + o), q[1] + pc.n[1] * sg * (d3 + o)], a = e(pc.a, 0), b = e(pc.b, 0); gwRim.push((pc.t[0] * pc.n[1] - pc.t[1] * pc.n[0]) * sg > 0 ? [b, a] : [a, b]); }
+        else if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pavers, d3, 0, d3 + 13, Y_BASE, WHITE);
         else band(r.green && !bare ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green && !bare ? green : conc);
       }
     }
@@ -769,27 +775,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   };
 
   // ---- Hotel Zachary, 2018 on (L.9) ------------------------------------------------------------------------------------
-  // From the 2018 photographs across Gallagher Way and up Clark (research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_
-  // 43344242442.jpg, research/img/p2/clark/42675599654.jpg) and the 2022 aerials from over Gallagher Way and from behind home
-  // plate (research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg, Sea Cow, CC BY-SA 4.0; research/img/1988-2025/Wrigley_
-  // Field_NE.jpg); colours as measured in research/catalog/gallagher.md, row 4. A two-storey podium of red-orange brick runs the
-  // whole footprint: shop windows in black frames, big upper windows, and on the Clark side two terraces cut down to one storey
-  // under timber pergolas; the rest of its roof along Clark is planted. Set back about 25 ft from Clark stands a slab of five room
-  // floors in bands of green-grey glass and grey fascias, broken by a recessed brick bay of glass-railed balconies; from the
-  // drum to the entrance tower it stops there under a railed roof, north of it a band of grooved red-tan brick about 15 ft high
-  // tops it, carrying "HOTEL / ZACHARY / AT GALLAGHER WAY" and a "Z" round the corner. Behind the slab a brick block rises to
-  // the band's height. A charcoal brick entrance tower stands on the podium's face. At the Addison corner the podium carries
-  // McDonald's (3610 N Clark, OpenStreetMap node 5834769443); above it a glass drum, not round but an oval about 107 by 56 ft with
-  // its long side on Addison (its rim traced in public/photos/aerial-clark-addison-2022.jpg, whose camera is solved; the west end is
-  // taken from the word being centred), rises to a light blue roof with "Gallagher" along the south edge and the firm's globe over
-  // it, drawn from the photograph (no free file of it). Seven levels (OpenStreetMap) are the podium's two and the five
-  // of glass (Q.14). Where things stand along the face is measured in the 2022 aerial with a perspective fit and checked against
-  // the 2018 photographs, ±20 ft. Shop signs as read in 2018
-  // (McDONALD'S, WINTRUST BANK, WESTTOWN BAKERY + TAP, BIG STAR); the two only partly legible ("BRICK…", "BBQ SMOKE…") are blank
-  // panels. Held to 2025, an assumption. The west and north faces are not photographed: brick with punched windows, an assumption.
-  const ZACH = 424621447, Z_POD = 30, Z_DECK = 21, Z_FL = 10.6, Z_NF = 5, Z_LOW = Z_POD + Z_NF * Z_FL, Z_HIGH = Z_LOW + 15, Z_DRUMTOP = Z_HIGH + 0.8;
-  // along the Clark face, feet north of its south end where the rounded corner starts; depth is feet in from the Clark wall
-  const Z_SET = 26, Z_FRONT = 46, Z_TOPS = 200, Z_T1 = [100, 170], Z_TWR = [170, 194], Z_T2 = [204, 290], Z_BAY = [172, 196];
+  // Built in zachary.ts; its planted roofs and its way of hanging signs serve the buildings of 2022 and after too.
+  const ZACH = 424621447;
   const zGreen = () => { // the planted roofs: sedum in flower, yellow-green in both June 2022 aerials, here and at Addison & Clark
     const m = canvasMat('zach-green', 240, 240, c => { c.fillStyle = '#9a9c3c'; c.fillRect(0, 0, 240, 240); for (let k = 0; k < 900; k++) { c.fillStyle = ['#b0ac3a', '#7d8c36', '#a49a4c'][k % 3]; c.fillRect(240 * hash(k * 1.3), 240 * hash(k * 2.7 + 5), 3, 3); } }) as THREE.MeshStandardMaterial;
     if (m.map!.wrapS !== THREE.RepeatWrapping) { m.map!.wrapS = m.map!.wrapT = THREE.RepeatWrapping; m.map!.needsUpdate = true; }
@@ -800,153 +787,6 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const L = dist(a, b), nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, o = 0.4;
     gb.wall([a[0] + nx * o, a[1] + ny * o], [b[0] + nx * o, b[1] + ny * o], y0, y1, 0, 1, 0, 1, WHITE);
   };
-  const zSignMat = (key: string, wFt: number, hFt: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) => canvasMat('zach-sign-' + key, Math.round(wFt * 24), Math.round(hFt * 24), draw, 0, true);
-  /** The part of a polygon where f(q) >= k (or <= k); a counter-clockwise polygon stays counter-clockwise. */
-  const clipF = (poly: P2[], f: (q: P2) => number, k: number, above: boolean): P2[] => {
-    const out: P2[] = [];
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a) - k, fb = f(b) - k, ia = above ? fa >= 0 : fa <= 0, ib = above ? fb >= 0 : fb <= 0;
-      if (ia) out.push(a);
-      if (ia !== ib) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
-    }
-    return out;
-  };
-  const hotelZachary = (b: ContextData['buildings'][0]) => {
-    const A = analyse(net, 'b' + b.id, b.p), p = A.p, F = 'hotel', n = p.length;
-    const mw = B(F, 'modern') as Walls, zb = 0.63;
-    /** Wall from a to c between two heights, cut in bays about w wide; s0: feet along the front so far. */
-    const Z = (a: P2, c: P2, y0: number, y1: number, pane: number, skin: number, w = 1e9, s0 = 0, k = WHITE) => { const l = dist(a, c), m = Math.max(1, Math.round(l / w)); for (let i = 0; i < m; i++) { const q = (t: number): P2 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; mw.panel(q(i / m), q((i + 1) / m), y0, y1, pane, skin, k, zb, hash(y0 * 1.7 + (s0 + l * i / m) * 0.31), s0 + l * i / m); } };
-    /** The podium's wall: shops in black frames between brick piers, a band for the signs, and over it wide windows or a terrace. */
-    const podium = (a: P2, c: P2, s0: number, two: boolean) => { Z(a, c, -0.7, 15.6, PANE.shop, SKIN.brick, 20, s0); if (two) { Z(a, c, 15.6, 18.6, PANE.none, SKIN.brick, 1e9, s0); Z(a, c, 18.6, Z_POD, PANE.loft, SKIN.brick, 20, s0); } else { Z(a, c, 15.6, Z_DECK, PANE.none, SKIN.brick, 1e9, s0); B(F, 'glassrail', railGlass(), false).wall(a, c, Z_DECK, Z_DECK + 3.5, 0, 1, 0, 1, WHITE); }
-      mw.run([a, c], [[0, (two ? Z_POD : Z_DECK) - 0.7], [0.25, (two ? Z_POD : Z_DECK) - 0.7], [0.25, (two ? Z_POD : Z_DECK) + 0.15], [-1, (two ? Z_POD : Z_DECK) + 0.2]], SKIN.brick, WHITE, zb); };
-    const plain = B(F, 'plain');
-    // the Clark face is the longest side; footprints run counter-clockwise, so it runs south to north with the inside on its left
-    let ci = 0; for (let i = 0; i < n; i++) if (dist(p[i], p[(i + 1) % n]) > dist(p[ci], p[(ci + 1) % n])) ci = i;
-    const a0 = p[ci], c0 = p[(ci + 1) % n], L = dist(a0, c0), dir: P2 = [(c0[0] - a0[0]) / L, (c0[1] - a0[1]) / L], nIn: P2 = [-dir[1], dir[0]], ang = Math.atan2(dir[1], dir[0]);
-    const S = (q: P2) => (q[0] - a0[0]) * dir[0] + (q[1] - a0[1]) * dir[1], D = (q: P2) => (q[0] - a0[0]) * nIn[0] + (q[1] - a0[1]) * nIn[1];
-    const pt = (s: number, d: number): P2 => [a0[0] + dir[0] * s + nIn[0] * d, a0[1] + dir[1] * s + nIn[1] * d];
-    const floors = (pane: number, skin: number, a: P2, c: P2, s0: number, w = 1e9, z0 = Z_POD, z1 = Z_LOW) => { const nf = Math.max(1, Math.round((z1 - z0) / Z_FL)); for (let f = 0; f < nf; f++) Z(a, c, z0 + (z1 - z0) * f / nf, z0 + (z1 - z0) * (f + 1) / nf, pane, skin, w, s0); };
-    // the drum's middle and half its length and depth, on the grid
-    const CE = -329, CN = -190, RE = 53.5, RN = 28, C: P2 = fromGrid(CE, CN), sC = S(C);
-    const inT = (s: number) => (s > Z_T1[0] && s < Z_T1[1]) || (s > Z_T2[0] && s < Z_T2[1]);
-    const cutAt = (sA: number, sB: number, at: number[]) => [sA, ...at.filter(s => s > sA + 0.05 && s < sB - 0.05), sB].sort((x, y) => x - y);
-
-    // ---- the podium
-    for (let i = 0; i < n; i++) {
-      const q0 = p[i], q1 = p[(i + 1) % n], l = dist(q0, q1); if (l < 0.05) continue;
-      if (i !== ci) { if (A.face[i] || S(q0) < sC) podium(q0, q1, 0, true); else floors(PANE.sash, SKIN.brick, q0, q1, 0, 11, -0.7, Z_POD); continue; }
-      const cuts = cutAt(0, L, [Z_T1[0], Z_T1[1], Z_T2[0], Z_T2[1]]);
-      for (let k = 0; k + 1 < cuts.length; k++) {
-        const x0 = pt(cuts[k], 0), x1 = pt(cuts[k + 1], 0);
-        podium(x0, x1, cuts[k], !inT((cuts[k] + cuts[k + 1]) / 2));
-      }
-    }
-    // the terraces: a deck one storey up, brick ends, and a pergola of timber beams on two girders
-    const strip = clipF(p, D, Z_SET, false), timber = K(0x6e4a2e);
-    for (const [ta, tb] of [Z_T1, Z_T2]) {
-      const deck = clipF(clipF(strip, S, ta, true), S, tb, false);
-      if (deck.length >= 3) plain.poly(deck, Z_DECK + 0.05, K(0x8d8478), flatUV(10));
-      Z(pt(ta, 0), pt(ta, Z_SET), Z_DECK, Z_POD, PANE.none, SKIN.brick); Z(pt(tb, Z_SET), pt(tb, 0), Z_DECK, Z_POD, PANE.none, SKIN.brick);
-      for (let s = ta + 2; s < tb - 1; s += 3.5) { const m = pt(s, Z_SET / 2); plain.box(m[0], m[1], Z_POD - 1, 0.6, 0.9, Z_SET - 2, ang, timber); }
-      for (const d of [2.5, Z_SET - 3]) {
-        const m = pt((ta + tb) / 2, d); plain.box(m[0], m[1], Z_POD - 2, tb - ta - 2, 1, 0.8, ang, timber);
-        for (let s = ta + 2; s < tb; s += 16) { const q = pt(s, d); plain.box(q[0], q[1], Z_DECK, 0.8, Z_POD - 2 - Z_DECK, 0.8, ang, timber); }
-      }
-    }
-    // the planted roof: the south end round the drum, and along Clark where there is no terrace
-    for (const g of [clipF(p, S, sC, false), ...[[sC, Z_T1[0]], [Z_T1[1], Z_T2[0]], [Z_T2[1], 1e4]].map(([x, y]) => clipF(clipF(strip, S, x, true), S, y, false))])
-      if (g.length >= 3) B(F, 'zach-green', zGreen()).poly(g, Z_POD + 0.2, WHITE, flatUV(20));
-    // the entrance tower: a charcoal brick box standing 2 ft proud of the podium, 40 ft high, back to the slab
-    { const [ta, tb] = Z_TWR, f0 = pt(ta, -2), f1 = pt(tb, -2), r0 = pt(ta, Z_SET), r1 = pt(tb, Z_SET);
-      for (const [ya, yb, pn] of [[-0.7, 14.5, PANE.shop], [14.5, 17, PANE.none], [17, 38, PANE.loft], [38, 40, PANE.none]]) Z(f0, f1, ya, yb, pn, SKIN.charcoal);
-      Z(r0, f0, -0.7, 40, PANE.none, SKIN.charcoal); Z(f1, r1, -0.7, 40, PANE.none, SKIN.charcoal); mw.run([r0, f0, f1, r1], [[0, 39.4], [0.3, 39.4], [0.3, 40.4], [-1, 40.4], [-1, 40]], SKIN.black, WHITE, zb);
-      { const c0 = pt((ta + tb) / 2, -5); plain.box(c0[0], c0[1], 14.2, tb - ta - 5, 0.9, 6.5, ang, K(0x26231f)); } // the canopy over the doors (2018)
-      plain.poly([f0, f1, r1, r0], 40, K(0x5f5856), flatUV(10)); }
-
-    // ---- above the podium: the slab along Clark (low near the drum, under the band to the north) and the block behind it
-    const U = clipF(clipF(p, D, Z_SET, true), S, sC, true);
-    const front = clipF(U, D, Z_SET + Z_FRONT, false), back = clipF(U, D, Z_SET + Z_FRONT, true);
-    const low = clipF(front, S, Z_TOPS, false), high = clipF(front, S, Z_TOPS, true);
-    const on = (q0: P2, q1: P2, f: (q: P2) => number, k: number) => Math.abs(f(q0) - k) < 0.05 && Math.abs(f(q1) - k) < 0.05;
-    const edges = (poly: P2[], fn: (q0: P2, q1: P2) => void) => { for (let i = 0; i < poly.length; i++) { const q0 = poly[i], q1 = poly[(i + 1) % poly.length]; if (dist(q0, q1) > 0.05) fn(q0, q1); } };
-    // the slab's Clark face runs south to north: level-2 glass behind the terraces, the room floors (or the bay), and the band
-    const face = (q0: P2, q1: P2, band: boolean) => {
-      const cuts = cutAt(S(q0), S(q1), [Z_T1[0], Z_T1[1], Z_T2[0], Z_T2[1], Z_BAY[0], Z_BAY[1]]);
-      for (let k = 0; k + 1 < cuts.length; k++) {
-        const sa = cuts[k], sb = cuts[k + 1], m = (sa + sb) / 2, x0 = pt(sa, Z_SET), x1 = pt(sb, Z_SET);
-        if (inT(m)) Z(x0, x1, Z_DECK, Z_POD, PANE.strip, SKIN.black, 25, sa);
-        if (m > Z_BAY[0] && m < Z_BAY[1]) floors(PANE.balcony, SKIN.brick, x0, x1, sa, 12); else floors(PANE.room, SKIN.fascia, x0, x1, sa);
-        if (band) Z(x0, x1, Z_LOW, Z_HIGH, PANE.none, SKIN.groove, 1e9, sa);
-      }
-    };
-    const railK = K(0xa3a8aa);
-    edges(low, (q0, q1) => { if (on(q0, q1, D, Z_SET)) { face(q0, q1, false); B(F, 'railing').wall(q0, q1, Z_LOW, Z_LOW + 3.5, 0, dist(q0, q1) / 3, 0, 1, railK); } });
-    edges(high, (q0, q1) => {
-      if (on(q0, q1, D, Z_SET)) face(q0, q1, true);
-      else if (on(q0, q1, S, Z_TOPS)) Z(q0, q1, Z_LOW, Z_HIGH, PANE.none, SKIN.groove);
-      else if (!on(q0, q1, D, Z_SET + Z_FRONT)) { floors(PANE.room, SKIN.fascia, q0, q1, 0); Z(q0, q1, Z_LOW, Z_HIGH, PANE.none, SKIN.groove); }
-    });
-    edges(back, (q0, q1) => {
-      if (on(q0, q1, D, Z_SET + Z_FRONT)) { const sb = Math.min(S(q1), Z_TOPS); if (sb > S(q0) + 0.05) Z(q0, pt(sb, Z_SET + Z_FRONT), Z_LOW, Z_HIGH, PANE.none, SKIN.brick, 1e9, 0, K(0xf0dcd4)); }
-      else floors(PANE.sash, SKIN.brick, q0, q1, 0, 11, Z_POD, Z_HIGH);
-    });
-    if (low.length >= 3) B(F, 'roof', undefined, false).poly(low, Z_LOW + 0.3, K(0xb4b5b0), flatUV(48));
-    for (const r of [high, back]) if (r.length >= 3) B(F, 'roof', undefined, false).poly(r, Z_HIGH - 1.4, K(0xd3d5d1), flatUV(48));
-    for (const r of [high, back]) if (r.length >= 3) { const o = obb(r); roofKit(plain, { p: r, ...o, y: Z_HIGH - 1.4, area: o.hl * o.hs * 4, year, modern: true, id: 7 + r.length, clear: q => nearestEdge(q, r) }); } // machines in rows on its roof (2022 aerial); which and where is made up
-    // the louvred box over the machinery on the main roof (2022 aerial)
-    { const m = pt(280, Z_SET + 36); plain.box(m[0], m[1], Z_HIGH - 1.4, 44, 9, 28, ang, K(0x56595c)); }
-
-    // ---- the drum: five floors of glass and a tall top band, a grey rim, and the light blue roof with the name
-    const NS = 64, ring: P2[] = [], circ = 264, sq = (x: number) => Math.sign(x) * Math.abs(x) ** (2 / 2.4);
-    for (let k = 0; k < NS; k++) { const t = k / NS * Math.PI * 2; ring.push(fromGrid(CE + RE * sq(Math.cos(t)), CN + RN * sq(Math.sin(t)))); }
-    for (let k = 0; k < NS; k++) {
-      const q0 = ring[k], q1 = ring[(k + 1) % NS], s0 = k / NS * circ;
-      floors(PANE.room, SKIN.fascia, q0, q1, s0); Z(q0, q1, Z_LOW, Z_DRUMTOP - 1.2, PANE.room, SKIN.fascia, 1e9, s0);
-      plain.wall(q0, q1, Z_DRUMTOP - 1.2, Z_DRUMTOP + 0.6, 0, 1, 0, 1, K(0x9aa0a3));
-    }
-    const dm = canvasMat('zach-drumroof', 1296, 684, (cx, w, h) => {
-      // twelve pixels to the foot, north up; every place on it is read from the June 2022 aerial
-      const X = (e: number) => (e - CE + 54) * 12, Y = (n: number) => (CN + 28.5 - n) * 12, ink = '#22303f';
-      cx.fillStyle = '#97cde8'; cx.fillRect(0, 0, w, h);
-      cx.fillStyle = 'rgba(255,255,255,0.10)'; for (let e = -380; e < -276; e += 10) cx.fillRect(X(e), 0, 3, h); // the laps of the sheet
-      cx.save(); cx.translate(X(-331), Y(-182)); cx.scale(1, 0.44);
-      cx.fillStyle = '#dcebf2'; cx.beginPath(); cx.arc(0, 0, 176, 0, 7); cx.fill(); cx.strokeStyle = '#8fb4c8'; cx.lineWidth = 9;
-      for (const a of [-0.55, 0, 0.55]) { cx.beginPath(); cx.moveTo(-176 * Math.cos(a), 176 * Math.sin(a)); cx.lineTo(176 * Math.cos(a), 176 * Math.sin(a)); cx.stroke(); }
-      for (const a of [60, 120]) { cx.beginPath(); cx.ellipse(0, 0, a, 176, 0, 0, 7); cx.stroke(); }
-      cx.strokeStyle = ink; cx.lineWidth = 40; cx.beginPath(); cx.arc(0, 0, 160, 0.1, 5.4); cx.stroke(); cx.fillStyle = ink; cx.fillRect(20, -20, 160, 46); cx.restore();
-      cx.fillStyle = ink; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = '700 170px Rockwell, "Roboto Slab", Georgia, serif';
-      const k = 78 * 12 / cx.measureText('Gallagher').width; cx.save(); cx.translate(X(-329), Y(-208)); cx.scale(k, 0.95); cx.fillText('Gallagher', 0, 0); cx.restore();
-    });
-    B(F, 'zach-drumroof', dm, false).poly(ring, Z_DRUMTOP + 0.3, WHITE, q => { const t = toGrid(q); return [(t[0] - CE) / 108 + 0.5, (t[1] - CN) / 57 + 0.5]; });
-    for (let i = 0; i < 8; i++) { const q = fromGrid(-366 + i * 10.5, -196 + (i % 2) * 1.5); plain.box(q[0], q[1], Z_DRUMTOP + 0.3, 0.5, 1.6, 0.5, 0, K(0xd4d8da)); } // a row of vent pipes (same aerial)
-
-    // ---- signs: the name on the band near the north end and a "Z" round the corner, and the shop signs in the podium's sign band
-    const sN = Math.max(...high.filter(q => Math.abs(D(q) - Z_SET) < 0.05).map(S));
-    { const sa = sN - 80, sb = sN - 16, gb = B(F, 'zach-sign-name', zSignMat('name', sb - sa, 13, (cx, w, h) => {
-        cx.fillStyle = '#3b3532'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-        cx.font = `700 ${h * 0.16}px Georgia, "Times New Roman", serif`; cx.fillText('HOTEL', w / 2, h * 0.14);
-        cx.font = `700 ${h * 0.5}px Georgia, "Times New Roman", serif`; const k = Math.min(1, w * 0.96 / cx.measureText('ZACHARY').width); cx.save(); cx.translate(w / 2, h * 0.5); cx.scale(k, 1); cx.fillText('ZACHARY', 0, 0); cx.restore();
-        cx.font = `700 ${h * 0.11}px Georgia, "Times New Roman", serif`; cx.fillText('AT GALLAGHER WAY', w / 2, h * 0.86);
-      }));
-      zSign(gb, pt(sa, Z_SET), pt(sb, Z_SET), Z_LOW + 1, Z_LOW + 14); }
-    edges(high, (q0, q1) => {
-      if (on(q0, q1, D, Z_SET) || on(q0, q1, S, Z_TOPS) || on(q0, q1, D, Z_SET + Z_FRONT) || D(q0) > Z_SET + 1) return;
-      const l = dist(q0, q1), at = (x: number): P2 => [q0[0] + (q1[0] - q0[0]) * x / l, q0[1] + (q1[1] - q0[1]) * x / l];
-      zSign(B(F, 'zach-sign-z', zSignMat('z', 8, 9, (cx, w, h) => { cx.fillStyle = '#3b3532'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = `700 ${h * 0.9}px Georgia, "Times New Roman", serif`; cx.fillText('Z', w / 2, h * 0.52); })), at(4), at(12), Z_LOW + 3, Z_LOW + 12);
-    });
-    const shop = (key: string, sa: number, sb: number, draw: (cx: CanvasRenderingContext2D, w: number, h: number) => void) => zSign(B(F, 'zach-sign-' + key, zSignMat(key, sb - sa, 2.6, draw)), pt(sa, 0), pt(sb, 0), 15.8, 18.4);
-    const words = (bg: string, fg: string, text: string, font: string) => (cx: CanvasRenderingContext2D, w: number, h: number) => {
-      cx.fillStyle = bg; cx.fillRect(0, 0, w, h); cx.fillStyle = fg; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = font.replace('#', String(Math.round(h * 0.62)));
-      const k = Math.min(1, w * 0.9 / cx.measureText(text).width); cx.save(); cx.translate(w / 2, h * 0.54); cx.scale(k, 1); cx.fillText(text, 0, 0); cx.restore();
-    };
-    shop('mcd', 48, 78, words('#1d1f22', '#ffffff', 'McDonald\'s', '700 #px Arial, sans-serif'));
-    shop('wintrust', 118, 146, words('#1d1f22', '#f2f0ea', 'WINTRUST BANK', '700 #px Georgia, serif'));
-    shop('westtown', 150, 168, words('#1f3a4a', '#f4e9c8', 'WESTTOWN BAKERY + TAP', '800 #px Arial, sans-serif'));
-    shop('blankA', 214, 244, (cx, w, h) => { cx.fillStyle = '#2a2523'; cx.fillRect(0, 0, w, h); });
-    shop('blankB', 254, 284, (cx, w, h) => { cx.fillStyle = '#2a2523'; cx.fillRect(0, 0, w, h); });
-    shop('bigstar', L - 30, L - 6, words('#d9a521', '#1d1f22', 'BIG STAR', '900 #px Arial, sans-serif'));
-    return Z_DRUMTOP;
-  };
 
   const kit: Kit = { B, G: fromGrid, ang: ANG_E, year, sign: (key, w, h, draw) => canvasMat('sg-' + key, Math.round(w * 24), Math.round(h * 24), draw, 0, true), green: zGreen, glass: railGlass, put: zSign, roofs: (p, y, a, id) => roofKit(B('newBuild', 'plain'), { p, ...obb(p), y, area: a, year, modern: true, id, clear: q => nearestEdge(q, p) }) };
   if (year === 2022) steelFrame(kit); // June 2022; no photograph shows the site between September 2021 and then
@@ -955,7 +795,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (SKIP.has(b.id) || (BUILT[b.id] ?? FEATURES[feat].from) > year) continue;
     if (b.p.length < 3) continue;
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
-    if (b.id === ZACH) { heights.set(b.id, hotelZachary(b)); continue; }
+    if (b.id === ZACH) { heights.set(b.id, hotelZachary(kit, A.p)); continue; }
     if (feat === 'gallagher') { heights.set(b.id, 72); continue; } // built whole, in office.ts
     if (b.id === 445947686) { heights.set(b.id, addisonClark(kit)); continue; }
     if (b.id === 1265638381) { heights.set(b.id, sportsbook(kit)); continue; }
@@ -1891,7 +1731,6 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const boxes = (name: string) => (year >= 2018 && /Clark/.test(name) ? 2.6 : 0);
   /** East edge of Clark's east sidewalk for a grid north. */
   const clarkEdge = (n: number) => clarkE(n) + 34;
-  const WAVE_S = 366; // south edge of Waveland's sidewalk
   // the whole triangle between the park's west wall, Waveland and Clark, and its parts
   const TRI: P2[] = gp([[-226, WAVE_S], [clarkEdge(WAVE_S), WAVE_S], [clarkEdge(60), 60], [clarkEdge(-122), -122], [-226, -138]]);
   const TRI_N: P2[] = gp([[-226, WAVE_S], [clarkEdge(WAVE_S), WAVE_S], [clarkEdge(60), 60], [-226, 60]]); // marked stalls in the c.2002 orthophoto
@@ -2051,47 +1890,24 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const bm = new THREE.BoxGeometry(Lb, 1.8, 1.8); bm.translate(Lb / 2, 0, 0); bm.rotateZ(pitch); bm.rotateY(ang); bm.translate(q[0], 8.5, -q[1]); cr.add(bm, year >= 2016 ? ck : K(0x1d1e20));
     }
   } else {
-    const OFFICE = (data.buildings.find(b => b.id === 445947684)?.p ?? []) as P2[];
-    const LAWN = gp([[-262, 157], [-262, 212], [-362, 212], [-362, 142], [-277, 142], [-271.3, 143.1], [-266.4, 146.4], [-263.1, 151.3]]);
-    flatLayer('gallagher', TRI, 'plaza', CT.plazaTex, flatUV(24), WHITE); // clay pavers, running bond (contextTextures.plazaTex)
-    // The bands: a buff soldier course each side of a charcoal strip, about 3.3 ft in all (2017 and 2018 photographs), laid as
-    // arcs about home plate and spokes toward it. The 2022 aerial (research/img/1988-2025/Wrigley_Field_NE_(Gallagher_Way_1).jpg)
-    // shows lines running east-west south of the lawn and north-west north of it, and the 2018 photographs bands curving toward
-    // the park at the south end, which this polar grid gives; its 40 ft and 6 degree spacing is read from the aerial, not measured.
-    {
-      const bd = B('gallagher', 'flatband4', CT.groundMat('plazaBand', CT.plazaBand, 4, 0.3), false), hw = 1.67;
-      const ok = (q: P2) => { const e = toGrid(q); return pointInPoly(q, TRI) && !pointInPoly(q, LAWN) && !pointInPoly(q, OFFICE) && !(e[0] > -257 && e[1] > 245); };
-      const run = (pts: P2[], yb: number) => {
-        let s = 0;
-        for (let i = 0; i + 1 < pts.length; i++) {
-          const a = pts[i], b = pts[i + 1], L = dist(a, b), m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], nx = -(b[1] - a[1]) / L * hw, ny = (b[0] - a[0]) / L * hw;
-          if (ok(m) && ok([m[0] + nx, m[1] + ny]) && ok([m[0] - nx, m[1] - ny])) bd.quad([a[0] - nx, yb, -(a[1] - ny)], [b[0] - nx, yb, -(b[1] - ny)], [a[0] + nx, yb, -(a[1] + ny)], [b[0] + nx, yb, -(b[1] + ny)], [s / 2.67, 0, (s + L) / 2.67, 1], WHITE);
-          s += L;
-        }
-      };
-      for (let R = 270; R <= 630; R += 40) { const pts: P2[] = [], k = Math.ceil(R * 1.6 / 1.5); for (let i = 0; i <= k; i++) { const a = 2.2 + 1.6 * i / k; pts.push([R * Math.cos(a), R * Math.sin(a)]); } run(pts, Y_FLAT + 0.035); }
-for (let deg = 130; deg <= 150; deg += 6) { const a = deg * Math.PI / 180, pts: P2[] = []; for (let R = 240; R <= 660; R += 1.5) pts.push([R * Math.cos(a), R * Math.sin(a)]); run(pts, Y_FLAT + 0.045); }
-      // South of the lawn a band starts at every pier of the park's wall and runs straight out, across the drain (2018_ticket-windows-close_
-      // 43344250662.jpg, 2024_west-plaza-paving_8489.jpg); that every second one goes on past the first arc to Clark is an assumption.
-      for (let k = 14; k <= 27; k++) { const { p, n } = streetWallAt(bayLine(k) / 56), pts: P2[] = []; for (let o = 0.9; o <= 230; o += 1.5) { const q: P2 = [p[0] + n[0] * o, p[1] + n[1] * o]; if (k % 2 && Math.hypot(q[0], q[1]) > 270) break; pts.push(q); } run(pts, Y_FLAT + 0.045); }
-    }
-    // grey setts round the old brick building at the north end of the park's west wall (2022 aerial; #54555a)
-    flatLayer('gallagher', gp([[-257, 245], [-226, 245], [-226, 362], [-257, 362]]), 'setts', () => CT.paving('setts'), flatUV(30), K(0x8a8b90), 4, Y_FLAT + 0.03);
+    // the floor, the beds, the pylon, the stage and the masts (plazaGround.ts)
+    { const L = streetWallLength(), heads = plazaGround({ year, B: B as Parameters<typeof plazaGround>[0]['B'], at: fromGrid, grid: toGrid, tri: TRI, rim: gwRim, pier: k => bayLine(k) / 56 * L, base: Y_BASE, flat: Y_FLAT, put: q => { if (q) put(q); }, clumps, plate: (p, nrm, y0, w, h, m) => plate('gallagher', p, nrm, y0, w, h, m, false), pylon: gwPylonMat }), gl = lampGlows(heads, 0xfff0dc, 8); if (gl) g.add(gl); } // that the masts are lit at night is an assumption
     gallagherOffice({ year, B: B as Parameters<typeof gallagherOffice>[0]['B'], at: fromGrid, plate: (c, nrm, y0, w, h, key) => plate('gallagher', c, nrm, y0, w, h, officeSign(key), false) });
     // the clocks on the glass tower at Clark and Waveland: white marks and hands on the glass itself (2018), on its plaza and street faces
     for (const k of CLOCKS) { const c = fromGrid(k.c[0], k.c[1]), a = fromGrid(0, 0), d = fromGrid(k.n[0], k.n[1]); plate('gallagher', c, [d[0] - a[0], d[1] - a[1]], k.y - 4.3, 8.6, 8.6, clockMat(), false); }
     // the video board on the plaza face and the "Gallagher" name on the penthouse band (2018, 2022)
     { const { c: bc, nrm } = boardAt(), c = fromGrid(bc[0], bc[1]), nr = fromGrid(nrm[0], nrm[1]), m = new THREE.Mesh(new THREE.PlaneGeometry(46, 25.5), plazaBoardMat(year)), ry = Math.atan2(nr[0], -nr[1]); m.position.set(c[0] + nr[0] * 0.1, 43, -(c[1] + nr[1] * 0.1)); m.rotation.y = ry; m.userData.feature = 'gallagher'; g.add(m);
       B('gallagher', 'steel').box(c[0] - nr[0] * 0.75, c[1] - nr[1] * 0.75, 29.6, 47, 26.8, 1.4, Math.atan2(nr[0], -nr[1]), K(0x1c1d1f)); }
-    // Ernie Banks on the plaza from 2018, facing south, on a black plinth about 5 ft high lettered ERNIE BANKS / "MR. CUB" over a
+    // Ernie Banks on the plaza from 2018, facing south, on a dark plinth about 4.6 ft high (42488187655, its camera solved) lettered ERNIE BANKS / "MR. CUB" over a
     // small DEDICATED MARCH 31, 2008 (photograph research/img/p2/gallagher/42488184315.jpg). In 2022 the four players' statues were
     // set in a row on the north side of the plaza (mlb.com, May 20, 2022: Fergie Jenkins's unveiled, beside Banks, Williams and
     // Santo); Ryne Sandberg joined on June 23, 2024. Their places are OpenStreetMap's, west to east: one without a name (Jenkins,
     // as the only one left), Banks, Williams, Santo, Sandberg, put on the north edge of the lawn, where the photograph of
     // September 2024 has Sandberg (research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg), good to about 6 ft.
-    const banks = { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 5, pw: 4.8 };
-    const stands = (who: Man, e: number, n: number, o: Parameters<typeof statue>[1]) => { const q = fromGrid(e, n), s = statue(who, o); s.position.set(q[0], Y_BASE, -q[1]); s.rotation.y = Math.atan2(-GN[0], GN[1]); put(s); };
-    if (year >= 2018 && year < 2022) stands('banks', -345, 135, banks);
+    const banks = { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 4.6, pw: 3.85, stone: 0x1e1916, ink: '#a9a49a' }; // dark brown granite, thin grey letters
+    const stands = (who: Man, e: number, n: number, o: Parameters<typeof statue>[1], to: P2 = [0, -1]) => { const q = fromGrid(e, n), d = fromGrid(to[0], to[1]), z = fromGrid(0, 0), s = statue(who, o); s.position.set(q[0], Y_BASE, -q[1]); s.rotation.y = Math.atan2(d[0] - z[0], -(d[1] - z[1])); put(s); };
+    // 2018-21 on a round of pale stone by Clark, looking down the street (42488187655, its camera fitted); on the lawn's north side before 28 Dec 2026
+    if (year >= 2018 && year < 2022) stands('banks', BANKS.at[0], BANKS.at[1], banks, BANKS.to);
     if (year >= 2022) {
       const N = 215.2; stands('jenkins', -360, N, { ph: 4.6 }); // the lettering of his plinth is not photographed: left plain
       stands('banks', -345, N, banks); stands('williams', -316, N, { lines: ['\u201cSWEET SWINGING\u201d', 'BILLY WILLIAMS'] }); stands('santo', -301, N, { lines: ['RON SANTO'] });
@@ -2099,7 +1915,7 @@ for (let deg = 130; deg <= 150; deg += 6) { const a = deg * Math.PI / 180, pts: 
       if (year >= 2024) stands('sandberg', -286, N, { lines: ['RYNE SANDBERG', '\u201cRYNO\u201d'], foot: 'DEDICATED JUNE 23, 2024', ph: 4.6, pw: 6 });
       // the planter the plinths are set in: grey concrete, about 3 ft high, tall plumed grasses over low flowers, a pale bench along
       // its front (the same photograph, which shows its east end; carried along the row, and back to 2022, by assumption)
-      const at = [-360, -345, -316, -301, ...(year >= 2024 ? [-286] : [])], ends = [-368, ...at.flatMap((e, i) => { const h = i === 4 ? 3 : 2.4; return [e - h, e + h]; }), year >= 2024 ? -278 : -293], wallK = K(0x7d7d7a), pk = B('gallagher', 'plain');
+      const at = [-360, -345, -316, -301, ...(year >= 2024 ? [-286] : [])], ends = [-368, ...at.flatMap((e, i) => { const h = i === 4 ? 3 : i === 1 ? 1.95 : 2.4; return [e - h, e + h]; }), year >= 2024 ? -278 : -293], wallK = K(0x7d7d7a), pk = B('gallagher', 'plain');
       const grass = plumeMat(), cards: THREE.BufferGeometry[] = [];
       for (let i = 0; i < ends.length; i += 2) {
         const a = ends[i], b = ends[i + 1], w = b - a, q = fromGrid((a + b) / 2, N + 0.4); if (w < 0.5) continue; pk.box(q[0], q[1], Y_BASE, w, 3, 5, ANG_E, wallK); pk.box(q[0], q[1], Y_BASE + 3, w - 0.6, 0.35, 4.2, ANG_E, K(0x4f6137));
@@ -2108,56 +1924,8 @@ for (let deg = 130; deg <= 150; deg += 6) { const a = deg * Math.PI / 180, pts: 
       }
       const m = new THREE.Mesh(mergeGeometries(cards)!, grass); m.castShadow = m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m);
     }
-    // The Clark edge (research/catalog/gallagher.md row 5; 2018 photographs 43344242442 and 42488187655): raised planters of red
-    // brick, about 3 ft, on a grey plinth under a red-brown stone cap, planted; black picket gates about 3.8 ft between the two
-    // of each pair (2018 on, first photographed then). Planter places are read from the photographs, not measured.
-    const CA = ANG_E + Math.atan(0.569), wv: P2 = [Math.cos(CA), Math.sin(CA)], tv: P2 = [-wv[1], wv[0]]; // across Clark toward the plaza; along Clark northward
-    {
-      const pb = B('gallagher', 'planterBrick', CT.groundMat('planterBrick', CT.planterBrick, 0, 0.4)), pk = B('gallagher', 'plain'), capK = K(0x9b5a3f), soilK = K(0x3b3f26);
-      const BU = (w: number, h: number, d: number) => ({ side: [0, 0, w / 2.67, h / 2.67], end: [0, 0, d / 2.67, h / 2.67], roof: [0, 0, w / 2.67, d / 2.67] });
-      const cen = (n: number) => fromGrid(clarkEdge(n) + 7, n + 12);
-      // South of the pylon there is one bed only, then open paving with the curb's terracotta boxes (42488187655, 2018; 2024_west-curve-looking-north_8465
-      // and 2024_west-from-clark_54299887611, 2024). Five more stood there, trees and all, in front of the park until 27 Dec 2026. How many
-      // stand further north is not seen whole: two are kept, the first in 43344242442, the second read from a tree at the left edge of the 2024 view.
-      for (const n of [130, 190, 230]) { const q = cen(n); pk.box(q[0], q[1], Y_BASE, 6.3, 0.4, 24.3, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.4, 6, 2.3, 24, CA, WHITE, BU(6, 2.3, 24)); pk.box(q[0], q[1], Y_BASE + 2.7, 6.5, 0.4, 24.5, CA, capK); pk.box(q[0], q[1], Y_BASE + 3.1, 5.2, 0.3, 23.2, CA, soilK);
-        // daylilies in bloom, hostas and grass, in patches (planting.ts)
-        for (let i = 0; i < 17; i++) for (let j = 0; j < 4; j++) { const h = hash(n * 1.7 + i * 5.3 + j * 11.9), t = -10.9 + i * 1.36 + (h - 0.5) * 0.7, x = -1.95 + j * 1.3 + (hash(n + i * 2.9 + j * 7.1) - 0.5) * 0.6, patch = hash(n * 0.31 + Math.floor(i / 4) * 3.7 + (j > 1 ? 9 : 0)), kind = patch < 0.42 ? (year >= 2024 ? PLANT.hosta : PLANT.lily) : patch < 0.75 ? PLANT.hosta : PLANT.sedge, big = 0.85 + h * 0.35;
-          clumps.push({ u: q[0] + tv[0] * t + wv[0] * x, v: q[1] + tv[1] * t + wv[1] * x, y: Y_BASE + 3.3, kind, w: 2.5 * big, h: (kind === PLANT.lily ? 2.2 : 1.6) * big, rot: h * 6 }); } }
-      if (year >= 2018) {
-        const rl = B('gallagher', 'railing'), fk = K(0x1a1a1a);
-        for (const [n0, n1] of [[190, 230]]) { const a0 = cen(n0), b0 = cen(n1), a: P2 = [a0[0] + tv[0] * 12.2, a0[1] + tv[1] * 12.2], b: P2 = [b0[0] - tv[0] * 12.2, b0[1] - tv[1] * 12.2], L = dist(a, b); rl.wall(a, b, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); rl.wall(b, a, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); }
-        // The pylon, 2018 on, in the planters' line a gate's width north of the pair at n 130: about 24 ft, on a brick base with
-        // a stone cap; a black shaft about 3.3 by 3.7 ft; a frosted glass top from about 17.6 ft; bronze fins at the four corners
-        // standing past its ends (43344242442 from the plaza, 42488187655 from the south, 2024_west-from-clark from across
-        // Clark; the faces in gwPylonMat)
-        const q = cen(150.2), at = (a: number, b: number): P2 => [q[0] + wv[0] * a + tv[0] * b, q[1] + wv[1] * a + tv[1] * b];
-        { const a0 = cen(130), a: P2 = [a0[0] + tv[0] * 12.2, a0[1] + tv[1] * 12.2], b = at(0, -3.3), L = dist(a, b); rl.wall(a, b, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); rl.wall(b, a, Y_BASE, 3.8, 0, L / 3, 0, 1, fk); }
-        pk.box(q[0], q[1], Y_BASE, 5.8, 0.5, 6.4, CA, K(0x6b6a68)); pb.box(q[0], q[1], Y_BASE + 0.5, 5.4, 2.45, 6, CA, WHITE, BU(5.4, 2.45, 6)); pk.box(q[0], q[1], 2.95, 5.8, 0.4, 6.4, CA, capK);
-        pk.box(q[0], q[1], 3.35, 3.3, 14.25, 3.7, CA, K(0x15171a)); pk.box(q[0], q[1], 17.6, 3.1, 6.4, 3.5, CA, K(0xa9c0b8));
-        for (const sa of [-1, 1]) for (const sb of [-1, 1]) { const f = at(sa * 1.4, sb * 2.2); B('gallagher', 'steel').box(f[0], f[1], 3.35, 0.5, 20.9, 0.7, CA, K(0x5e4a36)); }
-        const neg = (d: P2): P2 => [-d[0], -d[1]];
-        plate('gallagher', at(1.65, 0), wv, 3.7, 3.5, 13.6, gwPylonMat('plaza'), false);
-        if (year >= 2024) plate('gallagher', at(-1.65, 0), neg(wv), 3.7, 3.5, 13.6, gwPylonMat('advocate'), false);
-        plate('gallagher', at(0, -1.85), neg(tv), 3.7, 3.1, 13.6, gwPylonMat(year === 2018 ? 'led2018' : year >= 2024 ? 'led2024' : 'led'), false);
-        for (const [nr, a, b, w] of [[wv, 1.55, 0, 3.4], [neg(wv), -1.55, 0, 3.4], [tv, 0, 1.75, 3], [neg(tv), 0, -1.75, 3]] as [P2, number, number, number][]) plate('gallagher', at(a, b), nr, 17.8, w, 6, gwPylonMat('top'), false);
-      }
-    }
-    // five square dark masts about 34 ft high along the park side of the plaza, about 60 ft apart (June 2017 photograph
-    // research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg; 2018; 2022 aerial; 2024). In 2018 each carried two floodlights
-    // at the top and, about 15 ft up, a pale arm on wires with a lamp hung from its end (2018_west-toyota-booth-stair_42488180875.jpg);
-    // 2024_west-from-clark_54299887611.jpg shows no arms: that they went by 2022 is an assumption.
-    { const st = B('gallagher', 'steel'), pk = B('gallagher', 'plain'), mk = K(0x2a2623), ak = K(0x8d887c), arms = year >= 2017 && year <= 2021;
-      for (const n of [-20, 40, 100, 160, 220]) {
-        const q = fromGrid(-252, n), at = (e: number, m: number) => fromGrid(-252 + e, n + m); st.box(q[0], q[1], Y_BASE, 1.05, 34.4, 1.05, ANG_E, mk);
-        for (const [e, m] of [[0.75, 0.5], [-0.75, -0.5]]) { const h = at(e, m); st.box(h[0], h[1], 32.7, 0.9, 0.9, 0.9, ANG_E, mk); }
-        if (arms) { const c = at(1.2, 0), h = at(5.4, 0); pk.box(c[0], c[1], 14.6, 10.4, 0.22, 0.3, ANG_E, ak); pk.box(h[0], h[1], 13.5, 0.06, 1.1, 0.06, ANG_E, ak); pk.box(h[0], h[1], 12.9, 1.1, 0.6, 1.1, ANG_E, mk);
-          for (const x of [-3.9, 6.2]) { const L = Math.hypot(x, 3), w = new THREE.BoxGeometry(L, 0.05, 0.05); w.rotateZ(-Math.atan2(3, Math.abs(x)) * Math.sign(x)); w.translate(x / 2, 0, 0); w.rotateY(ANG_E); w.translate(q[0], 16.2, -q[1]); pk.add(w, ak); } }
-      } }
-    { const heads = [-20, 40, 100, 160, 220].map(n => { const q = fromGrid(-252, n); return new THREE.Vector3(q[0], 33.6, -q[1]); }), gl = lampGlows(heads, 0xfff0dc, 8); if (gl) g.add(gl); } // twin floodlights on each (2024); that they are lit at night is an assumption
-    plazaThings({ year, B: B as Parameters<typeof plazaThings>[0]['B'], at: fromGrid, ground: Y_FLAT, put, ticks: cityTicks, pad: q => flatLayer('gallagher', q.map(p => fromGrid(p[0], p[1])), 'setts', () => CT.paving('setts'), flatUV(30), K(0x7d8188), 5, Y_FLAT + 0.035) });
+    plazaThings({ year, B: B as Parameters<typeof plazaThings>[0]['B'], at: fromGrid, ground: Y_FLAT, put, ticks: cityTicks });
     // Toyota's container, the DRINKS bars, café tables and the drain along the wall are in plazaWest.ts, placed off the wall itself
-    // the lawn, its one rounded corner at the south-east, toward the park and the marquee (2022 aerials)
-    flatLayer('gallagher', gp([[-262, 157], [-262, 212], [-362, 212], [-362, 142], [-277, 142], [-271.3, 143.1], [-266.4, 146.4], [-263.1, 151.3]]), 'lawn', () => CT.grassTex('lawn'), flatUV(40), K(0xb8c4b0), 4, Y_FLAT + 0.02);
   }
   // the Clark/Addison corner lot: pipe yard, then parking, then a restaurant and its lot, then the hotel
   if (year < 1930) flatLayer('pipeYard', DEE, 'dig', () => CT.paving('alleyDirt'), flatUV(64), K(0xc9bfae));
@@ -2404,9 +2172,9 @@ for (let deg = 130; deg <= 150; deg += 6) { const a = deg * Math.PI / 180, pts: 
       if (data.buildings.some(b => pointInPoly(q, b.p))) continue;
       tree(q, i + 900, 0.85);
     }
-    // A narrow upright tree in the middle of each brick bed on the Clark edge: about 17 ft in the 2018 photograph (43344242442),
-    // well over the wall by September 2024 (54288845330); the growth between is an assumption. They stood beside the beds until 26 Dec 2026.
-    if (year >= 2017) { const cols = [130, 190, 230].map((n, i): Place => { const q = fromGrid(clarkEdge(n) + 7, n + 12); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)), y: 2.6, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher', season(game.date))) put(m); }
+    // Narrow upright trees in the brick beds on the Clark edge: about 17 ft in the 2018 photograph (43344242442), well over the wall
+    // by September 2024 (54288845330); the growth between, and that they stood in 2017, are assumptions. Places in plazaGround.ts.
+    if (year >= 2017) { const cols = columns(year).map(([e, n], i): Place => { const q = fromGrid(e, n); return { u: q[0], v: q[1], ang: i * 1.9, s: (0.5 + 0.02 * (year - 2018)) * (0.93 + 0.14 * hash(n * 2.7)) * (i ? i === 1 ? 1.08 : 1 : 1.18), y: 2.9, color: tk[1] }; }); for (const m of treeMeshes('column', cols, 'gallagher', season(game.date))) put(m); }
     // three small trees on the office's roof terrace, behind the rail (2018 photograph; held after)
     if (year >= 2018) for (const [e, n, s] of [[-372, 293, 0.24], [-326, 294, 0.32], [-316, 296, 0.2]]) { const q = fromGrid(e, n); trees.push({ u: q[0], v: q[1], ang: e, s, y: 72, color: tk[2] }); }
     for (const m of treeMeshes(vase ? 'elm' : 'round', trees, 'streets', season(game.date))) put(m);
@@ -2443,8 +2211,8 @@ for (let deg = 130; deg <= 150; deg += 6) { const a = deg * Math.PI / 180, pts: 
         });
       }
     }
-    if (year >= 2024) put(lampBanners(lamps.get('scroll') ?? [], year));
-    for (const [kind, places] of lamps) put(instances(lampGeo(kind === 'scroll' && year >= 2024 ? 'scrollBare' : kind), CT.mat('props'), places, 'streets'));
+    if (year >= 2018) put(lampBanners(lamps.get('scroll') ?? [], year));
+    for (const [kind, places] of lamps) put(instances(lampGeo(kind), CT.mat('props'), places, 'streets'));
     // terracotta planters on the Clark curb about every 24 ft, from the marquee corner to Waveland (45819183211, summer 2018 by
     // the pylon it shows; 2019 research/img/p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg; 2022; 2024): on the
     // sidewalk just behind the curb, and none where a lamp stands. They stood in the gutter, in the parked cars, until 26 Dec 2026.
@@ -2460,7 +2228,7 @@ for (let deg = 130; deg <= 150; deg += 6) { const a = deg * Math.PI / 180, pts: 
         for (let i = 0; i < 8; i++) { const h = hash(n * 3.1 + i * 7.7), t = -1.8 + (i % 4) * 1.2 + (h - 0.5) * 0.3, x = i < 4 ? -0.55 : 0.55, tall = now && (i === 1 || i === 2 || i === 6); clumps.push({ u: q[0] - wv[1] * t + wv[0] * x * (tall ? 0.4 : 1), v: q[1] + wv[0] * t + wv[1] * x * (tall ? 0.4 : 1), y: Y_BASE + 2.8, kind: tall ? PLANT.fountain : now ? PLANT.mixed : year === 2018 ? PLANT.gold : PLANT.red, w: tall ? 3.4 + h : 1.7 + h * 0.4, h: tall ? 2.6 + h * 0.8 : 0.95 + h * 0.4, rot: h * 6 }); }
       }
     }
-    if (clumps.length) { const m = new THREE.Mesh(plantCards(clumps), plantMat(canvasMat('bedPlants', ...PLANT_SHEET, drawPlants, 0, true) as THREE.MeshStandardMaterial)); m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m); }
+    if (clumps.length) { const m = new THREE.Mesh(plantCards(clumps), plantMat(canvasMat('bedPlants9', ...PLANT_SHEET, drawPlants, 0, true) as THREE.MeshStandardMaterial)); m.receiveShadow = true; m.userData.feature = 'gallagher'; put(m); }
     { // the lamps' glow after dark
       // Their colour: plain bulbs, then mercury vapour (blue-white, 1950s-60s), orange sodium from the 1970s (Chicago Public Library,
       // "Streetlights: photos from the archives") until the city's white LEDs, begun in September 2017 (City of Chicago press release).
@@ -2650,16 +2418,23 @@ const plumeMat = () => Object.assign(canvasMat('plumes', 192, 256, (c, w, h) => 
 const clockMat = () => canvasMat('clock', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#ffffff';
   for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(w / 2 + Math.cos(a) * w * 0.4, h / 2 + Math.sin(a) * h * 0.4, k % 3 ? 5 : 8, 0, 7); c.fill(); }
   c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + w * 0.2, h / 2 - h * 0.12); c.stroke(); c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 - w * 0.05, h / 2 - h * 0.33); c.stroke(); }, 0.3, true);
-/** Gallagher's globe, simplified: a blue disc shaded light at the top right, white meridians and a dark "G" (2018 photographs). */
-function gwGlobe(c: CanvasRenderingContext2D, x: number, y: number, r: number, flat = false) {
-  c.save(); c.translate(x, y);
-  if (flat) { c.strokeStyle = '#ffffff'; c.lineWidth = r * 0.12; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
-  else { const g = c.createRadialGradient(r * 0.35, -r * 0.35, r * 0.1, 0, 0, r); g.addColorStop(0, '#d9ecfb'); g.addColorStop(0.55, '#5b9bd6'); g.addColorStop(1, '#173f73'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); }
-  c.strokeStyle = flat ? '#ffffff' : 'rgba(255,255,255,0.75)'; c.lineWidth = r * 0.06;
-  for (const k of [0.35, 0.75]) { c.beginPath(); c.ellipse(0, 0, r * k, r, 0, 0, 7); c.stroke(); }
-  c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke();
-  c.fillStyle = flat ? '#ffffff' : '#10233f'; c.font = `900 ${Math.round(r * 1.5)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('G', 0, r * 0.08);
-  c.restore();
+/** Gallagher's letters are a heavy slab serif. */
+const SLAB = 'Rockwell, "Rockwell Nova", "Roboto Slab", Georgia, serif';
+/** Sets a slab-serif line w wide, whatever the font turns out to be; its height in px, at most `cap`. */
+function slab(c: CanvasRenderingContext2D, t: string, x: number, y: number, w: number, cap = 1e3) { c.font = `700 100px ${SLAB}`; const k = Math.min(cap, 100 * w / c.measureText(t).width); c.font = `700 ${k}px ${SLAB}`; c.fillText(t, x, y); return k; }
+/** Gallagher's globe: an ellipse 1.64 times as wide as high, a heavy dark "G" filling its left side and foot, its crossbar a slab serif in
+ *  the middle, the rest pale blue under white meridians (summer 2018: 42488187655, 43344242442). `flat`: in plain white line, as on the
+ *  pylon's glass. `rx`: half its width. */
+function gwGlobe(c: CanvasRenderingContext2D, x: number, y: number, rx: number, flat = false) {
+  const el = (X: number, Y: number, a: number, b: number) => c.ellipse(X, Y, a, b, 0, 0, 2 * Math.PI);
+  c.save(); c.translate(x, y); c.scale(rx, rx / 1.64);
+  if (!flat) { const g = c.createLinearGradient(-0.3, 0.9, 0.7, -0.8); g.addColorStop(0, '#2f7fc0'); g.addColorStop(0.55, '#7db9e2'); g.addColorStop(1, '#d6ebf7'); c.fillStyle = g; c.beginPath(); el(0, 0, 1, 1); c.fill(); }
+  c.save(); c.beginPath(); el(0, 0, 1, 1); c.clip();
+  c.strokeStyle = '#ffffff'; c.lineWidth = flat ? 0.05 : 0.035; for (const k of [0.34, 0.76]) { c.beginPath(); el(0.12, 0, k, 1.02); c.stroke(); } for (const v of [-0.55, -0.02]) { c.beginPath(); c.ellipse(0.1, v - 0.5, 1.3, 0.55, 0, 0.1, Math.PI - 0.1); c.stroke(); }
+  if (flat) c.fillStyle = '#ffffff'; else { const g = c.createLinearGradient(-1, -0.4, 0.6, 1); g.addColorStop(0, '#2a4d72'); g.addColorStop(0.4, '#10243c'); g.addColorStop(1, '#0c1a2c'); c.fillStyle = g; }
+  c.beginPath(); el(0, 0, 1.01, 1.01); el(0.27, -0.13, 0.76, 0.75); c.fill('evenodd');
+  c.fillRect(-0.12, -0.05, 0.86, 0.2); c.fillRect(-0.12, -0.05, 0.1, 0.36); c.fillRect(0.64, -0.05, 0.1, 0.36); c.fillRect(0.18, 0, 0.28, 1); c.restore();
+  if (!flat) { c.strokeStyle = '#ffffff'; c.lineWidth = 0.06; c.beginPath(); el(0, 0, 0.97, 0.97); c.stroke(); } c.restore();
 }
 /** A plain painted sign: centred lines of bold sans-serif on a flat ground. */
 const signMat = (key: string, w: number, h: number, bg: string, lines: [string, string, number][]) => canvasMat('gs' + key, w, h, (c, W, H) => {
@@ -2667,40 +2442,38 @@ const signMat = (key: string, w: number, h: number, bg: string, lines: [string, 
   lines.forEach(([t, col, size], i) => { c.fillStyle = col; c.font = `700 ${size}px Arial, Helvetica, sans-serif`; c.fillText(t, W / 2, H * (i + 0.5) / lines.length, W * 0.92); });
 });
 /** The Gallagher Way pylon on Clark (research/catalog/gallagher.md row 5):
- *   plaza face, 2018: black, the globe, and "Gallagher Way" down it in pale pink
+ *   the screen toward the park, 2018: black, the globe, and "Gallagher Way" down it in pale pink
  *     (research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg);
  *   street face, 2024: black, "Advocate" up it in light grey over Advocate's cross (2024_west-from-clark_54299887611.jpg);
- *   south end: a screen. Summer 2018 shows the Wintrust "CUBS / CHECKING" advertisement of the plaza board
- *     (2018_plaza-office-banks-statue_42488187655.jpg); 2024 "CUBS WIN" with the roundel, letters stacked. Other years a
- *     plain lit screen;
+ *     and between times the Wintrust "CUBS / CHECKING" advertisement of the plaza board, not drawn
+ *     (2018_plaza-office-banks-statue_42488187655.jpg); 2024 "CUBS WIN" with the roundel, letters stacked;
  *   the frosted top, every side: the globe outlined in white over "Gallagher / Way". */
-const gwPylonMat = (kind: 'plaza' | 'advocate' | 'top' | 'led2018' | 'led2024' | 'led') => canvasMat('gwPy' + kind, 256, kind === 'top' ? 448 : 1024, (c, w, h) => {
+const gwPylonMat = (kind: 'plaza' | 'advocate' | 'top' | 'led2024') => canvasMat('gwPy' + kind, 256, kind === 'top' ? 448 : 1024, (c, w, h) => {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   if (kind === 'top') {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#c4d6cf'); g.addColorStop(1, '#93ada4'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    gwGlobe(c, w / 2, h * 0.36, w * 0.13, true); c.fillStyle = '#ffffff'; c.font = '700 46px Georgia, serif'; c.fillText('Gallagher', w / 2, h * 0.56, w * 0.86); c.fillText('Way', w / 2, h * 0.68);
+    gwGlobe(c, w / 2, h * 0.36, w * 0.15, true); c.fillStyle = '#ffffff'; { const k = slab(c, 'Gallagher', w / 2, h * 0.52, w * 0.79); c.fillText('Way', w / 2, h * 0.52 + k * 1.02); }
   } else if (kind === 'plaza' || kind === 'advocate') {
-    c.fillStyle = kind === 'plaza' ? '#16181b' : '#1c1d1f'; c.fillRect(0, 0, w, h);
-    if (kind === 'plaza') { gwGlobe(c, w / 2, h * 0.1, w * 0.3); c.save(); c.translate(w / 2, h * 0.58); c.rotate(Math.PI / 2); c.fillStyle = '#ecc9e9'; c.font = '700 128px Georgia, serif'; c.fillText('Gallagher Way', 0, 0, h * 0.72); c.restore(); }
+    c.fillStyle = kind === 'plaza' ? '#23292f' : '#1c1d1f'; c.fillRect(0, 0, w, h);
+    if (kind === 'plaza') { gwGlobe(c, w / 2, h * 0.09, w * 0.325); c.save(); c.translate(w / 2, h * 0.53); c.rotate(Math.PI / 2); c.fillStyle = '#ecc3ea'; slab(c, 'Gallagher Way', 0, 0, h * 0.62); c.restore(); }
     else { c.save(); c.translate(w / 2, h * 0.42); c.rotate(-Math.PI / 2); c.fillStyle = '#d3d5d7'; c.font = '600 120px Arial, sans-serif'; c.fillText('Advocate', 0, 0, h * 0.6); c.restore(); c.fillStyle = '#d3d5d7'; c.fillRect(w / 2 - 34, h * 0.85 - 10, 68, 20); c.fillRect(w / 2 - 10, h * 0.85 - 34, 20, 68); }
   } else {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2a3a9e'); g.addColorStop(1, '#1f2f86'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    if (kind === 'led2018') { c.font = '900 84px "Arial Black", Arial, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#ffffff'; c.strokeText('CUBS', w / 2, h * 0.76, w * 0.9); c.fillStyle = '#e3132c'; c.fillText('CUBS', w / 2, h * 0.76, w * 0.9); c.fillStyle = '#ffffff'; c.font = '900 52px "Arial Black", Arial, sans-serif'; c.fillText('CHECKING', w / 2, h * 0.85, w * 0.9); }
-    if (kind === 'led2024') { c.fillStyle = '#ffffff'; c.font = '900 92px "Arial Black", Arial, sans-serif'; [...'CUBS'].forEach((t, i) => c.fillText(t, w / 2, h * (0.07 + i * 0.085))); cubsRoundel(c, w / 2, h * 0.5, w * 0.36); [...'WIN'].forEach((t, i) => c.fillText(t, w / 2, h * (0.67 + i * 0.1))); }
+    { c.fillStyle = '#ffffff'; c.font = '900 92px "Arial Black", Arial, sans-serif'; [...'CUBS'].forEach((t, i) => c.fillText(t, w / 2, h * (0.07 + i * 0.085))); cubsRoundel(c, w / 2, h * 0.5, w * 0.36); [...'WIN'].forEach((t, i) => c.fillText(t, w / 2, h * (0.67 + i * 0.1))); }
     c.fillStyle = 'rgba(0,0,0,0.16)'; for (let x = 0; x < w; x += 5) c.fillRect(x, 0, 1, h);
   }
-}, kind.startsWith('led') ? 0.9 : 0);
+}, kind === 'led2024' ? 0.9 : kind === 'plaza' ? 0.5 : 0);
 /** "Gallagher Way" in white letters with the globe, on the office's terrace fascia from 2018 (42488187655). */
 const gwFasciaMat = () => canvasMat('gwFascia', 1024, 160, (c, w, h) => {
-  c.clearRect(0, 0, w, h); gwGlobe(c, 84, h / 2, 62); c.fillStyle = '#ffffff'; c.strokeStyle = '#1a2233'; c.lineWidth = 5; c.font = '700 112px Georgia, serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.strokeText('Gallagher Way', 170, h / 2 + 4, w - 180); c.fillText('Gallagher Way', 170, h / 2 + 4, w - 180);
+  c.clearRect(0, 0, w, h); gwGlobe(c, 108, h / 2, 100); c.fillStyle = '#ffffff'; c.strokeStyle = '#1a2233'; c.lineWidth = 5; c.textAlign = 'left'; c.textBaseline = 'middle';
+  slab(c, 'Gallagher Way', 238, h / 2 + 4, w - 250, 126); c.strokeText('Gallagher Way', 238, h / 2 + 4); c.fillText('Gallagher Way', 238, h / 2 + 4);
 }, 0.25, true);
 /** The office's signs, as the summer 2018 photograph shows them (42488187655): white letters by the globe on the bronze band over the
  *  terrace and on the box on the roof, the Cubs' emblem in white outline (there in June 2017 too), STARBUCKS over the brick corner,
  *  and CUBS STORE in blue at the park end of the shops. The store's stands in the 2022 aerial; the others are held after 2018. */
 const officeSign = (key: 'way' | 'gallagher' | 'roundel' | 'starbucks' | 'store') => key === 'way' ? gwFasciaMat() : canvasMat('officeSign-' + key, key === 'roundel' ? 256 : 1024, { gallagher: 210, roundel: 256, starbucks: 144, store: 112 }[key], (c, w, h) => {
   c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'left';
-  if (key === 'gallagher') { gwGlobe(c, 100, h / 2, 88); c.fillStyle = '#ffffff'; c.font = '700 170px Georgia, serif'; c.fillText('Gallagher', 225, h / 2 + 4, w - 235); }
+  if (key === 'gallagher') { gwGlobe(c, 142, h / 2, 134); c.fillStyle = '#ffffff'; slab(c, 'Gallagher', 318, h / 2 + 4, w - 330, 175); }
   else if (key === 'roundel') { c.strokeStyle = '#eef0f0'; c.lineWidth = 14; c.beginPath(); c.arc(128, 128, 118, 0, 7); c.stroke(); c.lineWidth = 26; c.beginPath(); c.arc(128, 128, 78, 0.62, 2 * Math.PI - 0.62); c.stroke(); c.fillStyle = '#eef0f0'; c.textAlign = 'center'; c.font = '900 62px Arial, sans-serif'; c.fillText('UBS', 146, 132, 104); }
   else if (key === 'starbucks') { c.fillStyle = '#1b1c1e'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = '700 108px Arial, sans-serif'; c.fillText('STARBUCKS', w / 2, h / 2 + 5, w * 0.82); }
   else { cubsRoundel(c, 62, h / 2, 48); c.fillStyle = '#2f63d8'; c.font = '700 92px Arial, sans-serif'; c.fillText('CUBS STORE', 135, h / 2 + 5, w - 150); }
@@ -2728,15 +2501,19 @@ const plazaBoardMat = (year: number) => {
       c.fillStyle = '#f2f2f2'; c.font = '700 34px Arial, sans-serif'; c.fillText('OFFICIAL VEHICLE OF THE', w / 2 - 26, h * 0.76, w * 0.62);
       cubsRoundel(c, w / 2 + w * 0.31 - 8, h * 0.76, 22);
     } else if (face === 2018) {
-      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2a3a9e'); g.addColorStop(1, '#25318a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      // the card, tilted, top right: white with a Cubs roundel
-      c.save(); c.translate(w * 0.8, h * 0.24); c.rotate(-0.12); c.fillStyle = '#eef1f6'; c.fillRect(-120, -78, 240, 156); c.fillStyle = '#c7d3e6'; c.fillRect(-120, -78, 240, 30);
-      cubsRoundel(c, 40, 8, 52); c.fillStyle = '#9aa6b8'; c.fillRect(-104, 52, 150, 10); c.restore();
-      c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = '700 28px Arial, sans-serif'; c.fillText('CHEER FOR YOUR TEAM WITH', 30, h * 0.12, w * 0.55);
-      c.font = '900 118px "Arial Black", Arial, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#ffffff'; c.strokeText('CUBS', 26, h * 0.35, w * 0.52); c.fillStyle = '#e3132c'; c.fillText('CUBS', 26, h * 0.35, w * 0.52);
-      c.fillStyle = '#ffffff'; c.font = '900 92px "Arial Black", Arial, sans-serif'; c.fillText('CHECKING', 26, h * 0.6, w * 0.62);
-      c.font = '700 26px Arial, sans-serif'; c.fillText('OPEN AN ACCOUNT', 30, h * 0.83, w * 0.4); c.fillText('ACROSS THE STREET AT', 30, h * 0.91, w * 0.4);
-      c.font = '700 46px Georgia, serif'; c.fillText('WINTRUST', w * 0.53, h * 0.86, w * 0.3); c.font = '700 16px Georgia, serif'; c.fillText('BANK', w * 0.78, h * 0.93);
+      // bright blue under two huge pale roundels, the words down the left, a darker band along the foot (42488187655, enlarged)
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2f63bd'); g.addColorStop(0.6, '#3b56ae'); g.addColorStop(1, '#3a4aa2'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(150,185,235,0.22)'; for (const [x, y, r, l] of [[w * 0.42, h * 0.5, 215, 34], [w * 0.42, h * 0.5, 130, 60], [w * 0.98, h * 0.3, 190, 40]]) { c.lineWidth = l; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); }
+      c.fillStyle = '#1f3f97'; c.fillRect(0, h * 0.81, w, h * 0.19);
+      // the card, tilted, running off the top right corner. Only some of its figures can be read, so its number is left as strokes
+      c.save(); c.translate(w * 0.86, h * 0.2); c.rotate(-0.17); c.beginPath(); c.roundRect(-176, -104, 370, 212, 16); c.fillStyle = '#2a5cb4'; c.fill(); c.save(); c.clip(); c.globalAlpha = 0.75; cubsRoundel(c, 50, -4, 92); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke();
+      c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.font = '700 30px Georgia, serif'; c.fillText('WINTRUST', -160, -76, 128); c.fillStyle = '#d99a3a'; c.fillRect(-146, -26, 40, 32); c.fillStyle = '#dfe6f2'; for (let i = 0; i < 16; i++) c.fillRect(-140 + i * 13 + Math.floor(i / 4) * 12, 28, 8, 16); c.fillStyle = '#15171c'; c.fillRect(108, 34, 80, 56); c.fillStyle = '#e0261f'; c.beginPath(); c.arc(134, 58, 18, 0, 7); c.fill(); c.fillStyle = '#ef9a1e'; c.beginPath(); c.arc(158, 58, 18, 0, 7); c.fill(); c.restore();
+      const word = (t: string, y: number, px: number, W: number, face: string, k: string) => { c.font = face.replace('$', String(px)); c.fillStyle = k; c.fillText(t, 30, y, W); };
+      c.textAlign = 'left'; word('CHEER FOR YOUR TEAM WITH', h * 0.135, 32, w * 0.5, 'italic 700 $px Arial, sans-serif', '#ffffff');
+      c.font = '900 162px "Arial Black", Arial, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = '#ffffff'; c.strokeText('CUBS', 28, h * 0.345, w * 0.57); c.lineWidth = 7; c.strokeStyle = '#d5142b'; c.strokeText('CUBS', 28, h * 0.345, w * 0.57); c.fillStyle = '#ee1c2e'; c.fillText('CUBS', 28, h * 0.345, w * 0.57);
+      word('CHECKING', h * 0.61, 104, w * 0.68, '900 $px "Arial Black", Arial, sans-serif', '#f4dff0');
+      word('OPEN AN ACCOUNT', h * 0.87, 26, w * 0.32, '700 $px Arial, sans-serif', '#ffffff'); word('ACROSS THE STREET AT', h * 0.94, 26, w * 0.32, '700 $px Arial, sans-serif', '#ffffff');
+      c.font = '400 58px Georgia, serif'; c.fillText('WINTRUST', w * 0.4, h * 0.885, w * 0.3); c.fillRect(w * 0.41, h * 0.95, w * 0.2, 2); c.font = '700 18px Georgia, serif'; c.fillText('BANK', w * 0.63, h * 0.955);
     } else {
       const L = w * 0.635, sky = c.createLinearGradient(0, 0, 0, h * 0.5); sky.addColorStop(0, '#5b8fc6'); sky.addColorStop(1, '#c9d6e2'); c.fillStyle = sky; c.fillRect(0, 0, w, h);
       for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(255,255,255,0.16)'; c.beginPath(); c.ellipse(L * hash(i * 1.7), h * (0.12 + 0.2 * hash(i * 2.9)), 50 + 60 * hash(i * 4.1), 12 + 16 * hash(i * 5.3), 0, 0, 7); c.fill(); }
@@ -2745,7 +2522,7 @@ const plazaBoardMat = (year: number) => {
       for (let i = 0; i < 420; i++) { const y = Math.sqrt(hash(i * 0.73)), r = 2 + 15 * y * y; c.fillStyle = ['#23408e', '#e8e8e4', '#2b4da0', '#b5303a', '#2a2d33', '#c99a7c'][i % 6]; c.beginPath(); c.arc(L * hash(i * 1.31), h * (0.68 + 0.36 * y), r, 0, 7); c.fill(); }
       const b = c.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#1583cf'); b.addColorStop(1, '#1488d6'); c.fillStyle = b; c.fillRect(L, 0, w - L, h); const m = (L + w) / 2, W = (w - L) * 0.86;
       cubsRoundel(c, m, h * 0.2, 46); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = '700 27px Arial, sans-serif'; ['Community.', 'Confidence.', 'Competitive Spirit.'].forEach((t, i) => c.fillText(t, m, h * (0.42 + 0.078 * i), W));
-      gwGlobe(c, m, h * 0.755, 30); c.fillStyle = '#ffffff'; c.font = '700 40px Georgia, serif'; c.fillText('Gallagher', m, h * 0.88, W);
+      gwGlobe(c, m, h * 0.755, 44); c.fillStyle = '#ffffff'; slab(c, 'Gallagher', m, h * 0.88, W * 0.8, 42);
     }
   }, 0.9);
 };

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { registerCache } from './cache';
 import { DAY } from './daylight';
 import type { P2 } from './geom';
+import { pointInPoly } from './geom';
+import { BLOCKED } from './plazaGround';
 import type { GB } from './props';
 
 // What stands and who gathers on Gallagher Way on a game day. Places are grid feet, read by eye from the lawn's own edges in the
@@ -21,10 +23,11 @@ import type { GB } from './props';
 export interface Loiterer { at: P2; to: P2; seat: number; k: number; stays: boolean }
 const hash = (x: number) => { const s = Math.sin(x * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
 
-const BARS: P2[] = [-280, -294, -308, -322, -336].map((e): P2 => [e, 134]);
-const PICNIC: P2[] = [[-262, 103], [-277, 105], [-299, 106], [-320, 102]];
+/** The high tables stand along the slanting south side of the lawn, the brown ones along the north side of the splash pad (2022). */
+const LEAN = 0.215, BARS: P2[] = [-292, -304, -316, -328, -340].map((e): P2 => [e, 122.6 - 4.8 + (e + 286) * Math.tan(LEAN)]);
+const PICNIC: P2[] = [[-304, 74.6], [-293, 76.8], [-283, 78.6], [-272, 79]];
 const ROUND: P2[] = [[-250, 146], [-243, 157], [-254, 134], [-244, 137]];
-const JETS: P2[] = Array.from({ length: 14 }, (_, i): P2 => [-322 + (i % 7) * 10.3, i < 7 ? 85 : 91]);
+const JETS: P2[] = ([[-286.4, 67.6], [-285.6, 64.3], [-285, 60.7], [-284.2, 57.6], [-298.4, 63.2], [-297.2, 59.8], [-300.8, 58.4], [-304.4, 56.2], [-302.9, 53.4], [-301.4, 51.8], [-269.7, 65.7], [-273.3, 62.6], [-269.4, 62.3]] as P2[]).map(([e, n]): P2 => [e, n * 1.03]); // read in the plan of the 2022 aerial
 const BOARDS: [P2, P2][] = [[[-338, 158], [-316, 162]], [[-334, 173], [-311, 176]], [[-300, 156], [-279, 160]]];
 
 const hold = registerCache(new Map<string, THREE.Material>());
@@ -43,7 +46,7 @@ function water(): THREE.Material {
   m.customProgramCacheKey = () => 'jets-v1'; hold.set('jets', m); return m;
 }
 
-export interface PlazaOpts { year: number; B: (feat: string, key: string, m?: THREE.Material, cast?: boolean) => GB; at: (e: number, n: number) => P2; ground: number; put: (o: THREE.Object3D) => void; /** paves a patch of ground, dark */ pad: (p: P2[]) => void; ticks: ((t: number, dt: number) => void)[] }
+export interface PlazaOpts { year: number; B: (feat: string, key: string, m?: THREE.Material, cast?: boolean) => GB; at: (e: number, n: number) => P2; ground: number; put: (o: THREE.Object3D) => void; ticks: ((t: number, dt: number) => void)[] }
 /** The tables, tents, boards and jets. */
 export function plazaThings(o: PlazaOpts) {
   if (o.year < 2022) return;
@@ -51,7 +54,7 @@ export function plazaThings(o: PlazaOpts) {
   /** A box at grid (e, n), its long side turned `a` from grid east. */
   const box = (e: number, n: number, y: number, w: number, h: number, d: number, k: number, a = 0) => { const q = o.at(e, n); pl.box(q[0], q[1], Y + y, w, h, d, GE + a, K(k)); };
   const tube = (e: number, n: number, y: number, r0: number, r1: number, h: number, k: number, seg = 10) => { const q = o.at(e, n), g = new THREE.CylinderGeometry(r1, r0, h, seg); g.translate(q[0], Y + y + h / 2, -q[1]); pl.add(g, K(k)); };
-  for (const [e, n] of BARS) { box(e, n, 3.35, 6, 0.14, 2.2, 0x5a3f33); for (const s of [-2.6, 2.6]) { box(e + s, n - 0.85, 0, 0.12, 3.4, 0.12, 0x2c2a29); box(e + s, n + 0.85, 0, 0.12, 3.4, 0.12, 0x2c2a29); box(e + s, n, 0.5, 0.08, 0.08, 1.7, 0x2c2a29); } }
+  for (const [e, n] of BARS) { const c = Math.cos(LEAN), z = Math.sin(LEAN), leg = (x: number, d: number, y: number, w: number, h: number, dd: number) => box(e + x * c - d * z, n + x * z + d * c, y, w, h, dd, 0x2c2a29, LEAN); box(e, n, 3.35, 6, 0.14, 2.2, 0x5a3f33, LEAN); for (const s of [-2.6, 2.6]) { leg(s, -0.85, 0, 0.12, 3.4, 0.12); leg(s, 0.85, 0, 0.12, 3.4, 0.12); leg(s, 0, 0.5, 0.08, 0.08, 1.7); } }
   for (const [e, n] of PICNIC) { for (let i = 0; i < 5; i++) box(e, n - 1 + i * 0.5, 2.4, 6, 0.12, 0.44, i % 2 ? 0x5b3a31 : 0x664238); for (const s of [-1, 1]) { box(e, n + s * 2.25, 1.38, 6, 0.12, 0.9, 0x5f3d34); for (const t of [-2.2, 2.2]) box(e + t, n + s * 1.1, 0, 0.2, 2.4, 0.2, 0x4a3029); } for (const t of [-2.2, 2.2]) box(e + t, n, 1.2, 0.2, 0.2, 5, 0x4a3029); }
   /** A tent ten feet square on four legs, its roof coming to a point; striped when given two colours. */
   const tent = (e: number, n: number, k1: number, k2 = k1) => {
@@ -62,9 +65,9 @@ export function plazaThings(o: PlazaOpts) {
     });
     box(e, n - 3.2, 2.35, 6, 0.12, 2.4, 0xd8d6d0); for (const s of [-2.7, 2.7]) box(e + s, n - 3.2, 0, 0.1, 2.4, 1.8, 0x73777a);
   };
-  tent(-243, 206, 0xf1f1ee);
-  // the strip of dark paving with its jets
-  { o.pad([[-327, 81], [-255, 81], [-255, 95], [-327, 95]]); for (const q of JETS) box(q[0], q[1], 0.03, 0.8, 0.03, 0.8, 0x7e8488); // steel gratings
+  tent(-253, 209, 0xf1f1ee);
+  // the jets of the splash pad (its paving is in plazaGround.ts)
+  { for (const q of JETS) box(q[0], q[1], 0.03, 0.8, 0.03, 0.8, 0x7e8488); // steel gratings
     const g = new THREE.CylinderGeometry(0.05, 0.11, 3.2, 8, 8, true); g.translate(0, 1.6, 0); const jets = new THREE.InstancedMesh(g, water(), JETS.length), M = new THREE.Matrix4(); JETS.forEach((q, i) => { const p = o.at(q[0], q[1]); jets.setMatrixAt(i, M.makeTranslation(p[0], Y + 0.05, -p[1])); }); jets.userData.feature = F; jets.frustumCulled = false; o.put(jets);
     const u = (water() as THREE.MeshStandardMaterial).userData.t as { value: number }; o.ticks.push(t => { u.value = t % 3600; }); }
   if (o.year < 2024) return;
@@ -84,17 +87,17 @@ export function plazaThings(o: PlazaOpts) {
 /** The people; `full` is how full the park is, 0 to 1. */
 export function plazaPeople(year: number, full: number, coarse: boolean): Loiterer[] {
   const out: Loiterer[] = []; if (year < 2018 || year === 2020) return out; let s = year * 1.37; const r = () => hash(s += 0.619), much = (0.35 + 0.65 * full) * (coarse ? 0.5 : 1);
-  const add = (at: P2, to: P2, seat = 0, k = 1) => { if (r() < much) out.push({ at, to, seat, k, stays: r() < 0.34 }); };
+  const add = (at: P2, to: P2, seat = 0, k = 1) => { if (r() < much && !BLOCKED.some(b => pointInPoly(at, b))) out.push({ at, to, seat, k, stays: r() < 0.34 }); };
   /** n people in a ring round a place, facing in, a little out of line. */
   const knot = (e: number, n: number, m: number, kids = 0) => { const R = 1.5 + m * 0.33, a0 = r() * 6.28; for (let i = 0; i < m; i++) { const a = a0 + (i + 0.4 * (r() - 0.5)) * 6.28 / m, d = R * (0.85 + 0.3 * r()); add([e + d * Math.cos(a), n + d * Math.sin(a)], [-Math.cos(a) + 0.5 * (r() - 0.5), -Math.sin(a) + 0.5 * (r() - 0.5)], 0, r() < kids ? 0.62 + 0.2 * r() : 1); } };
   for (let i = 0; i < 9; i++) knot(-374 + i * 13.5 + 5 * r(), 222 + 5 * r(), 2 + Math.floor(3 * r()), 0.15); // by the terrace (2018)
   if (year < 2022) { for (let i = 0; i < 6; i++) knot(-330 + 78 * r(), 95 + 40 * r(), 2 + Math.floor(3 * r()), 0.2); return out; }
-  for (let i = 0; i < 62; i++) { const t = r(), w = (r() - 0.5) * 11; add([-279 + 44 * t + 0.45 * w, 139 - 18 * t + w], r() < 0.6 ? [0.8, 0.5 - r()] : [r() - 0.5, r() - 0.5]); } // the knot south-east of the lawn
-  for (let i = 0; i < 11; i++) add([-249 + 13 * r(), 198 + 14 * r()], [r() - 0.3, r() - 0.5]); knot(-246, 182, 4, 0.3); knot(-255, 224, 5); knot(-232, 222, 4);
+  for (let i = 0; i < 62; i++) { const t = r(), w = (r() - 0.5) * 11; add([-298 + 42 * t + 0.7 * (w + 8), 114 + 34 * t - 0.7 * (w + 8)], r() < 0.6 ? [0.8, 0.5 - r()] : [r() - 0.5, r() - 0.5]); } // the knot along the lawn's south-east side
+  for (let i = 0; i < 11; i++) add([-259 + 13 * r(), 201 + 14 * r()], [r() - 0.3, r() - 0.5]); knot(-246, 182, 4, 0.3); knot(-255, 224, 5); knot(-232, 222, 4);
   for (const [e, n] of PICNIC) for (const z of [-1, 1]) for (const x of [-1.8, 0, 1.8]) if (r() < 0.42) add([e + x, n + z * 2.25], [0, -z], 1.5, r() < 0.2 ? 0.75 : 1);
   for (const [e, n] of BARS) for (const z of [-1, 1]) for (const x of [-1.6, 1.4]) if (r() < 0.45) add([e + x, n + z * 2.1], [0.2 * (r() - 0.5), -z]);
-  for (let i = 0; i < 3; i++) add([-316 + 48 * r(), 83 + 10 * r()], [r() - 0.5, r() - 0.5], 0, 0.6 + 0.12 * r()); // children in the water
-  for (let i = 0; i < 9; i++) add([-354 + 86 * r(), 148 + 58 * r()], [r() - 0.5, r() - 0.5], 0, r() < 0.4 ? 0.65 + 0.15 * r() : 1);
+  for (let i = 0; i < 3; i++) add([-300 + 28 * r(), 61 + 9 * r()], [r() - 0.5, r() - 0.5], 0, 0.6 + 0.12 * r()); // children in the water
+  for (let i = 0; i < 9; i++) add([-354 + 86 * r(), 140 + 64 * r()], [r() - 0.5, r() - 0.5], 0, r() < 0.4 ? 0.65 + 0.15 * r() : 1);
   if (year < 2024) return out;
   for (const [a, b] of BOARDS) for (const [p, q] of [[a, b], [b, a]]) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]), t: P2 = [(q[0] - p[0]) / d, (q[1] - p[1]) / d]; for (const z of [-2.4, 2.4]) if (r() < 0.85) add([p[0] - t[1] * z, p[1] + t[0] * z], t, 0, r() < 0.45 ? 0.64 + 0.2 * r() : 1); } // at the boards
   for (const [e, n] of ROUND) for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2 + 0.5; if (r() < 0.8) add([e + 2.5 * Math.cos(a), n + 2.5 * Math.sin(a)], [-Math.cos(a), -Math.sin(a)], 1.52, r() < 0.15 ? 0.75 : 1); }

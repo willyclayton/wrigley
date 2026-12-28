@@ -2,6 +2,7 @@ import { shopWindows } from './shops';
 import * as THREE from 'three';
 import { registerCache } from './cache';
 import { empty, painted } from './canvas';
+import { device } from './device';
 import { roofDetail } from './roofs';
 import { detailTexture, RELIEF } from './textures';
 
@@ -218,35 +219,42 @@ export function stallTex(): THREE.CanvasTexture {
 
 /** Red clay pavers round the park (2008 on, and the park-side sidewalks; research/catalog/facade-old.md, #91766E sampled under
  *  an overcast sky). Laid herringbone with some grey ones in the 2008 photograph (research/img/p2/facade-old/
- *  2008_banks_statue_clark_2597917956.jpg); too fine to draw here, so a mottled running bond of about that mean colour. */
-export function brickPavers(): THREE.CanvasTexture {
-  return tex('brickPavers', 512, 512, (c, w, h) => {
-    const r = rng(9157); c.fillStyle = '#6a574f'; c.fillRect(0, 0, w, h);
-    const pal = ['#9a7466', '#a17a6a', '#8e6c5f', '#a6806e', '#957769', '#8a8580'];
+ *  2008_banks_statue_clark_2597917956.jpg); too fine to draw here, so a mottled running bond of about that mean colour. From 2017 the darker, greyer mix of the plaza's pavers. */
+export const brickPavers17 = () => brickPavers(true);
+export function brickPavers(late = false): THREE.CanvasTexture {
+  return tex(late ? 'brickPavers17b' : 'brickPavers', 512, 512, (c, w, h) => {
+    const r = rng(9157); c.fillStyle = late ? '#5f514a' : '#6a574f'; c.fillRect(0, 0, w, h);
+    const pal = late ? ['#a27c6b', '#a47566', '#89806f', '#83776d', '#97826f', '#a8806c', '#7d7167'] : ['#9a7466', '#a17a6a', '#8e6c5f', '#a6806e', '#957769', '#8a8580'];
     for (let y = 0; y < h; y += 4) for (let x = -(y / 4 % 2) * 4; x < w; x += 8) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x + 0.5, y + 0.5, 7, 3); }
     blotch(c, w, h, 16, 20, 80, '50,40,36', 0.1, r); grain(c, w, h, 5000, 0.05, r);
   });
 }
 
-/** Gallagher Way's clay pavers, 2017 on: 4 x 8 in, running bond, mixed red-browns with a few charcoal ones, no dark grid
- *  (June 2017 photograph research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg; 2022 aerial median #ac8c72,
- *  research/catalog/gallagher.md). One tile is 24 ft: 36 pavers across, 72 courses. The buff bands are separate strips. */
-export function plazaTex(): THREE.CanvasTexture {
-  return tex('plaza2', 512, 512, (c, w, h) => {
-    const r = rng(61); c.fillStyle = '#7d6a60'; c.fillRect(0, 0, w, h);
-    const pal = ['#a8836a', '#9c7760', '#ad8870', '#95735d', '#a47f66', '#8e6d59', '#b28d72', '#9f7a63'], pw = w / 36, ph = h / 72;
-    for (let j = 0; j < 72; j++) for (let i = -1; i < 36; i++) { const x = (i + (j % 2) * 0.5) * pw; c.fillStyle = r() < 0.06 ? '#6c5a55' : pal[Math.floor(r() * pal.length)]; c.fillRect(x + 0.6, j * ph + 0.6, pw - 1.2, ph - 1.2); }
-    blotch(c, w, h, 16, 20, 80, '60,44,38', 0.1, r); grain(c, w, h, 5000, 0.05, r);
+/** Gallagher Way's clay pavers, 2017 on: 4 x 8 in, near half of them red, the rest grey-brown, the reds gathering in loose patches, with
+ *  thin dark joints: in running bond or in herringbone. Colours sampled brick by brick against the drain's kerb in
+ *  2024_west-elevation-tickets-grilles_8506.jpg and 2024_west-plaza-paving_8489.jpg; the average is the same in the 2017 photograph
+ *  2017_west-tickets-grilles_185032.jpg. One tile is 16 ft: 48 courses. */
+export function plazaPavers(lay: 'run' | 'zig'): THREE.CanvasTexture {
+  const S = device.phone ? 480 : 960;
+  return tex('plazaPaversC' + lay + S, S, S, (c, w, h) => {
+    const r = rng(61), p = w / 48, j = Math.max(0.5, p * 0.07); c.fillStyle = '#6d5a4e'; c.fillRect(0, 0, w, h);
+    const red = ['#a67d67', '#a67762', '#aa8167', '#9d725d', '#a37963'], grey = ['#927f69', '#8c7966', '#877460', '#94826d'], buff = ['#9b836a', '#a28a71'];
+    const lump = Array.from({ length: 64 }, () => r()), at = (x: number, y: number) => { const X = ((x / 6) % 8 + 8) % 8, Y = ((y / 6) % 8 + 8) % 8, i = Math.floor(X), k = Math.floor(Y), a = X - i, b = Y - k, L = (p: number, q: number) => lump[(p % 8) + (q % 8) * 8]; return (L(i, k) * (1 - a) + L(i + 1, k) * a) * (1 - b) + (L(i, k + 1) * (1 - a) + L(i + 1, k + 1) * a) * b; };
+    const brick = (x: number, y: number, a: number, b: number) => { const f = r() + (at(x, y) - 0.5) * 0.9, pal = f < 0.46 ? red : f < 0.87 ? grey : buff; c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(x * p + j, y * p + j, a * p - 2 * j, b * p - 2 * j); const v = r() - 0.5; c.fillStyle = v > 0 ? `rgba(255,240,220,${(v * 0.15).toFixed(3)})` : `rgba(20,12,8,${(-v * 0.22).toFixed(3)})`; c.fillRect(x * p + j, y * p + j, a * p - 2 * j, b * p - 2 * j); };
+    if (lay === 'run') for (let y = 0; y < 48; y++) for (let x = -(y % 2); x < 48; x += 2) brick(x, y, 2, 1);
+    else for (let y = 0; y < 48; y++) for (let x = (y % 4) - 4; x < 48; x += 4) { brick(x, y, 2, 1); brick(x + 3, y, 1, 2); if (y === 0) brick((x + 2) % 48, -1, 1, 2); }
+    blotch(c, w, h, 16, 30, 130, '50,38,32', 0.08, r); grain(c, w, h, 9000, 0.05, r);
   });
 }
-/** A band across the plaza: a soldier course of buff brick each side of a charcoal strip (2017 and 2018 photographs,
- *  research/catalog/gallagher.md). v runs across the band, u along it, one tile per 2.67 ft (eight soldiers). */
-export function plazaBand(): THREE.CanvasTexture {
-  return tex('plazaBand', 64, 64, (c, w, h) => {
-    const r = rng(73); c.fillStyle = '#5d4f4b'; c.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 8) for (const [y0, y1] of [[0, 12.8], [51.2, 64]]) { c.fillStyle = ['#c9a07a', '#c39a74', '#cfa882'][Math.floor(r() * 3)]; c.fillRect(x + 0.5, y0 + 0.5, 7, y1 - y0 - 1); }
-    for (let y = 13.3; y < 50.7; y += 4.2) for (let x = -(Math.round(y) % 2) * 4; x < w; x += 8) { c.fillStyle = ['#5a4c49', '#64534e', '#55484a'][Math.floor(r() * 3)]; c.fillRect(x + 0.5, y + 0.4, 7, 3.4); }
-    grain(c, w, h, 300, 0.05, r);
+/** One of the three strips a band across the plaza is laid from (8465): dark bricks end to end along its edge, buff ones inside them,
+ *  charcoal ones across the middle three to the width; and the row of bricks set upright along the park's wall (8506). u runs along the band, 2.67 ft a tile, v across it. */
+export function plazaStrip(kind: 'edge' | 'buff' | 'coal' | 'soldier'): THREE.CanvasTexture {
+  return tex('plazaStripB' + kind, 256, 256, (c, w, h) => {
+    const r = rng(73), pal = kind === 'edge' ? ['#665b53', '#6e6259', '#5e544d', '#695d55'] : kind === 'buff' ? ['#c8a07f', '#cfa886', '#c09775', '#cba382'] : kind === 'soldier' ? ['#a27c6b', '#8a7e6d', '#a47566', '#83776d', '#986e5f'] : ['#5f5650', '#6a6059', '#585049', '#71665e']; c.fillStyle = kind === 'buff' ? '#8f7360' : '#3d3531'; c.fillRect(0, 0, w, h);
+    if (kind === 'soldier') for (let i = 0; i < 8; i++) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(i * w / 8 + 1.5, 2, w / 8 - 3, h - 4); }
+    else if (kind === 'coal') for (let i = 0; i < 8; i++) for (let k = 0; k < 3; k++) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect(i * w / 8 + 1.5, k * h / 3 + 1.5, w / 8 - 3, h / 3 - 3); }
+    else { const rows = Math.round((kind === 'edge' ? 3.65 : 2.95) * 3); for (let k = 0; k < rows; k++) for (let i = -1; i < 4; i++) { c.fillStyle = pal[Math.floor(r() * pal.length)]; c.fillRect((i + (k % 2) * 0.5) * w / 4 + 1.5, k * h / rows + 1, w / 4 - 3, h / rows - 2); } }
+    grain(c, w, h, 900, 0.05, r);
   });
 }
 /** Red brick in running bond with pale mortar, for the plaza's planters and pylon base (2018 photograph

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as T from './textures';
 import { blockText, brickBond, brickBondNormal } from './texturesExt';
 import { Kit, Path, STEEL16 } from './exterior';
-import { mat, sharedMat, steelMat } from './park';
+import { kitSteel, mat, sharedMat, steelMat } from './park';
 
 // The steel deck standing out over the plaza on the west side since the 2017 season, level with the upper concourse, with a mid level
 // under it, iron gates between its legs and a stair at either end. Measured with fitted cameras on the 2018 photograph from the lawn
@@ -14,7 +14,7 @@ import { mat, sharedMat, steelMat } from './park';
 /** Heights in feet: deck floor and the foot of its girder, mid level floor and the foot of its beam, top of the gates. */
 const FLOOR = 27.4, GIRDER = 25, MID = 13.9, BEAM = 11.9, GATE = 9.5;
 /** Outer edge as [bay, feet out]. */
-const EDGE: [number, number][] = [[11.33, 25.3], [12.57, 24.8], [13.55, 24.1], [14.3, 22.6]];
+const EDGE: [number, number][] = [[11.33, 25.3], [12.57, 24.8], [13.55, 24.1], [14.27, 22.6]];
 /** One leg to a bay; the first three measured, the last put at the south end. */
 const LEGS = [11.41, 12.44, 13.56, 14.25];
 const edgeAt = (k: number) => { let i = 0; while (i < EDGE.length - 2 && EDGE[i + 1][0] < k) i++; const [a, b] = [EDGE[i], EDGE[i + 1]]; return a[1] + (b[1] - a[1]) * (k - a[0]) / (b[0] - a[0]); };
@@ -66,7 +66,11 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
   /** Mesh rail standing on a line that may climb; about 6.5 ft to a panel. */
   const rail = (a: [number, number, number], b: [number, number, number], up = 4) => quad([a, b, [b[0], b[1], b[2] + up], [a[0], a[1], a[2] + up]], railM, [0, 0, Math.max(1, Math.round(span([a[0], a[1]], [b[0], b[1]]) / 6.5)), 0, Math.max(1, Math.round(span([a[0], a[1]], [b[0], b[1]]) / 6.5)), 1, 0, 1]);
   const band = (a: [number, number], b: [number, number], y0: number, y1: number, m = plate) => quad([[...a, y0], [...b, y0], [...b, y1], [...a, y1]], m);
-  const kn = EDGE[0][0], ks = EDGE[EDGE.length - 1][0], IN = 13.6, LANE = 19; // stairs: inner lane IN to LANE, outer lane LANE to the edge
+  const kn = EDGE[0][0], ks = EDGE[EDGE.length - 1][0];
+  /** Each stair's two lanes, feet out: the inner one from IN to LANE, the outer from LANE to the deck's edge. */
+  const LANES = { n: { IN: 13.6, LANE: 19 }, s: { IN: 8, LANE: 15.1 } };
+  /** The plaza lies about half a foot under the sidewalk. */
+  const G0 = -0.5;
 
   // ---- deck and mid level: floors, soffits, girders, rails, legs and joists ----
   // The mid level's beam, rail and the lights under it are seen; that its floor runs back to the wall is an assumption.
@@ -78,8 +82,8 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
       band(a, b, foot, y + 0.1); rail([...a, y], [...b, y], up);
     }
   }
-  for (const k of LEGS) { const e = edgeAt(k); kit.box(path, k * bw, 1.2, FLOOR - 0.6, 1.2, 0, steel, e - 1.5); for (const y of [GIRDER, BEAM]) kit.box(path, k * bw, 0.7, 1.4, e - 0.4, y, steel, 0); }
-  for (const k of [kn, ks]) { const e = edgeAt(k); for (const [y, foot, a] of [[FLOOR, GIRDER, LANE], [MID, BEAM, IN]]) { band([k, 0], [k, e], foot, y + 0.1); rail([k, 0, y], [k, a, y]); } }
+  for (const k of LEGS) { const e = edgeAt(k); kit.box(path, k * bw, 1.2, FLOOR - 0.6 - G0, 1.2, G0, steel, e - 1.5); for (const y of [GIRDER, BEAM]) kit.box(path, k * bw, 0.7, 1.4, e - 0.4, y, steel, 0); }
+  for (const k of [kn, ks]) { const e = edgeAt(k), { IN, LANE } = k === kn ? LANES.n : LANES.s; for (const [y, foot, a] of [[FLOOR, GIRDER, LANE], [MID, BEAM, IN]]) { band([k, 0], [k, e], foot, y + 0.1); rail([k, 0, y], [k, a, y]); } }
   // white drain pipe slung under the deck (2018)
   kit.wall(path, (kn + 0.2) * bw, ks * bw, GIRDER - 0.9, GIRDER - 0.4, sharedMat('wdPipe', () => mat({ color: 0xcfcabd, roughness: 0.7, side: THREE.DoubleSide })), 19);
 
@@ -89,48 +93,53 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
     const w = LEGS[i + 1] - LEGS[i], n = w > 0.8 ? 2 : 1; if (j >= n) continue;
     const a = LEGS[i] + w * j / n, b = LEGS[i] + w * (j + 1) / n;
     quad([[a, edgeAt(a) - 0.9, 0.2], [b, edgeAt(b) - 0.9, 0.2], [b, edgeAt(b) - 0.9, GATE], [a, edgeAt(a) - 0.9, GATE]], gateM);
-    if (j) kit.box(path, a * bw, 0.45, GATE + 0.5, 0.45, 0, steel, edgeAt(a) - 1.1);
+    if (j) kit.box(path, a * bw, 0.45, GATE + 0.5 - G0, 0.45, G0, steel, edgeAt(a) - 1.1);
   }
 
   // ---- stairs ----
+  // concrete steps with pale risers on a tan-grey concrete soffit, between green strings (2018_west-toyota-booth-stair_42488180875.jpg)
+  const riser = sharedMat('wdRiser', () => mat({ color: 0xbdb8ab, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
+  const soffit = sharedMat('wdSoffit', () => mat({ color: 0x8d8577, roughness: 0.95, side: THREE.DoubleSide }));
   /** One flight between two bays, o0-o1 ft out: treads, risers, strings and a rail either side. */
   const flight = (k0: number, h0: number, k1: number, h1: number, o0: number, o1: number) => {
     const n = Math.max(2, Math.round(Math.abs(h1 - h0) / 0.58)), at = (i: number) => k0 + (k1 - k0) * i / n, ht = (i: number) => h0 + (h1 - h0) * i / n;
     for (let i = 0; i < n; i++) {
       const y = Math.min(ht(i), ht(i + 1)); quad([[at(i), o0, y], [at(i + 1), o0, y], [at(i + 1), o1, y], [at(i), o1, y]], floorM);
-      const e = h1 < h0 ? i : i + 1; quad([[at(e), o0, ht(i)], [at(e), o1, ht(i)], [at(e), o1, ht(i + 1)], [at(e), o0, ht(i + 1)]], plate);
+      const e = h1 < h0 ? i : i + 1; quad([[at(e), o0, ht(i)], [at(e), o1, ht(i)], [at(e), o1, ht(i + 1)], [at(e), o0, ht(i + 1)]], riser);
     }
     for (const o of [o0, o1]) { quad([[k0, o, h0 - 1.1], [k1, o, h1 - 1.1], [k1, o, h1 + 0.15], [k0, o, h0 + 0.15]], plate); rail([k0, o, h0], [k1, o, h1]); }
-    quad([[k0, o0, h0 - 1.1], [k1, o0, h1 - 1.1], [k1, o1, h1 - 1.1], [k0, o1, h0 - 1.1]], under);
+    quad([[k0, o0, h0 - 1.1], [k1, o0, h1 - 1.1], [k1, o1, h1 - 1.1], [k0, o1, h0 - 1.1]], soffit);
   };
   /** Landing with a rail on its outer end and two far sides, on four posts. */
   const landing = (k0: number, k1: number, h: number, o0: number, o1: number, far: number) => {
     quad([[k0, o0, h], [k1, o0, h], [k1, o1, h], [k0, o1, h]], floorM); quad([[k0, o0, h - 0.9], [k1, o0, h - 0.9], [k1, o1, h - 0.9], [k0, o1, h - 0.9]], under);
     for (const o of [o0, o1]) { quad([[k0, o, h - 0.9], [k1, o, h - 0.9], [k1, o, h + 0.1], [k0, o, h + 0.1]], plate); rail([k0, o, h], [k1, o, h]); }
-    for (const k of [k0, k1]) { quad([[k, o0, h - 0.9], [k, o1, h - 0.9], [k, o1, h + 0.1], [k, o0, h + 0.1]], plate); for (const o of [o0 + 0.1, o1 - 0.8]) kit.box(path, k * bw, 0.7, h - 0.9, 0.7, 0, steel, o); }
+    for (const k of [k0, k1]) { quad([[k, o0, h - 0.9], [k, o1, h - 0.9], [k, o1, h + 0.1], [k, o0, h + 0.1]], plate); for (const o of [o0 + 0.1, o1 - 0.8]) kit.box(path, k * bw, 0.7, h - 0.9 - G0, 0.7, G0, steel, o); }
     rail([far, o0, h], [far, o1, h]);
   };
   /** A stair of three flights off the end of the deck at kd: from a low landing on brick up to the mid level, back up to a high landing,
    *  and on up to the deck. kh and kf are the near and far ends of the landings. */
-  const stair = (kd: number, kh: number, kf: number, low: number, high: number) => {
+  const stair = (kd: number, kh: number, kf: number, low: number, high: number, { IN, LANE }: { IN: number; LANE: number }) => {
     const e = edgeAt(kd) - 0.4, near = Math.min(kh, kf), far = Math.max(kh, kf), mid = (kh + kf) / 2 * bw, w = (far - near) * bw;
     flight(kd, FLOOR, kh, high, LANE + 0.2, e); landing(near, far, high, IN, e, kf);
     flight(kh, high, kd, MID, IN, LANE - 0.2); flight(kd, MID, kh, low, LANE + 0.2, e);
     // low landing: a girder on brick; dark mesh over the lower rails of the flight above it (2024)
-    kit.box(path, mid, w, low - 2, e - IN, 0, brickM, IN, 8); kit.box(path, mid, w + 0.2, 2, e - IN + 0.2, low - 2, plateM, IN - 0.1);
+    kit.box(path, mid, w, low - 2 - G0, e - IN, G0, brickM, IN, 8); kit.box(path, mid, w + 0.2, 2, e - IN + 0.2, low - 2, plateM, IN - 0.1);
     for (const o of [IN, e]) rail([near, o, low], [far, o, low]); rail([kf, IN, low], [kf, e, low]);
     band([near, e + 0.12], [far, e + 0.12], low, low + 3.8, mesh); quad([[kh, e + 0.05, low], [kd, e + 0.05, MID], [kd, e + 0.05, MID + 3], [kh, e + 0.05, low + 3]], mesh);
     // brick under the rising flight, up to its strings
-    for (const o of [LANE + 0.3, e - 0.1]) quad([[kh, o, 0], [kd, o, 0], [kd, o, MID - 1.9], [kh, o, low - 1.1]], brickQ, [0, 0, 1.4, 0, 1.4, 1.4, 0, 0.8]);
+    for (const o of [LANE + 0.3, e - 0.1]) quad([[kh, o, G0], [kd, o, G0], [kd, o, MID - 1.9], [kh, o, low - 1.1]], brickQ, [0, 0, 1.4, 0, 1.4, 1.4, 0, 0.8]);
     // the way down from the low landing is hidden in both photographs: a flight behind the brick is an assumption
-    flight(kh, low, kd, 0.3, IN, LANE - 0.2);
+    flight(kh, low, kd, G0 + 0.05, IN, LANE - 0.2);
   };
-  const plateM = steelMat(STEEL16), mesh = sharedMat('wdMesh', () => mat({ color: 0x33473d, roughness: 0.9, side: THREE.DoubleSide }));
+  const plateM = kitSteel(STEEL16), mesh = sharedMat('wdMesh', () => mat({ color: 0x33473d, roughness: 0.9, side: THREE.DoubleSide }));
   const brickQ = sharedMat('wdBrickQ', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), roughness: 0.92, side: THREE.DoubleSide }));
   // north stair measured in both photographs, the high landing about 20 ft up in 2024's and 22 ft in 2018's
-  stair(kn, 10.8, 10.37, 7.4, 21);
-  // south stair: the plan of its landing from the map and the 2022 aerial, 18-20 ft up; the rest repeats the north one, an assumption
-  stair(ks, 14.95, 15.55, 7.4, 20);
+  stair(kn, 10.8, 10.37, 7.4, 21, LANES.n);
+  // South stair, measured in the 2018 photograph on the plane of the deck's edge, 22 ft out, where the August 2022 aerial with its own
+  // fitted camera also has the brick (both to about 0.4 bay): the brick falls from under the mid level to the low landing, whose
+  // corner is at 15.27, and the high landing reaches in to about 8 ft from the wall. Its flights climb in the north one's order.
+  stair(ks, 14.8, 15.27, 7.9, 20.8, LANES.s);
 
   // ---- what stands on the deck ----
   // Summer 2018, seen from the lawn: a blue BUD LIGHT counter under a sign on posts at the north end, a small lantern-topped post and a

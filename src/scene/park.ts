@@ -19,7 +19,7 @@ import { buildEarlyPark } from './parkEarly';
 import { Crowd, Span, buildSeating, strollers } from './seating';
 import { staff } from './staff';
 import { buildScoreboard } from './scoreboard';
-import { Path } from './exterior';
+import { Path, STEEL16 } from './exterior';
 import { BAYS, bayLine, bayOf, bayYear, buildFacade, facadeEra } from './facade';
 import { bleacherGateSpec, bleacherStreet, carayStatue, endPanelTex, statue, streetEnds2006 } from './bleacherStreet';
 import { brickBond, brickBondNormal } from './texturesExt';
@@ -107,6 +107,8 @@ export function standStations(): Station[] {
 }
 
 /** A point on the street wall a fraction `t` of its length round from the left-field end, with the way out to the street. */
+/** Its length in feet, from Waveland round to Sheffield. */
+export function streetWallLength(): number { const w = standStations().map(s => s.b); let L = 0; for (let i = 1; i < w.length; i++) L += dist(w[i - 1], w[i]); return L; }
 export function streetWallAt(t: number): { p: P2; n: P2 } {
   const w = standStations().map(s => s.b); let L = 0; for (let i = 1; i < w.length; i++) L += dist(w[i - 1], w[i]);
   let d = Math.max(0, Math.min(1, t)) * L, i = 1; while (i < w.length - 1 && d > dist(w[i - 1], w[i])) d -= dist(w[i - 1], w[i++]);
@@ -222,7 +224,10 @@ export function twoFaced(geo: THREE.BufferGeometry, m: THREE.Material) {
   m.shadowSide ??= THREE.BackSide; m.side = THREE.DoubleSide; m.needsUpdate = true;
 }
 export const plankMat = (base: string) => sharedMat('plank' + base, () => mat({ map: T.plankTexture(base), roughness: 0.9 }));
-export const steelMat = (hex: number) => sharedMat('steel' + hex, () => mat({ color: hex, roughness: 0.55, metalness: 0.35, normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.15, 0.15) }));
+export const steelMat = (hex: number) => sharedMat('steel' + hex, () => mat({ color: hex, roughness: hex === STEEL16 ? 0.45 : 0.55, metalness: hex === STEEL16 ? 0 : 0.35, // the restoration's steel is painted, and pale in the sun (2018, 2024)
+  normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.15, 0.15) }));
+/** Steel of a Kit: the restoration's paint is smooth and is shaded by the way each side faces (exterior.ts); any other as steelMat. */
+export const kitSteel = (hex: number) => hex === STEEL16 ? sharedMat('kitSteel', () => mat({ color: hex, roughness: 0.45, vertexColors: true })) : steelMat(hex);
 export const alphaMat = (key: string, map: THREE.Texture, o: THREE.MeshStandardMaterialParameters = {}) => sharedMat('alpha' + key, () => new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, roughness: 0.6, depthWrite: false, ...o }));
 const sdir = (s: Station) => { const D = dist(s.a, s.b) || 1; return { D, dir: [(s.b[0] - s.a[0]) / D, (s.b[1] - s.a[1]) / D] as P2 }; };
 

@@ -111,9 +111,10 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
 
   // ---- the trench drain: a rusty grating between two pale curbs, concentric with the wall from the queue rails south (2017, 2024) ----
   {
-    const stone = sharedMat('pwCurb', () => mat({ map: T.concreteDetail('#b9b7ae', 'fs'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
-    const iron = sharedMat('pwGrate', () => mat({ map: T.canvasTex('pwGrate', 64, 64, (c, w, h) => { c.fillStyle = '#4f3f38'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d1613'; for (let x = 3; x < w; x += 8) for (const y of [6, 37]) c.fillRect(x, y, 4, 21); c.fillStyle = '#6b5348'; c.fillRect(0, 30, w, 4); }), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
-    for (let s = S(18.4); s < S(25.6) - 0.1; s += 3.5) { const e = Math.min(s + 3.5, S(25.6)); kit.slab(path, s, e, G0 + 0.06, 6.1, 6.85, stone); kit.slab(path, s, e, G0 + 0.055, 6.85, 7.95, iron); kit.slab(path, s, e, G0 + 0.06, 7.95, 8.7, stone); }
+    // measured from 8489 (2024) through its pavers: pale kerbs 0.7 ft wide with a grating of the same width between, 4.9 to 7 ft out
+    const stone = sharedMat('pwCurb2', () => mat({ map: T.concreteDetail('#bdb09c', 'fs'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
+    const iron = sharedMat('pwGrate', () => { const t = T.canvasTex('pwGrate2', 64, 128, (c, w, h) => { c.fillStyle = '#5e4a42'; c.fillRect(0, 0, w, h); for (let i = 0; i < 10; i++) for (const r of [0, 1]) { c.fillStyle = '#1b1411'; c.fillRect(r * 32 + (i % 2 ? 5 : 21) - (i % 2 ? 0 : 16), 8 + i * 11.4, 21, 6); } c.fillStyle = 'rgba(150,110,86,0.35)'; c.fillRect(0, 0, w, 4); c.fillRect(0, h - 4, w, 4); }); t.repeat.set(29.4, 14.29); return mat({ map: t, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }); });
+    for (let s = S(18.4); s < S(25.6) - 0.1; s += 3.5) { const e = Math.min(s + 3.5, S(25.6)); kit.slab(path, s, e, G0 + 0.06, 4.9, 5.6, stone); kit.slab(path, s, e, G0 + 0.055, 5.6, 6.3, iron); kit.slab(path, s, e, G0 + 0.06, 6.3, 7, stone); }
   }
 
   // ---- queue rails between the wall and the container (2018, 2024; barriers there in 2017 too) ----
@@ -129,7 +130,7 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
       const car = new THREE.BoxGeometry(6.1, 2.3, 4.5); car.translate(0, 1.35, -2.4); put(car, plain(0x2b56a4, 0.4), s + 9.2, o, 0.45, southward); const cab = new THREE.BoxGeometry(4.6, 2.1, 3.4); cab.translate(0, 3.5, -2.9); put(cab, plain(0xdfe5ee, 0.35), s + 9.2, o, 0.45, southward); flag(s + 9.25, o, 0.35, 6.6, 4.95, pic('car17', carBack(), true), southward);
       const strip = sharedMat('pwBand17', () => mat({ map: T.canvasTex('pwBand17', 400, 88, (c, w, h) => { brickBandRow(c, w, h); bandWords(c, w, 4, 80, false, false); }, false), roughness: 0.8 })); flag(s + 10.05, o, H - 1.76, 8, 1.76, strip, southward);
       bx(s + 11.5, o + 6.5, 0, 0.3, 7.3, 4.2, plain(0xe9e9e6)); flag(s + 11.7, o + 6.5, 0.2, 4.1, 7.1, pic('enter17', entryBoard()), southward);
-      { const c = new THREE.ConeGeometry(3.6, 1.3, 8, 1, false); put(c, plain(0xc01f2a), s + 13, o - 6.5, 8.6); tube(s + 13, o - 6.5, 0, 0.09, 0.09, 8.2, plain(0xd6d6d2), 8); }
+      tube(s + 13, o - 6.5, 0, 0.48, 0.1, 2.3, plain(0xe0561c), 12); bx(s + 13, o - 6.5, 0, 1.2, 0.1, 1.2, plain(0x2a2524)); // a traffic cone
       railing(18.92 * bw, 4, 19.39 * bw, 15.2); railing(19.39 * bw, 15.2, 20 * bw, 30); // the barriers across the plaza
       for (const d of [-0.5, 0.5]) { const g = new THREE.PlaneGeometry(2.1, 3.2); g.translate(0, 1.6, 0); g.rotateX(-0.2); if (d < 0) g.rotateY(Math.PI); put(g, pic('nbr', park17(), true), s + 34, 31 + d, 0); }
       // its long side toward the plaza is not in the photograph: ivy and band as in 2018, without the doors' lettering read there
@@ -142,7 +143,7 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
 
   // ---- DRINKS: a brown container opened up as a bar, first photographed in 2018, one north of Toyota's and one north of the deck ----
   const bar = (s: number, o: number) => {
-    const brown = plain(0x3b2d25), wood = plain(0x54402f), W = 20, D = 8, H = 8.7;
+    const brown = plain(0x3b2d25), wood = plain(0x54402f), W = 20, D = 8, H = 9.6;
     bx(s, o - D / 2 + 0.15, 0, W, H, 0.3, brown); bx(s, o, H - 0.4, W, 0.4, D, brown); bx(s, o, 0, W, 0.45, D, plain(0x2b2724)); for (const x of [-W / 2 + 0.15, W / 2 - 0.15]) bx(s + x, o - 1.6, 0, 0.3, H, D - 3.4, brown);
     for (const x of [-W / 2 + 0.2, 0.6, W / 2 - 0.2]) bx(s + x, o + D / 2 - 0.2, 0, 0.4, H, 0.4, brown);
     flag(s, o - D / 2 + 0.35, 0.45, W - 0.7, H - 0.9, pic('barBack', barBack()));
@@ -158,12 +159,13 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
     railing(s - W / 2 + 1, o + D / 2 + 5.4, s + W / 2 - 7, o + D / 2 + 5.4, 3.2);
   };
   if (year >= 2018) {
-    bar(15.7 * bw, 7); bar(S(8.6), 12);
+    bar(15.75 * bw, 7.3); bar(S(8.6), 12);
+    { const s0 = 15.75 * bw + 10, s1 = 18 * bw - 10.2; bx((s0 + s1) / 2, 7.3, 0, s1 - s0, 9.6, 8, plain(0x3b2d25)); } // shut boards on from the bar to Toyota's container (42488180875)
     // bins between the bar and the stair's brick: a blue one on wheels, two grey (2018; held)
-    const s = 14.98 * bw; bx(s, 17.6, 0.5, 4.6, 3.1, 2.7, plain(0x2348a0, 0.6)); bx(s, 17.6, 3.6, 4.8, 0.2, 2.9, plain(0x1c3a86, 0.6)); for (const x of [-1.9, 1.9]) for (const d of [-1, 1]) tube(s + x, 17.6 + d, 0, 0.22, 0.22, 0.45, black, 8);
-    for (const x of [-4.4, -6.6]) { bx(s + x, 17.2, 0, 1.9, 3.5, 2.1, plain(0x6d7377, 0.7)); bx(s + x, 17.2, 3.5, 2, 0.2, 2.2, plain(0x595f63, 0.7)); }
+    const s = 15.27 * bw + 1.8; bx(s, 17.6, 0.5, 4.6, 3.1, 2.7, plain(0x2348a0, 0.6)); bx(s, 17.6, 3.6, 4.8, 0.2, 2.9, plain(0x1c3a86, 0.6)); for (const x of [-1.9, 1.9]) for (const d of [-1, 1]) tube(s + x, 17.6 + d, 0, 0.22, 0.22, 0.45, black, 8);
+    for (const d of [20.4, 17.9]) { bx(s - 4.2, d, 0, 2.1, 3.5, 1.9, plain(0x6d7377, 0.7)); bx(s - 4.2, d, 3.5, 2.2, 0.2, 2, plain(0x595f63, 0.7)); }
     // round steel bins with green liners beside the lamp masts
-    for (const k of [14.6, 11.5]) { tube(S(k), 33, 0, 0.85, 0.95, 2.9, plain(0x9aa0a0, 0.45)); tube(S(k), 33, 2.75, 0.98, 1, 0.5, plain(0x3d7a4d, 0.7)); }
+    for (const k of [13.27, 10.2]) { tube(k * bw, 36.8, 0, 0.85, 0.95, 2.9, plain(0x9aa0a0, 0.45)); tube(k * bw, 36.8, 2.75, 0.98, 1, 0.5, plain(0x3d7a4d, 0.7)); }
   }
   // ---- café tables and folding chairs before the second bar and the deck's stair, slatted wood on black iron (2018; to 2021 by assumption) ----
   if (year >= 2018 && year <= 2021) {

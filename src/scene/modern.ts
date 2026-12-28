@@ -12,22 +12,24 @@ import { RELIEF } from './textures';
 //  - what is behind the glass: a room with a lit ceiling, desks, blinds, a hotel's curtains, a shop (shops.ts).
 // Photographs: the office from the plaza, June 2017 (research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg) and summer
 // 2018 (2018_plaza-office-banks-statue_42488187655.jpg), from Clark and Waveland, 2022 (research/img/p2/gallagher/51816013785.jpg);
-// the hotel, 2018 (research/img/p2/clark/42675599654.jpg) and 2022 (research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg).
+// the hotel, 2018 (research/img/p2/clark/42675599654.jpg) and 2022 (research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg, on Commons
+// as Hotel_Zachary_Chicago.jpg).
 // Everything behind the glass, and which rooms are lit, is made up. No words are drawn here.
 
 /** What one storey of one stretch of wall carries. `curtain`: glass from edge to edge, floors showing as dark bands; `strip`: a window
  *  filling the panel, set back; `room`: a hotel floor under a grey fascia, with curtains; `shop`: a shop front; `sash`: a window of
  *  small panes in a wall; `ribbon`: a wide one with a louvre beside it; `slot`: a tall narrow one; `balcony`: a recess with a glass
  *  rail; `crown`: pale glass with the sky behind it; `loft`: a wide window of large panes
- *  in black frames. */
-export const PANE = { none: 0, curtain: 1, strip: 2, room: 3, shop: 4, sash: 5, ribbon: 6, slot: 7, balcony: 8, crown: 9, loft: 10 } as const;
+ *  in black frames; `suite`: one pane of a hotel room, curtained, the fascias built round it; `open`: a window or a front folded away,
+ *  no glass; `hall`: tall clear glass with round columns inside it. */
+export const PANE = { none: 0, curtain: 1, strip: 2, room: 3, shop: 4, sash: 5, ribbon: 6, slot: 7, balcony: 8, crown: 9, loft: 10, suite: 11, open: 12, hall: 13 } as const;
 /** What a wall is made of. */
 export const SKIN = { bronze: 0, terra: 1, brick: 2, fascia: 3, charcoal: 4, groove: 5, dark: 6, rib: 7, precast: 8, buff: 9, black: 10, trim: 11 } as const;
 
 /** Darkest and lightest unit and the joint. Bronze, boards and brick are read from the summer 2018 photograph of the office in sun
  *  (panels #4e4e4e to #4b4440, boards #a6745f, brick #9f6f55), taken down by the light on them; the hotel's from 2018 and 2022. */
 const KS: [string, string, string][] = [
-  ['#3b342f', '#49413b', '#1f1b18'], ['#8a4d3b', '#a3614c', '#4a2a20'], ['#8d4f34', '#b06c49', '#a08a78'], ['#868b8d', '#979c9e', '#5d6163'], ['#655d5c', '#847a78', '#8b8480'], ['#96543a', '#b57052', '#8b6a58'],
+  ['#4a433e', '#5d5651', '#25201d'], ['#8a4d3b', '#a3614c', '#4a2a20'], ['#8d4f34', '#b06c49', '#a08a78'], ['#868b8d', '#979c9e', '#5d6163'], ['#655d5c', '#847a78', '#8b8480'], ['#96543a', '#b57052', '#8b6a58'],
   ['#5a3328', '#7a4a3a', '#5a4a42'], ['#393330', '#453e3a', '#1c1917'], ['#aaa598', '#c2bdb1', '#77736a'], ['#ad9268', '#c7ad86', '#8f7e66'], ['#191b1e', '#212428', '#0f1012'], ['#b9b3a2', '#cfc8b6', '#8d887b'],
 ];
 const vec = (hex: string) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -79,7 +81,7 @@ const MAIN = /* glsl */`
     float st = hn(q * vec2(0.21, 0.17) + bld * 7.0) * 0.6 + hn(q * vec2(1.7, 0.11) + bld * 3.0) * 0.4; c *= 0.93 + 0.13 * st; c *= 1.0 - 0.16 * (1.0 - smoothstep(-0.6, 1.2, q.y + st));
     if (kind > 0) {
       // the opening, its panes, how deep it is set, the size of the rooms, how strongly the glass mirrors
-      vec2 lo = vec2(0.0), hi = vec2(W, H), cell = vec2(3.2, 4.4); float bar = 0.075, dep = 0.12, floorH = H / max(1.0, floor(H / 13.5 + 0.5)), roomW = 19.5, t = 0.0, coat = 0.20; vec3 frame = vec3(0.022, 0.024, 0.026);
+      vec2 lo = vec2(0.0), hi = vec2(W, H), cell = vec2(3.2, 4.4); float bar = 0.075, dep = 0.12, floorH = H / max(1.0, floor(H / 13.5 + 0.5)), roomW = 19.5, t = 0.0, coat = m == 0 || m == 3 ? 0.42 : 0.20; vec3 frame = vec3(0.022, 0.024, 0.026);
       if (kind == 2) { dep = 0.6; cell = vec2(3.2, H < 9.0 ? H * 0.5 : 5.0); }
       else if (kind == 3) { hi.y = H - 1.7; cell = vec2(5.0, H); dep = 0.35; bar = 0.09; roomW = 15.0; t = 1.0; coat = 0.10; frame = vec3(0.19, 0.20, 0.205); floorH = H; }
       else if (kind == 4) { lo = vec2(min(1.0, W * 0.06), 1.2); hi = vec2(W - lo.x, min(H - 2.6, 13.5)); cell = vec2(5.4, 20.0); dep = 0.7; bar = 0.11; coat = 0.055; floorH = H; }
@@ -89,6 +91,9 @@ const MAIN = /* glsl */`
       else if (kind == 8) { lo = vec2(0.6, 0.0); hi = vec2(W - 0.6, H - 1.0); dep = 5.0; t = 1.0; coat = 0.07; floorH = H; }
       else if (kind == 9) { cell = vec2(3.2, 4.4); coat = 0.13; }
       else if (kind == 10) { float hx = W * 0.5 - max(1.3, W * 0.08); lo = vec2(W * 0.5 - hx, 2.6); hi = vec2(W * 0.5 + hx, H - 2.4); cell = vec2(3.7, 3.4); dep = 0.5; bar = 0.1; coat = 0.10; floorH = H; t = m == 2 || m == 4 ? 0.0 : 2.0; }
+      else if (kind == 11) { cell = vec2(100.0); bar = 0.09; roomW = 13.1; t = 1.0; coat = 0.13; frame = vec3(0.36, 0.38, 0.385); floorH = H; }
+      else if (kind == 12) { cell = vec2(100.0); bar = 0.15; dep = 0.8; coat = 0.0; floorH = H; }
+      else if (kind == 13) { cell = vec2(100.0); bar = 0.07; roomW = 19.0; coat = 0.12; floorH = H; }
       vec2 oc = (lo + hi) * 0.5, oh = (hi - lo) * 0.5; float in1 = oh.x > 0.3 && oh.y > 0.3 ? hbox(p, oc, oh, w) : 0.0;
       if (kind == 5 || kind == 7) { float b = hbox(p, vec2(oc.x, lo.y - 0.18), vec2(oh.x + 0.3, 0.18), w); c = mix(c, mix(MLO[11], MHI[11], st), b); rel = mix(rel, 0.15, b); }
       if (kind == 3) { float b = hbox(p, vec2(W * 0.5, H - 0.85), vec2(W, 0.85), w); float r1, r2; c = mix(c, skin(q, 3, w, bld, r1, r2), b); hRough = mix(hRough, r2, b); rel = mix(rel, 0.1, b); }
@@ -107,19 +112,20 @@ const MAIN = /* glsl */`
             far = smoothstep(0.3, 1.1, max(w.x / u.x, w.y / u.y)); g = mix(hbox(b, mid, u * 0.5 - bar, w), (1.0 - 2.0 * bar / u.x) * (1.0 - 2.0 * bar / u.y), far) * (1.0 - cut); if (kind == 9) g *= 0.999;
             // behind it
             float fl = kind == 1 || kind == 2 || kind == 9 ? floor(h.y / floorH) : 0.0, ly = h.y - fl * floorH, rx = (h.x + vWk.z) / roomW, ri = floor(rx), rid = hh(vec2(ri * 1.37 + bld * 91.0, (vWl.z + fl * floorH) * 0.173 + sd * 13.0)), dark = smoothstep(0.2, 0.85, shopNight); vec3 cl = vec3(0.0);
-            float ceil_ = kind == 1 || kind == 2 ? floorH - 2.4 : kind == 3 ? H - 2.0 : floorH - 1.2;
+            float ceil_ = kind == 1 || kind == 2 ? floorH - 2.4 : kind == 3 ? H - 2.0 : kind == 11 || kind == 13 ? H + 0.6 : floorH - 1.2;
             if (kind == 9) { cl = mix(vec3(0.30, 0.37, 0.37), vec3(0.46, 0.53, 0.52), hh(id + 3.0) * 0.4 + 0.6 * smoothstep(0.0, 1.0, p.y / H)); em = cl * dark * 0.10; }
-            else if (kind == 4) { float rn = fract(floor((h.x + vWk.z) / 27.0) * 0.3719 + bld * 0.713 + 0.17); vec4 rm = shopRoom(vec2(fract((h.x + vWk.z) / 27.0) * 27.0, h.y), d, 27.0, 14.5, rn, 1.0, w.x); float on = step(0.3, sh1(vec2(rn, 9.4))); cl = rm.rgb * 0.8; em = vec3(1.0, 0.86, 0.68) * mix(rm.rgb * 0.10 + rm.a * 0.45, rm.rgb * 1.0 + rm.a * 1.7, dark) * mix(1.0, on, dark); }
+            else if (kind == 4 || kind == 12) { float rn = fract(floor((h.x + vWk.z) / 27.0) * 0.3719 + bld * 0.713 + 0.17); vec4 rm = shopRoom(vec2(fract((h.x + vWk.z) / 27.0) * 27.0, h.y), d, 27.0, 14.5, rn, 1.0, w.x); float on = step(0.3, sh1(vec2(rn, 9.4))); cl = rm.rgb * 0.8; em = vec3(1.0, 0.86, 0.68) * mix(rm.rgb * 0.10 + rm.a * 0.45, rm.rgb * 1.0 + rm.a * 1.7, dark) * mix(1.0, on, dark); if (kind == 12) cl *= 0.42; }
             else if (ly > ceil_ && kind != 3) { cl = vec3(0.030, 0.036, 0.040); } // the edge of a floor behind dark glass
             else {
               vec4 rm = inside(vec2(fract(rx) * roomW, ly), d, roomW, ceil_, rid, t); float on = step(t < 0.5 ? 0.52 : 0.5, hh(vec2(rid, 4.1))); vec3 warm = t < 0.5 ? mix(vec3(1.0, 0.90, 0.76), vec3(0.90, 0.96, 1.0), hh(vec2(rid, 8.8))) : mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.80, 0.56), hh(vec2(rid, 8.8)));
-              cl = rm.rgb * 0.20; em = warm * mix(rm.rgb * 0.02 + rm.a * 0.10 * step(0.6, rid), (rm.rgb * (t < 0.5 ? 0.40 : 0.42) + rm.a * 1.2) * on, dark);
+              cl = rm.rgb * (coat > 0.4 ? 0.13 : 0.20); em = warm * mix(rm.rgb * 0.02 + rm.a * 0.10 * step(0.6, rid), (rm.rgb * (t < 0.5 ? 0.40 : 0.42) + rm.a * 1.2) * on, dark);
               // blinds drawn part way, or a hotel's long curtains, green-blue and white by turns (2018)
-              float bk = hh(vec2(floor(id.x * (t < 0.5 ? 0.5 : 1.0)) + rid * 57.0, fl + bld * 9.0)); vec2 b1 = h + d.xy / d.z * 0.3;
-              if (t > 0.5 && t < 1.5) { float x = fract((b1.x - lo.x) / u.x), sh = step(bk, 0.68) * smoothstep(-0.02, 0.02, (bk < 0.40 ? 1.0 : 0.62) - (hh(vec2(bk, 1.0)) < 0.5 ? x : 1.0 - x)), fold = 0.80 + 0.20 * mix(sin(b1.x * 9.0 + 2.0 * hn(vec2(b1.x * 1.3, rid * 9.0))), 0.0, smoothstep(0.2, 0.7, w.x)); vec3 cloth = mix(vec3(0.13, 0.27, 0.25), vec3(0.42, 0.47, 0.43), step(0.34, hh(vec2(bk, 7.0)))); cl = mix(cl, cloth * fold * 0.8, sh); em = mix(em, warm * cloth * fold * 0.55 * on * dark, sh); }
-              else { float dr = bk < 0.42 ? (0.15 + 0.6 * hh(vec2(bk, 3.0))) : 0.0, sh = smoothstep(-0.03, 0.03, b1.y - fl * floorH - ceil_ * (1.0 - dr)) * step(0.01, dr); vec3 cloth = t < 0.5 ? vec3(0.30, 0.31, 0.31) : vec3(0.46, 0.43, 0.36); cl = mix(cl, cloth * 0.7, sh); em = mix(em, warm * cloth * 0.5 * on * dark, sh); }
+              float bk = kind == 11 ? hh(vec2(floor(vWk.z * 1.3), vWl.z + bld * 9.0)) : hh(vec2(floor(id.x * (t < 0.5 ? 0.5 : 1.0)) + rid * 57.0, fl + bld * 9.0)); vec2 b1 = h + d.xy / d.z * 0.3;
+              if (t > 0.5 && t < 1.5) { float x = fract((b1.x - lo.x) / u.x), sh = step(bk, kind == 11 ? 0.88 : 0.68) * smoothstep(-0.02, 0.02, (bk < (kind == 11 ? 0.6 : 0.40) ? 1.1 : 0.62) - (hh(vec2(bk, 1.0)) < 0.5 ? x : 1.0 - x)), fold = 0.80 + 0.20 * mix(sin(b1.x * 9.0 + 2.0 * hn(vec2(b1.x * 1.3, rid * 9.0))), 0.0, smoothstep(0.2, 0.7, w.x)); vec3 cloth = mix(vec3(0.13, 0.27, 0.25), vec3(0.42, 0.47, 0.43), step(0.34, hh(vec2(bk, 7.0)))); cl = mix(cl, cloth * fold * 0.8, sh); em = mix(em, warm * cloth * fold * 0.55 * on * dark, sh); }
+              else { float dr = bk < (kind == 13 ? 0.0 : coat > 0.4 ? 0.16 : 0.42) ? (0.15 + 0.6 * hh(vec2(bk, 3.0))) : 0.0, sh = smoothstep(-0.03, 0.03, b1.y - fl * floorH - ceil_ * (1.0 - dr)) * step(0.01, dr); vec3 cloth = t < 0.5 ? vec3(0.30, 0.31, 0.31) : vec3(0.46, 0.43, 0.36); cl = mix(cl, cloth * 0.7, sh); em = mix(em, warm * cloth * 0.5 * on * dark, sh); }
+              if (kind == 13) cl = mix(cl, vec3(0.24, 0.29, 0.26), step(abs(fract((h.x + vWk.z + d.x / d.z * 2.5) / 19.0) - 0.5) * 19.0, 0.8)); // the drum's columns (2022)
             }
-            k = mix(frame, cl, g); em *= g; sky = 0.9;
+            k = mix(frame, cl, g); em *= g; if (kind == 12) g = 0.0; sky = 0.9;
           }
         }
         float sun = 1.0; if (s.z > 0.0) { vec2 b = h + s.xy / max(s.z, 0.02) * z; sun = hbox(b, oc, oh, max(w, vec2(0.02 + z * 0.02))); } if (kind == 1 || kind == 9) sun = 1.0;
@@ -154,5 +160,5 @@ export function modernMat(): THREE.Material {
         if (hGlass > 0.0) { vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); float az = atan(rw.z, rw.x) * 9.0, top = max(0.02, (58.0 - vHs.y - vWl.z) / 190.0) + 0.07 * hn(vec2(az, 1.5)) + 0.03 * hn(vec2(az * 5.0, 8.0));
           reflectedLight.indirectSpecular *= mix(1.0, mix(0.16, 1.25, smoothstep(top - 0.015, top + 0.015, rw.y)), hGlass); }`);
   };
-  m.customProgramCacheKey = () => 'modern-v1'; held.set('modern', m); return m;
+  m.customProgramCacheKey = () => 'modern-v2'; held.set('modern', m); return m;
 }

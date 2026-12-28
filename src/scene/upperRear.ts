@@ -283,16 +283,17 @@ export function buildUpperRear(o: Rear) {
 const onDeck = (up: Station[], x: number, z: number) => up.some(s => Math.hypot(s.b[0] - x, s.b[1] + z) < 12);
 
 /** 2018: a white pole on each column of the west side with a team's flag (2018_west-from-plaza-lawn_43344192702.jpg). A red one reads
- *  PHILLIES; the others show only their colours, so they are left plain. In view: yellow, red and black with gold after the first dormer,
- *  red, dark blue, orange, black and white after the second. Those further round are an assumption. */
+ *  PHILLIES; the others show only their colours, so they are left plain. In view: yellow, red and black with gold after the first dormer;
+ *  from 2018_west-toyota-booth-stair_42488180875.jpg, after the second: maroon, navy, red-orange, black, white, purple-blue, navy. Those
+ *  further round are an assumption. */
 export function teamFlags({ up, path, add }: Rear) {
-  const cols = [0xb8232c, 0x1b4fa0, 0xe0702a, 0x1c1c1e, 0xf0efea, 0xe8b730], seen: Record<number, number> = { 3: 5, 4: 0, 5: 3, 9: 0, 10: 1, 11: 2, 12: 3, 13: 4 }, bw = path.len / BAYS;
+  const cols = [0xb8232c, 0x1b4fa0, 0xe0702a, 0x1c1c1e, 0xf0efea, 0xe8b730, 0x17275c, 0x45459a, 0x6e2140, 0xd6452a], seen: Record<number, number> = { 3: 5, 4: 0, 5: 3, 9: 8, 10: 6, 11: 9, 12: 3, 13: 4, 14: 7, 15: 6 }, bw = path.len / BAYS;
   const poles: THREE.BufferGeometry[] = [], cloth = cols.map(() => [] as THREE.BufferGeometry[]);
   for (let k = 3; k < DORMER_BAYS[3]; k++) {
     if (DORMER_BAYS.some(b => k === b || k === b + 1)) continue;
     const y = EDGE + 0.4, { x, z } = path.pos(bayLine(k) * bw, -2, y); if (!onDeck(up, x, z)) continue;
     const c = new THREE.CylinderGeometry(0.1, 0.13, 13, 6); c.translate(x, y + 6.5, z); poles.push(c);
-    const f = flagGeo(5, 2.9, k + 70, 0, 0.75); f.translate(0.12, 0, 0); f.rotateY(WIND_YAW); f.translate(x, y + 11.3, z); cloth[seen[k] ?? k % cols.length].push(f);
+    const f = flagGeo(5, 2.9, k + 70, 0, 0.75); f.translate(0.12, 0, 0); f.rotateY(WIND_YAW); f.translate(x, y + 11.3, z); cloth[seen[k] ?? k % 6].push(f);
   }
   if (poles.length) add('roof', mergeGeometries(poles)!, sharedMat('terPole', () => mat({ color: 0xf2f2ee, roughness: 0.5, metalness: 0.3 })));
   cloth.forEach((l, i) => { if (l.length) add('roof', mergeGeometries(l)!, sharedMat('teamFlag' + i, () => clothMat({ color: cols[i] })), { cast: false }); });

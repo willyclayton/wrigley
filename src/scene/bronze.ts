@@ -26,11 +26,22 @@ const M = <T extends THREE.Material>(k: string, f: () => T) => { let m = mats.ge
 interface Cast {
   /** the year whose uniform he wears */ year: number; seed: number; bat: boolean; lefty: boolean; /** which way he faces from the front of the plinth, radians toward its right */ turn: number;
   /** long undershirt sleeves */ under: boolean; belt: string; facial: 0 | 1 | 2 | 3; head: string; look: [number, number, number]; grip?: boolean;
+  /** his own bronze and his own faded blue */ metal?: string; tint?: string; /** times life size (1.2 if not known), and his build, 0 to 1 */ size?: number; heavy?: number;
   pose: 'stance' | AuthoredPose; sleeve?: number;
 }
 /** Written for a right-hander facing +z, his left at +x (playerPoses.ts); a left-hander's is turned about. */
 const MEN: Record<Man, Cast> = {
-  banks: { year: 1958, seed: 14, bat: true, lefty: false, turn: 0.1, under: true, belt: DARK, facial: 0, head: 'm3', look: [30, 5.2, 12], grip: true, pose: 'stance' },
+  // side on to the lettered face, his back partly to it: bent forward over the bat, which stands straight up past his face from hands held low
+  // before the belt, knees nearly straight, feet close. His joints, hands, cap and bat were put on the photograph's own points through its
+  // solved camera (2018_plaza-office-banks-statue_42488187655.jpg): most fall within 3 in., the near shoulder and elbow about 7 in. off
+  banks: {
+    year: 1958, seed: 14, bat: true, lefty: false, turn: -1.126, under: true, belt: DARK, facial: 0, head: 'm3', look: [9, 3.6, 12], grip: true, metal: '#a5896a', tint: '#5f6475', size: 1.25, heavy: 0.55,
+    pose: {
+      pel: [-0.255, 2.926, -0.036], pelRot: [13.4 * D, 0, 0], spine: [38.3 * D, 18.3 * D, 0], head: [-34 * D, 12.5 * D, 0],
+      fL: [0.082, 0.327, 8 * D], fR: [-0.259, -0.165, -8 * D], kL: [0.08, 0, 1], kR: [-0.08, 0, 1],
+      hL: [0.091, 3.37, 1.691], eL: [0.9, -0.55, -0.35], palmL: [-0.452, -0.015, 0.282], hR: [-0.009, 3.67, 1.691], eR: [-1, -0.5, -0.35], palmR: [1, 0, 0.1],
+    },
+  },
   williams: {
     year: 1972, seed: 26, bat: true, lefty: true, turn: 0.95, under: false, belt: BLUE, facial: 1, head: 'm3', look: [6, 6.6, 30], sleeve: 0.55,
     pose: {
@@ -70,10 +81,11 @@ const MEN: Record<Man, Cast> = {
 
 /** The figure, standing on y = 0 and facing +z but for its turn. `blue`: the cap, sleeves and stockings coloured. */
 function figure(who: Man, blue: boolean): THREE.Group {
-  const c = MEN[who], L = lookFor(c.year, 'CHN', true, c.seed, c.bat ? 'bat' : 'field', c.lefty), cap = blue ? BLUE : BRONZE, key = `bronze${who}${blue}`;
-  const s = { ...L.art.s, key, base: BRONZE, pin: null, trim: cap, accent: null, letter: '', chest: who === 'santo' ? L.art.s.chest : null, numbers: false, pants: { color: BRONZE, pin: null, stripe: [] as string[] }, sock: 'solid' as const, stripes: [] as string[], under: cap, capCrown: cap, capBill: cap, capLetter: 'C', capLetterColor: blue ? '#a8442f' : DARK, capLetterEdge: null };
+  const c = MEN[who], L = lookFor(c.year, 'CHN', true, c.seed, c.bat ? 'bat' : 'field', c.lefty), metal = c.metal ?? BRONZE, cap = blue ? c.tint ?? BLUE : metal, key = `bronze${who}${blue}`;
+  const s = { ...L.art.s, key, base: metal, pin: null, trim: cap, accent: null, letter: '', chest: who === 'santo' ? L.art.s.chest : null, numbers: false, pants: { color: metal, pin: null, stripe: [] as string[] }, sock: 'solid' as const, stripes: [] as string[], under: cap, capCrown: cap, capBill: cap, capLetter: 'C', capLetterColor: blue ? '#a8442f' : DARK, capLetterEdge: null };
   L.art = { s, plainSock: true, cap: { ...L.art.cap, color: cap, letter: 'C', letterColor: s.capLetterColor, edge: null } }; L.artKey = key;
-  L.cut = { ...L.cut, hem: 0.34, cap: 1, capBack: false, sleeve: c.sleeve ?? L.cut.sleeve }; L.size = 1.2;
+  L.cut = { ...L.cut, hem: 0.34, cap: 1, capBack: false, sleeve: c.sleeve ?? L.cut.sleeve }; L.size = c.size ?? 1.2;
+  if (c.heavy) { L.cut.heavy = c.heavy; L.gear = { ...L.gear, heavy: c.heavy }; }
   L.gear = { ...L.gear, skin: FLESH, sleeve: L.cut.sleeve, under: c.under ? cap : null, belt: blue || c.belt === DARK ? c.belt : DARK, shoe: DARK, high: 0.05, tee: c.under ? cap : null, hands: null, shut: c.bat ? [1, 1] : [0.55, 0.6], bill: { color: cap, len: 0.26, back: false }, helmet: null, glove: L.gear.glove ? { ...L.gear.glove, color: DARK } : null, bat: L.gear.bat ? { ...L.gear.bat, color: FLESH } : null };
   L.number = null; L.pads = null; L.mask = false; L.head = c.head; L.face = { tone: FLESH, hair: '#33261b', long: false, facial: c.facial, v: 1 };
   const f = new Figure(L, LITE ? 1 : 0), a = c.pose === 'stance' ? null : authored(c.pose, f.motion.rest);

@@ -70,9 +70,11 @@ const proto = (key: string, make: () => THREE.BufferGeometry) => { let g = proto
 const cyl = (r0: number, r1: number, h: number, y: number, k: THREE.Color, seg = 10) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg, 1, true); g.translate(0, y + h / 2, 0); return paint(g, k); };
 const bx = (w: number, h: number, d: number, x: number, y: number, z: number, k: THREE.Color) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return paint(g, k); };
 
-export type LampKind = 'post' | 'cobra' | 'cobraRod' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll' | 'scrollBare' | 'globe';
+/** The pair of banners on a scroll-arm lamp: how far out each hangs, its foot, width and height (43344242442, 2018, measured). */
+export const BANNER = { x: 1.95, y0: 15.8, w: 3, h: 8.5 };
+export type LampKind = 'post' | 'cobra' | 'cobraRod' | 'acorn' | 'davitG' | 'davitB' | 'davitN' | 'scroll' | 'globe';
 /** Where the light of each kind of lamp sits, in the lamp's own frame (x toward the roadway). */
-export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], cobraRod: [10.2, 29], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [4.3, 22.4], scrollBare: [4.3, 22.4], globe: [0, 13.9] };
+export const LAMP_HEAD: Record<LampKind, [number, number]> = { post: [0, 13.9], acorn: [0, 13.9], cobra: [8.6, 29.3], cobraRod: [10.2, 29], davitG: [8.4, 28.7], davitB: [8.4, 28.7], davitN: [8.4, 28.7], scroll: [9.4, 30.5], globe: [0, 13.9] };
 /** Street lamps. The arm or lantern reaches toward +x (the roadway). */
 export function lampGeo(kind: LampKind): THREE.BufferGeometry {
   return proto('lamp' + kind, () => {
@@ -92,16 +94,19 @@ export function lampGeo(kind: LampKind): THREE.BufferGeometry {
       }
       return fuse(g);
     }
-    if (kind === 'scroll' || kind === 'scrollBare') {
-      // Clark and Addison in 2018: a black post with a scroll arm and a hanging acorn lantern, a pair of blue banners across it
-      // (research/img/p2/clark/42675599654.jpg, 42488124325.jpg); the banners' words are not drawn. From 2024 the
-      // banners are pictures of their own (streetFurniture.ts), and this is the post with its brackets.
-      // a tall post with a finial; the lantern hangs at about 22 ft, well above the 12-14 ft signal heads (42488124325)
-      const k = C(0x17191b), bn = C(0x1f3c8c), g: THREE.BufferGeometry[] = [cyl(0.2, 0.34, 24.5, 0, k), cyl(0.55, 0.65, 2.4, 0, k), cyl(0.02, 0.18, 1.6, 24.5, k), bx(4.4, 0.18, 0.18, 2.2, 24, 0, k)];
-      const curl = new THREE.TorusGeometry(0.9, 0.07, 6, 16, Math.PI * 1.5); curl.translate(1.3, 23, 0); g.push(paint(curl, k));
-      const gl = new THREE.SphereGeometry(0.6, 14, 8); gl.scale(1, 1.3, 1); gl.translate(4.3, 22.4, 0); g.push(paint(gl, C(0xf4eed8)), bx(1.1, 0.35, 1.1, 4.3, 23.3, 0, k), bx(0.12, 0.6, 0.12, 4.3, 23.7, 0, k));
-      if (kind === 'scrollBare') { g.push(bx(4.6, 0.1, 0.1, 0, 15.85, 0, k), bx(4.6, 0.1, 0.1, 0, 9.15, 0, k)); return fuse(g); }
-      g.push(bx(4.2, 0.1, 0.1, 0, 14.6, 0, k), bx(4.2, 0.1, 0.1, 0, 9.6, 0, k), bx(1.6, 4.9, 0.06, -1.25, 12.1, 0, bn), bx(1.6, 4.9, 0.06, 1.25, 12.1, 0, bn));
+    if (kind === 'scroll') {
+      // Clark and Addison from 2018: a black cast post 36 ft high with a spike, a level arm 9.5 ft out over the street on a thin quarter
+      // hoop, and an acorn lantern hanging from its end with the glass 30 ft up. Measured on two posts through the solved camera of
+      // research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg; the scroll and collars from the same picture. The
+      // rods carry a pair of banners across the street (streetFurniture.ts). Until 28 Dec 2026 it was 26 ft high.
+      const k = C(0x17191b), g: THREE.BufferGeometry[] = [bx(1.9, 1, 1.9, 0, 0.5, 0, k)];
+      const turned = (p: number[][], x: number, col: THREE.Color, seg = 14) => { const q = new THREE.LatheGeometry(p.map(v => new THREE.Vector2(v[0], v[1])), seg); q.translate(x, 0, 0); g.push(paint(q, col)); };
+      turned([[0.85, 1], [0.62, 1.7], [0.6, 3.4], [0.7, 3.5], [0.7, 3.7], [0.42, 3.9], [0.36, 15], [0.29, 32.2], [0.36, 32.3], [0.36, 32.6], [0.3, 32.8], [0.34, 33.2], [0.4, 33.7], [0.4, 34], [0.18, 34.3], [0.27, 34.5], [0.27, 34.7], [0.14, 34.85], [0.23, 34.98], [0, 36.3]], 0, k);
+      for (const y of [BANNER.y0 - 0.12, BANNER.y0 + BANNER.h + 0.12]) { turned([[0.3, y - 0.28], [0.48, y - 0.22], [0.48, y + 0.22], [0.3, y + 0.28]], 0, k); g.push(bx(2 * (BANNER.x + BANNER.w / 2) + 0.5, 0.11, 0.11, 0, y, 0, k)); for (const e of [-1, 1]) { const b = new THREE.SphereGeometry(0.11, 8, 6); b.translate(e * (BANNER.x + BANNER.w / 2 + 0.28), y, 0); g.push(paint(b, k)); } }
+      const arm = new THREE.CylinderGeometry(0.08, 0.1, 9.2, 8); arm.rotateZ(-Math.PI / 2 + 0.02); arm.translate(4.85, 33.4, 0); g.push(paint(arm, k));
+      const hoop = new THREE.TorusGeometry(2.3, 0.05, 6, 18, Math.PI / 2); hoop.rotateZ(Math.PI / 2); hoop.scale(1.8, 1, 1); hoop.translate(4.45, 31, 0); g.push(paint(hoop, k)); // from the shaft, rising out to the arm
+      const curl = new THREE.TorusGeometry(0.34, 0.05, 6, 16, Math.PI * 1.5); curl.translate(0.95, 32.4, 0); g.push(paint(curl, k)); const nut = new THREE.SphereGeometry(0.14, 8, 6); nut.translate(4.45, 33.28, 0); g.push(paint(nut, k));
+      turned([[0, 33.95], [0.1, 33.8], [0.12, 33.2], [0.33, 32.95], [0.35, 32.4], [0.33, 31.85], [0.5, 31.6], [0.62, 31.3], [0.6, 31.2]].reverse(), 9.4, k); turned([[0, 29.9], [0.16, 30], [0.4, 30.4], [0.54, 30.85], [0.56, 31.25]], 9.4, C(0xf4eed8));
       return fuse(g);
     }
     if (kind === 'globe') {

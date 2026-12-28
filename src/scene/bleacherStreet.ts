@@ -180,9 +180,9 @@ export function carayStatue(): THREE.Group {
 
 /** A bronze player (bronze.ts) on a black granite plinth lettered in white serif capitals on its front (+z), and given `side`
  *  on the face to the right of it (+x). */
-export function statue(who: Man, o: { lines?: string[]; side?: string[]; foot?: string; ph?: number; pw?: number; blue?: boolean } = {}): THREE.Group {
+export function statue(who: Man, o: { lines?: string[]; side?: string[]; foot?: string; ph?: number; pw?: number; blue?: boolean; /** the granite's colour and the letters' */ stone?: number; ink?: string } = {}): THREE.Group {
   const g = new THREE.Group(), lines = o.lines;
-  const stone = sharedMat('plinthBlack', () => mat({ color: 0x161617, roughness: 0.22, metalness: 0.15 }));
+  const rock = o.stone ?? 0x161617, ink = o.ink ?? '#ecebe6', stone = sharedMat('plinthBlack' + rock, () => mat({ color: rock, roughness: 0.22, metalness: 0.15 }));
   // the lettered plinths are about as high as a man's chest and a little wider than tall (both photographs)
   const ph = o.ph ?? 4.2, pw = o.pw ?? 4.6, block = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pw), stone);
   block.position.y = ph / 2; block.castShadow = block.receiveShadow = true; g.add(block);
@@ -192,9 +192,9 @@ export function statue(who: Man, o: { lines?: string[]; side?: string[]; foot?: 
   castPlayer(g, block, ph, who, o.blue ?? true);
   // lettered faces: the front (+z) and, given `side`, the face to its right as one stands before it (+x)
   const face = (ls: string[], foot: string | undefined, rot: number) => {
-    const key = ls.join('|') + (foot ?? ''), tex = T.canvasTex('plinthTxt' + key, 512, Math.round(512 * ph / pw), (c, w, h) => {
-      c.fillStyle = '#161617'; c.fillRect(0, 0, w, h); c.fillStyle = '#ecebe6'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = `600 ${Math.round(w * 0.072)}px Georgia, "Times New Roman", serif`;
+    const key = ls.join('|') + (foot ?? '') + ink, tex = T.canvasTex('plinthTxt' + key, 512, Math.round(512 * ph / pw), (c, w, h) => {
+      c.fillStyle = '#' + rock.toString(16).padStart(6, '0'); c.fillRect(0, 0, w, h); c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = `${o.ink ? 400 : 600} ${Math.round(w * (o.ink ? 0.088 : 0.072))}px Georgia, "Times New Roman", serif`;
       ls.forEach((t, i) => c.fillText(t, w / 2, h * (0.4 + (i - (ls.length - 1) / 2) * 0.1), w * 0.84));
       if (foot) { c.font = `500 ${Math.round(w * 0.03)}px Georgia, "Times New Roman", serif`; c.fillText(foot, w / 2, h * 0.88, w * 0.7); }
     }, false);

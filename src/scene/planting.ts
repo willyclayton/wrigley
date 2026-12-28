@@ -4,10 +4,11 @@ import * as THREE from 'three';
  *  2018_gallagher-way-pylon-zachary_43344242442.jpg) and hostas and grass in September 2024 (2024_plaza-hotdog-cart_54288845330.jpg);
  *  gold flowers in the terracotta boxes on the curb in 2018 (research/img/p2/gallagher/45819183211.jpg), red ones over dark
  *  leaves in 2019 (2019_marquee-corner-from-clark_47996783347.jpg); fountain grass with bronze plumes over small-leaved green with a
- *  few purple and pink flowers in 2024 (public/photos/west-facade-gallagher-way-2024.jpg). Which plant stands where in a bed is made up. */
+ *  few purple and pink flowers in 2024 (public/photos/west-facade-gallagher-way-2024.jpg); clipped boxwood and a yellow-green grass by
+ *  turns in the garden by Banks in 2018 (2018_plaza-office-banks-statue_42488187655.jpg, whose colours are sampled). Which plant stands where in a bed is made up. */
 
-export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4, fountain: 5, mixed: 6 } as const;
-const CELLS = 7;
+export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4, fountain: 5, mixed: 6, box: 7, bright: 8 } as const;
+const CELLS = 9;
 export type Clump = { u: number; v: number; y: number; kind: number; w: number; h: number; rot: number };
 export const PLANT_SHEET: [number, number] = [CELLS * 256, 256];
 
@@ -52,6 +53,10 @@ export function drawPlants(c: CanvasRenderingContext2D, W: number, H: number): v
     for (let p = 0; p < 4; p++) for (let i = 0; i < 230; i++) { const a = Math.PI * r(), d = Math.sqrt(r()); c.fillStyle = `hsl(${82 + r() * 26},${24 + r() * 14}%,${11 + p * 6 + r() * 9}%)`; c.beginPath(); c.ellipse(Math.cos(a) * d * 116, -Math.sin(a) * d * (150 + 50 * r()) - 4, 8, 4.4, r() * 3, 0, 7); c.fill(); }
     for (let i = 0; i < 46; i++) { const a = Math.PI * r(), d = 0.4 + 0.6 * r(); c.fillStyle = `hsl(${r() < 0.7 ? 318 + r() * 22 : 268},${34 + r() * 16}%,${38 + r() * 20}%)`; c.beginPath(); c.arc(Math.cos(a) * d * 108, -Math.sin(a) * d * 178 - 5, 4.2, 0, 7); c.fill(); }
   });
+  cell(PLANT.box, () => {
+    for (let p = 0; p < 5; p++) for (let i = 0; i < 520; i++) { const a = Math.PI * r(), d = Math.sqrt(r()), y = Math.sin(a) * d; c.fillStyle = `hsl(${74 + r() * 20},${34 + r() * 14}%,${9 + p * 4 + y * 14 + r() * 8}%)`; c.beginPath(); c.ellipse(Math.cos(a) * d * 118, -y * 218 - 8, 6, 3.8, r() * 3, 0, 7); c.fill(); }
+  });
+  cell(PLANT.bright, () => { for (let i = 0; i < 340; i++) strap((r() - 0.5) * 200, 130 + r() * 100, 2.2, `hsl(${66 + r() * 14},${36 + r() * 18}%,${22 + (i / 340) * 20 + r() * 10}%)`); });
   cell(PLANT.gold, () => mound([84, 34, 20], () => `hsl(${36 + r() * 12},${76 + r() * 14}%,${44 + r() * 12}%)`));
 }
 

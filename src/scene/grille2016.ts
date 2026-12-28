@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as T from './textures';
 import { Kit, Path } from './exterior';
 import { Front } from './facade2016';
-import { alphaMat, mat, sharedMat, steelMat } from './park';
+import { alphaMat, kitSteel, mat, sharedMat, steelMat } from './park';
 import { device } from './device';
 
 // The ornamental steel grilles over the street storey, 2016 on, bar by bar. Pattern, counts and proportions are read from the 2017
@@ -51,18 +51,21 @@ function members(W: number): Bar[] {
   return out;
 }
 
-/** The members as four-sided bars. */
+/** How light a member's front looks: the frame, arches and rings pale, the rays and uprights darker, the thin diagonals darkest (2017
+ *  close-up; the fronts of the thin ones are rounded and seen half from the side). */
+const tone = (t: number) => t > 0.2 ? 1 : t > 0.1 ? 0.92 : t > 0.082 ? 0.62 : t > 0.07 ? 0.85 : 0.5;
+/** The members as four-sided bars, their sides and backs in shade. */
 function bars(f: Front, list: Bar[]): THREE.BufferGeometry {
-  const pos: number[] = [], uv: number[] = [];
-  const face = (q: [number, number, number][]) => { for (const i of [0, 1, 2, 0, 2, 3]) { const p = q[i]; pos.push(...f.at(p).toArray()); uv.push((f.sm + p[0] + p[1]) / 10, p[2] / 10); } };
+  const pos: number[] = [], uv: number[] = [], col: number[] = [];
+  const face = (q: [number, number, number][], k = 0.22) => { for (const i of [0, 1, 2, 0, 2, 3]) { const p = q[i]; pos.push(...f.at(p).toArray()); col.push(k, k, k); uv.push((f.sm + p[0] + p[1]) / 10, p[2] / 10); } };
   for (const { x0, y0, x1, y1, t, o0, o1, end } of list) {
     const L = Math.hypot(x1 - x0, y1 - y0) || 1, px = -(y1 - y0) / L * t / 2, py = (x1 - x0) / L * t / 2;
     const at = (e: number, s: number, o: number): [number, number, number] => [(e ? x1 : x0) + px * s, o, (e ? y1 : y0) + py * s];
-    face([at(0, -1, o1), at(1, -1, o1), at(1, 1, o1), at(0, 1, o1)]); face([at(0, 1, o0), at(1, 1, o0), at(1, -1, o0), at(0, -1, o0)]);
+    face([at(0, -1, o1), at(1, -1, o1), at(1, 1, o1), at(0, 1, o1)], tone(t)); face([at(0, 1, o0), at(1, 1, o0), at(1, -1, o0), at(0, -1, o0)]);
     face([at(0, 1, o1), at(1, 1, o1), at(1, 1, o0), at(0, 1, o0)]); face([at(0, -1, o0), at(1, -1, o0), at(1, -1, o1), at(0, -1, o1)]);
     if (end) { face([at(1, -1, o1), at(1, -1, o0), at(1, 1, o0), at(1, 1, o1)]); face([at(0, -1, o0), at(0, -1, o1), at(0, 1, o1), at(0, 1, o0)]); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
 /** The same members drawn flat, for a device short of memory. */
 function flatTex(hex: string, W: number, H: number): THREE.CanvasTexture {
@@ -87,9 +90,9 @@ export interface GrilleBay { kit: Kit; path: Path; year: number; k: number; s0: 
 export function grille16(x: GrilleBay) {
   const { kit, path, year, k, m0, top } = x, f = new Front(kit, path, x.s0, x.s1), hw = f.w / 2, D = 6, west = k <= 22;
   if (device.light || device.phone) { const hex = '#' + x.steel.toString(16).padStart(6, '0'); f.face(-hw + 0.75, hw - 0.75, FOOT, FOOT + 12.7, 0.15, alphaMat('g16' + hex, flatTex(hex, hw - 0.75, 12.7), { depthWrite: true, transparent: false, alphaTest: 0.45, metalness: 0.3 }), [0, 0, 1, 0, 1, 1, 0, 1]); }
-  else kit.raw(bars(f, members(hw - 0.72)), steelMat(x.steel));
-  // the room behind: brown, not black (2017), with a pale floor edge and beams under its ceiling
-  const room = sharedMat('g16Room', () => mat({ map: T.concreteDetail('#6a6056', 'g16room'), roughness: 1, side: THREE.DoubleSide })), beam = sharedMat('g16Beam', () => mat({ color: 0xa9a292, roughness: 0.9 }));
+  else kit.raw(bars(f, members(hw - 0.72)), kitSteel(x.steel));
+  // the room behind: a deep brown, nearly black between the bars, with paler beams under its ceiling (2017, 2024)
+  const room = sharedMat('g16Room', () => mat({ map: T.concreteDetail('#3a352f', 'g16roomB'), roughness: 1, side: THREE.DoubleSide })), beam = sharedMat('g16Beam', () => mat({ color: 0x8a8375, roughness: 0.9 }));
   f.face(-hw, hw, m0, top, -D, room); f.quad([[-hw, 0, m0], [hw, 0, m0], [hw, -D, m0], [-hw, -D, m0]], room, [0, 0, 2, 0, 2, 0.6, 0, 0.6]); f.quad([[-hw, -D, top], [hw, -D, top], [hw, 0, top], [-hw, 0, top]], room, [0, 0, 2, 0, 2, 0.6, 0, 0.6]);
   if (x.endL) f.quad([[-hw, 0, m0], [-hw, -D, m0], [-hw, -D, top], [-hw, 0, top]], room, [0, 0, 0.6, 0, 0.6, 1.4, 0, 1.4]); if (x.endR) f.quad([[hw, -D, m0], [hw, 0, m0], [hw, 0, top], [hw, -D, top]], room, [0, 0, 0.6, 0, 0.6, 1.4, 0, 1.4]);
   for (const c of [-hw / 2, hw / 2]) f.box(c, 0.55, top - 0.75, 0.74, -D, D - 0.3, beam);

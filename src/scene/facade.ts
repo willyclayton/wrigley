@@ -5,7 +5,7 @@ import { walkBay } from './arrival';
 import * as T from './textures';
 import { blockText, brickBond, brickBondNormal, ironTex, rollDoorTex, signTex } from './texturesExt';
 import { Kit, Path, STEEL16 } from './exterior';
-import { alphaMat, concreteMat, mat, sharedMat, steelMat } from './park';
+import { alphaMat, concreteMat, kitSteel, mat, sharedMat, steelMat } from './park';
 import { nightGlow } from './daylight';
 import { buildWestDeck } from './westDeck';
 import { buildPlazaWest } from './plazaWest';
@@ -146,7 +146,7 @@ function lookOf(era: FacadeEra, year = 2000): Look {
   // the ground storey. Green by the 1990 photograph of the grandstand end; the change date is not known more closely.
   if (era === 'p' && year < 1990) return { band: 0x1d2c4a, stucco: '#dddbd4', steel: 0x8fb0c2, frame: '#f2f1ec', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
   switch (era) {
-    case 'r': return { stucco: '#bdb8aa', steel: STEEL16, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#a5594b' };
+    case 'r': return { stucco: '#bdb8aa', steel: STEEL16, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#a05d56' };
     case 'p': return { stucco: '#b9b6b0', steel: 0x1f3a2c, frame: '#eeeeea', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
     case 'g': return { stucco: '#cfccc2', steel: 0x3a4a44, frame: '#e6e2d6', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#8f4a34' };
     case 'c': return { stucco: '#e9dfc2', steel: 0x2f5a40, frame: '#2f5a40', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#9c4a2e' };
@@ -337,6 +337,12 @@ function wrap2014Tex(d: string): THREE.CanvasTexture {
   }, false);
 }
 
+/** A row of eight rivet heads: dark below, a little light on top. */
+const rivetTex = () => T.canvasTex('fRivet', 256, 32, (c, w, h) => {
+  c.clearRect(0, 0, w, h);
+  for (let i = 0; i < 8; i++) { const q = i * 32 + 16; c.fillStyle = 'rgba(8,16,14,0.72)'; c.beginPath(); c.arc(q, h / 2 + 3, 9, 0, 7); c.fill(); c.fillStyle = '#7d9a90'; c.beginPath(); c.arc(q, h / 2 - 2, 6, 0, 7); c.fill(); }
+});
+
 export function buildFacade(x: Ctx): Path {
   const { st, add } = x, kit = new Kit();
   const path = new Path(st.map(s => s.b), [-700, -700]), bw = path.len / BAYS;
@@ -360,7 +366,7 @@ export function buildFacade(x: Ctx): Path {
   const phases: [number, number, number][] = x.year === 2016 ? [[2016, 0, CORNER_END], [2015, CORNER_END + 1, BAYS - 1]] : [[x.year, 0, BAYS - 1]];
   for (const [year, k0, k1] of phases) {
     const era = facadeEra(year), L = lookOf(era, year), pierW = era === 'r' ? 3.4 : 2.2, foot = era === 'r' ? -0.6 : 0; // the plaza's paving lies about 0.45 ft under the sidewalk
-    const steelAll = steelMat(L.steel), stuccoM = era === 'r' ? stucco16(L.stucco) : concreteMat(L.stucco, 0.9);
+    const steelAll = kitSteel(L.steel), stuccoM = era === 'r' ? stucco16(L.stucco) : concreteMat(L.stucco, 0.9);
     const hex = '#' + L.steel.toString(16).padStart(6, '0');
     const railAll = alphaMat('fMeshRail' + hex, meshRailTex(hex), { roughness: 0.6, metalness: 0.3 });
     // 1938-59, west side: the frame and rails cream and an orange-red band on the floor beam at the mezzanine line, over
@@ -499,7 +505,8 @@ export function buildFacade(x: Ctx): Path {
       // ---- upper band: the ramps and concourse behind ----
       const top0 = L.brick ? L.brick[0] : L.mezz, u0 = L.brick ? L.brick[1] : L.mezz, beam = era === 'o' ? 1 : 2.2;
       // the restoration's west side: the pale edge of the floor slab over a deep green beam (2024 photograph 8503, listed in facade2016.ts)
-      if (era === 'r' && k < 21) { kit.box(path, sm, bw, 1.85, 0.9, u0 - 0.85, steel, -0.2); kit.box(path, sm, bw, 1.2, 0.75, u0 + 1, sharedMat('f16Edge', () => mat({ color: 0x9fb0a2, roughness: 0.8 })), -0.2); }
+      if (era === 'r' && k < 21) { kit.box(path, sm, bw, 1.85, 0.9, u0 - 0.85, steel, -0.2); kit.box(path, sm, bw, 1.2, 0.75, u0 + 1, steel, -0.2);
+        kit.wall(path, s0 + 0.7, s1 - 0.7, u0 - 0.83, u0 - 0.61, alphaMat('fRivet', rivetTex(), { roughness: 0.5 }), 0.715, [0, 0, (bw - 1.4) / 3.6, 1]); } // rivets about 5 in apart along its foot (2024, 8506)
       else kit.box(path, sm, bw, beam, 0.9, u0, westG(k) ? bandG : steel, -0.2);
       // a pale ledge on the beam, and a wider one like a shelf over the ground-storey beam round the corner (2007 photograph)
       if (era === 'p') { kit.box(path, sm, bw, 0.3, 1.15, u0 + beam, ledgeM, -0.2); if (k >= 22 && k <= 34) kit.box(path, sm, bw + 0.1, 0.3, 2.4, L.ground, ledgeM, -0.1); }
@@ -538,7 +545,7 @@ export function buildFacade(x: Ctx): Path {
       // research/img/p2/facade-new/2017_west-tickets-grilles_185032.jpg, 2018_west-from-plaza-lawn_43344192702.jpg). Cream
       // panels in green frames on the corner in 2019 (2019_marquee-corner-from-clark_47996783347.jpg) and on the west side
       // by 2024; the west side is given them from 2019 too (not photographed between 2018 and 2024: an assumption)
-      if (era === 'r' && year <= 2018) { kit.wall(path, s0, s1, L.open, L.top, darkM, -3); kit.wall(path, s0, s1, L.open + 0.2, L.top, alphaMat('fLatF', latticeTex('#e4dcc4'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), 0.05); }
+      if (era === 'r' && year <= 2018) { kit.wall(path, s0, s1, L.open, L.top, darkM, -3); kit.slab(path, s0, s1, L.open + 0.05, -3, 0, darkM); /* seen from above between the bars */ kit.wall(path, s0, s1, L.open + 0.2, L.top, alphaMat('fLatF', latticeTex('#e4dcc4'), { depthWrite: true, transparent: false, alphaTest: 0.5 }), 0.05); }
       else {
         kit.wall(path, s0, s1, L.open, L.top, lit('F' + era, fasciaTex(era, L)), 0.05);
         // the frame stands proud of the panels: a stepped cornice along the top, a beam along the bottom (2019, November 2025)
@@ -586,7 +593,7 @@ export function buildFacade(x: Ctx): Path {
   // wayfinding boards on the corner: first photographed in 2019 (research/img/p2/facade-new/2019_marquee-corner-from-clark_
   // 47996783347.jpg); none in the August 2016 photographs, and 2017-18 are held in that state (an assumption)
   if (x.year >= 2019) { kit.panel(path, bayLine(30.5) * bw, 13.5, 2.77, 29.4, lit('way12', wayTex('GATES 1&2', 'ADDISON & SHEFFIELD', true)), 0.25); kit.panel(path, bayLine(25.5) * bw, 13.5, 2.77, 29.4, lit('way45', wayTex('GATES 4&5', 'WAVELAND AVENUE', false)), 0.25); }
-  { const hex = '#' + STEEL16.toString(16); buildWestDeck(kit, path, bw, x.year, alphaMat('fMeshRail' + hex, meshRailTex(hex), { roughness: 0.6, metalness: 0.3 }), steelMat(STEEL16)); }
+  { const hex = '#' + STEEL16.toString(16); buildWestDeck(kit, path, bw, x.year, alphaMat('fMeshRail' + hex, meshRailTex(hex), { roughness: 0.6, metalness: 0.3 }), kitSteel(STEEL16)); }
   kit.build((g, m) => add('facade', g, m), mergeGeometries);
   { const pw = new Kit(); buildPlazaWest(pw, path, bw, x.year); pw.build((g, m) => add('gallagher', g, m), mergeGeometries); }
   return path;
