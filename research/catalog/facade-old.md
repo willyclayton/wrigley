@@ -241,6 +241,10 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
   there are no windows.
 - **Ramp dormer** east of the marquee: stucco box 20 ft wide x 16 ft high above the fascia; segmental-arched opening
   12 ft wide x 9 ft high filled with chain-link; **bell-curved parapet** with a dark green metal coping.
+- **Dormer places** (counted, all years): over bays 1, 7, 16, 22, 31, 38, 47 and 54 of 56, counted from Waveland. The June 2022
+  aerial has a flag on every column between two dormers: 4, 7, 4, 7, 5, 7 and 5 of them. The 1951 aerial has the same eight in the
+  same order. Open question: the 2018 west photograph and the 1951 aerial seem to show two bays north of the first dormer; a wall of
+  56 bays leaves one.
 - **Light towers (1988 onward):** white-painted steel frames on the upper-deck roof, three banks on each side
   (`2007_aerial_west_side_towpilot.jpg`).
 - Steel colour everywhere: very dark green, sampled `#1E2221` (shade) to `#39382F` (sun); nominal `#1F3A2C`.

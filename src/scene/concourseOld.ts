@@ -127,6 +127,13 @@ export class OldConcourse {
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.paint.push(g.index ? g.toNonIndexed() : g);
   }
+  /** A shade open at the bottom: its outside, and its inside as a second skin turned inward, so that from below it is not seen through. */
+  protected shade(g: THREE.BufferGeometry, hex: number) {
+    const n = g.clone(), ix = n.index!, nm = n.attributes.normal;
+    for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, a); }
+    for (let i = 0; i < nm.count; i++) nm.setXYZ(i, -nm.getX(i), -nm.getY(i), -nm.getZ(i));
+    this.tint(g, hex); this.tint(n, hex);
+  }
   /** A box with its long axis from a to b. */
   protected bar(a: THREE.Vector3, b: THREE.Vector3, w: number, h: number, hex: number) {
     const len = a.distanceTo(b); if (len < 0.01) return;
@@ -160,7 +167,7 @@ export class OldConcourse {
   hanger(p: THREE.Vector3, top: number) { this.bar(p, p.clone().setY(top), 0.06, 0.06, 0xb9bcb8); }
   /** A drum light: its lens at p, its stem up to `top`. */
   pendant(p: THREE.Vector3, top: number) {
-    const shade = new THREE.CylinderGeometry(0.42, 0.55, 0.9, 12, 1, true); shade.translate(p.x, p.y + 0.45, p.z); this.tint(shade, 0x1a1c1d);
+    const shade = new THREE.CylinderGeometry(0.42, 0.55, 0.9, 12, 1, true); shade.translate(p.x, p.y + 0.45, p.z); this.shade(shade, 0x1a1c1d);
     const cap = new THREE.CylinderGeometry(0.42, 0.42, 0.06, 12); cap.translate(p.x, p.y + 0.9, p.z); this.tint(cap, 0x1a1c1d);
     this.bar(p.clone().setY(p.y + 0.9), p.clone().setY(top), 0.07, 0.07, 0x2a2c2d);
     const lens = new THREE.CircleGeometry(0.5, 14); lens.rotateX(Math.PI / 2); lens.translate(p.x, p.y + 0.04, p.z); this.glow.push(lens.toNonIndexed());
@@ -175,7 +182,7 @@ export class OldConcourse {
     const arm = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.15, 0.8], [0, 0.9, 1.9], [0, 1.2, 3.0], [0, 0.75, 4.0], [0, 0.1, 4.2]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
     put(new THREE.TubeGeometry(arm, 14, 0.07, 6), G);
     const plate = new THREE.CylinderGeometry(0.26, 0.26, 0.1, 10); plate.rotateX(Math.PI / 2); plate.translate(0, 0, 0.05); put(plate, G);
-    const bell = new THREE.CylinderGeometry(0.18, 0.85, 0.7, 14, 1, true); bell.translate(0, -0.25, 4.2); put(bell, G);
+    const bell = new THREE.CylinderGeometry(0.18, 0.85, 0.7, 14, 1, true); bell.translate(0, -0.25, 4.2); bell.rotateY(yaw); bell.translate(p.x, p.y, p.z); this.shade(bell, G);
     const cap = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 10); cap.translate(0, 0.1, 4.2); put(cap, G);
     const lens = new THREE.CircleGeometry(0.78, 14); lens.rotateX(Math.PI / 2); lens.translate(0, -0.57, 4.2); lens.rotateY(yaw); lens.translate(p.x, p.y, p.z); this.glow.push(lens.toNonIndexed());
   }

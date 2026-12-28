@@ -90,7 +90,7 @@ Bay, then feet out from the wall; heights in feet. Plan from the map, heights an
 | Beam | 24 – 26.5 | Green riveted girder as above. |
 | Open ramp level | 26.5 – 40 | Two tiers of green pipe-and-mesh railings following the sloping ramps (the lines are not level: W06). Black fabric wind screens fill two bays in S24. |
 | Fascia | 40 – 44 | 2016–2018: **exposed cream/white diamond-lattice truss** (B16, T17, `2018_west-from-plaza-lawn_43344192702.jpg`). By 2024: cream panels in green frames as on the marquee corner (W06, S24). Change date between 2018 and 2024: UNKNOWN. |
-| Roof | 44+ | Flag row, arched stucco dormers (two on the west side: A22 west crop), plain stucco elevator tower ≈ 12 × 12 ft rising ≈ 20 ft above the fascia (S24, cream, no windows on the west face), roof terrace with green kiosks. Upper-deck rear wall beyond: green steel with glazed/mesh bays, white light towers on top. |
+| Roof | 44+ | Flag row, arched stucco dormers (two on the west side: A22 west crop; all eight are placed by counting flags, see facade-old.md 7.7), plain stucco elevator tower ≈ 12 × 12 ft rising ≈ 20 ft above the fascia (S24, cream, no windows on the west face), roof terrace with green kiosks. Upper-deck rear wall beyond: green steel with glazed/mesh bays, white light towers on top. |
 
 One bay near the middle-north of the west side is solid instead of grille: cream stucco with **6 small dark-green windows** and the brick band above (S24, between the grille bays and the stair). Just north of it the green external **stair tower**: a steel stair in two flights with mesh guards rising from the plaza to a bridge at the upper concourse, the full height in dark green (S24, W03, `2018_west-toyota-booth-stair_42488180875.jpg`).
 

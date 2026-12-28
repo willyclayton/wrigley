@@ -25,7 +25,7 @@ import { bleacherGateSpec, bleacherStreet, carayStatue, endPanelTex, statue, str
 import { brickBond, brickBondNormal } from './texturesExt';
 import { registerCache } from './cache';
 import { buildLightTowers } from './lightTowers';
-import { DORMERS, REAR_NEW, STEEL16, angledPoles, buildUpperRear, elevator, rearGlazed, rearOpenArches, rearWall, roofPoles, teamFlags } from './upperRear';
+import { DORMERS, REAR_NEW, STEEL16, angledPoles, buildUpperRear, elevator, rearGlazed, rearOpenArches, rearWall, roofPoles, sectionAt, teamFlags } from './upperRear';
 
 /** The video boards give their own light: brighter than paper in the scene's light, so that they stay readable by day. */
 const BOARD_GAIN = new THREE.Color().setScalar(HDR ? 1.7 : 1);
@@ -1088,7 +1088,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
   }
   {
     const fe = facadeEra(year);
-    if ((fe === 'r' && year < REAR_NEW) || fe === 'p') add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
+    if (fe === 'r' && year < REAR_NEW) add('facade', ribbon(st, D => [[D - 0.2, CONC], [D - 0.2, CONC + 0.5], [D + 0.9, CONC + 0.5], [D + 0.9, CONC - 0.6], [D, CONC - 0.6]], [10, 2]), concreteMat('#d1d1d4')); // cornice
     // a plain backing a few feet inside, so nothing shows through the open levels
     // (open below the lintel at the gates, which lead into the concourse)
     const backM = sharedMat('facadeBack', () => mat({ color: 0x141a19, roughness: 1 }));
@@ -1843,10 +1843,11 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         top.forEach((p, i) => { const n = i < top.length - 1 ? top[i + 1].clone().sub(p) : p.clone().sub(top[i - 1]), q = V2(-n.y, n.x).normalize().multiplyScalar(out); pos.push(p.x + q.x, p.y + dy + q.y, z0, p.x + q.x, p.y + dy + q.y, z1); if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
       };
-      const NEW = year >= REAR_NEW, panes: THREE.BufferGeometry[] = [];
-      for (const t of DORMERS) {
-        const s = up.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a); if (Math.abs(s.t - t) > 0.03) continue;
-        const { D, dir } = sdir(s), d0 = upB(D, s) + 6, len = NEW ? 15 : 3, back = D - d0 + 7, rot = Math.atan2(dir[0], -dir[1]);
+      const panes: THREE.BufferGeometry[] = [];
+      for (const [i, t] of DORMERS.entries()) {
+        if (t < up[0].t || t > up[up.length - 1].t) continue;
+        // (the first and last keep the older form in the 2022 aerial: curved side walls and no pitched roof behind)
+        const s = sectionAt(up, upB, t), { D, dir, ub } = s, NEW = year >= REAR_NEW && i > 0 && i < DORMERS.length - 1, d0 = ub + 6, len = NEW ? 15 : 3, back = D - d0 + 7, rot = Math.atan2(dir[0], -dir[1]);
         const place = (g: THREE.BufferGeometry) => { g.rotateY(rot); g.translate(s.a[0] + dir[0] * (D + 1), CONC + 0.4, -(s.a[1] + dir[1] * (D + 1))); return g; };
         const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -len);
         const pos = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
@@ -1867,7 +1868,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         }
         if (NEW) {
           // the pitched roof from the box back to the deck's wall, over plain walls
-          const L = D + 1 - upB(D, s) - len, gable = new THREE.Shape([V2(-7.5, 0), V2(7.5, 0), V2(7.5, 9.5), V2(0, 12.6), V2(-7.5, 9.5)]);
+          const L = D + 1 - ub - len, gable = new THREE.Shape([V2(-7.5, 0), V2(7.5, 0), V2(7.5, 9.5), V2(0, 12.6), V2(-7.5, 9.5)]);
           const c = new THREE.ExtrudeGeometry(gable, { depth: L, bevelEnabled: false }); c.translate(0, 0, -len - L); const cu = c.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < cu.count; i++) cu.setXY(i, 0.1, 0.97); fronts.push(place(c));
           const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute([-8.3, 9.4, -len, -8.3, 9.4, -len - L, 0, 12.9, -len, 0, 12.9, -len - L, 8.3, 9.4, -len, 8.3, 9.4, -len - L], 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2)); r.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]); r.computeVertexNormals(); roofs.push(place(r));
           for (const x of [-10, 10]) { const w = new THREE.BoxGeometry(0.3, 4.6, 4); w.translate(x, 7.6, -7); panes.push(place(w)); }
@@ -1878,7 +1879,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         // across the opening in 2007, green from the rebuild (August 2016 photograph)
         const wire = year >= 1960, rail = year >= 2016 ? STEEL16 : '#9c9f9a', trim = year >= 2016 ? STEEL16 : year >= 1960 ? '#1f3a2c' : '#3a5a48';
         add('roof', mergeGeometries(fronts)!, sharedMat('dormer3' + T.archWallKey(year) + wire + rail, () => mat({ map: T.dormerTexture(T.archWallKey(year), trim, wire, rail), roughness: 0.9 })));
-        add('roof', mergeGeometries(roofs)!, sharedMat('dormerRoof' + NEW, () => mat({ color: NEW ? 0x8b8d8a : 0x2c2c2a, roughness: 0.95, side: THREE.DoubleSide })));
+        add('roof', mergeGeometries(roofs)!, sharedMat('dormerRoof' + (year >= REAR_NEW), () => mat({ color: year >= REAR_NEW ? 0x8b8d8a : 0x2c2c2a, roughness: 0.95, side: THREE.DoubleSide })));
         if (panes.length) add('roof', mergeGeometries(panes)!, sharedMat('dormerPane', () => mat({ color: 0x18211f, roughness: 0.3, metalness: 0.2 })), { cast: false });
         add('roof', mergeGeometries(copes)!, sharedMat('dormerCope' + trim, () => mat({ color: trim, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide })));
       }

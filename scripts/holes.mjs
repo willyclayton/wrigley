@@ -38,10 +38,11 @@ THREE.Mesh.prototype.updateMorphTargets = function () { born.set(this, new Error
 // NEAR=u,v,y[,feet]: name every piece of a merged mesh with a corner that close to a point, and which way it faces
 const near = process.env.NEAR?.split(',').map(Number);
 if (near) { const K = (await load('exterior')).Kit.prototype, push = K.push, [u, v, y, r = 4] = near, c = geom.V(u, v, y);
+  const Q = (await load('concourseOld')).OldConcourse.prototype, tint = Q.tint; Q.tint = function (g, hex) { K.push.call({ skip: true }, { side: 0, color: new THREE.Color(hex) }, g); return tint.call(this, g, hex); }; // the concourse's own kit
   K.push = function (m, g) { g.computeBoundingBox(); const e = g.boundingBox.clone(), n = g.attributes.normal; if (e.distanceToPoint(c) < r) { const er = new Error(); try { server.ssrFixStacktrace(er); } catch { /* raw lines */ }
     const f = new Set(); for (let i = 0; i < n.count; i++) f.add([n.getX(i), -n.getZ(i), n.getY(i)].map(q => q.toFixed(1)).join(','));
     console.log('NEAR', [...er.stack.matchAll(/src\/scene\/(\w+\.ts):(\d+)/g)].slice(0, 5).map(x => x[1] + ':' + x[2]).filter(x => !x.startsWith('exterior')).join(' < '), '| side', m.side, m.color?.getHexString?.(), '| box', [e.min.x, -e.max.z, e.min.y, e.max.x, -e.min.z, e.max.y].map(q => q.toFixed(1)).join(' '), '| faces', [...f].slice(0, 6).join(' ')); }
-    return push.call(this, m, g); }; }
+    return this.skip ? undefined : push.call(this, m, g); }; }
 const whereMemo = new Map();
 const where = m => { const e = born.get(m); if (!e) return '?'; const raw = e.stack; if (whereMemo.has(raw)) return whereMemo.get(raw); try { server.ssrFixStacktrace(e); } catch { /* raw lines then */ }
   const at = [...e.stack.matchAll(/src\/scene\/(\w+\.ts):(\d+)/g)].map(x => x[1] + ':' + x[2]), s = [...new Set(at)].slice(0, 4).join(' < '); whereMemo.set(raw, s); return s; };
@@ -78,7 +79,7 @@ function gather(root) {
     }
   }); return items;
 }
-const zA = new Float32Array(W * H), zV = new Float32Array(W * H), who = new Int32Array(W * H), beh = new Int32Array(W * H);
+const zA = new Float32Array(W * H), zV = new Float32Array(W * H), who = new Int32Array(W * H), beh = new Int32Array(W * H), tri = new Int32Array(W * H);
 function look(items, eye, target, hfov, tally, name, year) {
   zA.fill(0); zV.fill(0); who.fill(-1); beh.fill(-1); // 1 / depth: greater is nearer
   const f = target.clone().sub(eye).normalize(), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f), F = W / 2 / Math.tan(hfov * Math.PI / 360), hx = W / 2 / F, hy = H / 2 / F;
@@ -100,19 +101,20 @@ function look(items, eye, target, hfov, tally, name, year) {
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
           const px = x + 0.5, py = y + 0.5, wb = ((px - A[0]) * (D[1] - A[1]) - (py - A[1]) * (D[0] - A[0])) / ar, wd = ((B[0] - A[0]) * (py - A[1]) - (B[1] - A[1]) * (px - A[0])) / ar; if (wb < 0 || wd < 0 || wb + wd > 1) continue;
           const z = A[2] + (B[2] - A[2]) * wb + (D[2] - A[2]) * wd, i = y * W + x;
-          if (z > zA[i] * 1.0002) { zA[i] = z; who[i] = seen ? -1 : id; } else if (seen && z > zA[i] * 0.9998) who[i] = -1;
+          if (z > zA[i] * 1.0002) { zA[i] = z; who[i] = seen ? -1 : id; tri[i] = t; } else if (seen && z > zA[i] * 0.9998) who[i] = -1;
           if (seen && z > zV[i]) { zV[i] = z; beh[i] = id; }
         }
       }
     }
   });
   const got = new Map(); let near = 0;
-  for (let i = 0; i < W * H; i++) { if (who[i] < 0) continue; const d = 1 / zA[i], v = zV[i] ? 1 / zV[i] : 1e9; if (d < 5) near++; if (v - d < 1.5) continue; const e = got.get(who[i]) ?? { n: 0, sky: 0, x: 0, y: 0, d: 0, behind: new Map() }; e.n++; if (!zV[i]) e.sky++; e.x += i % W; e.y += (i / W) | 0; e.d += d; e.behind.set(beh[i], (e.behind.get(beh[i]) ?? 0) + 1); got.set(who[i], e); }
+  for (let i = 0; i < W * H; i++) { if (who[i] < 0) continue; const d = 1 / zA[i], v = zV[i] ? 1 / zV[i] : 1e9; if (d < 5) near++; if (v - d < 1.5) continue; const e = got.get(who[i]) ?? { n: 0, sky: 0, x: 0, y: 0, d: 0, behind: new Map(), tris: new Map() }; e.n++; e.tris.set(tri[i], (e.tris.get(tri[i]) ?? 0) + 1); if (!zV[i]) e.sky++; e.x += i % W; e.y += (i / W) | 0; e.d += d; e.behind.set(beh[i], (e.behind.get(beh[i]) ?? 0) + 1); got.set(who[i], e); }
   if (near > W * H * 0.35) return; // stood inside something
   const by = new Map(); for (const [id, e] of got) { const it = items[id], k = where(it.mesh) + ' | ' + (it.mesh.userData.feature ?? it.mesh.name ?? '') + ' ' + (it.m.name || it.m.color?.getHexString?.() || ''); const c = by.get(k); if (c) { c.n += e.n; c.sky += e.sky; } else by.set(k, { ...e, id }); }
   for (const [k, e] of by) {
     if (e.n < MIN) continue; const t = tally.get(k) ?? { px: 0, sky: 0, best: 0, cams: 0, years: new Set() }; t.px += e.n; t.sky += e.sky; t.cams++; t.years.add(year);
     if (e.n > t.best) { t.best = e.n; const w = [...e.behind].sort((a, b) => b[1] - a[1])[0][0], d = e.d / got.get(e.id).n, g0 = got.get(e.id), sx = (g0.x / g0.n + 0.5 - W / 2) / F, sy = (H / 2 - g0.y / g0.n - 0.5) / F, q = eye.clone().addScaledVector(f, d).addScaledVector(r, sx * d).addScaledVector(u, sy * d);
+      { const it = items[e.id], k = [...e.tris].sort((a, b) => b[1] - a[1])[0][0], c = [0, 1, 2].map(j => (it.ix ? it.ix[k + j] : k + j) * 3); t.tri = c.map(q => [it.p[q], -it.p[q + 2], it.p[q + 1]].map(x => x.toFixed(1)).join(' ')).join(' / '); } // the triangle that shows most
       t.from = `${year} ${name}`; t.eye = [eye.x, -eye.z, eye.y].map(Math.round); t.at = [q.x, -q.z, q.y].map(Math.round); t.shows = w < 0 ? 'sky' : (items[w].mesh.userData.feature ?? '') + ' ' + where(items[w].mesh).split(' ')[0]; }
     tally.set(k, t);
   }
@@ -142,6 +144,6 @@ for (const year of years) {
   if (!process.env.NOFLOAT) floating(items, loose, year); console.error(year, items.length + ' pieces', cams.length + ' views', ((Date.now() - t0) / 1000).toFixed(0) + ' s'); write();
 }
 const top = +(process.env.TOP ?? 40);
-console.log('HOLES'); for (const [k, t] of [...holes].sort((a, b) => b[1].px - a[1].px).slice(0, top)) console.log(`${t.px} px, ${t.sky} to the sky, ${t.cams} views; ${span(t.years)}; worst ${t.from} at ${t.at}, shows ${t.shows}\n    ${k}`);
+console.log('HOLES'); for (const [k, t] of [...holes].sort((a, b) => b[1].px - a[1].px).slice(0, top)) console.log(`${t.px} px, ${t.sky} to the sky, ${t.cams} views; ${span(t.years)}; worst ${t.from} at ${t.at}, shows ${t.shows}\n    ${k}\n    triangle ${t.tri}`);
 console.log('FLOATING'); for (const [k, t] of [...loose].sort((a, b) => b[1].n - a[1].n).slice(0, top)) console.log(`${t.n} (${Math.round(t.share * 100)}% of the piece); ${span(t.years)}; at ${t.at}\n    ${k}`);
 await server.close(); process.exit(0);

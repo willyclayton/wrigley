@@ -222,11 +222,12 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     const n = 8, w = (s1 - s0) / n;
     kit.wall(op, s0, s1, 0, 7.2, dark, 1.2); kit.slab(op, s0, s1, 7.2, 0, 5.2, grey, false); kit.slab(op, s0, s1, 12, 0, 5.2, grey);
     for (let i = 0; i < n; i++) kit.wall(op, s0 + i * w, s0 + (i + 1) * w, 7.2, 12, grey, 5.2, [0, 0, 1, 1]);
-    for (const s of [s0 + 0.15, s1 - 0.15]) kit.box(op, s, 0.3, 4.78, 5.18, 7.21, grey, 2.6); // the ends of the canopy, closed
-    for (let i = 0; i <= n; i++) kit.box(op, s0 + i * w, i === 0 ? 7 : 1.4, 7.2, i === 0 ? 5 : 3.6, 0, grey, i === 0 ? 2.6 : 3.2);
+    for (let i = 0; i < n; i++) kit.wall(op, s0 + (i + 1) * w, s0 + i * w, 7.2, 12, grey, 5.15, [0, 0, 1, 1]); // its inner side, seen from the roofs over the open back
+    for (const s of [s0 + 0.15, s1 - 0.15]) kit.box(op, s, 0.3, 4.78, 5.18, 7.21, grey, 0.01); // the ends of the canopy, closed
+    for (let i = 0; i <= n; i++) kit.box(op, s0 + i * w, i === 0 ? 7 : 1.4, 7.2, i === 0 ? 5 : 3.6, 0, grey, i === 0 ? 0.1 : 1.4);
     for (let i = 0; i < n; i++) if (i % 2) kit.panel(op, s0 + (i + 0.5) * w, w - 2.2, 3.4, 3.4, sharedMat('oldGateTix', () => mat({ map: signTex('oldGateTix', { w: 256, h: 128, bg: '#cfcabb', lines: [], extra: (c, cw, ch) => { for (const f of [0.28, 0.72]) { c.fillStyle = '#1d2326'; c.fillRect(cw * f - 34, 22, 68, 84); c.strokeStyle = '#2f4a3c'; c.lineWidth = 6; c.strokeRect(cw * f - 34, 22, 68, 84); } } }), roughness: 0.8 })), 1.3);
     kit.wall(op, s0, s1, 7.2, 8, sharedMat('oldGateBand', () => mat({ color: 0x1f3a2c, roughness: 0.7 })), 5.25, [0, 0, 1, 1]);
-    for (const f of [0.68, 0.92]) { kit.put(op, s0 + (s1 - s0) * f, new THREE.SphereGeometry(0.8, 10, 8), globe, 6.8, 11.2); kit.box(op, s0 + (s1 - s0) * f, 0.15, 0.15, 1.6, 10.6, green, 6); }
+    for (const f of [0.68, 0.92]) { kit.put(op, s0 + (s1 - s0) * f, new THREE.SphereGeometry(0.8, 10, 8), globe, 6.8, 11.2); kit.box(op, s0 + (s1 - s0) * f, 0.15, 0.15, 1.6, 10.6, green, 5.2); }
     for (const dx of [-1.1, 1.1]) kit.box(op, sGate + dx, 0.35, 9.5, 0.35, 0, cream, 16);
     kit.box(op, sGate, 2.6, 2.6, 0.3, 7.2, green, 16);
   }
