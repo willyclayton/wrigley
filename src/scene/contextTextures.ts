@@ -84,7 +84,7 @@ export function paving(kind: 'brick' | 'setts' | 'macadam' | 'old' | 'mid' | 'ne
       grain(c, w, h, 5000, 0.08, r);
       return;
     }
-    const base = { macadam: '#8f8676', old: '#77746e', mid: '#5c5d5e', new: '#47494b', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad', screenings: '#a79f8e' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
+    const base = { macadam: '#8f8676', old: '#77746e', mid: '#646463', new: '#5e5f5e', cinder: '#5d5852', alleyDirt: '#7c6f5c', alleyConc: '#9a9891', gravel: '#cbc2ad', screenings: '#a79f8e' }[kind]; // gravel: the 2015-16 Gallagher Way site, #d6cdb8 (research/catalog/gallagher.md row 10)
     c.fillStyle = base; c.fillRect(0, 0, w, h);
     blotch(c, w, h, 30, 40, 150, '0,0,0', kind === 'new' ? 0.1 : kind === 'gravel' || kind === 'screenings' ? 0.05 : 0.16, r);
     blotch(c, w, h, 24, 30, 120, '255,250,235', kind === 'macadam' || kind === 'alleyDirt' || kind === 'gravel' ? 0.16 : 0.09, r);
@@ -549,7 +549,7 @@ export function farBlockTex(era: 'early' | 'mid' | 'late'): THREE.CanvasTexture 
     }
     // street trees and back-yard trees
     const tr = era === 'early' ? 4.5 : era === 'mid' ? 10 : 8.5;
-    const tree = (x: number, y: number, rad: number) => { for (const dx of [-323.5, 0, 323.5]) { const g = c.createRadialGradient((x + dx) * sx - rad * 0.3, h - y * sy - rad * 0.3, 0, (x + dx) * sx, h - y * sy, rad * sx); g.addColorStop(0, '#5f8f45'); g.addColorStop(0.7, '#3f6d33'); g.addColorStop(1, 'rgba(40,70,35,0)'); c.fillStyle = g; c.beginPath(); c.arc((x + dx) * sx, h - y * sy, rad * sx, 0, 7); c.fill(); } };
+    const tree = (x: number, y: number, rad: number) => { for (const dx of [-323.5, 0, 323.5]) { const g = c.createRadialGradient((x + dx) * sx - rad * 0.3, h - y * sy - rad * 0.3, 0, (x + dx) * sx, h - y * sy, rad * sx); g.addColorStop(0, '#5a6b3c'); g.addColorStop(0.7, '#3a4c2a'); g.addColorStop(1, 'rgba(36,50,30,0)'); c.fillStyle = g; c.beginPath(); c.arc((x + dx) * sx, h - y * sy, rad * sx, 0, 7); c.fill(); } };
     for (let y = 50; y < 610; y += 26 + r() * 14) { if (r() < (era === 'early' ? 0.6 : 0.85)) tree(21, y, tr * (0.7 + r() * 0.5)); if (r() < (era === 'early' ? 0.6 : 0.85)) tree(302.5, y + 9, tr * (0.7 + r() * 0.5)); }
     for (let i = 0; i < (era === 'early' ? 10 : 26); i++) tree(r() < 0.5 ? 108 + r() * 28 : 186 + r() * 28, 50 + r() * 560, tr * (0.6 + r() * 0.5));
     grain(c, w, h, 14000, 0.06, r, 1);

@@ -261,35 +261,8 @@ export function facadeTexture(year: number): THREE.CanvasTexture {
 
 /** Rear wall of the upper deck: light, with a blind segmental arch in each bay. */
 export const archWallKey = (year: number) => (year >= 2016 ? '#c9c5b5' : year >= 1959 ? '#c4c1ba' : year >= 1938 ? '#d9d6cc' : '#e9dfc2');
-/** Which finish the upper deck's rear wall has: 'b' blind arches under a window strip as in 2007 (from 2016 see upperRear.ts),
- *  'a' blind arches with paired windows as in 1951. The 'a'-'b' change is put at the 1988 roof works, an assumption. */
-export const archWallEra = (year: number) => (year >= 1988 ? 'b' : 'a');
-export function archWallTexture(year: number): THREE.CanvasTexture {
-  const wall = archWallKey(year), era = archWallEra(year);
-  return canvasTex('arch' + wall + era, 256, 256, (c, w, h) => {
-    c.fillStyle = wall; c.fillRect(0, 0, w, h);
-    const arch = () => { c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 110); c.quadraticCurveTo(w / 2, 40, w - 48, 110); c.lineTo(w - 48, h - 30); c.closePath(); };
-    if (era === 'b') {
-      // 2007 photograph (research/img/p2/facade-old/2007_upperdeck_rearwall_terrace_highsm64239.jpg; research/catalog/facade-old.md
-      // 7.7): blind segmental arches, the stucco carried across them under a dark green hood line, and over them a strip of
-      // sliding aluminium windows, two lights a bay and about 4.5 ft high, under a dark green eave
-      const green = '#1f3a2c';
-      c.strokeStyle = green; c.lineWidth = 6; c.beginPath(); c.moveTo(48, h - 30); c.lineTo(48, 120); c.quadraticCurveTo(w / 2, 62, w - 48, 120); c.lineTo(w - 48, h - 30); c.stroke();
-      c.fillStyle = 'rgba(0,0,0,0.06)'; c.beginPath(); c.moveTo(51, h - 30); c.lineTo(51, 121); c.quadraticCurveTo(w / 2, 66, w - 51, 121); c.lineTo(w - 51, h - 30); c.fill();
-      c.fillStyle = green; c.fillRect(0, 0, w, 9);
-      const g = c.createLinearGradient(0, 12, 0, 46); g.addColorStop(0, '#5d7480'); g.addColorStop(1, '#1d282c');
-      for (const x of [6, w / 2 + 2]) { c.fillStyle = '#b4b8b6'; c.fillRect(x, 11, w / 2 - 8, 37); c.fillStyle = g; c.fillRect(x + 3, 14, w / 2 - 14, 31); c.fillStyle = '#b4b8b6'; c.fillRect(x + (w / 2 - 8) / 2 - 2, 14, 4, 31); }
-    } else {
-      // 1951 aerial (research/img/p2/facade-old/1951_marquee_corner_booths_crop_grogan.jpg): blind arches with a pair of small
-      // windows in each (the arches left open where the ramps land are not drawn: they fall in only some bays)
-      c.fillStyle = 'rgba(0,0,0,0.08)'; arch(); c.fill();
-      for (const x of [w / 2 - 36, w / 2 + 8]) { c.fillStyle = '#26302d'; c.fillRect(x, 132, 28, 46); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x, 154, 28, 2); }
-    }
-    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, w, 14); c.fillRect(0, 0, 5, h);
-    speckle(c, w, h, 2000, 0.05);
-  });
-}
-
+/** Which finish the upper deck's rear wall has: 'b' blind arches under a window strip as in 2007 (from 2016 and before 1988 see upperRear.ts),
+ *  'a' the open arches of 1951. The 'a'-'b' change is put at the 1988 roof works, an assumption. */
 /** The 1923-33 roof sign: open capitals standing on a light frame of two rails, with the sky between the letters
  *  (1923 photograph research/img/p2/facade-old/1923_relocation_clark_addison_popmech.jpg). The canvas is 10:1; the
  *  letters fill about 70% of its height. The letter face is not legible in the photograph: plain block capitals are an

@@ -1,0 +1,911 @@
+[
+ {
+  "n": "p38",
+  "y": 1938,
+  "photo": "public/photos/aerial-postcard-tichnor.jpg",
+  "pos": [
+   -639.6,
+   -1401.6,
+   1038.3
+  ],
+  "look": [
+   -526.5,
+   -1173.5,
+   879.6
+  ],
+  "hfov": 24.5,
+  "roll": -2.84,
+  "quality": "fitted",
+  "note": "8 points, 5.7 px of 1600; retouched card",
+  "rendered": true
+ },
+ {
+  "n": "p50",
+  "y": 1950,
+  "photo": "public/photos/aerial-linen-postcard-1950.jpg",
+  "pos": [
+   -1215.7,
+   -1096.2,
+   1072.8
+  ],
+  "look": [
+   -1027.5,
+   -924.6,
+   914.3
+  ],
+  "hfov": 23.18,
+  "roll": -4.89,
+  "quality": "fitted",
+  "note": "9 points, 8.5 px of 1600; painted card, shapes are the artist's",
+  "rendered": true
+ },
+ {
+  "n": "a51",
+  "y": 1951,
+  "photo": "research/img/p2/facade-old/1951_aerial_grandstand_grogan.jpg",
+  "pos": [
+   -1614.8,
+   -2054.5,
+   1174.8
+  ],
+  "look": [
+   -1442.7,
+   -1837.8,
+   1058.9
+  ],
+  "hfov": 16.05,
+  "roll": -0.5,
+  "quality": "estimate",
+  "note": "13 points, 20 px of 1024; plate and corner points hidden by the roof",
+  "rendered": false
+ },
+ {
+  "n": "a58",
+  "y": 1958,
+  "photo": "research/img/p2/facade-old/1958_aerial_clark_addison_14892326362.jpg",
+  "pos": [
+   -494.8,
+   -392.6,
+   333.2
+  ],
+  "look": [
+   -371.4,
+   -229.2,
+   114.0
+  ],
+  "hfov": 45.94,
+  "roll": 20.73,
+  "quality": "estimate",
+  "note": "6 points, 19 px of 755; negative tilted 21 degrees; distance rests on an assumed 46 degree lens",
+  "rendered": false
+ },
+ {
+  "n": "l03",
+  "y": 2003,
+  "photo": "public/photos/from-the-l-train-2003.jpg",
+  "pos": [
+   641.3,
+   411.0,
+   28.3
+  ],
+  "look": [
+   357.4,
+   314.8,
+   39.8
+  ],
+  "hfov": 59.41,
+  "roll": 0.12,
+  "quality": "estimate",
+  "note": "drum corners and mast, 13 px of 1280",
+  "rendered": false
+ },
+ {
+  "n": "g12",
+  "y": 2012,
+  "photo": "public/photos/bleacher-gate-2012.jpg",
+  "pos": [
+   507.6,
+   406.2,
+   5.5
+  ],
+  "look": [
+   279.7,
+   228.4,
+   85.7
+  ],
+  "hfov": 64.97,
+  "roll": -1.75,
+  "quality": "estimate",
+  "note": "eye height and spot assumed on the south-east corner",
+  "rendered": true
+ },
+ {
+  "n": "g21",
+  "y": 2021,
+  "photo": "public/photos/bleacher-gate-dusk-2021.jpg",
+  "pos": [
+   493.7,
+   420.8,
+   5.5
+  ],
+  "look": [
+   279.1,
+   232.9,
+   98.7
+  ],
+  "hfov": 41.63,
+  "roll": -0.09,
+  "quality": "estimate",
+  "note": "as g12",
+  "rendered": false
+ },
+ {
+  "n": "c19",
+  "y": 2019,
+  "photo": "research/img/p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg",
+  "pos": [
+   -275.6,
+   -173.6,
+   5.5
+  ],
+  "look": [
+   -0.3,
+   -74.4,
+   71.6
+  ],
+  "hfov": 60.96,
+  "roll": 1.48,
+  "quality": "fitted",
+  "note": "11 bay points, 9 px of 1280",
+  "rendered": true
+ },
+ {
+  "n": "n24",
+  "y": 2024,
+  "photo": "research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg",
+  "pos": [
+   -323.7,
+   167.3,
+   5.5
+  ],
+  "look": [
+   -50.7,
+   276.8,
+   64.4
+  ],
+  "hfov": 60.84,
+  "roll": 1.1,
+  "quality": "fitted",
+  "note": "11 bay points, 9 px of 1920",
+  "rendered": true
+ },
+ {
+  "n": "w18",
+  "y": 2018,
+  "photo": "research/img/p2/facade-new/2018_west-from-plaza-lawn_43344192702.jpg",
+  "pos": [
+   -394.5,
+   170.3,
+   5.5
+  ],
+  "look": [
+   -108.7,
+   246.3,
+   55.8
+  ],
+  "hfov": 57.53,
+  "roll": 1.25,
+  "quality": "fitted",
+  "note": "13 bay points, 17 px of 1280",
+  "rendered": true
+ },
+ {
+  "n": "t24",
+  "y": 2024,
+  "photo": "research/img/p2/facade-new/2024_west-elevation-tickets-grilles_8506.jpg",
+  "pos": [
+   -241.0,
+   134.6,
+   5.5
+  ],
+  "look": [
+   28.1,
+   25.2,
+   80.6
+  ],
+  "hfov": 94.15,
+  "roll": 0.23,
+  "quality": "estimate",
+  "note": "bay number assumed (14-17); 32 px of 1920",
+  "rendered": false
+ },
+ {
+  "n": "sw22",
+  "y": 2022,
+  "photo": "public/photos/aerial-clark-addison-2022.jpg",
+  "pos": [
+   -408.2,
+   -410.4,
+   223.5
+  ],
+  "look": [
+   197.3,
+   190.6,
+   0
+  ],
+  "hfov": 65.9,
+  "roll": 0.1,
+  "quality": "fitted",
+  "note": "",
+  "rendered": true
+ },
+ {
+  "n": "cf22",
+  "y": 2022,
+  "photo": "public/photos/aerial-from-center-field-2022.jpg",
+  "pos": [
+   583.1,
+   608.3,
+   264.4
+  ],
+  "look": [
+   386.2,
+   403.7,
+   167.5
+  ],
+  "hfov": 67.67,
+  "roll": -1.03,
+  "quality": "fitted",
+  "note": "refitted with the stand end; not reliable at the right-field end",
+  "rendered": true
+ },
+ {
+  "n": "s22",
+  "y": 2022,
+  "photo": "research/img/1988-2025/Wrigley_Field_S.jpg",
+  "pos": [
+   -93.1,
+   824.8,
+   210.2
+  ],
+  "look": [
+   -15.9,
+   542.2,
+   145.6
+  ],
+  "hfov": 58.98,
+  "quality": "fitted",
+  "note": "refitted: field points, foul poles, horizon and the stepped edge of the left-field stand end",
+  "rendered": true,
+  "roll": 0.4
+ },
+ {
+  "n": "c25",
+  "y": 2025,
+  "photo": "research/img/p2/facade-new/2025_marquee-corner-front_nov25.jpg",
+  "pos": [
+   -197,
+   -212,
+   5.5
+  ],
+  "look": [
+   -152,
+   -155,
+   31
+  ],
+  "hfov": 84,
+  "quality": "estimate",
+  "note": "close by eye",
+  "rendered": true
+ },
+ {
+  "n": "o07",
+  "y": 2007,
+  "photo": "research/img/p2/facade-old/2007_clark_addison_overall_highsm64239.jpg",
+  "pos": [
+   -276.5,
+   -209.2,
+   4.8
+  ],
+  "look": [
+   -189.4,
+   -160.1,
+   40.1
+  ],
+  "hfov": 71.44,
+  "quality": "fitted",
+  "note": "13 columns, 1.17 px; nine files, one picture",
+  "rendered": true,
+  "roll": -0.14
+ },
+ {
+  "n": "w24",
+  "y": 2024,
+  "photo": "public/photos/west-facade-gallagher-way-2024.jpg",
+  "pos": [
+   -300,
+   -60,
+   6
+  ],
+  "look": [
+   -190,
+   130,
+   32
+  ],
+  "hfov": 62,
+  "quality": "guess",
+  "note": "",
+  "rendered": true
+ },
+ {
+  "n": "vb24",
+  "y": 2024,
+  "photo": "public/photos/video-board-and-ivy-2024.jpg",
+  "pos": [
+   75,
+   -48,
+   12
+  ],
+  "look": [
+   262,
+   340,
+   62
+  ],
+  "hfov": 50,
+  "quality": "guess",
+  "note": "",
+  "rendered": true
+ },
+ {
+  "n": "marq24",
+  "y": 2024,
+  "photo": "public/photos/marquee-cubs-win-2024.jpg",
+  "pos": [
+   -255,
+   -255,
+   7
+  ],
+  "look": [
+   -161,
+   -161,
+   26
+  ],
+  "hfov": 55,
+  "quality": "guess",
+  "note": "",
+  "rendered": true
+ },
+ {
+  "n": "sb25",
+  "y": 2025,
+  "photo": "public/photos/center-field-scoreboard-2025.jpg",
+  "pos": [
+   60,
+   -60,
+   14
+  ],
+  "look": [
+   362,
+   302,
+   60
+  ],
+  "hfov": 22,
+  "quality": "guess",
+  "note": "",
+  "rendered": true
+ },
+ {
+  "n": "after25",
+  "y": 2025,
+  "photo": "public/photos/grandstand-after-game-2025.jpg",
+  "pos": [
+   60,
+   -55,
+   14
+  ],
+  "look": [
+   -20,
+   170,
+   32
+  ],
+  "hfov": 66,
+  "quality": "guess",
+  "note": "",
+  "rendered": true
+ },
+ {
+  "n": "c70",
+  "y": 1970,
+  "photo": "public/photos/cubs-reds-1970.jpg",
+  "pos": [
+   -123.7,
+   55,
+   33.2
+  ],
+  "look": [
+   807.5,
+   -59.9,
+   -21.8
+  ],
+  "hfov": 46,
+  "quality": "fitted",
+  "note": "resected in research/catalog/towers.md; moved 60 ft forward of the true spot to clear the roof",
+  "rendered": true
+ },
+ {
+  "n": "c88",
+  "y": 1988,
+  "photo": "public/photos/sandberg-at-bat-1988.jpg",
+  "pos": [
+   -155.2,
+   -83.5,
+   24.6
+  ],
+  "look": [
+   655.7,
+   501.3,
+   0.4
+  ],
+  "hfov": 27.5,
+  "quality": "fitted",
+  "note": "resected in towers.md",
+  "rendered": true
+ },
+ {
+  "n": "c95",
+  "y": 1995,
+  "photo": "public/photos/outfield-from-home-1995.jpg",
+  "pos": [
+   -49.5,
+   -15.5,
+   17
+  ],
+  "look": [
+   694.1,
+   533.3,
+   56.3
+  ],
+  "hfov": 26.6,
+  "quality": "fitted",
+  "note": "resected in towers.md",
+  "rendered": true
+ },
+ {
+  "n": "pd54",
+  "y": 1954,
+  "photo": "public/photos/outfield-postcard-1954.jpg",
+  "pos": [
+   -120,
+   0,
+   30
+  ],
+  "look": [
+   368,
+   106,
+   -30
+  ],
+  "hfov": 52,
+  "quality": "estimate",
+  "note": "",
+  "rendered": false
+ },
+ {
+  "n": "w14",
+  "y": 1914,
+  "photo": "public/photos/weeghman-left-field-1914.jpg",
+  "pos": [
+   40.9,
+   -40,
+   4
+  ],
+  "look": [
+   19.5,
+   301,
+   5
+  ],
+  "hfov": 55,
+  "quality": "estimate",
+  "note": "",
+  "rendered": true
+ },
+ {
+  "n": "o94",
+  "y": 1994,
+  "photo": "public/photos/opening-day-1994.jpg",
+  "pos": [
+   -20,
+   -60,
+   40
+  ],
+  "look": [
+   380,
+   200,
+   30
+  ],
+  "hfov": 40,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "f12",
+  "y": 2012,
+  "photo": "public/photos/first-base-grandstand-2012.jpg",
+  "pos": [
+   -50,
+   140,
+   14
+  ],
+  "look": [
+   170,
+   -60,
+   32
+  ],
+  "hfov": 62,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "u18",
+  "y": 2018,
+  "photo": "public/photos/upper-deck-panorama-2018.jpg",
+  "pos": [
+   -110,
+   -60,
+   70
+  ],
+  "look": [
+   300,
+   250,
+   20
+  ],
+  "hfov": 100,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "h30",
+  "y": 1930,
+  "photo": "public/photos/home-plate-action-1930.jpg",
+  "pos": [
+   35,
+   35,
+   8
+  ],
+  "look": [
+   -60,
+   -50,
+   18
+  ],
+  "hfov": 55,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "g07",
+  "y": 2007,
+  "photo": "public/photos/bleacher-gate-2007.jpg",
+  "pos": [
+   445,
+   435,
+   5.5
+  ],
+  "look": [
+   362,
+   335,
+   42
+  ],
+  "hfov": 45,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "lg18",
+  "y": 2018,
+  "photo": "research/img/p2/facade-new/2018_leftfield-gate-waveland_43344228102.jpg",
+  "pos": [
+   -80,
+   440,
+   5.5
+  ],
+  "look": [
+   -95,
+   360,
+   30
+  ],
+  "hfov": 76,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "sp23",
+  "y": 2025,
+  "photo": "research/img/p2/facade-new/2025_sportsbook-rightfield-gate_4923.jpg",
+  "pos": [
+   452,
+   -290,
+   5.5
+  ],
+  "look": [
+   395,
+   -120,
+   38
+  ],
+  "hfov": 88,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "lc18",
+  "y": 2018,
+  "photo": "research/img/p2/facade-new/2018_leftfield-corner-waveland_42488159445.jpg",
+  "pos": [
+   -5,
+   428,
+   5.5
+  ],
+  "look": [
+   -45,
+   330,
+   45
+  ],
+  "hfov": 64,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "sp21",
+  "y": 2025,
+  "photo": "research/img/p2/facade-new/2025_addison-sheffield-corner-sportsbook_4921.jpg",
+  "pos": [
+   478,
+   -305,
+   5.5
+  ],
+  "look": [
+   330,
+   -225,
+   24
+  ],
+  "hfov": 92,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "m39",
+  "y": 1939,
+  "photo": "public/photos/marquee-snapshot-1939.jpg",
+  "pos": [
+   -245,
+   -240,
+   5.5
+  ],
+  "look": [
+   -162,
+   -160,
+   42
+  ],
+  "hfov": 40,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "n04",
+  "y": 2004,
+  "photo": "public/photos/night-from-rooftop-2004.jpg",
+  "pos": [
+   455,
+   175,
+   60
+  ],
+  "look": [
+   30,
+   70,
+   -15
+  ],
+  "hfov": 65,
+  "extra": "&t=1290",
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": true
+ },
+ {
+  "n": "l19",
+  "y": 2019,
+  "photo": "public/photos/scoreboard-from-the-l-2019.jpg",
+  "pos": [
+   645,
+   420,
+   28
+  ],
+  "look": [
+   380,
+   300,
+   60
+  ],
+  "hfov": 40,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "n65",
+  "y": 2024,
+  "photo": "research/img/p2/facade-new/2024_west-curve-looking-north_8465.jpg",
+  "pos": [
+   -236.8,
+   -122.9,
+   5.5
+  ],
+  "look": [
+   -266.9,
+   232.8,
+   22
+  ],
+  "hfov": 62,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "w84",
+  "y": 2024,
+  "photo": "research/img/p2/facade-new/2024_west-grilles-stairtower_8503.jpg",
+  "pos": [
+   -292.0,
+   75.6,
+   5.5
+  ],
+  "look": [
+   -192.8,
+   220.7,
+   25
+  ],
+  "hfov": 90,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "v17",
+  "y": 2017,
+  "photo": "research/img/p2/facade-new/2017_plaza-office-videoboard_185029.jpg",
+  "pos": [
+   -278.6,
+   -13.3,
+   5.5
+  ],
+  "look": [
+   -330,
+   330,
+   40
+  ],
+  "hfov": 65,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "r78",
+  "y": 1978,
+  "photo": "public/photos/left-field-rooftops-1978.jpg",
+  "pos": [
+   -70,
+   110,
+   14
+  ],
+  "look": [
+   40,
+   372,
+   32
+  ],
+  "hfov": 40,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "g97",
+  "y": 1997,
+  "photo": "public/photos/grandstand-from-right-1997.jpg",
+  "pos": [
+   250,
+   40,
+   14
+  ],
+  "look": [
+   -60,
+   -10,
+   45
+  ],
+  "hfov": 50,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "d10",
+  "y": 2010,
+  "photo": "public/photos/visitors-dugout-2010.jpg",
+  "pos": [
+   -40,
+   60,
+   14
+  ],
+  "look": [
+   90,
+   -40,
+   2
+  ],
+  "hfov": 55,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "s03",
+  "y": 2003,
+  "photo": "public/photos/scoreboard-2003.jpg",
+  "pos": [
+   60,
+   -60,
+   30
+  ],
+  "look": [
+   362,
+   302,
+   60
+  ],
+  "hfov": 30,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "j05",
+  "y": 2005,
+  "photo": "public/photos/junipers-2005.jpg",
+  "pos": [
+   60,
+   -60,
+   30
+  ],
+  "look": [
+   362,
+   302,
+   50
+  ],
+  "hfov": 30,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ },
+ {
+  "n": "sf24",
+  "y": 2024,
+  "photo": "public/photos/rooftop-view-sheffield-2024.jpg",
+  "pos": [
+   470,
+   120,
+   55
+  ],
+  "look": [
+   60,
+   60,
+   20
+  ],
+  "hfov": 65,
+  "quality": "guess",
+  "note": "placed by eye",
+  "rendered": false
+ }
+]

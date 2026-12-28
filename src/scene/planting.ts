@@ -3,10 +3,11 @@ import * as THREE from 'three';
  *  Seen in: daylilies in yellow bloom over hostas and grasses in the brick beds, summer 2018 (research/img/p2/facade-new/
  *  2018_gallagher-way-pylon-zachary_43344242442.jpg) and hostas and grass in September 2024 (2024_plaza-hotdog-cart_54288845330.jpg);
  *  gold flowers in the terracotta boxes on the curb in 2018 (research/img/p2/gallagher/45819183211.jpg), red ones over dark
- *  leaves in 2019 (2019_marquee-corner-from-clark_47996783347.jpg). Which plant stands where in a bed is made up. */
+ *  leaves in 2019 (2019_marquee-corner-from-clark_47996783347.jpg); fountain grass with bronze plumes over small-leaved green with a
+ *  few purple and pink flowers in 2024 (public/photos/west-facade-gallagher-way-2024.jpg). Which plant stands where in a bed is made up. */
 
-export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4 } as const;
-const CELLS = 5;
+export const PLANT = { lily: 0, hosta: 1, sedge: 2, red: 3, gold: 4, fountain: 5, mixed: 6 } as const;
+const CELLS = 7;
 export type Clump = { u: number; v: number; y: number; kind: number; w: number; h: number; rot: number };
 export const PLANT_SHEET: [number, number] = [CELLS * 256, 256];
 
@@ -40,6 +41,17 @@ export function drawPlants(c: CanvasRenderingContext2D, W: number, H: number): v
     for (let i = 0; i < 95; i++) { const a = Math.PI * r(), d = 0.35 + 0.65 * Math.sqrt(r()); c.fillStyle = fl(); const x = Math.cos(a) * d * 112, y = -Math.sin(a) * d * 178 - 6; for (let k = 0; k < 4; k++) { c.beginPath(); c.ellipse(x + Math.cos(k * 1.57) * 4.4, y + Math.sin(k * 1.57) * 3.8, 5.2, 4.2, k * 1.57, 0, 7); c.fill(); } }
   };
   cell(PLANT.red, () => mound([70, 26, 13], () => `hsl(${352 + r() * 10},${66 + r() * 16}%,${34 + r() * 14}%)`));
+  cell(PLANT.fountain, () => {
+    for (let i = 0; i < 300; i++) strap((r() - 0.5) * 230, 60 + r() * 105, 1.7, `hsl(${(i % 4 ? 72 : 20) + r() * 16},${20 + r() * 18}%,${17 + (i / 300) * 22 + r() * 8}%)`);
+    for (let i = 0; i < 42; i++) { // plumes on thin stems, nodding outward
+      const x0 = (r() - 0.5) * 60, x = (r() - 0.5) * 225, y = 135 + r() * 100 - Math.abs(x) * 0.35; c.strokeStyle = '#6d5a3c'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x0, 0); c.quadraticCurveTo(x0 + (x - x0) * 0.25, -y, x, -y); c.stroke();
+      const dir = x > x0 ? 1 : -1, L = 22 + r() * 16; for (let k = 0; k < 60; k++) { const t = r(), px = x + dir * t * L, py = -y + t * t * 13, w = 5.4 * Math.sin(Math.PI * (0.12 + 0.8 * t)), a = r() * 6.3; c.strokeStyle = `hsla(${8 + r() * 20},${16 + r() * 16}%,${30 + r() * 30}%,0.85)`; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * w, py + Math.sin(a) * w); c.stroke(); }
+    }
+  });
+  cell(PLANT.mixed, () => {
+    for (let p = 0; p < 4; p++) for (let i = 0; i < 230; i++) { const a = Math.PI * r(), d = Math.sqrt(r()); c.fillStyle = `hsl(${82 + r() * 26},${24 + r() * 14}%,${11 + p * 6 + r() * 9}%)`; c.beginPath(); c.ellipse(Math.cos(a) * d * 116, -Math.sin(a) * d * (150 + 50 * r()) - 4, 8, 4.4, r() * 3, 0, 7); c.fill(); }
+    for (let i = 0; i < 46; i++) { const a = Math.PI * r(), d = 0.4 + 0.6 * r(); c.fillStyle = `hsl(${r() < 0.7 ? 318 + r() * 22 : 268},${34 + r() * 16}%,${38 + r() * 20}%)`; c.beginPath(); c.arc(Math.cos(a) * d * 108, -Math.sin(a) * d * 178 - 5, 4.2, 0, 7); c.fill(); }
+  });
   cell(PLANT.gold, () => mound([84, 34, 20], () => `hsl(${36 + r() * 12},${76 + r() * 14}%,${44 + r() * 12}%)`));
 }
 

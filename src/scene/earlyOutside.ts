@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Adder } from './park';
 import { copyOf } from './canvas';
 import { QuadList, alphaMat, mat, sharedMat } from './park';
-import { P2, Station, dist, ribbon } from './geom';
+import { P2, Station, dist, lettered, ribbon } from './geom';
 import * as T from './textures';
 import { sidewalkTex, paving } from './contextTextures';
 import { Crowd } from './seating';
@@ -92,7 +92,7 @@ export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[
     add(F, q.build()!, pickets, { cast: false }); add(F, wall.build()!, sharedMat('lowWallEarly', () => mat({ map: lowWallTex(), roughness: 0.95, side: THREE.DoubleSide })));
     // the signboard on the lower girders over the entrance, about 6.5 ft high, and the small board under it
     const sign = sharedMat('signEarlyOut', () => mat({ color: 0xe9e6db, roughness: 0.9, side: THREE.DoubleSide })), sg = st.slice(OPEN[0], OPEN[0] + 3), edge = sharedMat('signEdgeEarly', () => mat({ color: 0x3a3f3a, roughness: 0.9, side: THREE.DoubleSide }));
-    add(F, ribbon(sg, () => [[DEPTH - 0.6, 13], [DEPTH - 0.6, 19.5]], [16, 6.5]), sign); add(F, ribbon(sg, () => [[DEPTH - 0.9, 12.7], [DEPTH - 0.9, 19.8], [DEPTH - 0.5, 19.8], [DEPTH - 0.5, 19.5]], [16, 7]), edge);
+    add(F, lettered(ribbon(sg, () => [[DEPTH - 0.6, 13], [DEPTH - 0.6, 19.5]], [16, 6.5])), sign); add(F, ribbon(sg, () => [[DEPTH - 0.9, 12.7], [DEPTH - 0.9, 19.8], [DEPTH - 0.5, 19.8], [DEPTH - 0.5, 19.5]], [16, 7]), edge);
     const s0 = out(st[11], DEPTH - 0.5), s1 = out(st[12], DEPTH - 0.5), L = dist(s0, s1), k0 = 0.5 - 4 / L, k1 = 0.5 + 4 / L, small = new QuadList(), on = (k: number): P2 => [s0[0] + (s1[0] - s0[0]) * k, s0[1] + (s1[1] - s0[1]) * k]; face(small, on(k0), on(k1), 9.6, 11.2, 8); add(F, small.build()!, sign);
   }
   // ticket booths: 5 by 5 ft, boarded, a low roof, a window to the street with a shelf under it
