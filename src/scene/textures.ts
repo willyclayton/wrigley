@@ -456,7 +456,7 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
     const line = (x0: number, y0: number, x1: number, y1: number, col = ink, wd = 0.22) => { c.strokeStyle = col; c.lineWidth = wd * F; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
     // green face: a lighter olive before the 2010 repaint (1977 and 1997 photographs), a darker blue-green after (2013 and
     // 2025 photographs; research/catalog/scoreboard.md 3.2)
-    c.fillStyle = green ? (year >= 2010 ? '#2f4a3f' : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 6000, 0.04);
+    c.fillStyle = green ? (year >= 2010 ? '#243833' /* reads 41,58,57 in center-field-scoreboard-2025.jpg */ : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 6000, 0.04);
     text(c, 'NATIONAL', 18.5, 2.1, 62, 'center', ink, 0.9); text(c, 'AMERICAN', 56.5, 2.1, 62, 'center', ink, 0.9); text(c, 'UMPIRES', 37.5, 2.4, 40);
     for (const x0 of [L, R]) {
       if (ruled) { for (let g = 0; g <= games; g++) line(x0, top + g * 2 * rh, x0 + 29.4, top + g * 2 * rh); for (const i of [3.5, 6.5, 9.5, 10.5]) line(xi(x0, i), top, xi(x0, i), bot); }
