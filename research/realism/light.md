@@ -7,7 +7,7 @@ Branch `realism-light`, files `src/scene/{engine,light,sky,daylight,post,skyvis}
 | Change | File | Evidence |
 |---|---|---|
 | Sun 5.8 (was 4.4); sky fill .42 (was .78) and environment .26 (was .32) with the sun high; more fill when cloudy or overcast | `daylight.ts` | Sun and shade in `aerial-clark-addison-2022.jpg`, `aerial-from-center-field-2022.jpg`, `first-base-grandstand-2012.jpg` |
-| Bluer overhead sky paling to the horizon; haze thinner and less blue in sun | `daylight.ts` | The 2022 aerials and the 2007 Highsmith facade photo |
+| Bluer overhead sky paling to the horizon; haze up to half as bright in full sun and a little bluer | `daylight.ts` | The 2022 aerials and the 2007 Highsmith facade photo |
 | Dusk sky bluer; night sky darker | `daylight.ts` | `bleacher-gate-dusk-2021.jpg`, `night-from-rooftop-2004.jpg` |
 | High ice cloud, chosen per date; cloud light adapted from @takram/three-clouds 0.7.6 (MIT, full notice kept in the file); night clouds half as bright | `sky.ts` | Streaks and cloud shapes are an assumption per date; only the Retrosheet sky word is known |
 | Light left in deep shade .45 (was .52) | `skyvis.ts` | `first-base-grandstand-2012.jpg` |
