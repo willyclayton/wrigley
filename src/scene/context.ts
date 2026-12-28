@@ -600,7 +600,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const hw = B(s.feat, 'house') as Walls, own = s.style === 'flat' || s.style === 'shop' || s.style === 'frame' || !!KNOWN[s.id], wall = s.id === 210328639 ? WALL.cream : s.style === 'frame' ? WALL.board : WALL[(s.style === 'shop' && s.face === 'stone' ? 'buff' : s.face ?? 'red')], bld = 0.05 + 0.9 * hash(s.id * 0.913 + 3), hk = s.style === 'frame' ? wallK : tint;
     const yard = p0.map((q, i) => yardOf(q, p0[(i + 1) % p0.length])), plan = own ? layout(p0, A.face, yard, s.id, s.style === 'flat' && !s.hip && !s.gable && !FLAT_FRONT.has(s.id)) : null, p = plan?.p ?? p0;
     const side = (a: P2, b: P2, y1: number, i: number) => { // party, side and rear walls: common brick, or boards on a frame house, its windows here and there
-      const m = s.style === 'frame' ? WALL.board : modern && KNOWN[s.id] ? wall : WALL.common; let y = base; if (base) hw.panel(a, b, y0, base, OPEN.none, s.style === 'frame' ? WALL.base : m, s.style === 'frame' ? tint : hk, bld);
+      // 3621-25 N Sheffield: the front's stone turns the corner as far as the side wall proper (1977, loc1977-17)
+      const m = s.style === 'frame' ? WALL.board : (modern && KNOWN[s.id]) || (s.id === 210329877 && toGrid(a)[0] < 457 && toGrid(b)[0] < 457) ? wall : WALL.common; let y = base; if (base) hw.panel(a, b, y0, base, OPEN.none, s.style === 'frame' ? WALL.base : m, s.style === 'frame' ? tint : hk, bld);
       for (let f = 0; f < n; f++, y += sh) hw.panel(a, b, f || base ? y : y0, y + sh, dist(a, b) < 5 ? OPEN.none : OPEN.side, m, hk, bld, hash(s.id + i * 7.3 + f * 1.9)); if (y1 > y) hw.panel(a, b, y, y1, OPEN.none, m, hk, bld);
     };
     const doors: [number, number, number][] = []; // middle and half width
@@ -710,7 +711,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
       else { const gk = s.style === 'frame' ? wallK : K(FACE_K[s.face ?? 'red']).multiply(tint), pl = B(s.feat, 'plain'); pl.tri(P(-o.hl, o.hs, h), P(-o.hl, -o.hs, h), P(-o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); pl.tri(P(o.hl, -o.hs, h), P(o.hl, o.hs, h), P(o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); }
       B(s.feat, 'plain').poly(p, h - 0.2, K(0x55504a), flatUV(20));
-      if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
+      // 3701 N Kenmore's chimney stands on the slope away from the park, clear of the 1951 roof boards; its place is generic
+      const ck = s.id === W2_ID ? Math.sign(o.bx[0] * GN[0] + o.bx[1] * GN[1]) : 1;
+      if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35 * ck, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35 * ck, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
     } else {
       // By 2022 most old flat roofs round the park wear pale membranes (public/photos/aerial-from-center-field-2022.jpg). When each was
       // re-covered is not known: from 2006 on is an assumption, and which roof has which tone is generic.
@@ -1027,7 +1030,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           t('WEEKLY-MONTHLY PARKING Available', W / 2, 478, 780, `italic 700 44px ${A}`, dk); t('Cars without CURRENT PIONEER Stickers', W / 2, 522, 780, `italic 700 38px ${A}`, dk); t('WILL BE TOWED', 470, 566, 380, `italic 700 44px ${A}`, dk);
           t('DOLLAR SIGNS INC.', 460, 650, 340, `700 42px ${A}`, lt);
         }, 0, true) as THREE.MeshStandardMaterial;
-        const q = fromGrid(463.2, -7.12), nr = fromGrid(0, -1), w = new THREE.Mesh(new THREE.PlaneGeometry(13, 11.5), m);
+        const q = fromGrid(463.2, -7.36), nr = fromGrid(0, -1), w = new THREE.Mesh(new THREE.PlaneGeometry(13, 11.5), m);
         w.position.set(q[0] + nr[0] * 0.05, 12.6 + 5.75, -(q[1] + nr[1] * 0.05)); w.rotation.y = Math.atan2(nr[0], -nr[1]); w.userData.feature = 'parking'; g.add(w);
       }
     }
