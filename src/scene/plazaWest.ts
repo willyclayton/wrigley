@@ -122,7 +122,7 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
 
   // ---- Toyota's container: 20 x 8 ft, about 10 high, end on to the ticket windows ----
   {
-    const s = 18 * bw, o = 14.1, H = 10, dark = year >= 2022, shell = plain(dark ? 0x1a1b1d : 0x2b3a26), top = plain(dark ? 0xb8202a : 0x24402f);
+    const s = 18 * bw, o = 11.4, H = 10, dark = year >= 2022, shell = plain(dark ? 0x1a1b1d : 0x2b3a26), top = plain(dark ? 0xb8202a : 0x24402f);
     const west = pic('toyW' + dark, containerTex(year, 'west')), south = pic('toyS' + dark, containerTex(year, 'south'));
     if (year === 2017) { // open at the south end, tubes lit inside, the car tail out
       bx(s - 3.5, o, 0, 13, H, 8, shell); for (const d of [-3.9, 3.9]) bx(s + 6.5, o + d, 0, 7, H, 0.2, shell); bx(s + 6.5, o, H - 1.8, 7, 1.8, 7.9, shell); bx(s + 6.5, o, 0, 7, 0.45, 7.9, plain(0x3b3a38));
@@ -164,8 +164,6 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
     // bins between the bar and the stair's brick: a blue one on wheels, two grey (2018; held)
     const s = 15.27 * bw + 1.8; bx(s, 17.6, 0.5, 4.6, 3.1, 2.7, plain(0x2348a0, 0.6)); bx(s, 17.6, 3.6, 4.8, 0.2, 2.9, plain(0x1c3a86, 0.6)); for (const x of [-1.9, 1.9]) for (const d of [-1, 1]) tube(s + x, 17.6 + d, 0, 0.22, 0.22, 0.45, black, 8);
     for (const d of [20.4, 17.9]) { bx(s - 4.2, d, 0, 2.1, 3.5, 1.9, plain(0x6d7377, 0.7)); bx(s - 4.2, d, 3.5, 2.2, 0.2, 2, plain(0x595f63, 0.7)); }
-    // round steel bins with green liners beside the lamp masts
-    for (const k of [13.27, 10.2]) { tube(k * bw, 36.8, 0, 0.85, 0.95, 2.9, plain(0x9aa0a0, 0.45)); tube(k * bw, 36.8, 2.75, 0.98, 1, 0.5, plain(0x3d7a4d, 0.7)); }
   }
   // ---- café tables and folding chairs before the second bar and the deck's stair, slatted wood on black iron (2018; to 2021 by assumption) ----
   if (year >= 2018 && year <= 2021) {

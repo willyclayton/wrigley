@@ -1,5 +1,5 @@
-import { boardAt, CLOCKS, gallagherOffice, railGlass } from './office';
-import { modernMat, PANE, SKIN } from './modern';
+import { boardAt, CLOCKS, gallagherOffice, railGlass, type OfficeSign } from './office';
+import { MIRROR, modernMat, PANE, SKIN } from './modern';
 import { AC_FOOT, AC_POD, AC_TOP, AC_UP, addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
 import { hotelZachary } from './zachary';
 import { plazaPeople, plazaThings } from './plaza';
@@ -786,6 +786,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   // ---- Hotel Zachary, 2018 on (L.9) ------------------------------------------------------------------------------------
   // Built in zachary.ts; its planted roofs and its way of hanging signs serve the buildings of 2022 and after too.
   const ZACH = 424621447;
+  MIRROR.value = year;
   const zGreen = () => { // the planted roofs: sedum in flower, yellow-green in both June 2022 aerials, here and at Addison & Clark
     const m = canvasMat('zach-green', 240, 240, c => { c.fillStyle = '#9a9c3c'; c.fillRect(0, 0, 240, 240); for (let k = 0; k < 900; k++) { c.fillStyle = ['#b0ac3a', '#7d8c36', '#a49a4c'][k % 3]; c.fillRect(240 * hash(k * 1.3), 240 * hash(k * 2.7 + 5), 3, 3); } }) as THREE.MeshStandardMaterial;
     if (m.map!.wrapS !== THREE.RepeatWrapping) { m.map!.wrapS = m.map!.wrapT = THREE.RepeatWrapping; m.map!.needsUpdate = true; }
@@ -805,7 +806,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (b.p.length < 3) continue;
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
     if (b.id === ZACH) { heights.set(b.id, hotelZachary(kit, A.p)); continue; }
-    if (feat === 'gallagher') { heights.set(b.id, 72); continue; } // built whole, in office.ts
+    if (feat === 'gallagher') { heights.set(b.id, 78); continue; } // built whole, in office.ts
     if (b.id === 445947686) { heights.set(b.id, addisonClark(kit)); continue; }
     if (b.id === 1265638381) { heights.set(b.id, sportsbook(kit)); continue; }
     if (b.id === 210328599 && year >= 2022) { emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: 2, feat, style: 'shop', face: 'buff', roofK: 0xdcdcd6 }); heights.set(b.id, 26); continue; } // two storeys under a white roof in the 2022 aerial; three in 2018 (clark.md), held to 2021
@@ -1901,19 +1902,20 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   } else {
     // the floor, the beds, the pylon, the stage and the masts (plazaGround.ts)
     { const L = streetWallLength(), heads = plazaGround({ year, B: B as Parameters<typeof plazaGround>[0]['B'], at: fromGrid, grid: toGrid, tri: TRI, rim: gwRim, pier: k => bayLine(k) / 56 * L, base: Y_BASE, flat: Y_FLAT, put: q => { if (q) put(q); }, clumps, plate: (p, nrm, y0, w, h, m) => plate('gallagher', p, nrm, y0, w, h, m, false), pylon: gwPylonMat }), gl = lampGlows(heads, 0xfff0dc, 8); if (gl) g.add(gl); } // that the masts are lit at night is an assumption
-    gallagherOffice({ year, B: B as Parameters<typeof gallagherOffice>[0]['B'], at: fromGrid, plate: (c, nrm, y0, w, h, key) => plate('gallagher', c, nrm, y0, w, h, officeSign(key), false) });
+    gallagherOffice({ year, B: B as Parameters<typeof gallagherOffice>[0]['B'], at: fromGrid, plate: (c, nrm, y0, w, h, key) => plate('gallagher', c, nrm, y0, w, h, officeSign(key), false), green: zGreen,
+      trees: ps => { for (const m of treeMeshes('round', ps, 'gallagher', season(game.date))) put(m); } });
     // the clocks on the glass tower at Clark and Waveland: white marks and hands on the glass itself (2018), on its plaza and street faces
-    for (const k of CLOCKS) { const c = fromGrid(k.c[0], k.c[1]), a = fromGrid(0, 0), d = fromGrid(k.n[0], k.n[1]); plate('gallagher', c, [d[0] - a[0], d[1] - a[1]], k.y - 4.3, 8.6, 8.6, clockMat(), false); }
+    for (const k of CLOCKS) { const c = fromGrid(k.c[0], k.c[1]), a = fromGrid(0, 0), d = fromGrid(k.n[0], k.n[1]); plate('gallagher', c, [d[0] - a[0], d[1] - a[1]], k.y - 6.1, 12.2, 12.2, clockMat(), false); }
     // the video board on the plaza face and the "Gallagher" name on the penthouse band (2018, 2022)
-    { const { c: bc, nrm } = boardAt(), c = fromGrid(bc[0], bc[1]), nr = fromGrid(nrm[0], nrm[1]), m = new THREE.Mesh(new THREE.PlaneGeometry(46, 25.5), plazaBoardMat(year)), ry = Math.atan2(nr[0], -nr[1]); m.position.set(c[0] + nr[0] * 0.1, 43, -(c[1] + nr[1] * 0.1)); m.rotation.y = ry; m.userData.feature = 'gallagher'; g.add(m);
-      B('gallagher', 'steel').box(c[0] - nr[0] * 0.75, c[1] - nr[1] * 0.75, 29.6, 47, 26.8, 1.4, Math.atan2(nr[0], -nr[1]), K(0x1c1d1f)); }
+    { const { c: bc, nrm } = boardAt(), c = fromGrid(bc[0], bc[1]), nr = fromGrid(nrm[0], nrm[1]), m = new THREE.Mesh(new THREE.PlaneGeometry(48.3, 26), plazaBoardMat(year)), ry = Math.atan2(nr[0], -nr[1]); m.position.set(c[0] + nr[0] * 0.1, 47.8, -(c[1] + nr[1] * 0.1)); m.rotation.y = ry; m.userData.feature = 'gallagher'; g.add(m);
+      B('gallagher', 'steel').box(c[0] - nr[0] * 0.75, c[1] - nr[1] * 0.75, 34.2, 49.3, 27.2, 1.4, Math.atan2(nr[0], -nr[1]), K(0x1c1d1f)); }
     // Ernie Banks on the plaza from 2018, facing south, on a dark plinth about 4.6 ft high (42488187655, its camera solved) lettered ERNIE BANKS / "MR. CUB" over a
     // small DEDICATED MARCH 31, 2008 (photograph research/img/p2/gallagher/42488184315.jpg). In 2022 the four players' statues were
     // set in a row on the north side of the plaza (mlb.com, May 20, 2022: Fergie Jenkins's unveiled, beside Banks, Williams and
     // Santo); Ryne Sandberg joined on June 23, 2024. Their places are OpenStreetMap's, west to east: one without a name (Jenkins,
     // as the only one left), Banks, Williams, Santo, Sandberg, put on the north edge of the lawn, where the photograph of
     // September 2024 has Sandberg (research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg), good to about 6 ft.
-    const banks = { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 4.6, pw: 3.85, stone: 0x1e1916, ink: '#a9a49a' }; // dark brown granite, thin grey letters
+    const banks = { lines: ['ERNIE BANKS', '\u201cMR. CUB\u201d'], foot: 'DEDICATED MARCH 31, 2008', ph: 4.3, pw: 4.7, stone: 0x1e1916, ink: '#a9a49a' }; // dark brown granite, thin grey letters
     const stands = (who: Man, e: number, n: number, o: Parameters<typeof statue>[1], to: P2 = [0, -1]) => { const q = fromGrid(e, n), d = fromGrid(to[0], to[1]), z = fromGrid(0, 0), s = statue(who, o); s.position.set(q[0], Y_BASE, -q[1]); s.rotation.y = Math.atan2(d[0] - z[0], -(d[1] - z[1])); put(s); };
     // 2018-21 on a round of pale stone by Clark, looking down the street (42488187655, its camera fitted); on the lawn's north side before 28 Dec 2026
     if (year >= 2018 && year < 2022) stands('banks', BANKS.at[0], BANKS.at[1], banks, BANKS.to);
@@ -2432,9 +2434,9 @@ const plumeMat = () => Object.assign(canvasMat('plumes', 192, 256, (c, w, h) => 
   for (let i = 0; i < 70; i++) { const x = w * (0.5 + (hash(i * 3.1) - 0.5) * 0.34), l = hash(i * 7.7), dx = (hash(i * 5.3) - 0.5) * w * 0.8, top = h * (0.34 + l * 0.3); c.strokeStyle = ['#5d7a35', '#6f8b42', '#4c662c', '#8b9350'][i % 4]; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + dx * 0.15, h * 0.6, x + dx, top); c.stroke(); }
   for (let i = 0; i < 20; i++) { const x = w * (0.5 + (hash(i * 9.1) - 0.5) * 0.3), dx = (hash(i * 2.3) - 0.5) * w * 0.52, top = h * (0.03 + hash(i * 4.9) * 0.16); c.strokeStyle = '#a59a62'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + dx * 0.2, h * 0.5, x + dx, top + h * 0.1); c.stroke(); c.strokeStyle = i % 2 ? '#cdb583' : '#bfa470'; c.lineWidth = 6.5; c.beginPath(); c.moveTo(x + dx * 0.93, top + h * 0.17); c.lineTo(x + dx, top); c.stroke(); }
 }, 0, true), { side: THREE.DoubleSide, transparent: false, roughness: 1 });
-const clockMat = () => canvasMat('clock', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#ffffff';
-  for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(w / 2 + Math.cos(a) * w * 0.4, h / 2 + Math.sin(a) * h * 0.4, k % 3 ? 5 : 8, 0, 7); c.fill(); }
-  c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + w * 0.2, h / 2 - h * 0.12); c.stroke(); c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 - w * 0.05, h / 2 - h * 0.33); c.stroke(); }, 0.3, true);
+const clockMat = () => canvasMat('clock2', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#ffffff'; const R = w * 5 / 12.2; // twelve white dots 5 ft from the middle, two thick hands (2018, when it read 10:37)
+  for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(w / 2 + Math.cos(a) * R, h / 2 + Math.sin(a) * R, 10, 0, 7); c.fill(); }
+  c.strokeStyle = '#ffffff'; c.lineCap = 'round'; for (const [turn, l, t] of [[10.617 / 12, 0.55, 13], [37 / 60, 0.8, 11]]) { const a = turn * 2 * Math.PI; c.lineWidth = t; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + Math.sin(a) * R * l, h / 2 - Math.cos(a) * R * l); c.stroke(); } }, 0.6, true);
 /** Gallagher's letters are a heavy slab serif. */
 const SLAB = 'Rockwell, "Rockwell Nova", "Roboto Slab", Georgia, serif';
 /** Sets a slab-serif line w wide, whatever the font turns out to be; its height in px, at most `cap`. */
@@ -2465,10 +2467,10 @@ const signMat = (key: string, w: number, h: number, bg: string, lines: [string, 
  *     and between times the Wintrust "CUBS / CHECKING" advertisement of the plaza board, not drawn
  *     (2018_plaza-office-banks-statue_42488187655.jpg); 2024 "CUBS WIN" with the roundel, letters stacked;
  *   the frosted top, every side: the globe outlined in white over "Gallagher / Way". */
-const gwPylonMat = (kind: 'plaza' | 'advocate' | 'top' | 'led2024') => canvasMat('gwPy' + kind, 256, kind === 'top' ? 448 : 1024, (c, w, h) => {
+const gwPylonMat = (kind: 'plaza' | 'advocate' | 'top' | 'led2024') => canvasMat('gwPy2' + kind, 256, kind === 'top' ? 448 : 1024, (c, w, h) => {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   if (kind === 'top') {
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#c4d6cf'); g.addColorStop(1, '#93ada4'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#96b5b1'); g.addColorStop(1, '#6f928c'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     gwGlobe(c, w / 2, h * 0.36, w * 0.15, true); c.fillStyle = '#ffffff'; { const k = slab(c, 'Gallagher', w / 2, h * 0.52, w * 0.79); c.fillText('Way', w / 2, h * 0.52 + k * 1.02); }
   } else if (kind === 'plaza' || kind === 'advocate') {
     c.fillStyle = kind === 'plaza' ? '#23292f' : '#1c1d1f'; c.fillRect(0, 0, w, h);
@@ -2481,20 +2483,22 @@ const gwPylonMat = (kind: 'plaza' | 'advocate' | 'top' | 'led2024') => canvasMat
   }
 }, kind === 'led2024' ? 0.9 : kind === 'plaza' ? 0.5 : 0);
 /** "Gallagher Way" in white letters with the globe, on the office's terrace fascia from 2018 (42488187655). */
-const gwFasciaMat = () => canvasMat('gwFascia', 1024, 160, (c, w, h) => {
-  c.clearRect(0, 0, w, h); gwGlobe(c, 108, h / 2, 100); c.fillStyle = '#ffffff'; c.strokeStyle = '#1a2233'; c.lineWidth = 5; c.textAlign = 'left'; c.textBaseline = 'middle';
-  slab(c, 'Gallagher Way', 238, h / 2 + 4, w - 250, 126); c.strokeText('Gallagher Way', 238, h / 2 + 4); c.fillText('Gallagher Way', 238, h / 2 + 4);
+const gwFasciaMat = () => canvasMat('gwFascia2', 1024, 143, (c, w, h) => {
+  c.clearRect(0, 0, w, h); gwGlobe(c, 114, 73, 106); c.fillStyle = '#ffffff'; c.strokeStyle = '#1a2233'; c.lineWidth = 5; c.textAlign = 'left'; c.textBaseline = 'middle';
+  slab(c, 'Gallagher Way', 261, h / 2 + 4, 751, 126); c.strokeText('Gallagher Way', 261, h / 2 + 4); c.fillText('Gallagher Way', 261, h / 2 + 4);
 }, 0.25, true);
 /** The office's signs, as the summer 2018 photograph shows them (42488187655): white letters by the globe on the bronze band over the
  *  terrace and on the box on the roof, the Cubs' emblem in white outline (there in June 2017 too), STARBUCKS over the brick corner,
- *  and CUBS STORE in blue at the park end of the shops. The store's stands in the 2022 aerial; the others are held after 2018. */
-const officeSign = (key: 'way' | 'gallagher' | 'roundel' | 'starbucks' | 'store') => key === 'way' ? gwFasciaMat() : canvasMat('officeSign-' + key, key === 'roundel' ? 256 : 1024, { gallagher: 210, roundel: 256, starbucks: 144, store: 112 }[key], (c, w, h) => {
+ *  CUBS STORE in blue at the park end of the shops, Jostens in white script and Budweiser in red neon. The store's stands in the 2022
+ *  aerial; the others are held after 2018. */
+const officeSign = (key: OfficeSign) => key === 'way' ? gwFasciaMat() : canvasMat('officeSign3-' + key, key === 'roundel' ? 256 : key === 'jostens' || key === 'budweiser' ? 512 : 1024, { gallagher: 196, roundel: 256, starbucks: 144, store: 112, jostens: 180, budweiser: 142 }[key], (c, w, h) => {
   c.clearRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'left';
-  if (key === 'gallagher') { gwGlobe(c, 142, h / 2, 134); c.fillStyle = '#ffffff'; slab(c, 'Gallagher', 318, h / 2 + 4, w - 330, 175); }
+  if (key === 'gallagher') { gwGlobe(c, 156, 98, 147); c.fillStyle = '#ffffff'; for (const [x, y] of [[-2.5, 0], [2.5, 0], [0, -2], [0, 2]]) slab(c, 'Gallagher', 350 + x, h / 2 + 4 + y, 662, 175); }
   else if (key === 'roundel') { c.strokeStyle = '#eef0f0'; c.lineWidth = 14; c.beginPath(); c.arc(128, 128, 118, 0, 7); c.stroke(); c.lineWidth = 26; c.beginPath(); c.arc(128, 128, 78, 0.62, 2 * Math.PI - 0.62); c.stroke(); c.fillStyle = '#eef0f0'; c.textAlign = 'center'; c.font = '900 62px Arial, sans-serif'; c.fillText('UBS', 146, 132, 104); }
-  else if (key === 'starbucks') { c.fillStyle = '#1b1c1e'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = '700 108px Arial, sans-serif'; c.fillText('STARBUCKS', w / 2, h / 2 + 5, w * 0.82); }
-  else { cubsRoundel(c, 62, h / 2, 48); c.fillStyle = '#2f63d8'; c.font = '700 92px Arial, sans-serif'; c.fillText('CUBS STORE', 135, h / 2 + 5, w - 150); }
-}, key === 'starbucks' ? 0.5 : 0.7, key !== 'starbucks');
+  else if (key === 'starbucks') { c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = '700 112px Arial, sans-serif'; c.fillText('STARBUCKS', w / 2, h / 2 + 5, w * 0.65); }
+  else if (key === 'store') { cubsRoundel(c, 62, h / 2, 48); c.fillStyle = '#2f63d8'; c.font = '700 92px Arial, sans-serif'; c.fillText('CUBS STORE', 135, h / 2 + 5, w - 150); }
+  else { const red = key === 'budweiser'; c.textAlign = 'center'; c.font = `italic 700 ${red ? 118 : 150}px "Brush Script MT", "Snell Roundhand", cursive`; c.fillStyle = red ? '#e8202c' : '#ffffff'; c.fillText(red ? 'Budweiser' : 'Jostens', w / 2, h / 2 + 4, w * 0.92); }
+}, key === 'starbucks' ? 0.5 : 0.7, true);
 /** The plaza's video board. A screen whose picture changes by the minute, so it shows words only in the years a dated
  *  photograph reads it (research/catalog/facade-new.md section 10):
  *   2017: black, the Toyota emblem, red "TOYOTA", "OFFICIAL VEHICLE OF THE" and a Cubs roundel (June 2017,

@@ -18,3 +18,10 @@ Working scripts, kept so that the measuring can go on. They are rough: most hold
 | `fit07b.py`, `t17fit.py`, `t24fit.py`, `w18fit.py`, `s24fit.py`, `fit22c.py`, `bay22.py`, `t18ray.py` | Cameras for the west wall, the corner and the aerials |
 | `bkpose.mjs`, `bkp2.mjs`, `bkfit.mjs`, `lamp18.py`, `mast.py`, `st.py`, `hb.py`, `fitpy.py` | Statue pose, lampposts, masts, stage, pylon |
 | `osm.json`, `osmfit.py` | Map data, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL |
+
+Added 28 December 2026 (light and shade):
+
+- `var.cjs`: one camera, several versions of the light, set by a script in the page. Set `engine.hemiI`, not `engine.hemi.intensity` (it is reset on every draw).
+- `patch.py`: median colour of named patches, photograph against renders. Look at the crops first: a patch must sit on the same surface in both.
+- `pct.py`: brightness percentiles of a whole view against its photograph.
+- `pairc.py`: photograph and render side by side, with a crop.

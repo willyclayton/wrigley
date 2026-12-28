@@ -84,7 +84,9 @@ const HZ: Key[] = [[30, 0.72, 0.82, 0.88], [8, 0.86, 0.84, 0.80], [0, 0.82, 0.66
 const SUNSKY: Key[] = [[30, 1.0, 0.86, 0.62], [8, 1.0, 0.78, 0.50], [0, 1.0, 0.52, 0.25], [-4, 0.86, 0.36, 0.20], [-9, 0.30, 0.14, 0.10], [-16, 0.085, 0.07, 0.068]];
 const CLOUD: Key[] = [[30, 1.0, 0.99, 0.96], [8, 1.0, 0.90, 0.78], [1, 1.0, 0.70, 0.55], [-4, 0.62, 0.42, 0.45], [-9, 0.15, 0.12, 0.14], [-16, 0.046, 0.041, 0.047]];
 const SUNCOL: Key[] = [[30, 1.0, 0.945, 0.863], [12, 1.0, 0.87, 0.72], [4, 1.0, 0.72, 0.48], [-1, 1.0, 0.55, 0.32]];
-const HEMI_SKY: Key[] = [[20, 0.84, 0.90, 1.0], [2, 0.86, 0.84, 0.92], [-6, 0.55, 0.60, 0.85], [-14, 0.42, 0.48, 0.80]];
+// Shade under a clear high sun is lit by blue sky: shaded against sunlit paving in 2018_plaza-office-banks-statue_42488187655.jpg.
+// The fill stays well under what that one picture asks for, because the shade in the 2022 aerials is darker than the model's.
+const HEMI_SKY: Key[] = [[20, 0.56, 0.72, 1.0], [2, 0.86, 0.84, 0.92], [-6, 0.55, 0.60, 0.85], [-14, 0.42, 0.48, 0.80]];
 const HEMI_GND: Key[] = [[20, 0.478, 0.455, 0.40], [0, 0.48, 0.40, 0.33], [-10, 0.42, 0.32, 0.24]];
 
 // An overcast deck as it reaches the screen, by sun height: its middle and its paler edge at the horizon. Matched to
@@ -151,7 +153,7 @@ export function dayLight(min: number): DayLight {
   // lies below 55 of 255, the model's lay below 73.
   const out: DayLight = {
     elev: e, sunDir: dir, sunI: 5.8 * ss(-1, 14, e) * w.sun, sunColor: kf(e, SUNCOL), moonI: 0.2 * night * (1 - w.cover * 0.8),
-    hemiI: kn(e, [[20, 0.42], [5, 0.50], [0, 0.56], [-4, 0.42], [-8, 0.30], [-14, 0.26]]) * (1 + (w.hemi - 1) * wk), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
+    hemiI: kn(e, [[20, 0.84], [5, 0.60], [0, 0.56], [-4, 0.42], [-8, 0.30], [-14, 0.26]]) * (1 + (w.hemi - 1) * wk), hemiSky: kf(e, HEMI_SKY), hemiGnd: kf(e, HEMI_GND),
     envI: kn(e, [[20, 0.26], [0, 0.32], [-6, 0.30], [-14, 0.22]]) * (1 + (w.env - 1) * wk), exposure: 0.62 + 0.2 * Math.max(night, ss(16, 3, e)), night, flood, street,
   };
   // under a deck the skylight is grey, not blue

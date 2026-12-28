@@ -111,3 +111,29 @@ This is not finished. The years do not yet match their photographs everywhere.
 2. The hotel's lettering, bands and planted roofs; Clark's asphalt.
 3. The 2022 terrace over the west wall, then the marquee corner by year.
 4. The rest of `YEAR-AUDIT.md`, nearest to the eye first.
+
+## Shade, sky fill and bounced light (28 December 2026)
+
+Measured with `tools/var.cjs` (one page, several light settings), `tools/patch.py` (patch medians) and `tools/pct.py` (brightness percentiles). sRGB, 0 to 255.
+
+2018 plaza, `42488187655`, sky fill as a multiple of the old `hemiI` 0.42:
+
+| Patch | Photo | Old fill | x2 | x3.2 | x4.5 |
+|---|---|---|---|---|---|
+| Shaded paving | 58 60 69 | 32 25 27 | 37 32 35 | 45 39 44 | 54 48 52 |
+| Sunlit paving | 192 156 129 | 183 153 127 | 183 153 129 | 183 154 132 | 184 156 134 |
+| Shaded ticket-wall stucco | 29 28 25 | 66 70 71 | 77 81 84 | 89 93 98 | 101 106 110 |
+| Park steel in shade | 24 27 28 | 3 7 10 | 4 9 13 | 5 11 14 | 5 13 16 |
+
+(x2 used sky colour 0.56, 0.72, 1.0; the last two used 0.50, 0.66, 1.0. All four columns include the bounce change below.)
+
+- **Photographs disagree about shade.** The Banks picture wants several times more fill. The 2022 aerials want less: 5th percentile 12 in both photos, against 31 (`sw22`) and 23 (`hz22`) in the model before any increase. Do not tune shade to one photograph. Chosen: x2 and bluer.
+- **Bounce ignored shadow.** `light.ts` lit walls from the ground as if the sun were always on it. `sunnyGround` now looks at the sun's shadow map in front of upright surfaces (desktop only). Ticket-wall stucco: 88 87 82 before, 66 70 71 after, at the old fill.
+- **Still wrong:** shaded stucco is over twice too bright and the x2 fill makes it worse; shaded steel is too dark. More sky fill cannot fix both. Next to check: how much sky `skyvis.ts` gives a wall under eaves, and the two surface colours.
+- `engine.hemi.intensity` is overwritten on every draw by `aimRig`; set `engine.hemiI` when trying light settings from a page script.
+- three.js multiplies the reflected sky by `environmentIntensity`. Office glass in `modern.ts` undoes that; glass in `cars.ts`, `houses.ts` and `shops.ts` only has hand-set boosts.
+- Thin letters on a transparent canvas vanish at a distance through the smaller mip levels: paint the board's colour into the canvas.
+- The real plaza rises toward Clark about 2 ft per 100 ft. The model keeps it level; place things by plan position and height above local ground.
+- Not measured: frame time of the five extra shadow lookups, and dusk, overcast and other years with this fill.
+- Match the weather before comparing: `8506` (`t24`) and `west-facade-gallagher-way-2024.jpg` (`w24`) are overcast, so render them with `&w=overcast`. Percentiles taken from them against a sunny render mean nothing.
+- With x2 fill, brightness percentiles 1/5/25/50/75/95/99, photo then model: `bk18` 13 22 56 110 191 207 227, 4 11 41 107 179 205 209; `py18` 20 32 80 139 178 202 239, 8 19 61 117 154 194 208; `o07` 1 9 55 83 126 198 230, 12 21 94 139 164 226 233 (the 2007 scan is printed dark, with a much deeper sky).

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 //     photographs as screen colours (sky, far city, land) turn them back into light with `toScene`.
 //  2. Sky light: each year carries a small volume that says how much of the sky every point can see (skyvis.ts). The sky's
 //     light and its reflections are cut by it, so it is dim under the decks and in the concourse and open on the field. The
-//     sunlit ground lights what faces it, as far as the place is open.
+//     sunlit ground lights what faces it, as far as the place is open and the sun is on the ground there.
 //  3. Sun shadows: a second, finer shadow map round the camera, blended into the one that covers the park.
 //     The floodlights, which have no shadow map, stop at the park's walls.
 //  4. Haze brightens toward the sun.
@@ -112,6 +112,11 @@ float skyShare( vec4 s, vec3 n ) {
 			// first-base-grandstand-2012.jpg it is 13 to 34 of 255 beside sunlit turf of 155, and at first came out here at 3.
 			float below = smoothstep( 0.0, 0.5, skyS.x ); if ( skyWN.y < -0.25 ) below = max( below, 0.8 * smoothstep( 0.0, 0.14, skySeen( skyWP - vec3( 0.0, 12.0, 0.0 ), skyWN ).x ) );
 			float up = max( ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).y, 0.0 );
+			#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+			// ... but only where the sun is on that ground. The ticket wall in 2018_plaza-office-banks-statue_42488187655.jpg stands over
+			// paving in the park's own shade and is darker than the paving; lit as if by sunny ground it came out twice too bright.
+			if ( below > 0.01 && abs( skyWN.y ) < 0.6 ) below *= 0.12 + 0.88 * sunnyGround( skyWP, skyWN );
+			#endif
 			irradiance += directionalLights[ 0 ].color * vec3( 0.21, 0.195, 0.165 ) * ( up * ( 0.5 - 0.5 * skyWN.y ) * below );
 		}
 		#endif
@@ -182,6 +187,29 @@ must('lights_fragment_begin', 'bool inSpotLightMap;', /* glsl */`bool inSpotLigh
   if (a < 0 || b < a + get.length) throw new Error('light.ts: three.js chunk changed: lights_fragment_begin (spot)');
   chunk.lights_fragment_begin = src.slice(0, a) + 'if ( max( spotLight.color.r, spotLight.color.b ) * floodIn > 1e-4 ) { ' + get + ' directLight.color *= floodIn;' + src.slice(a + get.length, b) + ' }' + src.slice(b);
 }
+
+// How much of the ground out in front of an upright surface the sun is on: five looks into the whole park's map, 4 to 40 ft out
+// and downward, turned from pixel to pixel so that a shadow's edge out there comes back soft.
+must('shadowmap_pars_fragment', '#if NUM_SPOT_LIGHT_SHADOWS > 0', /* glsl */`#if NUM_DIR_LIGHT_SHADOWS == 2 && defined( SHADOWMAP_TYPE_PCF )
+	uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+	float sunnyGround( vec3 p, vec3 n ) {
+		vec2 h = normalize( n.xz + 1e-5 ); float r = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ), s = 0.0;
+		for ( int i = 0; i < 5; i ++ ) {
+			float d = 4.0 + 36.0 * pow( ( float( i ) + r ) / 5.0, 1.4 ), a = ( fract( float( i ) * 0.618034 + r * 3.0 ) - 0.5 ) * 1.6 * d;
+			vec3 q = vec3( p.x + h.x * d - h.y * a, max( p.y - d * 0.7, 1.0 ), p.z + h.y * d + h.x * a );
+			vec4 c = directionalShadowMatrix[ 0 ] * vec4( q, 1.0 ); c.xyz /= c.w;
+			#ifdef USE_REVERSED_DEPTH_BUFFER
+				c.z -= directionalLightShadows[ 0 ].shadowBias;
+			#else
+				c.z += directionalLightShadows[ 0 ].shadowBias;
+			#endif
+			s += c.x > 0.0 && c.x < 1.0 && c.y > 0.0 && c.y < 1.0 ? texture( directionalShadowMap[ 0 ], c.xyz ) : 1.0;
+		}
+		return s / 5.0;
+	}
+#endif
+
+	#if NUM_SPOT_LIGHT_SHADOWS > 0`);
 
 // ---- 4. haze ------------------------------------------------------------------------------------------------------
 // The plain exponential of real haze (three squares the distance), warmer and brighter looking toward the sun.

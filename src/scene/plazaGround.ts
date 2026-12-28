@@ -27,7 +27,7 @@ const F = 'gallagher';
 export const LAWN: P2[] = [[-276, 207], [-362, 207], [-362, 129.6], [-352.1, 130.3], [-344.6, 114.1], [-339.6, 115.7], [-334.3, 116], [-329.3, 115.2], [-324.3, 112.9], [-318.9, 109.8], [-316.4, 110.2], [-311.4, 111.9], [-305, 113.9], [-297.9, 115.9], [-288.6, 117.4], [-284, 122.6], [-269, 137], [-266, 141], [-267, 194.7]];
 const PAD: P2[] = [[-267, 57.8], [-267, 72.8], [-280.7, 72.6], [-291.4, 70.8], [-312.7, 62.7], [-304.9, 49.9], [-295, 53.8], [-280.7, 56.7]];
 /** Banks's place from 2018 to 2021, facing down Clark (42488187655). */
-export const BANKS: { at: P2; to: P2 } = { at: [-258, -37], to: [0.49, -0.87] };
+export const BANKS: { at: P2; to: P2 } = { at: [-258.6, -37], to: [0.49, -0.87] };
 const PYLON: P2 = [-291.7, -9.7];
 const SOUTH_BED: P2[] = [[-277, -22], [-285, -26], [-281, -34], [-273, -30]];
 const NORTH_BED: P2[] = [[-344, 76], [-303, 4], [-295, 9], [-300, 18], [-305, 15], [-319, 41], [-315, 44], [-322, 57], [-327, 54], [-333, 66], [-329, 69], [-333, 77], [-337, 77], [-340, 78]];
@@ -39,19 +39,21 @@ const STEPS: [P2, P2, P2, P2][] = [[[-322, 57], [-329, 69], [-333, 66], [-327, 5
  *  first; a garden along its back; a ring of paving round that; a low round wall with a pale cap outside it all. The wall's south side and the
  *  plants over it are also in 42488187655 (2018); that the rest stood by 2018, and in 2017, is an assumption, as is the ring's level. */
 const STAND: P2[] = [[-287.8, 22], [-266, 30.3], [-266.2, 39.6], [-271.1, 39.2], [-277, 38.6], [-282.9, 37.4], [-288.7, 35.7], [-294.9, 31.9]];
-const ROUND_WALL: P2[] = [[-294.5, 26.5], [-293.1, 24.6], [-289.3, 18.9], [-287.6, 15.8], [-285.8, 13.8], [-284, 12], [-281.4, 10.3], [-277.9, 9.3], [-274.6, 9.4], [-271.1, 11], [-267.3, 14.1], [-264.8, 17.4], [-263.9, 20.4], [-263.7, 26.5], [-262.6, 31.7]];
+const ROUND_WALL: P2[] = [[-294.5, 26.5], [-293.1, 24.6], [-289.3, 18.9], [-287.6, 15.8], [-285.8, 13.8], [-284, 12], [-281.4, 10.3], [-277.9, 9.3], [-274.6, 9.4], [-271.1, 11], [-267.3, 14.1], [-264.8, 17.4], [-263.9, 20.4], [-263.5, 27.5], [-263.1, 29]];
 const GARDEN: P2[] = [[-270.4, 28.6], [-287.8, 22], [-284.5, 17.2], [-281.2, 14.5], [-277.1, 13.7], [-272.5, 14.9], [-270.4, 18.9]];
 /** The 2018 stage, seen from behind over Banks's shoulder; how far north it stands along that sight line is an assumption. */
-const STAGE: P2[] = [[-330, 100], [-311, 100], [-311, 109.5], [-330, 109.5]];
+const STAGE: P2[] = [[-327.2, 100], [-308.4, 100], [-308.4, 109.5], [-327.2, 109.5]];
 const NORTH_LOW: P2[] = [[-325.3, 217.2], [-324.8, 213.7], [-298.2, 215.3], [-273.7, 214.7], [-273.3, 218.1], [-298.2, 218.8]];
-const MASTS: P2[] = [57, 97, 158, 197].map((n): P2 => [-251.5, n]);
+/** The same wall and grasses carried on toward Clark past a gap (way 1265774522; seen in 2018, 42488187655, as one line with the other). */
+const WEST_LOW: P2[] = [[-385.3, 199.2], [-383.9, 196.2], [-360.9, 204.7], [-336.2, 211.7], [-337.2, 214.9], [-362.3, 207.8]];
+const MASTS: P2[] = [56.5, 93.7, 158, 197].map((n): P2 => [-253.4, n]); // the first two through 42488187655, the others at 2 ft further east in the 2022 aerial
 /** Shorter masts with four floodlights round the head, in the beds along Clark: the first from the summer 2018 photograph (43344242442), all
  *  three in June 2022. */
 const CLARK_MASTS: P2[] = [[-312.5, 26.5], [-366.5, 119], [-383, 149]];
 /** The columnar trees in the brick beds (June 2022, about 29 ft high then; the southern ones also in 2018, the rest held back from 2022). */
 export const COLUMNS: P2[] = [[-279, -29], [-302, 6], [-322, 42], [-335.5, 67.6], [-357.5, 107], [-369, 131], [-372, 140]];
 /** What nobody can stand on: beds, steps, garden, stage, pylon. */
-export const BLOCKED: P2[][] = [SOUTH_BED, NORTH_BED, NORTH_BED2, ...STEPS, [...ROUND_WALL, ...STAND.slice(2)], STAGE, NORTH_LOW, [[-297, -15], [-286, -15], [-286, -4], [-297, -4]]];
+export const BLOCKED: P2[][] = [SOUTH_BED, NORTH_BED, NORTH_BED2, ...STEPS, [...ROUND_WALL, ...STAND.slice(2)], STAGE, NORTH_LOW, WEST_LOW, [[-297, -15], [-286, -15], [-286, -4], [-297, -4]]];
 
 /** Pushes a closed outline (counter-clockwise) out by d, its corners mitred. */
 function grow(p: P2[], d: number): P2[] {
@@ -185,12 +187,12 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
   /** Pale foot, grey plinth, red brick and a brown stone cap whose top is 3.4 ft up (43344242442, 42488187655). */
   const bed = (p: P2[]) => { prism(plain, grow(p, 0.22), base, -0.12, PALE); prism(plain, grow(p, 0.1), -0.12, 0.42, GREY); prism(brick, p, 0.42, T0, WHITE, 2.67, false); prism(plain, grow(p, 0.28), T0, T1, CAP); plain.poly(grow(p, -0.85), T1 + 0.1, SOIL, flatUV(4)); };
   /** Plants in patches over a bed, `kind` from a number that holds over a few feet. */
-  const plant = (p: P2[], y: number, step: number, kind: (h: number, g: P2) => number) => {
+  const plant = (p: P2[], y: number, step: number, kind: (h: number, g: P2) => number, high = 1) => {
     const us = p.map(q => q[0]), vs = p.map(q => q[1]);
     for (let u = Math.min(...us); u < Math.max(...us); u += step) for (let v = Math.min(...vs); v < Math.max(...vs); v += step) {
       const h = hash(u * 1.7 + v * 5.3), q: P2 = [u + (h - 0.5) * step * 0.6, v + (hash(u * 2.9 + v) - 0.5) * step * 0.6]; if (!pointInPoly(q, p)) continue;
       const k = kind(hash(Math.floor(u / 4.6) * 3.7 + Math.floor(v / 4.6) * 9.1), o.grid(q)); if (k < 0) continue; const big = 0.85 + h * 0.35, tall = k === PLANT.fountain ? 2.6 : k === PLANT.lily ? 2.2 : k === PLANT.hosta ? 1.6 : 1.5;
-      o.clumps.push({ u: q[0], v: q[1], y, kind: k, w: (k === PLANT.fountain ? 3 : 2.5) * big, h: tall * big, rot: h * 6 });
+      o.clumps.push({ u: q[0], v: q[1], y, kind: k, w: (k === PLANT.fountain ? 3 : 2.5) * big, h: tall * big * (k === PLANT.fountain ? high : 1), rot: h * 6 });
     }
   };
   const lilies = (h: number) => (h < 0.42 ? (year >= 2024 ? PLANT.hosta : PLANT.lily) : h < 0.75 ? PLANT.hosta : PLANT.sedge);
@@ -230,7 +232,7 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
     const c = fromG(PYLON), turn = Math.atan2(-0.0842, 0.9964), A = [28.2, 148.2, 268.2].map(d => d * Math.PI / 180 + turn);
     const tri = (side: number): P2[] => A.map(a => [c[0] + Math.cos(a) * side / Math.sqrt(3), c[1] + Math.sin(a) * side / Math.sqrt(3)]);
     prism(plain, tri(8.7), base, -0.05, PALE); prism(plain, tri(8.35), -0.05, 0.6, GREY); prism(brick, tri(8), 0.6, 3, WHITE, 2.67, false); prism(plain, tri(8.75), 3, 3.4, CAP);
-    prism(plain, tri(7.1), 3.4, 23.5, K(0x141517)); prism(plain, tri(6.9), 23.5, 33, K(0xa9c0b8));
+    prism(plain, tri(7.1), 3.4, 23.5, K(0x141517)); prism(plain, tri(6.9), 23.5, 33, K(0x81a39e));
     const S = tri(7.4), bronze = K(0x5e4a36);
     for (let i = 0; i < 3; i++) {
       const a = S[i], b = S[(i + 1) % 3], L = dist(a, b), t: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n: P2 = [t[1], -t[0]], ang = Math.atan2(t[1], t[0]);
@@ -244,14 +246,14 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
   }
 
   // ---- Banks's round of paving, 2018-21 (42488187655: one pale disc) ---------------------------------------------------------------------
-  if (year >= 2018 && year < 2022) { const c = fromG(BANKS.at); stone.poly(Array.from({ length: 40 }, (_, i): P2 => [c[0] + Math.cos(i * Math.PI / 20) * 6.3, c[1] + Math.sin(i * Math.PI / 20) * 6.3]), flat + 0.065, K(0xc4b193), flatUV(12)); }
+  if (year >= 2018 && year < 2022) { const c = fromG(BANKS.at); stone.poly(Array.from({ length: 40 }, (_, i): P2 => [c[0] + Math.cos(i * Math.PI / 20) * 5.75, c[1] + Math.sin(i * Math.PI / 20) * 5.75]), flat + 0.065, K(0xc4b193), flatUV(12)); }
 
   // ---- the bandstand and its garden ---------------------------------------------------------------------------------------------------
   {
     const st = G(STAND), step = 1.8, up = 0.45, top = flat + 3 * up, level = (i: number) => inset(st, st.map((_, j) => (j ? i * step : 0)));
     for (let i = 0; i < 2; i++) { prism(plain, level(i), base, flat + up * (i + 1), K(0x3d3b38), 4, false); plain.poly(level(i), flat + up * (i + 1), K(0x8f8d88), flatUV(4)); }
     { const f = level(2); prism(plain, f, base, top, K(0x3d3b38), 4, false); run.poly(f, top, WHITE, q => { const w = o.grid(q); return [w[1] / 16, w[0] / 16]; }); rimOf(f, 1, K(0x9a9892), top + 0.03); }
-    { const w = G(ROUND_WALL); prism(plain, thick(w, 0.65), base, flat + 1.2, K(0x9c9284), 4, false); prism(plain, thick(w, 0.74), flat + 1.2, flat + 1.4, K(0xb9b4a8), 4); }
+    { const w = G(ROUND_WALL); prism(plain, thick(w, 0.65), base, flat + 1.35, K(0x9c988f), 4, false); prism(plain, thick(w, 0.72), flat + 1.35, flat + 1.5, K(0xb4b0a6), 4); prism(plain, thick(w, 0.9), base, flat + 0.32, K(0xb3aea2), 4); }
     const p = ccw(G(GARDEN)); prism(plain, p, base, flat + 1.4, K(0x8b8983), 4); plain.poly(grow(p, -0.45), flat + 1.45, K(0x4a3d2e), flatUV(4));
     // clipped boxwoods and bright grasses by turns, seen over the wall in 2018 (42488187655) and from above in June 2022
     const ball = (e: number, n: number, r: number) => {
@@ -259,31 +261,47 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
       g.computeVertexNormals(); g.translate(q[0], y0 + r * 0.72, -q[1]); leaf.add(g, K(0xb8bf86));
       for (let i = 0; i < 9; i++) { const w = i * 2.4 + e, d = r * 0.8; o.clumps.push({ u: q[0] + Math.cos(w) * d, v: q[1] + Math.sin(w) * d, y: y0 + r * (0.1 + 0.55 * hash(i * 3.7 + e)), kind: PLANT.box, w: r * 0.75, h: r * 0.62, rot: w * 1.7 }); }
     };
-    for (const [e, n, r] of [[-282.4, 17.4, 1.6], [-279.5, 18.4, 1.35], [-275.5, 19.3, 1.45], [-273.1, 19.9, 1.3], [-271.6, 23, 1.4]]) ball(e, n, r);
-    for (const [e, n] of [[-284, 19.4], [-280.8, 15.6], [-278.9, 15.2], [-277.2, 16.6], [-274.6, 15.8], [-272.6, 16.6], [-271.8, 18.6]]) { const q = o.at(e, n), h = hash(e * 3.1 + n); o.clumps.push({ u: q[0], v: q[1], y: flat + 1.42, kind: PLANT.bright, w: 2.7 + h, h: 2.7 + h * 0.6, rot: h * 6 }); o.clumps.push({ u: q[0] + 0.5, v: q[1] + 0.4, y: flat + 1.42, kind: PLANT.bright, w: 2.4 + h, h: 2.3 + h * 0.6, rot: h * 9 }); }
+    for (const [e, n, r] of [[-282.4, 17.4, 1.6], [-278.4, 19, 1.35], [-275.7, 19.6, 1.45], [-271.4, 25, 1.4]]) ball(e, n, r);
+    // the grasses over the wall's east half read one by one, the last the largest; west of Banks they are ours
+    for (const [e, n, z] of [[-284, 19.4, 0.9], [-280.8, 15.6, 0.95], [-276.9, 15.8, 0.85], [-274.9, 16, 0.75], [-273, 16.2, 0.85], [-271.9, 19, 1.15]]) for (let i = 0; i < 3; i++) { const q = o.at(e, n), h = hash(e * 3.1 + n + i * 1.9); o.clumps.push({ u: q[0] + (i - 1) * 0.35, v: q[1] + (h - 0.5) * 0.5, y: flat + 1.42, kind: PLANT.bright, w: (2.6 + h * 0.5) * z, h: (2.7 + h * 0.5) * z, rot: h * 6 + i * 1.1 }); }
+    for (const [e, n] of [[-271.4, 21.4], [-270.9, 22.6]]) { const q = o.at(e, n); o.clumps.push({ u: q[0], v: q[1], y: flat + 1.42, kind: PLANT.hosta, w: 1.8, h: 0.9, rot: e }); }
   }
   if (year >= 2018 && year < 2022) {
     // the stage, seen from behind: a low open rig, dark, with a pale edge along its back and two red banners over that (42488187655). It is
     // not in the 2022 aerial's open part of the plaza; to 2021 an assumption
-    const iron = K(0x2a2724), P = (x: number, d: number): P2 => o.at(-329.7 + x, 100 + d), L = 18.7; prism(plain, ccw(G(STAGE)), base, 1.1, K(0x34302c));
-    for (const x of [0.3, L - 0.3]) for (const d of [0.3, 8.8]) { const q = P(x, d); steel.box(q[0], q[1], base, 0.45, 7.3, 0.45, gA, iron); }
-    { const m = P(L / 2, 4.6); steel.box(m[0], m[1], 6.55, L + 0.6, 0.3, 9.6, gA, K(0x38342f)); const e = P(L / 2, -0.25); plain.box(e[0], e[1], 6.75, L + 0.7, 0.4, 0.16, gA, K(0xd9d6cd)); }
+    const iron = K(0x2a2724), P = (x: number, d: number): P2 => o.at(-327 + x, 100 + d), L = 18.5; prism(plain, ccw(G(STAGE)), base, 1.1, K(0x34302c));
+    for (const x of [0.3, L - 0.3]) for (const d of [0.3, 8.8]) { const q = P(x, d); steel.box(q[0], q[1], base, 0.45, 8, 0.45, gA, iron); }
+    { const m = P(L / 2, 4.6); steel.box(m[0], m[1], 7.35, L + 0.6, 0.3, 9.6, gA, K(0x38342f)); const e = P(L / 2, -0.25); plain.box(e[0], e[1], 7.55, L + 0.4, 0.45, 0.16, gA, K(0xd9d6cd)); const b = P(L / 2, 0.1); steel.box(b[0], b[1], 7.2, 31, 0.4, 0.4, gA, iron); }
     const up = o.at(0, 0), nr = o.at(0, -1), n: P2 = [nr[0] - up[0], nr[1] - up[1]];
-    for (const x of [L * 0.25, L * 0.75]) { const q = P(x, -0.42), r = P(x, -0.2); o.plate(q, n, 8.8, 9, 2.75, budBanner()); steel.box(r[0], r[1], 8.7, 9.1, 0.12, 0.12, gA, iron); }
-    for (const x of [0, L / 2, L]) { const q = P(x, -0.2); steel.box(q[0], q[1], 7, 0.22, 4.4, 0.22, gA, x === 0 ? K(0xe6e4de) : iron); } // only the post at Clark's end is pale
-    // Bud Light's stand by the splash pad: a silver frame under a curved top, the sign over it, blue below the counter
-    { const q = o.at(-289, 78.4), S = 3.5, silver = K(0xb4b9bd), W = (x: number, d: number): P2 => { const w = o.at(-289 + x, 78.4 + d); return w; }; for (const x of [-S, S]) for (const d of [-S, S]) { const w = W(x, d); steel.box(w[0], w[1], base, 0.18, 6.6, 0.18, gA, silver); }
-      const back = W(0, S - 0.1); plain.box(back[0], back[1], 2.6, 7, 3.4, 0.1, gA, K(0x8e959a)); for (const y of [3.6, 4.8, 6]) for (const d of [-S, S]) { const w = W(0, d); steel.box(w[0], w[1], y, 7.1, 0.14, 0.14, gA, silver); } steel.box(q[0], q[1], 6.15, 7.4, 0.25, 7.4, gA, silver);
-      for (const [x, d, w, dp] of [[0, -S + 0.5, 7, 1], [-S + 0.5, 0, 1, 7], [S - 0.5, 0, 1, 7]]) { const c = W(x, d); plain.box(c[0], c[1], base, w, 3, dp, gA, K(0x1f4fa6)); plain.box(c[0], c[1], base + 3, w + 0.2, 0.12, dp + 0.2, gA, K(0xc9cdd0)); }
-      const f = W(0, -S - 0.12); o.plate(f, n, 4.7, 2.6, 1.8, budLight()); }
+    for (const x of [L * 0.25, L * 0.75]) { const q = P(x, -0.42), r = P(x, -0.2); o.plate(q, n, 8.6, 8.65, 2.66, budBanner()); steel.box(r[0], r[1], 8.5, 9.1, 0.12, 0.12, gA, iron); }
+    for (const x of [0, L / 2, L]) { const q = P(x, -0.2); steel.box(q[0], q[1], 7.6, 0.22, 3.75, 0.22, gA, x === 0 ? K(0xe6e4de) : iron); } // only the post at Clark's end is pale
+    // Bud Light's stand by the splash pad: a silver frame, its cloth in a shallow curve over the front, the sign hung on that, a shelf of
+    // cups and bottles over a white counter, blue below (42488187655; its sides and back are ours)
+    { const cx = -290.4, cn = 78.6, S = 3.45, silver = K(0xb4b9bd), pale = K(0xdfe2e3), W = (x: number, d: number): P2 => o.at(cx + x, cn + d);
+      for (const x of [-S, S]) for (const d of [-S, S]) { const w = W(x, d); steel.box(w[0], w[1], base, 0.16, x > 0 && d < 0 ? 6.9 : 6.2, 0.16, gA, pale); }
+      const arch = (x: number) => 5.55 + 0.75 * (1 - (x / S) ** 2), N = 10, V = (x: number, y: number, d: number) => { const w = W(x, d); return [w[0], y, -w[1]]; };
+      for (let i = 0; i < N; i++) { const x0 = -S + 2 * S * i / N, x1 = -S + 2 * S * (i + 1) / N, c = K(i % 3 ? 0x9da3a6 : 0xb9bfc1); for (const d of [-S - 0.02, S + 0.02]) for (const z of [0, 1]) { const [p, r] = z ? [x1, x0] : [x0, x1]; plain.quad(V(p, 4.75, d + z * 0.01), V(r, 4.75, d + z * 0.01), V(p, arch(p), d + z * 0.01), V(r, arch(r), d + z * 0.01), [0, 0, 0.2, 0.2], c); }
+        for (const z of [0, 1]) { const y = z ? -0.04 : 0, [p, r] = z ? [-S, S] : [S, -S]; plain.quad(V(x0, arch(x0) + y, p * -1), V(x1, arch(x1) + y, p * -1), V(x0, arch(x0) + y, r * -1), V(x1, arch(x1) + y, r * -1), [0, 0, 0.2, 0.2], K(z ? 0x5f6568 : 0xa7adb0)); } }
+      for (const d of [-S, S]) { const w = W(0, d); steel.box(w[0], w[1], 4.68, 2 * S, 0.1, 0.1, gA, pale); steel.box(w[0], w[1], 3.95, 2 * S, 0.07, 0.07, gA, silver); }
+      const back = W(0, S - 0.4); plain.box(back[0], back[1], 2.95, 6.4, 1.2, 0.5, gA, K(0x6f777c)); for (let i = 0; i < 9; i++) { const w = W(-2.8 + i * 0.7, S - 0.8); plain.box(w[0], w[1], 2.95, 0.3, 0.45 + 0.4 * hash(i), 0.3, gA, K([0xe8e8e6, 0xc23a34, 0x9aa3a8, 0x2e63b0][i % 4])); }
+      for (const [x, d, w, dp] of [[0, -S + 0.5, 2 * S, 1], [-S + 0.5, 0, 1, 2 * S], [S - 0.5, 0, 1, 2 * S]]) { const c = W(x, d); plain.box(c[0], c[1], base, w, 3.4, dp, gA, K(0x1f4fa6)); plain.box(c[0], c[1], base + 3.4, w + 0.2, 0.12, dp + 0.2, gA, K(0xe3e5e4)); }
+      const f = W(0.2, -S - 0.1); o.plate(f, n, 4.6, 2.1, 1.4, budLight()); }
+    // two long high tables of dark steel between the masts and the pad (42488187655; their places good to about 5 ft)
+    for (const [e, m, L] of [[-272.6, 92.9, 7.6], [-260.9, 83.7, 6]]) { const q = o.at(e, m); steel.box(q[0], q[1], flat + 3.4, L, 0.14, 2.3, gA, iron); for (const x of [-0.46, 0, 0.46]) for (const d of [-0.95, 0.95]) { const w = o.at(e + x * L, m + d); steel.box(w[0], w[1], base, 0.13, 3.95, 0.13, gA, iron); } const r = o.at(e, m); steel.box(r[0], r[1], flat + 0.9, L * 0.9, 0.1, 0.1, gA, iron); }
+    // a bin at the foot of each of the first two masts, wrapped in a green fringe under a black lid with an opening
+    for (const [e, m] of [[-252.7, 58.6], [-253, 91.2]]) { const q = o.at(e, m), tube = (r0: number, r1: number, y0: number, y1: number, k: THREE.Color, w = false) => { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, 18, 1, w); g.translate(q[0], (y0 + y1) / 2, -q[1]); plain.add(g, k); };
+      tube(1, 1, base, flat + 2.7, K(0x6f7a74)); tube(1.13, 1.05, flat + 0.35, flat + 2.75, K(0x2f6a4c)); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, r = 1.13 + 0.05 * hash(i), y = 0.1 + 0.4 * hash(i * 3.3); plain.box(q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r, flat + y, 0.05, 2.6 - y, 0.13, a, K(i % 3 ? 0x2c6246 : 0x3f8260)); } tube(1.08, 1.1, flat + 2.7, flat + 2.9, K(0x17181a)); tube(0.86, 0.86, flat + 2.9, flat + 3.35, K(0x0e0f10)); for (const x of [-0.95, 0.95]) plain.box(q[0] + x, q[1], flat + 2.9, 0.16, 0.5, 0.5, gA, K(0x17181a)); tube(1.14, 1.05, flat + 3.35, flat + 3.55, K(0x1b1c1e)); }
   }
 
   // ---- the low planter north of the lawn: grey concrete, plumed grasses over low flowers, a pale bench before it (43344192702, 2018; from
   // 2022 the players' statues stand in line with it, context.ts) --------------------------------------------------------------------
   if (year >= 2018 && year < 2022) {
-    const p = ccw(G(NORTH_LOW)); prism(plain, p, base, 2.3, K(0x7d7d7a)); plain.poly(grow(p, -0.4), 2.42, K(0x4f6137), flatUV(4)); plant(grow(p, -0.7), 2.4, 1.7, h => (h < 0.6 ? PLANT.fountain : PLANT.mixed));
-    // pink plastic flamingos among the grasses (42488187655; the number and places are ours)
-    for (let i = 0; i < 9; i++) { const q = o.at(-321 + i * 5.3 + hash(i * 3.3) * 2.2, 215.5 + hash(i * 5.1)), pink = K(0xe8718f), yaw = hash(i * 9.7) * 6.28, put = (g: THREE.BufferGeometry, k: THREE.Color) => { g.rotateY(yaw); g.translate(q[0], 4.1, -q[1]); plain.add(g, k); };
+    // a wall about 2.1 ft high, a drift of low grey-green and lavender along its edge, upright grasses 4 ft high in bronze plume close behind
+    for (const l of [NORTH_LOW, WEST_LOW]) { const p = ccw(G(l)); prism(plain, p, base, 1.66, K(0x8b8a86)); plain.poly(grow(p, -0.4), 1.72, K(0x4f6137), flatUV(4));
+      for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], L = dist(a, b); for (let s = 0.6; s < L - 0.3; s += 0.8) { const h = hash(s * 2.3 + a[0]), x = a[0] + (b[0] - a[0]) * s / L - (b[1] - a[1]) / L * (0.75 + h * 0.3), y = a[1] + (b[1] - a[1]) * s / L + (b[0] - a[0]) / L * (0.75 + h * 0.3); if (h > 0.12) o.clumps.push({ u: x, v: y, y: 1.68, kind: h < 0.72 ? PLANT.mixed : PLANT.sedge, w: 1.7 + h * 0.5, h: 0.9 + h * 0.4, rot: h * 6 }); } }
+      plant(grow(p, -1.1), 1.7, 1.05, () => PLANT.fountain, 1.55); }
+    // pink plastic flamingos among the grasses, at the sight lines of eleven seen in 42488187655
+    for (const [i, [e, m]] of ([[-376.8, 202.6], [-372.6, 204], [-359.4, 207], [-345.9, 210.2], [-341.4, 211.3], [-315.4, 215.6], [-310.6, 215.6], [-305.3, 216.2], [-302.8, 215.9], [-291, 216.4], [-278, 216]] as P2[]).entries()) { const q = o.at(e, m), pink = K(0xe8718f), yaw = hash(i * 9.7) * 6.28, put = (g: THREE.BufferGeometry, k: THREE.Color) => { g.rotateY(yaw); g.translate(q[0], 3.6, -q[1]); plain.add(g, k); };
       const body = new THREE.IcosahedronGeometry(0.42, 1); body.scale(1.35, 0.8, 0.7); put(body, pink);
       const bend = new THREE.CatmullRomCurve3([[0.36, 0.04], [0.62, 0.24], [0.56, 0.56], [0.5, 0.86], [0.68, 1.1], [0.88, 0.98]].map(([x, y]) => new THREE.Vector3(x, y, 0))); put(new THREE.TubeGeometry(bend, 16, 0.07, 6), pink); // the neck rises from the breast
       const head = new THREE.IcosahedronGeometry(0.13, 1); head.translate(0.92, 0.96, 0); put(head, pink); const beak = new THREE.ConeGeometry(0.06, 0.26, 6); beak.rotateZ(-2.5); beak.translate(1.05, 0.83, 0); put(beak, K(0x2c2524)); for (const x of [-0.12, 0.16]) { const l = new THREE.CylinderGeometry(0.025, 0.025, 1.6, 4); l.translate(x, -1, 0); put(l, K(0x3a3a3a)); } }
@@ -291,13 +309,13 @@ export function plazaGround(o: GroundOpts): THREE.Vector3[] {
   }
 
   // ---- masts --------------------------------------------------------------------------------------------------------------
-  // Square and dark, about 34 ft, in a row 34 ft out from the wall (2022, 2018). Round floodlights at the head; about 15 ft up a pale arm on
+  // Square and dark, 31 ft (read over the mapped plan in 42488187655), in a row some 36 ft out from the wall (2022, 2018). Round floodlights at the head; about 15 ft up a pale arm on
   // two wires, the longer end toward the park with a lamp hung from it (2018_west-toyota-booth-stair_42488180875.jpg; still there in August
   // 2022; gone by September 2024, 2024_west-from-clark_54299887611.jpg: 2023 is an assumption). Until 27 Dec 2026 five stood 60 ft apart.
-  const heads: THREE.Vector3[] = [], dark = K(0x2a2623), pale = K(0x8d887c);
+  const heads: THREE.Vector3[] = [], dark = K(0x3b342b), pale = K(0x8d887c);
   const flood = (q: P2, y: number, x: number, z: number) => { const g = new THREE.CylinderGeometry(0.62, 0.42, 0.9, 12); g.rotateX(1.15); g.rotateY(Math.atan2(x, z)); g.translate(q[0] + x, y, -q[1] + z); steel.add(g, dark); };
   for (const g of MASTS) {
-    const q = fromG(g); steel.box(q[0], q[1], base, 1.05, 34.4, 1.05, gA, dark); for (const s of [-1, 1]) flood(q, 33.1, s * 0.95, s * 0.35); heads.push(new THREE.Vector3(q[0], 33.6, -q[1]));
+    const q = fromG(g); steel.box(q[0], q[1], base, 1.1, 31.5, 1.1, gA, dark); steel.box(q[0], q[1], 30.85, 1.3, 0.14, 1.3, gA, dark); for (const s of [-1, 1]) flood(q, 29.7, s * 0.95, s * 0.35); heads.push(new THREE.Vector3(q[0], 30.2, -q[1]));
     if (year <= 2023) {
       const at = (e: number) => fromG([g[0] + e, g[1]]), c = at(1.2), h = at(5.4); plain.box(c[0], c[1], 14.6, 10.4, 0.22, 0.3, gA, pale); plain.box(h[0], h[1], 13.5, 0.06, 1.1, 0.06, gA, pale);
       const shade = new THREE.CylinderGeometry(0.16, 0.8, 0.6, 14); shade.translate(h[0], 13.2, -h[1]); steel.add(shade, dark);
