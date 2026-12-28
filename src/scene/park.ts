@@ -2060,7 +2060,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       // their number and kind follow the photograph, not each one's place.
       if (year >= 2015) {
         const dk: THREE.BufferGeometry[] = [], lt: THREE.BufferGeometry[] = [];
-        for (let i = 2; i < up.length - 2; i++) { const s = up[i], { D, dir } = sdir(s), f = 0.18 + 0.6 * hash(i * 5.3), d = lerp(rf(D, s), upB(D, s), f), y = lerp(roofY(D, s), roofB(D, s) + 1.2, f), k = hash(i * 9.1), yaw = Math.atan2(-dir[0], dir[1]);
+        for (let i = 2; i < up.length - 2; i++) { const s = up[i], { D, dir } = sdir(s), f = 0.18 + 0.6 * hash(i * 5.3), d = lerp(rf(D, s), upB(D, s), f), y = roofAt(D, s, d) /* the roof bends at the middle columns: they stand on it, not on the line from edge to edge */, k = hash(i * 9.1), yaw = Math.atan2(-dir[0], dir[1]);
           const b = k > 0.9 ? new THREE.BoxGeometry(5, 2.8, 3.6) : k > 0.5 ? new THREE.BoxGeometry(2.4, 1.6, 2.4) : new THREE.CylinderGeometry(0.5, 0.5, 2.2, 8); if (!b.index) continue;
           b.rotateY(yaw); b.translate(s.a[0] + dir[0] * d, y + (k > 0.9 ? 1.3 : 0.7), -(s.a[1] + dir[1] * d)); (k > 0.7 ? lt : dk).push(b); }
         if (dk.length) add('roof', mergeGeometries(dk)!, steelMat(0x55595a)); if (lt.length) add('roof', mergeGeometries(lt)!, steelMat(0x9b9f9d));
