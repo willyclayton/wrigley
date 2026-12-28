@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { P2, dist, hash } from './geom';
 
+/** The restoration's green paint. Against the stucco beside it, it is 0.15 to 0.5 times as bright in four photographs taken in different
+ *  light (research/img/p2/facade-new/2018_west-toyota-booth-stair_42488180875.jpg, 2024_west-grilles-stairtower_8503.jpg, 2024_west-
+ *  elevation-tickets-grilles_8506.jpg, 2024_west-north-end-sandberg_54288845405.jpg); this is the middle of them. */
+export const STEEL16 = 0x587569;
+
 /** A wall line in plan, with distance measured along it and a known outside. */
 export class Path {
   cum: number[] = [0];

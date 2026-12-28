@@ -158,53 +158,6 @@ export function ironTex(color: string, kind: 'bars' | 'lattice' | 'picket' | 'tu
   });
 }
 
-/** Ornamental steel grille of the upper openings, remade 2016 (close-up research/img/p2/facade-new/2017_sunburst-grille-
- *  close_184827b.jpg; research/catalog/facade-new.md 3). A field 9 ft high of vertical bars at 5 in centres between a
- *  frieze of star-and-ring squares at the top and at the foot, divided by posts with square caps (one, two and one
- *  squares each side); at the middle a round-headed panel 6 ft wide rising to 12 ft, its head a double arch with about
- *  30 radials between the arches, 13 of them running on past the outer arch to square studs, and a fan of 17 rays on a
- *  half-rosette inside. One tile is one bay, `wFt` wide and `hFt` high from the top of the tile skirt. */
-export function sunburstTex(color: string, wFt = 17.5, hFt = 14.4): THREE.CanvasTexture {
-  return canvasTex('sunburst2' + color + wFt.toFixed(1) + hFt.toFixed(1), 640, 512, (c, w, h) => {
-    c.clearRect(0, 0, w, h); c.strokeStyle = color; c.fillStyle = color;
-    // a bay lower than the 12 ft of the photographed grille (Addison, over its taller stucco wall) gets the design squeezed
-    const sx = w / wFt, sy = h / hFt * Math.min(1, (hFt - 0.2) / 12.2), X = (ft: number) => w / 2 + ft * sx, Y = (ft: number) => h - ft * sy;
-    const rail = (x0: number, x1: number, y: number, t: number) => c.fillRect(X(x0), Y(y + t / 2), (x1 - x0) * sx, t * sy);
-    const post = (x: number, y0: number, y1: number, t: number) => c.fillRect(X(x) - t * sx / 2, Y(y1), t * sx, (y1 - y0) * sy);
-    const line = (x0: number, y0: number, x1: number, y1: number, t: number) => { c.lineWidth = t * sx; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
-    const unit = (x0: number, x1: number, y0: number, y1: number) => { // square frame, both diagonals, a diamond and a ring
-      const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2, t = 0.13;
-      line(x0, y0, x1, y1, t); line(x0, y1, x1, y0, t);
-      c.lineWidth = t * sx; c.beginPath(); c.moveTo(X(xm), Y(y0)); c.lineTo(X(x1), Y(ym)); c.lineTo(X(xm), Y(y1)); c.lineTo(X(x0), Y(ym)); c.closePath(); c.stroke();
-      c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.beginPath(); c.ellipse(X(xm), Y(ym), 0.2 * sx, 0.2 * sy, 0, 0, 6.3); c.fill(); c.restore();
-      c.fillStyle = color; c.lineWidth = 0.1 * sx; c.beginPath(); c.ellipse(X(xm), Y(ym), 0.21 * sx, 0.21 * sy, 0, 0, 6.3); c.stroke();
-    };
-    const F = wFt / 2 - 0.15, A = 3, Ai = 1.75, top = 8.9, uw = (F - A) / 4;
-    // posts: the bay edges, the outer and inner arch legs, and between the squares (1-2-1 each side)
-    for (const sg of [-1, 1]) {
-      for (const x of [F, A + uw, A + 3 * uw]) { post(sg * x, 0, top + 0.67, 0.25); c.fillRect(X(sg * x) - 0.2 * sx, Y(top + 0.85), 0.4 * sx, 0.3 * sy); }
-      post(sg * A, 0, 9, 0.25); post(sg * Ai, 0, 9, 0.2);
-    }
-    // rails and the two friezes; the bars between them
-    for (const y of [0.1, 1.4, 7.6, top]) rail(-F, F, y, 0.2);
-    const cells: [number, number][] = [[-F, -(A + 3 * uw)], [-(A + 3 * uw), -(A + 2 * uw)], [-(A + 2 * uw), -(A + uw)], [-(A + uw), -A], [-A, -Ai], [-Ai, 0], [0, Ai], [Ai, A], [A, A + uw], [A + uw, A + 2 * uw], [A + 2 * uw, A + 3 * uw], [A + 3 * uw, F]];
-    for (const [x0, x1] of cells) { unit(x0, x1, 0.2, 1.3); unit(x0, x1, 7.7, top - 0.1); }
-    for (let x = -F + 0.21; x < F; x += 5 / 12) post(x, 1.4, 7.6, 0.14); // a little over the 1 in bars, so they survive mipmapping
-    // the head: transom, outer and inner arches, radials, studded rays, the inner fan on its half-rosette
-    rail(-A, A, 9, 0.2);
-    c.lineWidth = 0.25 * sx; c.beginPath(); c.ellipse(X(0), Y(9), A * sx, A * sy, 0, Math.PI, 0); c.stroke();
-    c.lineWidth = 0.2 * sx; c.beginPath(); c.ellipse(X(0), Y(9), Ai * sx, Ai * sy, 0, Math.PI, 0); c.stroke();
-    for (let i = 0; i < 30; i++) {
-      const a = Math.PI * (i + 0.5) / 30, cx = Math.cos(a), cy = Math.sin(a), ray = i % 2 === 0 && i >= 2 && i <= 26, r1 = ray ? A + 1 : A;
-      line(cx * Ai, 9 + cy * Ai, cx * r1, 9 + cy * r1, 0.12);
-      if (ray) c.fillRect(X(cx * r1) - 0.12 * sx, Y(9 + cy * r1) - 0.12 * sy, 0.24 * sx, 0.24 * sy);
-    }
-    for (let i = 0; i < 17; i++) { const a = Math.PI * (i + 0.5) / 17; line(Math.cos(a) * 0.55, 9 + Math.sin(a) * 0.55, Math.cos(a) * (Ai - 0.1), 9 + Math.sin(a) * (Ai - 0.1), 0.09); }
-    c.beginPath(); c.ellipse(X(0), Y(9), 0.5 * sx, 0.5 * sy, 0, Math.PI, 0); c.fill();
-    for (let i = 0; i < 7; i++) { const a = Math.PI * (i + 0.5) / 7; c.beginPath(); c.ellipse(X(Math.cos(a) * 0.5), Y(9 + Math.sin(a) * 0.5), 0.1 * sx, 0.1 * sy, 0, 0, 6.3); c.fill(); }
-  });
-}
-
 /** Corrugated or flat sheet-steel cladding with seams. 256 px = 8 ft. */
 export function sheetTex(base: string, seamFt = 4, rib = false): THREE.CanvasTexture {
   return canvasTex('sheet' + base + seamFt + rib, 256, 256, (c, w, h) => {

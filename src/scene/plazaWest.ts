@@ -121,7 +121,7 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
 
   // ---- Toyota's container: 20 x 8 ft, about 10 high, end on to the ticket windows ----
   {
-    const s = S(18), o = 14.6, H = 10, dark = year >= 2022, shell = plain(dark ? 0x1a1b1d : 0x2b3a26), top = plain(dark ? 0xb8202a : 0x24402f);
+    const s = 18 * bw, o = 14.1, H = 10, dark = year >= 2022, shell = plain(dark ? 0x1a1b1d : 0x2b3a26), top = plain(dark ? 0xb8202a : 0x24402f);
     const west = pic('toyW' + dark, containerTex(year, 'west')), south = pic('toyS' + dark, containerTex(year, 'south'));
     if (year === 2017) { // open at the south end, tubes lit inside, the car tail out
       bx(s - 3.5, o, 0, 13, H, 8, shell); for (const d of [-3.9, 3.9]) bx(s + 6.5, o + d, 0, 7, H, 0.2, shell); bx(s + 6.5, o, H - 1.8, 7, 1.8, 7.9, shell); bx(s + 6.5, o, 0, 7, 0.45, 7.9, plain(0x3b3a38));
@@ -130,7 +130,7 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
       const strip = sharedMat('pwBand17', () => mat({ map: T.canvasTex('pwBand17', 400, 88, (c, w, h) => { brickBandRow(c, w, h); bandWords(c, w, 4, 80, false, false); }, false), roughness: 0.8 })); flag(s + 10.05, o, H - 1.76, 8, 1.76, strip, southward);
       bx(s + 11.5, o + 6.5, 0, 0.3, 7.3, 4.2, plain(0xe9e9e6)); flag(s + 11.7, o + 6.5, 0.2, 4.1, 7.1, pic('enter17', entryBoard()), southward);
       { const c = new THREE.ConeGeometry(3.6, 1.3, 8, 1, false); put(c, plain(0xc01f2a), s + 13, o - 6.5, 8.6); tube(s + 13, o - 6.5, 0, 0.09, 0.09, 8.2, plain(0xd6d6d2), 8); }
-      railing(s + 13.5, 10.5, s + 13.5, 30); // the barriers across the plaza
+      railing(18.92 * bw, 4, 19.39 * bw, 15.2); railing(19.39 * bw, 15.2, 20 * bw, 30); // the barriers across the plaza
       for (const d of [-0.5, 0.5]) { const g = new THREE.PlaneGeometry(2.1, 3.2); g.translate(0, 1.6, 0); g.rotateX(-0.2); if (d < 0) g.rotateY(Math.PI); put(g, pic('nbr', park17(), true), s + 34, 31 + d, 0); }
       // its long side toward the plaza is not in the photograph: ivy and band as in 2018, without the doors' lettering read there
       flag(s, o + 4.03, 0, 20, H, pic('toyW17', T.canvasTex('pwToy17w', 1000, 500, (c, w, h) => { ivy(c, 0, 0, w, h, 5); c.save(); c.beginPath(); c.rect(0, 0, w, 88); c.clip(); brickBandRow(c, w, 88); c.restore(); bandWords(c, w, 4, 80, false, false); c.fillStyle = '#5a2f22'; c.fillRect(0, h - 34, w, 34); }, false)));
@@ -158,12 +158,12 @@ export function buildPlazaWest(kit: Kit, path: Path, bw: number, year: number) {
     railing(s - W / 2 + 1, o + D / 2 + 5.4, s + W / 2 - 7, o + D / 2 + 5.4, 3.2);
   };
   if (year >= 2018) {
-    bar(S(16.75), 14.4); bar(S(8.6), 12);
+    bar(15.7 * bw, 7); bar(S(8.6), 12);
     // bins between the bar and the stair's brick: a blue one on wheels, two grey (2018; held)
-    const s = S(15.95); bx(s, 14.6, 0.5, 4.6, 3.1, 2.7, plain(0x2348a0, 0.6)); bx(s, 14.6, 3.6, 4.8, 0.2, 2.9, plain(0x1c3a86, 0.6)); for (const x of [-1.9, 1.9]) for (const d of [-1, 1]) tube(s + x, 14.6 + d, 0, 0.22, 0.22, 0.45, black, 8);
-    for (const x of [-4.4, -6.6]) { bx(s + x, 14.2, 0, 1.9, 3.5, 2.1, plain(0x6d7377, 0.7)); bx(s + x, 14.2, 3.5, 2, 0.2, 2.2, plain(0x595f63, 0.7)); }
+    const s = 14.98 * bw; bx(s, 17.6, 0.5, 4.6, 3.1, 2.7, plain(0x2348a0, 0.6)); bx(s, 17.6, 3.6, 4.8, 0.2, 2.9, plain(0x1c3a86, 0.6)); for (const x of [-1.9, 1.9]) for (const d of [-1, 1]) tube(s + x, 17.6 + d, 0, 0.22, 0.22, 0.45, black, 8);
+    for (const x of [-4.4, -6.6]) { bx(s + x, 17.2, 0, 1.9, 3.5, 2.1, plain(0x6d7377, 0.7)); bx(s + x, 17.2, 3.5, 2, 0.2, 2.2, plain(0x595f63, 0.7)); }
     // round steel bins with green liners beside the lamp masts
-    for (const k of [15.6, 12.5]) { tube(S(k), 33, 0, 0.85, 0.95, 2.9, plain(0x9aa0a0, 0.45)); tube(S(k), 33, 2.75, 0.98, 1, 0.5, plain(0x3d7a4d, 0.7)); }
+    for (const k of [14.6, 11.5]) { tube(S(k), 33, 0, 0.85, 0.95, 2.9, plain(0x9aa0a0, 0.45)); tube(S(k), 33, 2.75, 0.98, 1, 0.5, plain(0x3d7a4d, 0.7)); }
   }
   // ---- café tables and folding chairs before the second bar and the deck's stair, slatted wood on black iron (2018; to 2021 by assumption) ----
   if (year >= 2018 && year <= 2021) {

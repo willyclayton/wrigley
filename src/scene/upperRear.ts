@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { P2, Station, dist, lerp, lerp2, ribbon } from './geom';
 import * as T from './textures';
-import { Path } from './exterior';
+import { Path, STEEL16 } from './exterior';
 import { BAYS, bayLine } from './facade';
 import { clothMat, flagGeo, WIND_YAW } from './cloth';
 import { alphaMat, concreteMat, mat, sharedMat, splitRuns, steelMat } from './park';
@@ -33,8 +33,8 @@ export const DORMERS = [0.031, 0.1302, 0.3201, 0.4066, 0.5503, 0.6536, 0.8098, 0
 /** The steel's green since the 2015-16 rebuild: a greyed mid green. The green pixels of 27 photographs of 2017-25 have medians from
  *  40, 54, 46 in shade to 118, 145, 138 in sun (red, green, blue); November 2025 has 78, 97, 86 beside stucco of 209, 205, 184.
  *  June 2019 is the one clearly stronger green (73, 113, 95). 2016 is held as in 2017. */
-export const STEEL16 = '#4b6659';
-const GREEN = STEEL16, CREAM = '#c9c5b5';
+export const GREEN16 = '#' + STEEL16.toString(16);
+const GREEN = GREEN16, CREAM = '#c9c5b5';
 const FLOOR = 56, CLUB = 48.2, EDGE = 45.9; // the roofs stop behind the green cornice of the street wall, which shows whole in June 2019 and November 2025
 /** terraces, walkways to the end dormers, and the club, by t */
 const TERR: P2[] = [[0.137, 0.309], [0.331, 0.396], [0.561, 0.641], [0.664, 0.799]];
@@ -161,7 +161,7 @@ function glazedBay(kind: 'g' | 'm' | 'x' | 's' | 'q', wall: string, steel: strin
 /** Rear wall 1988-2018. The glass over the corner stands from the 1988 press box works (the year is an assumption) to the 2018-19 rebuild: it is
  *  there in 2005, 2007 and October 2016. The open sides before 2016 are carried back from 2018 and out from the 2007 photograph's edges. */
 export function rearGlazed(o: Rear) {
-  const { year, add } = o, { lots, cell } = wallCells<'g' | 'm' | 'x' | 's' | 'q'>(o), steel = year >= 2016 ? STEEL16 : '#1f3a2c', wall = T.archWallKey(year);
+  const { year, add } = o, { lots, cell } = wallCells<'g' | 'm' | 'x' | 's' | 'q'>(o), steel = year >= 2016 ? GREEN16 : '#1f3a2c', wall = T.archWallKey(year);
   for (let i = 0; i < 10; i++) cell('g', GLAZED[0] + i * GBAY, GLAZED[0] + (i + 1) * GBAY);
   const side = (t0: number, t1: number) => { const n = Math.max(1, Math.round((t1 - t0) / GBAY)); for (let i = 0; i < n; i++) cell('x', lerp(t0, t1, i / n), lerp(t0, t1, (i + 1) / n)); };
   if (year < 2016) { cell('m', GLAZED[0] - GBAY, GLAZED[0]); cell('m', GLAZED[1], GLAZED[1] + GBAY); side(0, GLAZED[0] - GBAY); side(GLAZED[1] + GBAY, 1); }
@@ -195,7 +195,7 @@ export function buildUpperRear(o: Rear) {
   const lay = (m: THREE.Material, g: THREE.BufferGeometry) => { const l = lots.get(m); if (l) l.push(g); else lots.set(m, [g]); };
   const box = (m: THREE.Material, s: At, d: number, y0: number, w: number, h: number, dp: number, x = 0) => { const g = new THREE.BoxGeometry(w, h, dp); g.translate(x, h / 2, 0); lay(m, place(g, s, d, y0)); };
 
-  const slab = concreteMat('#b4b1a8'), green = steelMat(0x4b6659), stucco = sharedMat('clubStucco', () => mat({ color: 0xc9c5b5, roughness: 0.95 })), cream = sharedMat('rearCream', () => mat({ color: 0xbfbbac, roughness: 0.95 }));
+  const slab = concreteMat('#b4b1a8'), green = steelMat(STEEL16), stucco = sharedMat('clubStucco', () => mat({ color: 0xc9c5b5, roughness: 0.95 })), cream = sharedMat('rearCream', () => mat({ color: 0xbfbbac, roughness: 0.95 }));
   const darkGlass = sharedMat('rearGlass', () => mat({ color: 0x1c2628, roughness: 0.25, metalness: 0.2 })), white = sharedMat('terPole', () => mat({ color: 0xf2f2ee, roughness: 0.5, metalness: 0.3 })), kiosk = sharedMat('kiosk', () => mat({ color: 0x20382c, roughness: 0.7 })), kioskRoof = sharedMat('kioskRoof', () => mat({ color: 0x333836, roughness: 0.9 }));
   const rail = alphaMat('rail-terrace19', T.meshRailTexture('#456053')), pipe = alphaMat('rail-terrace', T.railTexture(GREEN));
   const IN = 16; // the terraces' front edge, in from the street edge (12-19 ft measured)
@@ -304,7 +304,7 @@ export function elevator({ add, upB, up, CONC }: Rear, end: 'lf' | 'rf', s?: At)
   const d = s.ub + 14.5, put = (w: number, h: number, dp: number, y: number, m: THREE.Material) => { const g = new THREE.BoxGeometry(w, h, dp); g.translate(0, h / 2, 0); g.rotateY(s!.rot); g.translate(s!.a[0] + s!.dir[0] * d, y, -(s!.a[1] + s!.dir[1] * d)); add('upperDeck', g, m); };
   const cream = sharedMat('rearCream', () => mat({ color: 0xbfbbac, roughness: 0.95 })), y0 = end === 'rf' ? 57 : CONC + 1;
   put(14, 71 - y0, 11, y0, cream); put(14.6, 0.7, 11.6, 71, sharedMat('elevCap', () => mat({ color: 0xb9b8b0, roughness: 0.9 })));
-  if (end === 'rf') { put(17, 1, 14, 56, sharedMat('elevCap', () => mat({ color: 0xb9b8b0, roughness: 0.9 }))); put(15, 56 - CONC - 1, 12, CONC + 1, steelMat(0x4b6659)); }
+  if (end === 'rf') { put(17, 1, 14, 56, sharedMat('elevCap', () => mat({ color: 0xb9b8b0, roughness: 0.9 }))); put(15, 56 - CONC - 1, 12, CONC + 1, steelMat(STEEL16)); }
 }
 
 /** The angled flagpoles on the columns beside the marquee, silver with gold balls and usually bare. 2005-14: about 14 ft long, leaning

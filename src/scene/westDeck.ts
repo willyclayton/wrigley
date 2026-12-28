@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as T from './textures';
 import { blockText, brickBond, brickBondNormal } from './texturesExt';
-import { Kit, Path } from './exterior';
+import { Kit, Path, STEEL16 } from './exterior';
 import { mat, sharedMat, steelMat } from './park';
 
 // The steel deck standing out over the plaza on the west side since the 2017 season, level with the upper concourse, with a mid level
@@ -53,7 +53,7 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
   if (year < 2017) return;
   const under = sharedMat('wdUnder', () => mat({ color: 0x3c5247, roughness: 0.8, side: THREE.DoubleSide }));
   const floorM = sharedMat('wdFloor', () => mat({ color: 0x9a978e, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
-  const plate = sharedMat('wdPlate', () => mat({ color: 0x4b6659, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
+  const plate = sharedMat('wdPlate', () => mat({ color: STEEL16, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide }));
   const brickM = sharedMat('fBrickBand', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), normalMap: brickBondNormal('running'), roughness: 0.92 }));
   const boxM = steelMat(0x3f5a4c), roofM = sharedMat('wdRoof', () => mat({ color: 0xb4b4ae, roughness: 0.9 }));
   /** Quad through [bay, feet out, height] points, the texture running along the first edge. */
@@ -125,7 +125,7 @@ export function buildWestDeck(kit: Kit, path: Path, bw: number, year: number, ra
     // the way down from the low landing is hidden in both photographs: a flight behind the brick is an assumption
     flight(kh, low, kd, 0.3, IN, LANE - 0.2);
   };
-  const plateM = steelMat(0x4b6659), mesh = sharedMat('wdMesh', () => mat({ color: 0x33473d, roughness: 0.9, side: THREE.DoubleSide }));
+  const plateM = steelMat(STEEL16), mesh = sharedMat('wdMesh', () => mat({ color: 0x33473d, roughness: 0.9, side: THREE.DoubleSide }));
   const brickQ = sharedMat('wdBrickQ', () => mat({ map: brickBond('facadeBand', { lo: '#8a4632', hi: '#b06a4c', mortar: '#c9bfb0', bond: 'running', dark: 0.06 }), roughness: 0.92, side: THREE.DoubleSide }));
   // north stair measured in both photographs, the high landing about 20 ft up in 2024's and 22 ft in 2018's
   stair(kn, 10.8, 10.37, 7.4, 21);

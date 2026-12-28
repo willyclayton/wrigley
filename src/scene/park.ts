@@ -25,7 +25,7 @@ import { bleacherGateSpec, bleacherStreet, carayStatue, endPanelTex, statue, str
 import { brickBond, brickBondNormal } from './texturesExt';
 import { registerCache } from './cache';
 import { buildLightTowers } from './lightTowers';
-import { DORMERS, REAR_NEW, STEEL16, angledPoles, buildUpperRear, elevator, rearGlazed, rearOpenArches, rearWall, roofPoles, sectionAt, teamFlags } from './upperRear';
+import { DORMERS, GREEN16, REAR_NEW, angledPoles, buildUpperRear, elevator, rearGlazed, rearOpenArches, rearWall, roofPoles, sectionAt, teamFlags } from './upperRear';
 
 /** The video boards give their own light: brighter than paper in the scene's light, so that they stay readable by day. */
 const BOARD_GAIN = new THREE.Color().setScalar(HDR ? 1.7 : 1);
@@ -1885,7 +1885,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       if (fronts.length) {
         // chain-link by 2007; open in 1951 (the change year is not known; placed with the 1959-60 recladding). Grey pipe rails
         // across the opening in 2007, green from the rebuild (August 2016 photograph)
-        const wire = year >= 1960, rail = year >= 2016 ? STEEL16 : '#9c9f9a', trim = year >= 2016 ? STEEL16 : year >= 1960 ? '#1f3a2c' : '#3a5a48';
+        const wire = year >= 1960, rail = year >= 2016 ? GREEN16 : '#9c9f9a', trim = year >= 2016 ? GREEN16 : year >= 1960 ? '#1f3a2c' : '#3a5a48';
         add('roof', mergeGeometries(fronts)!, sharedMat('dormer3' + T.archWallKey(year) + wire + rail, () => mat({ map: T.dormerTexture(T.archWallKey(year), trim, wire, rail), roughness: 0.9 })));
         add('roof', mergeGeometries(roofs)!, sharedMat('dormerRoof' + (year >= REAR_NEW), () => mat({ color: year >= REAR_NEW ? 0x8b8d8a : 0x2c2c2a, roughness: 0.95, side: THREE.DoubleSide })));
         if (panes.length) add('roof', mergeGeometries(panes)!, sharedMat('dormerPane', () => mat({ color: 0x18211f, roughness: 0.3, metalness: 0.2 })), { cast: false });

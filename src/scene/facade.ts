@@ -3,13 +3,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Station, hash } from './geom';
 import { walkBay } from './arrival';
 import * as T from './textures';
-import { blockText, brickBond, brickBondNormal, ironTex, rollDoorTex, signTex, sunburstTex } from './texturesExt';
-import { Kit, Path } from './exterior';
+import { blockText, brickBond, brickBondNormal, ironTex, rollDoorTex, signTex } from './texturesExt';
+import { Kit, Path, STEEL16 } from './exterior';
 import { alphaMat, concreteMat, mat, sharedMat, steelMat } from './park';
 import { nightGlow } from './daylight';
 import { buildWestDeck } from './westDeck';
 import { buildPlazaWest } from './plazaWest';
-import { CAP1, fittings16, pier16, pierCap16, sashWall16, streetWall16, TILE0, TILE1, tileBand16 } from './facade2016';
+import { CAP1, fittings16, openLevel16, pier16, pierCap16, sashWall16, splice16, streetWall16, stucco16, TILE0, TILE1, tileBand16 } from './facade2016';
+import { grille16 } from './grille2016';
 
 // The street wall of the grandstand, bay by bay, from the left-field end on Waveland down the west side, round the
 // Clark and Addison corner and along Addison to Sheffield. Heights are above the sidewalk.
@@ -145,7 +146,7 @@ function lookOf(era: FacadeEra, year = 2000): Look {
   // the ground storey. Green by the 1990 photograph of the grandstand end; the change date is not known more closely.
   if (era === 'p' && year < 1990) return { band: 0x1d2c4a, stucco: '#dddbd4', steel: 0x8fb0c2, frame: '#f2f1ec', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
   switch (era) {
-    case 'r': return { stucco: '#bdb8aa', steel: 0x4b6659, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#a64d3e' };
+    case 'r': return { stucco: '#bdb8aa', steel: STEEL16, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#a5594b' };
     case 'p': return { stucco: '#b9b6b0', steel: 0x1f3a2c, frame: '#eeeeea', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
     case 'g': return { stucco: '#cfccc2', steel: 0x3a4a44, frame: '#e6e2d6', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#8f4a34' };
     case 'c': return { stucco: '#e9dfc2', steel: 0x2f5a40, frame: '#2f5a40', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#9c4a2e' };
@@ -359,7 +360,7 @@ export function buildFacade(x: Ctx): Path {
   const phases: [number, number, number][] = x.year === 2016 ? [[2016, 0, CORNER_END], [2015, CORNER_END + 1, BAYS - 1]] : [[x.year, 0, BAYS - 1]];
   for (const [year, k0, k1] of phases) {
     const era = facadeEra(year), L = lookOf(era, year), pierW = era === 'r' ? 3.4 : 2.2, foot = era === 'r' ? -0.6 : 0; // the plaza's paving lies about 0.45 ft under the sidewalk
-    const steelAll = steelMat(L.steel), stuccoM = concreteMat(L.stucco, 0.9);
+    const steelAll = steelMat(L.steel), stuccoM = era === 'r' ? stucco16(L.stucco) : concreteMat(L.stucco, 0.9);
     const hex = '#' + L.steel.toString(16).padStart(6, '0');
     const railAll = alphaMat('fMeshRail' + hex, meshRailTex(hex), { roughness: 0.6, metalness: 0.3 });
     // 1938-59, west side: the frame and rails cream and an orange-red band on the floor beam at the mezzanine line, over
@@ -456,13 +457,10 @@ export function buildFacade(x: Ctx): Path {
       // ---- mezzanine ----
       if (L.mezz > L.ground) {
         const top = L.brick ? L.brick[0] : L.mezz;
-        const gTop = L.brick && b.mezz === 'grille' ? L.brick[1] : top, m0 = G + (b.skirt || b.ground === 'plain' ? 2.6 : 0);
-        if (b.mezz === 'grille') {
-          // the dark behind the grille is a closed recess: back, floor, top and an end wherever the next bay is not a grille
-          kit.wall(path, s0, s1, m0, gTop, darkM, -6); kit.slab(path, s0, s1, m0, -6, 0, darkM); kit.slab(path, s0, s1, gTop, -6, 0, darkM, false);
-          for (const [e, n] of [[s0, k - 1], [s1, k + 1]]) if (n < k0 || n > k1 || bayOf(year, n).mezz !== 'grille') quad([[e, -6, gTop], [e, 0, gTop], [e, 0, m0], [e, -6, m0]], darkM);
-          kit.wall(path, z, a, L.ground, m0, stuccoM, -0.1);
-          kit.wall(path, a, z, m0, gTop, alphaMat('fSun' + hex + (gTop - m0).toFixed(1), sunburstTex(hex, inner, gTop - m0), { depthWrite: true, transparent: false, alphaTest: 0.5, metalness: 0.4 }), 0.05, [0, 0, 1, 1]); if (!r16) kit.wall(path, a, z, L.ground, m0, stuccoM, 0.02); }
+                if (b.mezz === 'grille') {
+          // the restoration's ornamental grille and the room behind it (grille2016.ts); a stucco wall under it where there is no tile band
+          const lone = (n: number) => n < k0 || n > k1 || bayOf(year, n).mezz !== 'grille', foot = G + 2.6; if (!r16) kit.wall(path, a, z, G, foot, stuccoM, 0.02);
+          kit.wall(path, z, a, G, foot, stuccoM, -0.1); grille16({ kit, path, year, k, s0, s1, steel: L.steel, m0: foot, top: L.brick![1], endL: lone(k - 1), endR: lone(k + 1) }); }
         else if (b.mezz === 'open' || b.mezz === 'chain') {
           kit.wall(path, s0, s1, L.ground, top, darkM, -9); kit.slab(path, s0, s1, L.ground + 0.4, -9, 0, slabM);
           const r0 = (L.ground + top) / 2 + (k % 2 ? 2.5 : -2.5), r1 = (L.ground + top) / 2 + (k % 2 ? -2.5 : 2.5);
@@ -471,7 +469,7 @@ export function buildFacade(x: Ctx): Path {
         }
         else if (era === 'r' && b.mezz === 'three') { sashWall16(st16, s0, s1, TILE1 + 0.2, top); kit.wall(path, z, a, L.ground, top, stuccoM, -0.4); }
         else { kit.wall(path, a, z, L.ground, top, lit('M' + era + L.steel + b.mezz, mezzTex(era, L, inner, top - L.ground, b.mezz)), 0.02); kit.wall(path, z, a, L.ground, top, stuccoM, -0.1); }
-        if (L.brick && b.mezz !== 'grille') kit.wall(path, a, z, L.brick[0], L.brick[1], brickM, 0.02, [s0 / 8, L.brick[0] / 8, s1 / 8, L.brick[1] / 8]);
+        if (L.brick && b.mezz !== 'grille') kit.wall(path, a, z, L.brick[0], L.brick[1], k < 21 ? steel : brickM, 0.02, [s0 / 8, L.brick[0] / 8, s1 / 8, L.brick[1] / 8]);
       } else if (b.mezz === 'win') {
         // 1923-26 office block between the floor beams at 11-12 ft and 27-28 ft (January 1923 photograph)
         kit.wall(path, a, z, L.ground + 1, 27, lit('M' + era + L.steel + 'win', mezzTex(era, L, inner, 27 - L.ground - 1, 'win')), 0.02);
@@ -500,24 +498,27 @@ export function buildFacade(x: Ctx): Path {
       if (b.beam) kit.panel(path, sm, b.beam === 'Advance Tickets' ? 11 : b.beam.length > 14 ? b.beam.length * 0.95 : Math.min(inner - 2, b.beam.length * 0.95 + 0.6), 1.15, L.ground - 1.25, beamText(b.beam), b.beam.length > 14 && b.beam !== 'Advance Tickets' ? 0.5 : 0.25);
       // ---- upper band: the ramps and concourse behind ----
       const top0 = L.brick ? L.brick[0] : L.mezz, u0 = L.brick ? L.brick[1] : L.mezz, beam = era === 'o' ? 1 : 2.2;
-      kit.box(path, sm, bw, beam, 0.9, u0, westG(k) ? bandG : steel, -0.2);
+      // the restoration's west side: the pale edge of the floor slab over a deep green beam (2024 photograph 8503, listed in facade2016.ts)
+      if (era === 'r' && k < 21) { kit.box(path, sm, bw, 1.85, 0.9, u0 - 0.85, steel, -0.2); kit.box(path, sm, bw, 1.2, 0.75, u0 + 1, sharedMat('f16Edge', () => mat({ color: 0x9fb0a2, roughness: 0.8 })), -0.2); }
+      else kit.box(path, sm, bw, beam, 0.9, u0, westG(k) ? bandG : steel, -0.2);
       // a pale ledge on the beam, and a wider one like a shelf over the ground-storey beam round the corner (2007 photograph)
       if (era === 'p') { kit.box(path, sm, bw, 0.3, 1.15, u0 + beam, ledgeM, -0.2); if (k >= 22 && k <= 34) kit.box(path, sm, bw + 0.1, 0.3, 2.4, L.ground, ledgeM, -0.1); }
       if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, b.mezz === 'precast' ? lit('M' + era + 'precast', mezzTex(era, L, inner, top0 - L.ground, 'precast')) : b.mezz === 'win' ? stuccoM : lit('precast', precastTex()), 0.02); kit.wall(path, s0, s1, u0, L.open, darkM, -5); kit.slab(path, s0, s1, u0 + beam, -5, 0, slabM); kit.slab(path, s0, s1, L.open, -5, 0, slabM, false); kit.wall(path, a, z, L.open - 4, L.open, chainM, 0, [0, 0, inner / 1.5, 4 / 1.5]); if (era === 'p') kit.box(path, sm, 0.2, 4, 0.2, L.open - 4, pipeM, 0); }
       else if (b.upper === 'solid') { kit.wall(path, a, z, u0 + beam, L.open, lit('infill', infillTex(L.stucco)), 0.02); kit.wall(path, z, a, u0 + beam, L.open, stuccoM, -0.1); }
       else {
-        kit.wall(path, s0, s1, u0, L.open, darkM, -9); kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false);
+        if (era === 'r') openLevel16(st16, k, s0, s1, u0 + beam, L.open, k < 21 || k > 29, railM);
+        else { kit.wall(path, s0, s1, u0, L.open, darkM, -9); kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false); }
         // Round the corner since 2016 there is no ramp in view: a deep girder and a green main under the ceiling, and pale braces
         // running down and back from the column heads (2019 and November 2025 photographs, above).
         if (era === 'r' && k >= 21 && k <= 29) {
           kit.box(path, sm, bw, 1.5, 0.8, L.open - 2.6, steel, -4.5); kit.box(path, sm, bw, 0.7, 0.7, L.open - 1.9, steel, -2);
           const br = steelMat(0xb9b3a2); quad([[s0 - 0.35, -2.5, L.open - 0.5], [s0 + 0.35, -2.5, L.open - 0.5], [s0 + 0.35, -8.8, u0 + beam + 3], [s0 - 0.35, -8.8, u0 + beam + 3]], br); quad([[s0, -2.5, L.open - 0.5], [s0, -2.5, L.open - 1.4], [s0, -8.8, u0 + beam + 2.1], [s0, -8.8, u0 + beam + 3]], br);
-        } else {
+        } else if (era !== 'r') {
           // the ramps behind: long flights climbing four bays one way and four back, each with its rail (the lengths are an estimate from
           // the 1951 and 2024 photographs, which show long even slopes)
           const lo = u0 + beam + 1.2, hi = L.open - 4.2, up = (q: number) => { const m = (((era === 'p' ? q - 2 : q) % 8) + 8) % 8; // 1960-2015: the flight that shows right of the marquee falls eastward over bays 30-33 (2007)
             return lo + (hi - lo) * (m < 4 ? m / 4 : 2 - m / 4); }, r0 = up(k), r1 = up(k + 1);
-          quad([[s0, -5.6, r0 - 0.9], [s1, -5.6, r1 - 0.9], [s1, -5.6, r1], [s0, -5.6, r0]], era === 'r' ? steel : slabM); quad([[s0, -5.6, r0 - 0.9], [s1, -5.6, r1 - 0.9], [s1, -9, r1 - 0.9], [s0, -9, r0 - 0.9]], slabM);
+          quad([[s0, -5.6, r0 - 0.9], [s1, -5.6, r1 - 0.9], [s1, -5.6, r1], [s0, -5.6, r0]], slabM); quad([[s0, -5.6, r0 - 0.9], [s1, -5.6, r1 - 0.9], [s1, -9, r1 - 0.9], [s0, -9, r0 - 0.9]], slabM);
           // 1960-2015 the ramps have solid stucco parapets, closed to the floor on the flight right of the marquee (2007 photograph); rails otherwise
           if (era === 'p') { const f = k >= 30 && k <= 33 ? [u0 + beam, u0 + beam] : [r0, r1], n = bw / 8; quad([[s0, -5.55, f[0]], [s1, -5.55, f[1]], [s1, -5.55, r1 + 3.4], [s0, -5.55, r0 + 3.4]], stuccoSlab, [0, 0, n, 0, n, 0.5, 0, 0.5]); }
           else quad([[s0, -5.6, r0], [s1, -5.6, r1], [s1, -5.6, r1 + 3.6], [s0, -5.6, r0 + 3.6]], railM, [0, 0, 3, 0, 3, 1, 0, 1]);
@@ -551,6 +552,7 @@ export function buildFacade(x: Ctx): Path {
       kit.box(path, s0, colW, L.top - cy0, era === 'r' ? 0.85 : 1.1, cy0, steel, -0.1);
       // round the curve the columns stop at the canopies and the stucco wall runs on unbroken to the sidewalk (2017 photographs)
       if (era === 'r' && !(ped(k - 1) || ped(k)) && b.ground !== 'gate' && b.ground !== 'roll' && b.ground !== 'open') kit.box(path, s0, colW + 0.1, cy0 - foot, 0.5, foot, stuccoM, -0.4);
+      if (era === 'r') splice16(st16, s0, L.brick![1] - 1.2);
       if (k === k1 && era === 'r') { const y = pierAt(k + 1, s1); kit.box(path, s1, colW, L.top - y, 0.85, y, steel, -0.1); }
       else if (k === k1) kit.box(path, s1, colW, L.top, 1.1, 0, steel, -0.1);
       // ---- signs and fittings ----
@@ -584,7 +586,7 @@ export function buildFacade(x: Ctx): Path {
   // wayfinding boards on the corner: first photographed in 2019 (research/img/p2/facade-new/2019_marquee-corner-from-clark_
   // 47996783347.jpg); none in the August 2016 photographs, and 2017-18 are held in that state (an assumption)
   if (x.year >= 2019) { kit.panel(path, bayLine(30.5) * bw, 13.5, 2.77, 29.4, lit('way12', wayTex('GATES 1&2', 'ADDISON & SHEFFIELD', true)), 0.25); kit.panel(path, bayLine(25.5) * bw, 13.5, 2.77, 29.4, lit('way45', wayTex('GATES 4&5', 'WAVELAND AVENUE', false)), 0.25); }
-  { const steel = steelMat(0x4b6659); buildWestDeck(kit, path, bw, x.year, alphaMat('fMeshRail#4b6659', meshRailTex('#4b6659'), { roughness: 0.6, metalness: 0.3 }), steel); }
+  { const hex = '#' + STEEL16.toString(16); buildWestDeck(kit, path, bw, x.year, alphaMat('fMeshRail' + hex, meshRailTex(hex), { roughness: 0.6, metalness: 0.3 }), steelMat(STEEL16)); }
   kit.build((g, m) => add('facade', g, m), mergeGeometries);
   { const pw = new Kit(); buildPlazaWest(pw, path, bw, x.year); pw.build((g, m) => add('gallagher', g, m), mergeGeometries); }
   return path;
