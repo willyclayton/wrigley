@@ -221,6 +221,12 @@ function palette(year: number): Palette {
     cloth: mute([['#ece9e0', 30], ['#d9d4c6', 10], ['#a9bdd2', 9], ['#b5b2aa', 7], ['#b39a78', 8], ['#7d6450', 6], ['#3a465e', 7], ['#2f5aa0', 5], ['#b8403c', 4], ['#d6be5e', 3], ['#c98a58', 2], ['#5f8a68', 3], ['#d0a6b2', 2], ['#2a2a2e', 4]], 0.3),
     hat: mute([['#1d3f8f', 40], ['#f0ede4', 22], ['#c2202a', 10], ['#d8c79a', 16], ['#8a8a86', 12]], 0.3), hatShare: 0.22, brim: false,
   };
+  // 1990-2007: still mostly white and pale shirts, with red and a little blue (outfield-from-home-1995.jpg: strong blue under 1% of the
+  // bleachers' pixels, red 12%; grandstand-from-right-1997.jpg: white 64%; junipers-2005.jpg: white 24%, blue 4%). The years between are assumed.
+  if (year < 2008) return {
+    cloth: mute([['#f3f0e8', 44], ['#dcd6c8', 9], ['#b9bdc2', 8], ['#c0392f', 9], ['#a9bfd8', 7], ['#2a4c94', 6], ['#26282d', 5], ['#c7a98a', 6], ['#33415c', 3], ['#d8bf66', 2], ['#5a8a63', 2], ['#8a6b9a', 1]], 0.25),
+    hat: mute([['#1d3f8f', 38], ['#f1eee6', 34], ['#c2302f', 12], ['#cdb890', 8], ['#26282d', 8]], 0.3), hatShare: 0.32, brim: false,
+  };
   return {
     cloth: mute([['#0e3386', 30], ['#f1eee6', 20], ['#cc3433', 9], ['#9aa3ad', 9], ['#23262c', 8], ['#6fa0d8', 7], ['#1b2a4e', 6], ['#3f7a4d', 2], ['#e3c24a', 2], ['#d98a3a', 2], ['#b58aa8', 2], ['#7a5a40', 3]], 0.45),
     hat: mute([['#0e3386', 62], ['#f1eee6', 14], ['#cc3433', 10], ['#1b1d22', 14]], 0.45), hatShare: 0.4, brim: false,
@@ -257,6 +263,7 @@ const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)')
 function pants(year: number): [string, number][] {
   if (year < 1946) return [['#2a2b2f', 30], ['#3a3631', 20], ['#4d4b47', 20], ['#5c5446', 12], ['#6e6a60', 10], ['#c9c2ae', 8]];
   if (year < 1970) return [['#3c3d40', 26], ['#5a564c', 18], ['#8a7d62', 18], ['#2b2d33', 16], ['#6c6f73', 12], ['#b8ab8a', 10]];
+  if (year >= 1990 && year < 2008) return [['#3f5b80', 22], ['#2f4a6e', 10], ['#c4b596', 18], ['#e4dfd2', 10], ['#cf9f80', 20], ['#6d7075', 8], ['#24262b', 6], ['#8f8064', 6]]; // summer games: shorts and bare legs among the denim (junipers-2005.jpg); the shares are assumed
   return [['#2f4a6e', 34], ['#3b5679', 14], ['#1f2a3c', 12], ['#24262b', 12], ['#8f8064', 10], ['#5d6066', 8], ['#b9ad90', 6], ['#6f7d8e', 4]];
 }
 

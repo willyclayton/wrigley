@@ -33,7 +33,8 @@ export const FIELD_MIN = -100, FIELD_SPAN = 560;
 export function fieldColors(year: number) {
   if (year < 1937) return { dirt: '#a78b68', grass: '#758042', grass2: '#6b763c' };
   if (year < 1970) return { dirt: '#b79a72', grass: '#708044', grass2: '#66773e' };
-  if (year < 2008) return { dirt: '#c2a57c', grass: '#737f45', grass2: '#6a7640' };
+  if (year < 1990) return { dirt: '#c2a57c', grass: '#737f45', grass2: '#6a7640' };
+  if (year < 2008) return { dirt: '#b98a63', grass: '#737f45', grass2: '#6a7640' }; // browner in outfield-from-home-1995 and grandstand-from-right-1997; placed at 1990
   if (year < 2015) return { dirt: '#b3845c', grass: '#6d7d42', grass2: '#62713b' };
   // 2015-: set against the two 2022 aerials put into plan (Wrigley_Field_in_line_with_home_plate.jpg, Wrigley_Field_S.jpg:
   // dirt 171,117,85 and grass 109,132,58 in the pictures, where the model gave 200,151,108 and 119,141,82)
@@ -50,8 +51,10 @@ export function fieldColors(year: number) {
 export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const era = year < 1937 ? 0 : year < 1990 ? 1 : year < 2008 ? 3 : year < 2018 ? 4 : year < 2022 ? 5 : 6;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
-  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1950 ? 7 : year < 1990 ? 11 : year < 2015 ? 15 : 11; // 2022 aerials: about 10-11 ft
-  return canvasTex('field5' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 2000 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
+  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11; // 2022 aerials: about 10-11 ft
+  // 1937-81: grass to the foot of the outfield wall and of the stands (outfield-postcard-1954.jpg, cubs-reds-1970.jpg, left-field-
+  // rooftops-1978.jpg; back to 1937 an assumption). The dirt track is first seen in 1988 (sandberg-at-bat-1988.jpg); 1982 is an assumption.
+  return canvasTex('field7' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -70,10 +73,9 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
         for (let i = -60; i < 60; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.022)' : 'rgba(0,30,0,0.03)'; c.fillRect(-700, i * 9, 1400, 9); }
         c.restore();
         for (let i = 0; i < 200; i++) patch(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 10 + hash(i * 7) * 34, 8 + hash(i * 11) * 20, hash(i) * 3, hash(i) > 0.5 ? '170,160,90' : '20,60,20', hash(i) > 0.5 ? 0.06 : 0.07);
-      } else if (era === 3) { // straight bands across the line from the plate to centre field
+      } else if (era === 3) { // straight bands across the line from the plate to centre field: 10 ft from light to light and only 2-3% of contrast, measured in outfield-from-home-1995.jpg (junipers-2005.jpg has the same narrow bands, with a fainter second set not drawn)
         c.save(); c.rotate(Math.PI / 4);
-        const bw = inner ? 9 : 16;
-        for (let i = -50; i < 50; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.06)' : 'rgba(0,30,0,0.07)'; c.fillRect(-700, i * bw, 1400, bw); }
+        for (let i = -20; i < 110; i++) { c.fillStyle = i & 1 ? 'rgba(255,255,210,0.035)' : 'rgba(0,30,0,0.045)'; c.fillRect(i * 5, -700, 5, 1400); }
         c.restore();
       } else if (era >= 5) {
         const LT = (a: number) => `rgba(214,236,150,${a})`, DK = (a: number) => `rgba(0,24,0,${a})`;
@@ -103,8 +105,8 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
       c.restore();
     }
     c.restore();
-    poly(); c.strokeStyle = year >= 2015 ? '#a4765f' : year >= 2000 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt through the 1980s, crushed red brick by the 2000s (1981, 1988, 2009 photographs)
-    c.lineJoin = 'round'; c.stroke(); // warning track / cinder path
+    poly(); c.strokeStyle = year >= 2015 ? '#a4765f' : year >= 1990 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt in 1988, red-brown by April 1994 (opening-day-1994.jpg, junipers-2005.jpg), placed at 1990
+    c.lineJoin = 'round'; if (track) c.stroke(); // warning track / cinder path
     // infield skin
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
     c.fillStyle = dirt; c.beginPath(); c.arc(42.78, 42.78, 95, 0, 7); c.fill(); c.restore();
@@ -917,13 +919,14 @@ export function seatAtlas(kind: 'chair' | 'bench', color: string, tread: string)
       for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(i) * 0.06})`; c.fillRect(0, B + hash(i * 3) * 64, w, 1); }
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(126, B, 2, B);                 // plank joint
     }
+    const closed = color === '#87918a'; // the closed centre-field benches of 1982-96: nobody on them, the light reaching the step behind, so they read as even grey-green stripes (outfield-from-home-1995.jpg)
     // seat-back rear / bench front
     if (kind === 'chair') {
       c.fillStyle = '#161917'; c.fillRect(0, 2 * B, w, B);
       for (let i = 0; i < 4; i++) { c.fillStyle = color; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.38)'; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) c.fillRect(i * 64 + 6, 2 * B + 2 + k * 11, 52, 1.5); }
     } else {
-      c.fillStyle = '#15181a'; c.fillRect(0, 2 * B, w, B);
-      c.fillStyle = color; c.fillRect(0, 2 * B, w, 9); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 2 * B + 6, w, 3);
+      c.fillStyle = closed ? '#5f695f' : '#15181a'; c.fillRect(0, 2 * B, w, B);
+      c.fillStyle = color; c.fillRect(0, 2 * B, w, closed ? 22 : 9); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 2 * B + (closed ? 19 : 6), w, 3);
       c.fillStyle = '#4c4f4c'; for (const x of [30, 158]) c.fillRect(x, 2 * B + 9, 6, B - 9); // supports
     }
     // riser
