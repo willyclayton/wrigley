@@ -22,7 +22,7 @@ Branch `realism-trees`. Judged in renders beside the photographs. Everything the
 
 ## Cost
 
-One frame at 1280 px wide, `engine.cost`, the build before this round against this branch. Three.js clears its count after the shadow pass, so shadow maps are not in these figures. Where frames differed, the larger is given.
+One frame at 1280 px wide, `engine.cost`, the build before this round against this branch. The count includes the shadow maps on frames that redraw them, so each figure is the largest of four frames with a shadow redraw forced. A frame that skips it can cost much less: the 1951 aerial falls to 567 calls and 4,282,769 triangles.
 
 | View | Calls before | Calls now | Triangles before | Triangles now |
 |---|---|---|---|---|
