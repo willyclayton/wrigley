@@ -401,7 +401,7 @@ export function buildFacade(x: Ctx): Path {
       if (b.ground === 'gate' || b.ground === 'roll' || b.ground === 'open') {
         const g0 = s0 + pierW / 2, g1 = s1 - pierW / 2, gh = L.ground - 1.3;
         kit.box(path, s0, pierW, L.ground, 1.7, 0, stuccoM, -1.3); if (k === k1 || bayOf(year, k + 1).ground !== b.ground) kit.box(path, s1, pierW, L.ground, 1.7, 0, stuccoM, -1.3);
-        kit.wall(path, g0, g1, gh, L.ground, L.band ? steelMat(L.band) : era === 'p' ? steel : stuccoM, 0.1);                                  // lintel
+        kit.box(path, (g0 + g1) / 2, g1 - g0, L.ground - gh, 0.6, gh, L.band ? steelMat(L.band) : era === 'p' ? steel : stuccoM, -0.5);         // lintel, solid so it is there from the concourse too
         kit.slab(path, g0, g1, gh, -7, 0.1, slabM, false);
         // One bay stands open for the walk in, as the gates are on a game day (arrival.ts walkBay). Gate 3 since 2016 (November
         // 2025 corner photo, catalog/facade-new.md); the same bay's gate or coiling grille from 1960; before that one of the
@@ -509,7 +509,7 @@ export function buildFacade(x: Ctx): Path {
       // ---- upper band: the ramps and concourse behind ----
       const top0 = L.brick ? L.brick[0] : L.mezz, u0 = L.brick ? L.brick[1] : L.mezz, beam = era === 'o' ? 1 : 2.2;
       kit.box(path, sm, bw, beam, 0.9, u0, westG(k) ? bandG : steel, -0.2);
-      if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, b.mezz === 'precast' ? lit('M' + era + 'precast', mezzTex(era, L, inner, top0 - L.ground, 'precast')) : lit('precast', precastTex()), 0.02); kit.wall(path, a, z, L.open - 4, L.open, darkM, -5); kit.wall(path, a, z, L.open - 4, L.open, alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 }), 0, [0, 0, inner / 1.5, 4 / 1.5]); }
+      if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, b.mezz === 'precast' ? lit('M' + era + 'precast', mezzTex(era, L, inner, top0 - L.ground, 'precast')) : lit('precast', precastTex()), 0.02); kit.wall(path, s0, s1, u0, L.open, darkM, -5); kit.slab(path, s0, s1, u0 + beam, -5, 0, slabM); kit.slab(path, s0, s1, L.open, -5, 0, slabM, false); kit.wall(path, a, z, L.open - 4, L.open, alphaMat('fChain', T.chainLinkTexture('#9aa29c', 0.9), { roughness: 0.5 }), 0, [0, 0, inner / 1.5, 4 / 1.5]); }
       else {
         kit.wall(path, s0, s1, u0, L.open, darkM, -9); kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false);
         // Round the corner since 2016 there is no ramp in view: a deep girder and a green main under the ceiling, and pale braces

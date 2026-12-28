@@ -2,7 +2,8 @@
 // are not drawn, only shapes) and looked at from the named views, the streets, the roofs, the seats and the air:
 //   holes     a surface with one face, seen from its back: it is not drawn, and whatever is behind shows through
 //   floating  solid pieces joined to nothing that reaches the ground (shapes laid out on a 1 ft grid)
-//   node scripts/holes.mjs [year ...]     (no years: all; OUT=file.json for the full list; MIN=pixels, default 60)
+//   node scripts/holes.mjs [year ...]     (no years: all; OUT=file.json for the full list; MIN=pixels, default 60;
+//                                          NEAR=u,v,y,feet names the separate pieces round a point)
 // Both name the line of code that made the shape. A wire fence or a leafy tree (a picture with see-through parts) holds things
 // up in the second test but hides nothing in the first; so does a face meant to be seen through from behind (front side only,
 // with shadowSide set to DoubleSide: the dark behind the closed gates in facade.ts).
@@ -34,6 +35,13 @@ const load = f => server.ssrLoadModule('/src/scene/' + f + '.ts'), P = await loa
 Error.stackTraceLimit = 14;
 const born = new WeakMap(), was = THREE.Mesh.prototype.updateMorphTargets; // called by every mesh's constructor
 THREE.Mesh.prototype.updateMorphTargets = function () { born.set(this, new Error()); return was.call(this); };
+// NEAR=u,v,y[,feet]: name every piece of a merged mesh with a corner that close to a point, and which way it faces
+const near = process.env.NEAR?.split(',').map(Number);
+if (near) { const K = (await load('exterior')).Kit.prototype, push = K.push, [u, v, y, r = 4] = near, c = geom.V(u, v, y);
+  K.push = function (m, g) { g.computeBoundingBox(); const e = g.boundingBox.clone(), n = g.attributes.normal; if (e.distanceToPoint(c) < r) { const er = new Error(); try { server.ssrFixStacktrace(er); } catch { /* raw lines */ }
+    const f = new Set(); for (let i = 0; i < n.count; i++) f.add([n.getX(i), -n.getZ(i), n.getY(i)].map(q => q.toFixed(1)).join(','));
+    console.log('NEAR', [...er.stack.matchAll(/src\/scene\/(\w+\.ts):(\d+)/g)].slice(0, 5).map(x => x[1] + ':' + x[2]).filter(x => !x.startsWith('exterior')).join(' < '), '| side', m.side, m.color?.getHexString?.(), '| box', [e.min.x, -e.max.z, e.min.y, e.max.x, -e.min.z, e.max.y].map(q => q.toFixed(1)).join(' '), '| faces', [...f].slice(0, 6).join(' ')); }
+    return push.call(this, m, g); }; }
 const whereMemo = new Map();
 const where = m => { const e = born.get(m); if (!e) return '?'; const raw = e.stack; if (whereMemo.has(raw)) return whereMemo.get(raw); try { server.ssrFixStacktrace(e); } catch { /* raw lines then */ }
   const at = [...e.stack.matchAll(/src\/scene\/(\w+\.ts):(\d+)/g)].map(x => x[1] + ':' + x[2]), s = [...new Set(at)].slice(0, 4).join(' < '); whereMemo.set(raw, s); return s; };

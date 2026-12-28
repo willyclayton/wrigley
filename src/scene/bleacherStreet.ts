@@ -269,6 +269,7 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     const side = (k: number) => sGate + op.handed * k;
     if (year >= 2015) {
       kit.panel(op, sGate, 15, 4.7, fh + 3.3, cut('bowtie', bowtieTex()), 1.9);
+      kit.box(op, sGate, 39.2, 3.1, 0.35, fh + 0.1, sharedMat('blBandBack', () => mat({ color: 0x1f3a2c, roughness: 0.7 })), 1.47); // the sign's case, seen from along the sidewalk
       kit.panel(op, sGate, 39, 3, fh + 0.15, sharedMat('blBandM', () => nightGlow(mat({ map: bleacherBandTex(), emissiveMap: bleacherBandTex(), emissive: 0xffffff, roughness: 0.6 }), 0.05, 0.9)), 1.85);
     } else if (year >= 2012) {
       kit.panel(op, side(-6), 10, 3.1, cy + 0.1, cut('bowtie', bowtieTex()), 1.9);
