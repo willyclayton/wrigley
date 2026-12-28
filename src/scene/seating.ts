@@ -68,7 +68,7 @@ class Quads {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setIndex(this.idx); g.computeVertexNormals();
+    g.setIndex(this.idx); g.computeVertexNormals(); g.userData.sheet = true; // steps with no underside: see twoFaced (park.ts)
     return g;
   }
 }

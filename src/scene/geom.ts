@@ -41,6 +41,8 @@ export interface Station { a: P2; b: P2; t: number }
  * the profile is a list of [distance from a, height] points. Every profile segment gets its own vertices so
  * faces stay crisp across the section but shade smoothly along the sweep.
  */
+/** A sweep that carries words, which would read backwards from behind: it keeps one face. */
+export const lettered = (g: THREE.BufferGeometry) => { g.userData.sheet = false; return g; };
 export function ribbon(st: Station[], profile: (D: number, s: Station, i: number) => P2[], uvScale: P2 = [1, 1], flip = false): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   // which way the sweep runs relative to its field-to-street axis decides the winding
@@ -77,6 +79,7 @@ export function ribbon(st: Station[], profile: (D: number, s: Station, i: number
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
+  g.userData.sheet = true; // one skin with no back: see twoFaced (park.ts)
   return g;
 }
 

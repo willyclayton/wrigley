@@ -278,7 +278,7 @@ export class Concourse2024 extends Concourse2016 {
   }
   /** A dome-shaded light: the rim of its shade at p, its stem up to `top` (4 July 2024, 28 September 2024, 4 January 2025). */
   dome(p: THREE.Vector3, top: number) {
-    const shade = new THREE.CylinderGeometry(0.17, 0.8, 0.46, 14, 1, true); shade.translate(p.x, p.y + 0.23, p.z); this.tint(shade, 0x1b2622);
+    const shade = new THREE.CylinderGeometry(0.17, 0.8, 0.46, 14, 1, true); shade.translate(p.x, p.y + 0.23, p.z); this.shade(shade, 0x1b2622);
     const neck = new THREE.CylinderGeometry(0.17, 0.17, 0.3, 10); neck.translate(p.x, p.y + 0.6, p.z); this.tint(neck, 0x1b2622);
     this.bar(p.clone().setY(p.y + 0.74), p.clone().setY(top), 0.06, 0.06, 0x2a2c2d);
     const lens = new THREE.CircleGeometry(0.75, 16); lens.rotateX(Math.PI / 2); lens.translate(p.x, p.y + 0.05, p.z); this.glow.push(lens.toNonIndexed());
