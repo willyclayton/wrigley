@@ -221,6 +221,12 @@ function palette(year: number): Palette {
     cloth: mute([['#ece9e0', 30], ['#d9d4c6', 10], ['#a9bdd2', 9], ['#b5b2aa', 7], ['#b39a78', 8], ['#7d6450', 6], ['#3a465e', 7], ['#2f5aa0', 5], ['#b8403c', 4], ['#d6be5e', 3], ['#c98a58', 2], ['#5f8a68', 3], ['#d0a6b2', 2], ['#2a2a2e', 4]], 0.3),
     hat: mute([['#1d3f8f', 40], ['#f0ede4', 22], ['#c2202a', 10], ['#d8c79a', 16], ['#8a8a86', 12]], 0.3), hatShare: 0.22, brim: false,
   };
+  // 1990-2007: still mostly white and pale shirts, with red and a little blue (outfield-from-home-1995.jpg: strong blue under 1% of the
+  // bleachers' pixels, red 12%; grandstand-from-right-1997.jpg: white 64%; junipers-2005.jpg: white 24%, blue 4%). The years between are assumed.
+  if (year < 2008) return {
+    cloth: mute([['#f3f0e8', 44], ['#dcd6c8', 9], ['#b9bdc2', 8], ['#c0392f', 9], ['#a9bfd8', 7], ['#2a4c94', 6], ['#26282d', 5], ['#c7a98a', 6], ['#33415c', 3], ['#d8bf66', 2], ['#5a8a63', 2], ['#8a6b9a', 1]], 0.25),
+    hat: mute([['#1d3f8f', 38], ['#f1eee6', 34], ['#c2302f', 12], ['#cdb890', 8], ['#26282d', 8]], 0.3), hatShare: 0.32, brim: false,
+  };
   return {
     cloth: mute([['#0e3386', 30], ['#f1eee6', 20], ['#cc3433', 9], ['#9aa3ad', 9], ['#23262c', 8], ['#6fa0d8', 7], ['#1b2a4e', 6], ['#3f7a4d', 2], ['#e3c24a', 2], ['#d98a3a', 2], ['#b58aa8', 2], ['#7a5a40', 3]], 0.45),
     hat: mute([['#0e3386', 62], ['#f1eee6', 14], ['#cc3433', 10], ['#1b1d22', 14]], 0.45), hatShare: 0.4, brim: false,
@@ -229,6 +235,17 @@ function palette(year: number): Palette {
 const HAIR = ['#2a2018', '#3c2c1c', '#151312', '#5a4630', '#8a6a3e', '#b9a98a', '#9a9a98', '#70401e'];
 const SKIN = ['#e6b99a', '#dca887', '#c98f6c', '#f0c8ac', '#a8714e', '#7a5238', '#e2b08e', '#d49a78'];
 function pick(list: [string, number][], h: number): string { let tot = 0; for (const [, w] of list) tot += w; let x = h * tot; for (const [c, w] of list) { x -= w; if (x <= 0) return c; } return list[0][0]; }
+
+/** The mean colour of a year's crowd as seen from far off (shirts, trousers, faces, heads), linear. A figure a few pixels high is
+ *  sampled at one or two points, so a far stand sparkled with full-strength shirts where the photographs show an even, muted
+ *  grain (upper-deck-panorama-2018.jpg, cubs-reds-1970.jpg). The far figures' colours are drawn toward this mean as they get
+ *  small on the screen; the average of the stand stays the same. How far is set by eye. */
+const crowdMean = { value: new THREE.Color(0.3, 0.3, 0.3) };
+function setCrowdMean(pal: Palette, trousers: [string, number][]) {
+  const c = new THREE.Color(), mean = (l: [string, number][]) => { const o = [0, 0, 0]; let t = 0; for (const [h, w] of l) { c.set(h); o[0] += c.r * w; o[1] += c.g * w; o[2] += c.b * w; t += w; } return o.map(x => x / t); };
+  const flat = (l: string[]) => mean(l.map(h => [h, 1] as [string, number])), a = mean(pal.cloth), b = mean(trousers), s = flat(SKIN), hair = flat(HAIR), hat = mean(pal.hat), k = pal.hatShare;
+  const m = [0, 1, 2].map(i => 0.5 * a[i] + 0.2 * b[i] + 0.14 * s[i] + 0.16 * (k * hat[i] + (1 - k) * hair[i])); crowdMean.value.setRGB(m[0], m[1], m[2], THREE.LinearSRGBColorSpace);
+}
 
 /** Phones get a lighter figure (100 to 116 triangles for 180 to 216, counted in the 2025 crowd). */
 /** The exponent g for a share of seats taken (see Crowd.seat). Solved against the seats of the model's park: their
@@ -246,6 +263,7 @@ const LITE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)')
 function pants(year: number): [string, number][] {
   if (year < 1946) return [['#2a2b2f', 30], ['#3a3631', 20], ['#4d4b47', 20], ['#5c5446', 12], ['#6e6a60', 10], ['#c9c2ae', 8]];
   if (year < 1970) return [['#3c3d40', 26], ['#5a564c', 18], ['#8a7d62', 18], ['#2b2d33', 16], ['#6c6f73', 12], ['#b8ab8a', 10]];
+  if (year >= 1990 && year < 2008) return [['#3f5b80', 22], ['#2f4a6e', 10], ['#c4b596', 18], ['#e4dfd2', 10], ['#cf9f80', 20], ['#6d7075', 8], ['#24262b', 6], ['#8f8064', 6]]; // summer games: shorts and bare legs among the denim (junipers-2005.jpg); the shares are assumed
   return [['#2f4a6e', 34], ['#3b5679', 14], ['#1f2a3c', 12], ['#24262b', 12], ['#8f8064', 10], ['#5d6066', 8], ['#b9ad90', 6], ['#6f7d8e', 4]];
 }
 
@@ -326,14 +344,15 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   if (kind === 'fans') m.map = fanKit();
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave;
+    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave; sh.uniforms.uMean = crowdMean;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\n' + SONG_UP + '\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nuniform vec3 uMean;\n' + SONG_UP + '\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
-      .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;');
+      .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = cw.x * iCloth + cw.y * iSkin + cw.z * iHat + cw.w * iPants + cw2 * iHair;'
+        + (close ? '' : '\n\t{ float far = 3.0 * projectionMatrix[1][1] / max(distance((modelMatrix * instanceMatrix[3]).xyz, cameraPosition), 1.0); vColor.rgb = mix(vColor.rgb, uMean, 0.55 * (1.0 - smoothstep(0.006, 0.022, far))); }'));
     if (close) dressFans(sh, kind === 'fans');
   };
-  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v3' : close ? 'close-v3' : 'crowd-v6';
+  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v3' : close ? 'close-v3' : 'crowd-v7';
   fanMaterials.set(kind, m); return m;
 }
 
@@ -597,7 +616,7 @@ export class Crowd {
   /** Keep-clear points (three.js coordinates): nobody is seated within `clear` ft, so a preset camera is not inside a head.
    *  Kept small: a wider ring left a visible block of empty benches round the bleacher viewpoint. */
   avoid: THREE.Vector3[] = []; clear = 6;
-  constructor(public year: number) { this.pal = palette(year); this.pantsPal = pants(year); }
+  constructor(public year: number) { this.pal = palette(year); this.pantsPal = pants(year); setCrowdMean(this.pal, this.pantsPal); }
   /** How full the park is: 0 empty, 1 every seat taken. The engine sets it from the featured game (crowdShare). */
   private gam = 1; private share = 0.7;
   setShare(share: number) { this.share = THREE.MathUtils.clamp(share, 0, 1); this.gam = gammaFor(this.share); }

@@ -76,7 +76,7 @@ function bowCap(w: number, sag: number, z0: number, y: number, up: boolean, seg 
 export function buildScoreboard(year: number, o: { home: string; vis: string }, steel: THREE.Material, chalk: THREE.Material, yaw = 0): THREE.Group {
   const sb = new THREE.Group();
   // face colour by era: olive before the 2010 repaint, darker blue-green after (research/catalog/scoreboard.md 3.2)
-  const Y0 = 60.5, bodyCol = year >= 2010 ? 0x2f4a3f : year >= 1944 ? 0x4a5a45 : 0x6a3b2b, TOP = Y0 + H, back = boardBackEra(year);
+  const Y0 = 60.5, bodyCol = year >= 2010 ? 0x243833 : year >= 1944 ? 0x4a5a45 : 0x6a3b2b, TOP = Y0 + H, back = boardBackEra(year);
   const plate = sharedMat('sbBody' + bodyCol, () => mat({ color: bodyCol, roughness: 0.6, metalness: 0.25, normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.2, 0.2) }));
   const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), plate); body.position.set(0, Y0 + H / 2, -D / 2);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ map: T.scoreboardTexture(year, o.home, o.vis), roughness: 0.65, metalness: 0.15 })); face.position.set(0, Y0 + H / 2, 0.06);

@@ -33,20 +33,28 @@ export const FIELD_MIN = -100, FIELD_SPAN = 560;
 export function fieldColors(year: number) {
   if (year < 1937) return { dirt: '#a78b68', grass: '#758042', grass2: '#6b763c' };
   if (year < 1970) return { dirt: '#b79a72', grass: '#708044', grass2: '#66773e' };
-  if (year < 2008) return { dirt: '#c2a57c', grass: '#737f45', grass2: '#6a7640' };
+  if (year < 1990) return { dirt: '#c2a57c', grass: '#737f45', grass2: '#6a7640' };
+  if (year < 2008) return { dirt: '#b98a63', grass: '#737f45', grass2: '#6a7640' }; // browner in outfield-from-home-1995 and grandstand-from-right-1997; placed at 1990
   if (year < 2015) return { dirt: '#b3845c', grass: '#6d7d42', grass2: '#62713b' };
-  return { dirt: '#b37c51', grass: '#677a39', grass2: '#5b6d32' };
+  // 2015-: set against the two 2022 aerials put into plan (Wrigley_Field_in_line_with_home_plate.jpg, Wrigley_Field_S.jpg:
+  // dirt 171,117,85 and grass 109,132,58 in the pictures, where the model gave 200,151,108 and 119,141,82)
+  return { dirt: '#a2673f', grass: '#5e7431', grass2: '#53672b' };
 }
 
 /** Top-down painting of the playing surface, drawn directly in field feet. Chalk lines are geometry (see `diamond`),
  *  so the sheet can stay at 2048 px. Mowing by era: hand-kept and patchy before the war; plain with faint mower passes
  *  through the 1980s (c.1954 postcard, 1970 and 1988 photographs: public/photos/cubs-reds-1970.jpg, sandberg-at-bat-1988.jpg);
- *  straight bands by 1995 (public/photos/outfield-from-home-1995.jpg), placed at 1990; the crossed pattern of recent seasons. */
+ *  straight bands by 1995 (public/photos/outfield-from-home-1995.jpg), placed at 1990; a crossed pattern from 2008, an
+ *  assumption. 2018-21: broad bands along and across the line to centre field with a large check on the infield (public/photos/
+ *  upper-deck-panorama-2018.jpg). 2022-: broad light and dark stripes along that line, 14 ft each, a fine check on the
+ *  infield (three aerials of 2022, put into plan; the same bright and dark bands seen edge on in video-board-and-ivy-2024.jpg). */
 export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
-  const era = year < 1937 ? 0 : year < 1990 ? 1 : year < 2008 ? 3 : 4;
+  const era = year < 1937 ? 0 : year < 1990 ? 1 : year < 2008 ? 3 : year < 2018 ? 4 : year < 2022 ? 5 : 6;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
-  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1950 ? 7 : year < 1990 ? 11 : 15;
-  return canvasTex('field4' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2000 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
+  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11; // 2022 aerials: about 10-11 ft
+  // 1937-81: grass to the foot of the outfield wall and of the stands (outfield-postcard-1954.jpg, cubs-reds-1970.jpg, left-field-
+  // rooftops-1978.jpg; back to 1937 an assumption). The dirt track is first seen in 1988 (sandberg-at-bat-1988.jpg); 1982 is an assumption.
+  return canvasTex('field8' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -65,10 +73,17 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
         for (let i = -60; i < 60; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.022)' : 'rgba(0,30,0,0.03)'; c.fillRect(-700, i * 9, 1400, 9); }
         c.restore();
         for (let i = 0; i < 200; i++) patch(hash(i * 3) * 480 - 70, hash(i * 5) * 480 - 70, 10 + hash(i * 7) * 34, 8 + hash(i * 11) * 20, hash(i) * 3, hash(i) > 0.5 ? '170,160,90' : '20,60,20', hash(i) > 0.5 ? 0.06 : 0.07);
-      } else if (era === 3) { // straight bands across the line from the plate to centre field
+      } else if (era === 3) { // straight bands across the line from the plate to centre field: 10 ft from light to light and only 2-3% of contrast, measured in outfield-from-home-1995.jpg (junipers-2005.jpg has the same narrow bands, with a fainter second set not drawn)
         c.save(); c.rotate(Math.PI / 4);
-        const bw = inner ? 9 : 16;
-        for (let i = -50; i < 50; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,210,0.06)' : 'rgba(0,30,0,0.07)'; c.fillRect(-700, i * bw, 1400, bw); }
+        for (let i = -20; i < 110; i++) { c.fillStyle = i & 1 ? 'rgba(255,255,210,0.035)' : 'rgba(0,30,0,0.045)'; c.fillRect(i * 5, -700, 5, 1400); }
+        c.restore();
+      } else if (era >= 5) {
+        const LT = (a: number) => `rgba(214,236,150,${a})`, DK = (a: number) => `rgba(0,24,0,${a})`;
+        const bands = (bw: number, along: boolean, a: number) => { for (let i = -52; i < 52; i++) { c.fillStyle = i & 1 ? LT(a) : DK(a * 1.15); if (along) c.fillRect(-700, i * bw, 1500, bw); else c.fillRect(i * bw, -700, bw, 1500); } };
+        c.save(); c.rotate(Math.PI / 4);
+        if (inner) { const bw = era === 5 ? 11 : 4.5; bands(bw, true, 0.065); bands(bw, false, 0.065); }
+        else if (era === 5) { bands(14, true, 0.07); bands(14, false, 0.05); }
+        else bands(14, true, 0.125);
         c.restore();
       } else { // crossed bands parallel to the two foul lines
         const bw = inner ? 9 : 15;
@@ -83,9 +98,15 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     // large-scale tone drift so the lawn is never one flat colour
     for (let i = 0; i < 40; i++) { const x = hash(i * 3.3) * 480 - 70, y = hash(i * 7.7) * 480 - 70, r = 40 + hash(i * 1.3) * 90; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, grass2 + '66'); g.addColorStop(1, grass2 + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
     mow(false);
+    if (era === 6) for (const lf of [true, false]) { // the foul grass is cut in narrow passes along each line (2022 aerials)
+      c.save(); c.beginPath(); if (lf) c.rect(-100, 12, 97, 400); else c.rect(12, -100, 400, 97); c.clip();
+      c.fillStyle = grass; c.fillRect(-100, -100, 560, 560);
+      for (let i = 0; i < 24; i++) { c.fillStyle = i & 1 ? 'rgba(214,236,150,0.07)' : 'rgba(0,24,0,0.08)'; if (lf) c.fillRect(-3 - (i + 1) * 3, 0, 3, 460); else c.fillRect(0, -3 - (i + 1) * 3, 460, 3); }
+      c.restore();
+    }
     c.restore();
-    poly(); c.strokeStyle = year >= 2000 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt through the 1980s, crushed red brick by the 2000s (1981, 1988, 2009 photographs)
-    c.lineJoin = 'round'; c.stroke(); // warning track / cinder path
+    poly(); c.strokeStyle = year >= 2015 ? '#a4765f' : year >= 1990 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt in 1988, red-brown by April 1994 (opening-day-1994.jpg, junipers-2005.jpg), placed at 1990
+    c.lineJoin = 'round'; if (track) c.stroke(); // warning track / cinder path
     // infield skin
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
     c.fillStyle = dirt; c.beginPath(); c.arc(42.78, 42.78, 95, 0, 7); c.fill(); c.restore();
@@ -93,7 +114,16 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     c.fillStyle = grass; c.fillRect(3, 3, 84, 84);
     c.save(); c.beginPath(); c.rect(3, 3, 84, 84); c.clip(); mow(true); c.restore();
     c.fillStyle = dirt;
-    for (const [x, y, r] of [[0, 0, 13], [90, 0, 13], [0, 90, 13], [90, 90, 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill();
+    // The skin and its cut-outs stop 3 ft outside each foul line (2022 aerials; no picture of another year shows dirt in foul
+    // ground at first or third, so held for all), and a strip of dirt about 6 ft wide joins them to the plate circle.
+    c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
+    for (const [x, y, r] of [[90, 0, 13], [0, 90, 13], [90, 90, 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    c.restore();
+    // Before 2015 the grass comes to within 1 to 2 ft of the chalk on the fair side (cubs-reds-1970.jpg, outfield-from-home-1995.jpg;
+    // outfield-postcard-1954.jpg looks the same). The change is placed at 2015, an assumption: 2022 shows 3 ft on each side.
+    const inside = year >= 2015 ? 6 : 4.8;
+    c.fillStyle = year >= 2015 ? '#b58259' : dirt; c.fillRect(-3, 11, inside, 95); c.fillRect(11, -3, 95, inside); c.fillStyle = dirt;
     if (keyhole) { c.save(); c.rotate(Math.PI / 4); c.fillRect(8, -2.2, 45, 4.4); c.restore(); } // worn path from plate to mound
     if (pens) for (const lf of [true, false]) {                                                   // bullpens along the foul lines (see park.ts PEN)
       const P = (d: number, o: number): [number, number] => lf ? [-o, d] : [d, -o];
@@ -404,7 +434,7 @@ export function scoreboardTexture(year: number, home: string, vis: string): THRE
     const line = (x0: number, y0: number, x1: number, y1: number, col = ink, wd = 0.22) => { c.strokeStyle = col; c.lineWidth = wd * F; c.beginPath(); c.moveTo(X(x0), Y(y0)); c.lineTo(X(x1), Y(y1)); c.stroke(); };
     // green face: a lighter olive before the 2010 repaint (1977 and 1997 photographs), a darker blue-green after (2013 and
     // 2025 photographs; research/catalog/scoreboard.md 3.2)
-    c.fillStyle = green ? (year >= 2010 ? '#2f4a3f' : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 6000, 0.04);
+    c.fillStyle = green ? (year >= 2010 ? '#243833' /* reads 41,58,57 in center-field-scoreboard-2025.jpg */ : '#4a5a45') : '#6a3b2b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 6000, 0.04);
     text(c, 'NATIONAL', 18.5, 2.1, 62, 'center', ink, 0.9); text(c, 'AMERICAN', 56.5, 2.1, 62, 'center', ink, 0.9); text(c, 'UMPIRES', 37.5, 2.4, 40);
     for (const x0 of [L, R]) {
       if (ruled) { for (let g = 0; g <= games; g++) line(x0, top + g * 2 * rh, x0 + 29.4, top + g * 2 * rh); for (const i of [3.5, 6.5, 9.5, 10.5]) line(xi(x0, i), top, xi(x0, i), bot); }
@@ -821,7 +851,7 @@ function turnedLeaf(x: number, y: number, w: number, h: number, g: number, lum: 
 /** Boston ivy: overlapping three-lobed leaves, lit from above, dark gaps. 1024 px = 16 ft along, 512 px = 12 ft up.
  *  `turning`: late September, some of it red and yellow (turnedLeaf). */
 export function ivyLeafTexture(turning = false): THREE.CanvasTexture {
-  return canvasTex(turning ? 'ivyLeafTurn' : 'ivyLeaf', 1024, 512, (c, w, h) => {
+  return canvasTex(turning ? 'ivyLeafTurn2' : 'ivyLeaf2', 1024, 512, (c, w, h) => {
     c.fillStyle = '#0f2410'; c.fillRect(0, 0, w, h);
     const leaf = (x: number, y: number, s: number, a: number, col: string, hi: string) => {
       c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col;
@@ -832,7 +862,7 @@ export function ivyLeafTexture(turning = false): THREE.CanvasTexture {
     for (let i = 0; i < 5200; i++) {
       const layer = i / 5200, x = hash(i * 3.17) * w, y = hash(i * 5.71) * h, g = hash(i * 9.3), s = 7 + hash(i * 2.3) * 7;
       const lum = 0.5 + layer * 0.55 + (g - 0.5) * 0.25; // later leaves sit on top and catch more light
-      const col = (turning && turnedLeaf(x, y, w, h, g, lum)) || rgb(30 * lum + g * 26, 92 * lum + g * 34, 20 * lum + g * 12), hi = `rgba(190,220,130,${0.10 + layer * 0.12})`;
+      const col = (turning && turnedLeaf(x, y, w, h, g, lum)) || rgb(38 * lum + g * 22, 76 * lum + g * 24, 18 * lum + g * 10) /* a dark olive: outfield-from-home-1995, video-board-and-ivy-2024 */, hi = `rgba(190,220,130,${0.10 + layer * 0.12})`;
       for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -20 && x + ox < w + 20 && y + oy > -20 && y + oy < h + 20) leaf(x + ox, y + oy, s, Math.PI + (g - 0.5) * 1.6, col, hi);
     }
     blotches(c, w, h, 40, 0.16, 12, 30, 90);
@@ -892,17 +922,20 @@ export function seatAtlas(kind: 'chair' | 'bench', color: string, tread: string)
       for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(0,0,0,${0.03 + hash(i) * 0.06})`; c.fillRect(0, B + hash(i * 3) * 64, w, 1); }
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(126, B, 2, B);                 // plank joint
     }
+    // The closed centre-field benches: nobody on them, the light reaching the step behind, so they read as even stripes, grey-green
+    // in 1982-96 (outfield-from-home-1995.jpg) and olive over dark brown in 1952-66 (outfield-postcard-1954.jpg).
+    const closed = color === '#87918a' ? '#5f695f' : color === '#7d8a55' ? '#4b4630' : null;
     // seat-back rear / bench front
     if (kind === 'chair') {
       c.fillStyle = '#161917'; c.fillRect(0, 2 * B, w, B);
       for (let i = 0; i < 4; i++) { c.fillStyle = color; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.38)'; c.fillRect(i * 64 + 6, 2 * B + 2, 52, 44); c.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) c.fillRect(i * 64 + 6, 2 * B + 2 + k * 11, 52, 1.5); }
     } else {
-      c.fillStyle = '#15181a'; c.fillRect(0, 2 * B, w, B);
-      c.fillStyle = color; c.fillRect(0, 2 * B, w, 9); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 2 * B + 6, w, 3);
+      c.fillStyle = closed ?? '#15181a'; c.fillRect(0, 2 * B, w, B);
+      c.fillStyle = color; c.fillRect(0, 2 * B, w, closed ? 22 : 9); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 2 * B + (closed ? 19 : 6), w, 3);
       c.fillStyle = '#4c4f4c'; for (const x of [30, 158]) c.fillRect(x, 2 * B + 9, 6, B - 9); // supports
     }
     // riser
-    c.fillStyle = tread; c.fillRect(0, 3 * B, w, B);
+    c.fillStyle = kind === 'bench' && color === '#343f39' ? '#39423d' : tread; c.fillRect(0, 3 * B, w, B); // 2015-: the bleachers read dark green from the field (2024)
     c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(0, 3 * B, w, B);
     c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(0, 3 * B, w, 5);
     speckle(c, w, w, 2600, 0.06, 21);
