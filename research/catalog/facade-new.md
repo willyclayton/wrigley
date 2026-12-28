@@ -36,6 +36,35 @@ Addison stations (EST): 0–100 curve; 100–390 straight grandstand wall; 390�
 
 ---
 
+### Wall outline and bays, remeasured December 2026 (replaces the counts above)
+
+- **Outline**: OpenStreetMap way 1265638385 (ODbL), moved into the model's feet by the transform in `scripts/build-context.mjs`. It is
+  `STREET_WALL` in `src/scene/park.ts`. The older offset line was up to 3 ft too far out on the west side and 6.6 ft too far in at Clark and Addison.
+- **Length and bays**: 1083 ft in 56 bays of 19.34 ft. Bay 0 is the Waveland end, the numbers run past Clark/Addison to Sheffield. On the
+  August 2022 aerial (`Wrigley_Field_NE.jpg`) eleven corner columns come out 0.97 to 1.04 bays apart. Dormer south corners stand on lines 3, 9 and 17.
+- **Cameras** (model feet; position, look-at, horizontal field of view, roll):
+  2018 lawn photo (-396.9, 107.7, 6.0), (-217.2, 189.6, 38.0), 53.04, 0.60, misses up to 3.3 px at 1280 wide;
+  2024 north-end photo (-362.0, 116.5, 5.8), (-198.9, 228.8, 33.9), 38.26, 0.52, rms 2.3 px;
+  2022 aerial (-408.2, -410.4, 223.5), (197.3, 190.6, 0), 65.9, 0.1, about half a bay low near bays 8 to 11.
+
+### The plaza deck, 2017 on (`src/scene/westDeck.ts`)
+
+Bay, then feet out from the wall; heights in feet. Plan from the map, heights and order from
+`2018_west-from-plaza-lawn_43344192702.jpg` and `2024_west-north-end-sandberg_54288845405.jpg`.
+
+| Part | Measured |
+|---|---|
+| Outer edge | (11.35, 25.3) (12.57, 24.8) (13.8, 23.9) (14.3, about 22) |
+| Deck | floor 27.4, underside of girder 24.8, rail top 31.7 |
+| Legs | bays 11.4, 12.45, 13.55, about 24 out; a fourth at the south end is assumed |
+| Mid level | beam 12.3 to 14.3 on the leg line, mesh rail to about 19; depth back to the wall assumed |
+| Gates | on the leg line, two leaves a bay, top about 9.6; star bands at top and foot |
+| Brick pier (2018) | from the north leg to about bay 11.9, about 11 high; not drawn |
+| North stair | low landing bays 10.35 to 10.8, floor 7.3 on brick; flight south to the mid level at the north leg; flight back north to a landing 20 (2024) to 22 (2018) up; flight south to the deck. How the low landing is reached is not seen |
+| South stair | landing bays 14.7 to 15.55, 12 to 21 out, 18 to 20 up; the rest repeats the north stair, an assumption |
+| Sign | globe bays 12.74 to 13.09, 13.5 to 17.2 up; letters 13.22 to 14.33, capitals 14.0 to 16.6 |
+| Roofed stands | two, roofs 35.5 up; bays good to about half a bay (aerial drift) |
+
 ## 2. Vertical bands (sidewalk to roof)
 
 ### 2a. Marquee corner (curved, Gate 3) — N25, M19, `2024_marquee-cubs-win_54300316640.jpg`
@@ -305,7 +334,7 @@ ornamental green gates under the lintel; a "mastercard" panel on the gate in 201
 2. Which numbered gate is which beyond Gate 3 (1 vs 2, 4 vs 5, the Gallagher Way gate number).
 3. Exterior signs of the premier clubs (none legible). Only "…PREMIER ENTRANCE" lettering on glass was seen.
 4. Statue Row positions 2022+ (Williams, Santo, Jenkins); Harry Caray is the bleacher agent's subject.
-5. Bay counts are ±2 on Addison and the west side; a vertical aerial or the Sanborn-based plan should fix them.
+5. Settled December 2026: 56 bays, see "Wall outline and bays" in section 1.
 6. Brick course count and bond confirmed only from two oblique close-ups; a square-on close photo is needed.
 7. 2015 and early-2016 scaffolded states: titles identified but not fetched ("Wrigley Field construction, Chicago (16399661309)", "20150716 09 Wrigley Field", "20150920 05 Wrigley Field", "20160413 10 Wrigley Field", "Wrigley Field marquee removed for renovation 02", "Triangle Plaza construction IMG 23xx/25xx/26xx" series, Aug 2016).
 8. When the west-side lattice truss was covered with fascia panels (2018–2024) and when the Toyota panel changed (2016–2019).

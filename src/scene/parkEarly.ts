@@ -1,9 +1,9 @@
 import { clothMat, flagGeo, WIND_YAW } from './cloth';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { EARLY_FRAME, P2, Station, V, dist, flatPoly, lerp2, ribbon } from './geom';
+import { EARLY_FRAME, P2, Station, V, dist, flatPoly, lerp2, lettered, ribbon } from './geom';
 import * as T from './textures';
-import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat, viewSpots } from './park';
+import { Adder, ParkOpts, QuadList, alphaMat, bank, brickMat, concreteMat, diamond, mat, plankMat, sharedMat, steelMat, twoFaced, viewSpots } from './park';
 import { staff } from './staff';
 import { Crowd, buildSeating } from './seating';
 import { walkFor } from './arrival';
@@ -64,7 +64,7 @@ export function fieldOutline(year: number): P2[] { return [...standStations().ma
 export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   const park = new THREE.Group(); park.name = 'park-' + year; placeEarly(park);
   const add: Adder = (feature, geo, material, opts = {}) => {
-    const m = new THREE.Mesh(geo, material); m.userData.feature = feature;
+    twoFaced(geo, material); const m = new THREE.Mesh(geo, material); m.userData.feature = feature;
     m.castShadow = opts.cast ?? true; m.receiveShadow = opts.receive ?? true; park.add(m); return m;
   };
   const steel = steelMat(0x3b4a44);
@@ -161,7 +161,7 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     // the same block with two to a bay and no awnings; when that changed is not known, so the 1914 look is held to 1922.
     // Its roof follows the underside of the seating bank back 24 ft.
     const off = st.filter(s => s.t >= 0.62 && s.t <= 0.8), O0 = 12.8, O1 = 27, soffit = under;
-    add('facade', ribbon(off, () => [[DEPTH + 0.4, O0], [DEPTH + 0.4, O1]], [124 / 12, O1 - O0]), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
+    add('facade', lettered(ribbon(off, () => [[DEPTH + 0.4, O0], [DEPTH + 0.4, O1]], [124 / 12, O1 - O0])), sharedMat('officeEarly', () => mat({ map: TE.officeTexture(), side: THREE.DoubleSide })));
     add('facade', ribbon(off, () => [[DEPTH + 0.4, O1], [DEPTH - 24, soffit(DEPTH - 24) - 0.5], [DEPTH - 24, O0], [DEPTH + 0.4, O0]], [9, 13]), sharedMat('officeEarlyRoof', () => mat({ color: 0xcfcbbd, side: THREE.DoubleSide })));
     {
       const aw = new QuadList(), len = [0]; for (let k = 1; k < off.length; k++) len.push(len[k - 1] + dist(at2(off[k - 1], DEPTH), at2(off[k], DEPTH)));
@@ -333,6 +333,13 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
     sign('cement', 100, 302.2, 24, 30, 5, 0, [['UNIVERSAL PORTLAND CEMENT', 0.34], ['USED IN FEDERAL BALL PARK', 0.3]]);
     sign('blome', 100, 302.2, 15.5, 18, 6, 0, [['ERECTED BY', 0.13], ['BLOME SINEK CO.', 0.26], ['BUILDING CONSTRUCTION', 0.17], ['CITY HALL SQUARE BLDG. CHICAGO', 0.12]]);
     sign('bismarck', SHEFF + 86, 190, 44, 25, 10, -Math.PI / 2, [['BISMARCK', 0.3], ['GARDEN', 0.3], ['BROADWAY AND GRACE STS.', 0.14]]);
+    // it stands on a timber frame: three posts and two rails behind the boards, the posts carried down into the building (the
+    // photographs show the face only: an assumption)
+    {
+      const fr: THREE.BufferGeometry[] = [], bx = (dv: number, y: number, w: number, h: number) => { const g = new THREE.BoxGeometry(0.6, h, w); g.translate(SHEFF + 86.4, y, -(190 + dv)); fr.push(g); };
+      for (const dv of [-10.5, 0, 10.5]) bx(dv, 24, 0.6, 48); for (const y of [40.5, 47.5]) bx(0, y, 24, 0.4);
+      add('oldFence', mergeGeometries(fr)!, plankMat('#6d5f4a'));
+    }
   } else {
     // wooden bleachers from the left-field corner to centre, on the site of the seminary buildings
     wall(line(x => [x, WAVE], -FRONT - 60, SHEFF), [0, 1], 12, brick);

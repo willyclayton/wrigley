@@ -222,6 +222,7 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
     const n = 8, w = (s1 - s0) / n;
     kit.wall(op, s0, s1, 0, 7.2, dark, 1.2); kit.slab(op, s0, s1, 7.2, 0, 5.2, grey, false); kit.slab(op, s0, s1, 12, 0, 5.2, grey);
     for (let i = 0; i < n; i++) kit.wall(op, s0 + i * w, s0 + (i + 1) * w, 7.2, 12, grey, 5.2, [0, 0, 1, 1]);
+    for (const s of [s0 + 0.15, s1 - 0.15]) kit.box(op, s, 0.3, 4.78, 5.18, 7.21, grey, 2.6); // the ends of the canopy, closed
     for (let i = 0; i <= n; i++) kit.box(op, s0 + i * w, i === 0 ? 7 : 1.4, 7.2, i === 0 ? 5 : 3.6, 0, grey, i === 0 ? 2.6 : 3.2);
     for (let i = 0; i < n; i++) if (i % 2) kit.panel(op, s0 + (i + 0.5) * w, w - 2.2, 3.4, 3.4, sharedMat('oldGateTix', () => mat({ map: signTex('oldGateTix', { w: 256, h: 128, bg: '#cfcabb', lines: [], extra: (c, cw, ch) => { for (const f of [0.28, 0.72]) { c.fillStyle = '#1d2326'; c.fillRect(cw * f - 34, 22, 68, 84); c.strokeStyle = '#2f4a3c'; c.lineWidth = 6; c.strokeRect(cw * f - 34, 22, 68, 84); } } }), roughness: 0.8 })), 1.3);
     kit.wall(op, s0, s1, 7.2, 8, sharedMat('oldGateBand', () => mat({ color: 0x1f3a2c, roughness: 0.7 })), 5.25, [0, 0, 1, 1]);
@@ -330,17 +331,23 @@ export function bleacherStreet(park: THREE.Group, x: Ctx) {
       // end of the bleacher wall: a black picket fence about 8 ft high in front of a green steel stair that climbs east to
       // the deck at the corner; the east pavilion (a plaque and a flush door); the dark green portal lettered LEFT FIELD GATE
       // over four bays of ornamental gates, the west bay the open lane; the west pavilion, TICKETS over two windows. Brick
-      // pavilions about 13.5 ft high with tile coping on a pale stone base. Distances along the street: +/- 10 ft.
-      const lf = x.lf, stone = concreteMat('#c9c3b4'), E0 = 45, E1 = 60, W0 = 98, W1 = 114, back = -9.3;
+      // pavilions about 13.5 ft high with tile coping on a pale stone base. Distances along the street are from the 2022 aerial
+      // (research/img/1988-2025/Wrigley_Field_S.jpg, its camera solved), +/- 5 ft, and agree with the columns of the 2018 picture.
+      // In 2022 the header is gone: dark steel, brick piers at the columns, and HORIZON over LEFT FIELD GATE in separate letters on a
+      // beam across the middle. When that came between 2018 and 2022 is unknown; 2022 is the first year seen (an assumption).
+      const lf = x.lf, stone = concreteMat('#c9c3b4'), E0 = 50, E1 = 73, W0 = 123, W1 = 145, horizon = year >= 2022, back = -9.3;
       for (const [c, w] of [[(E0 + E1) / 2, E1 - E0], [(W0 + W1) / 2, W1 - W0]] as [number, number][]) {
         kit.box(lf, c, w, 13.5, 9, 0, x.brick, back, 8); kit.box(lf, c, w + 0.3, 1.5, 9.3, 0, stone, back - 0.15); kit.box(lf, c, w + 0.9, 0.55, 9.9, 13.5, tile, back - 0.45);
       }
       const n = 4, w = (W0 - E1) / n;
-      kit.box(lf, (E1 + W0) / 2, W0 - E1, 2, 0.7, 8.5, green, -1); for (let i = 0; i <= n; i++) kit.box(lf, E1 + i * w, 0.7, 8.5, 0.7, 0, green, -1);
+      kit.box(lf, (E1 + W0) / 2, W0 - E1, horizon ? 1 : 2, 0.7, 8.5, green, -1); for (let i = 0; i <= n; i++) kit.box(lf, E1 + i * w, 0.7, 8.5, 0.7, 0, green, -1);
       for (let i = 0; i < n - 1; i++) kit.panel(lf, E1 + (i + 0.5) * w, w - 0.7, 8, 0, lattice, -0.9);
-      kit.panel(lf, (E1 + W0) / 2, 15, 0.95, 9.05, cut('letLFG', lettersTex('LEFT FIELD GATE', '#f4f2ea', 0.6, 0.15)), -0.25);
+      if (horizon) {
+        for (let i = 1; i <= n; i++) { kit.box(lf, E1 + i * w, 2.2, 8.5, 2.2, 0, x.brick, -1.8, 8); kit.box(lf, E1 + i * w, 2.5, 0.4, 2.5, 8.5, stone, -1.95); }
+        kit.panel(lf, 100, 20, 1.9, 11.6, cut('letHorizon', lettersTex('HORIZON', '#f4f5f3', 0.25, 0.17)), -0.1); kit.panel(lf, 100, 12, 0.75, 10.2, cut('letLFG22', lettersTex('LEFT FIELD GATE', '#d8c68e', 0.6, 0.13)), -0.1);
+      } else kit.panel(lf, (E1 + W0) / 2, 15, 0.95, 9.05, cut('letLFG', lettersTex('LEFT FIELD GATE', '#f4f2ea', 0.6, 0.15)), -0.25);
       // the rule boards hung under each end of the header: white lines on green, too small to read at this scale
-      for (const c of [E1 + 4, W0 - 4]) kit.panel(lf, c, 3, 2, 6.4, lit('ruleBoard', ruleBoardTex()), -0.25);
+      if (!horizon) for (const c of [E1 + 4, W0 - 4]) kit.panel(lf, c, 3, 2, 6.4, lit('ruleBoard', ruleBoardTex()), -0.25);
       kit.panel(lf, (W0 + W1) / 2, 5, 1.3, 8.2, lit('ticketsBand', ticketsTex()), -0.25); for (const dx of [-1.8, 1.8]) kit.panel(lf, (W0 + W1) / 2 + dx, 2, 3.5, 3.4, lit('tktWin', ticketWindowTex()), -0.25);
       kit.panel(lf, E0 + 4, 2.5, 5, 3, sharedMat('blPlaque', () => mat({ color: 0x1f3a2c, roughness: 0.6 })), -0.25);
       kit.panel(lf, E1 - 4, 3.2, 7, 0, sharedMat('blFlushDoor', () => mat({ color: 0x1d3527, roughness: 0.7 })), -0.25);

@@ -7,6 +7,7 @@ import { blockText, brickBond, brickBondNormal, ironTex, rollDoorTex, signTex, s
 import { Kit, Path } from './exterior';
 import { alphaMat, concreteMat, mat, sharedMat, steelMat } from './park';
 import { nightGlow } from './daylight';
+import { buildWestDeck } from './westDeck';
 
 // The street wall of the grandstand, bay by bay, from the left-field end on Waveland down the west side, round the
 // Clark and Addison corner and along Addison to Sheffield. Heights are above the sidewalk.
@@ -63,7 +64,8 @@ export function bayOf(year: number, k: number): Bay {
       // four ticket bays under grilles, next to the brick and paired windows of the curve (2024 photograph research/img/p2/
       // facade-new/2024_west-elevation-tickets-grilles_8506.jpg); the curve's first bay is a fifth, above
       if (k >= 19) b.ground = 'tix';
-      else if (k === 13 || k === 14) { b.ground = 'gate'; b.mezz = 'open'; b.skirt = false; }   // gate on the plaza
+      // open to the concourse behind the plaza deck, whose gates hang between its own legs (2018 photograph from the lawn: westDeck.ts)
+      else if (k >= 11 && k <= 14) { b.ground = 'open'; b.mezz = 'open'; b.skirt = false; }
       // north end, counted from the left-field end (2024_west-north-end-sandberg_54288845405.jpg; three solid bays in 2018 too): open
       // steel, a plain wall, two grilles, then three solid bays with three dark windows each. 2016-17 held the same: an assumption
       else if (k >= 6 && k <= 8) b.mezz = 'three';
@@ -182,12 +184,12 @@ function mezzTex(era: FacadeEra, L: Look, wFt: number, hFt: number, kind: Mezz =
 }
 /** Top band: one long pale panel in a steel frame (1960-2015), or cream panels between green rails (2016). */
 function fasciaTex(era: FacadeEra, L: Look): THREE.CanvasTexture {
-  return T.canvasTex('fFascia2' + era + L.steel, 512, 104, (c, w, h) => {
+  return T.canvasTex('fFascia3' + era + L.steel, 512, 104, (c, w, h) => {
     const fr = '#' + L.steel.toString(16).padStart(6, '0');
     c.fillStyle = fr; c.fillRect(0, 0, w, h);
     if (era === 'r') { // cream panels in a green frame: a cornice over them, a deeper beam under them (2019, 2024 and 2025 photographs)
       stuccoRect(c, 16, 14, w - 32, h - 38, '#ebe7da');
-    } else stuccoRect(c, 8, 12, w - 16, h - 24, era === 'p' ? '#d6d6d8' : L.stucco);
+    } else stuccoRect(c, 8, 12, w - 16, h - 24, era === 'p' ? '#f0f0ee' : L.stucco);
     c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(0, h - 5, w, 5);
   }, false);
 }
@@ -305,9 +307,9 @@ function ticketLettersTex(): THREE.CanvasTexture {
 /** Open coiling grille: horizontal rods at 2 in, short vertical links at 9 in staggered row by row (2010 close-up,
  *  research/img/p2/facade-old/2010_rollgrille_close_4437328948.jpg). One tile is 1.5 ft wide by 1 ft high. */
 function coilGrilleTex(): THREE.CanvasTexture {
-  return T.canvasTex('coilGrille', 72, 48, (c, w, h) => {
+  return T.canvasTex('coilGrille2', 72, 48, (c, w, h) => {
     // opaque, the gaps painted as the dark concourse behind: alpha-tested 2-in rods vanish at street distance
-    c.fillStyle = '#16191a'; c.fillRect(0, 0, w, h); c.fillStyle = '#8e9497';
+    c.fillStyle = '#16191a'; c.fillRect(0, 0, w, h); c.fillStyle = '#4a4f51';
     for (let r = 0; r < 6; r++) { const y = r * h / 6; c.fillRect(0, y, w, 2); for (let x = (r % 2) * w / 4; x < w; x += w / 2) c.fillRect(x, y, 2, h / 6); }
   });
 }
@@ -469,7 +471,7 @@ export function buildFacade(x: Ctx): Path {
         else if (b.mezz === 'open' || b.mezz === 'chain') {
           kit.wall(path, s0, s1, L.ground, top, darkM, -9); kit.slab(path, s0, s1, L.ground + 0.4, -9, 0, slabM);
           const r0 = (L.ground + top) / 2 + (k % 2 ? 2.5 : -2.5), r1 = (L.ground + top) / 2 + (k % 2 ? -2.5 : 2.5);
-          quad([[s0, -6, r0], [s1, -6, r1], [s1, -6, r1 - 0.9], [s0, -6, r0 - 0.9]], slabM);
+          quad([[s0, -6, r0], [s1, -6, r1], [s1, -6, r1 - 0.9], [s0, -6, r0 - 0.9]], slabM); quad([[s0, -6, r0 - 0.9], [s1, -6, r1 - 0.9], [s1, -9, r1 - 0.9], [s0, -9, r0 - 0.9]], slabM); // the ramp's edge and its underside, back to the wall
           if (b.mezz === 'chain') kit.wall(path, a, z, L.ground, top, chainM, 0, [0, 0, inner / 1.5, (top - L.ground) / 1.5]); else kit.wall(path, a, z, L.ground + 0.4, L.ground + 4.2, railM, 0, [0, 0, 3, 1]);
         }
         else kit.wall(path, a, z, L.ground, top, lit('M' + era + L.steel + b.mezz, mezzTex(era, L, inner, top - L.ground, b.mezz)), 0.02);
@@ -540,6 +542,8 @@ export function buildFacade(x: Ctx): Path {
       // ---- column on the bay line ----
       const cy0 = b.gy ?? (b.ground === 'gate' || b.ground === 'roll' || b.ground === 'open' || (k > 0 && bayOf(year, k - 1).ground !== 'wall' && era === 'r') ? L.ground : era === 'r' ? L.ground : 0);
       kit.box(path, s0, colW, L.top - cy0, 1.1, cy0, steel, -0.1);
+      // under the columns that stop at the skirt the stucco wall runs on unbroken to the sidewalk (2017 and 2024 west-side photographs)
+      if (era === 'r' && cy0 > 0 && b.ground !== 'gate' && b.ground !== 'roll' && b.ground !== 'open') kit.box(path, s0, colW + 0.1, cy0, 0.5, 0, stuccoM, -0.4);
       if (k === k1) kit.box(path, s1, colW, L.top, 1.1, 0, steel, -0.1);
       // ---- signs and fittings ----
       if (b.sign) {
@@ -570,6 +574,7 @@ export function buildFacade(x: Ctx): Path {
   // wayfinding boards on the corner: first photographed in 2019 (research/img/p2/facade-new/2019_marquee-corner-from-clark_
   // 47996783347.jpg); none in the August 2016 photographs, and 2017-18 are held in that state (an assumption)
   if (x.year >= 2019) { kit.panel(path, bayLine(30.5) * bw, 13.5, 2.77, 29.4, lit('way12', wayTex('GATES 1&2', 'ADDISON & SHEFFIELD', true)), 0.25); kit.panel(path, bayLine(25.5) * bw, 13.5, 2.77, 29.4, lit('way45', wayTex('GATES 4&5', 'WAVELAND AVENUE', false)), 0.25); }
+  { const steel = steelMat(0x4b6659); buildWestDeck(kit, path, bw, x.year, alphaMat('fMeshRail#4b6659', meshRailTex('#4b6659'), { roughness: 0.6, metalness: 0.3 }), steel); }
   kit.build((g, m) => add('facade', g, m), mergeGeometries);
   return path;
 }

@@ -191,6 +191,13 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - `clarkE(n)` is Clark's centreline; `clarkEdge(n) = clarkE(n) + 34` is the east edge of its sidewalk.
   - Marquee at grid (-147,-174). `ADDISON_N=-251`, `WAVE_S=366`.
 - **Turning a plane to face a map direction** `(nu, nv)`: `mesh.rotation.y = Math.atan2(nu, -nv)`. Use `plate()` / `roofBoard()` in `context.ts`.
+- **Things that seem to float are mostly surfaces seen from behind.** `ribbon()` and the seat steps make one skin with no back. With a
+  front-only material the skin is not drawn from behind, so posts, rails and copings above it hang in the air (the left-field corner
+  from the 1952 Rooftop view, 27 Dec 2026).
+  - Such shapes are tagged `userData.sheet`, and `twoFaced` (`park.ts`), called by every `add`, turns their material two-sided.
+  - A ribbon that carries words must be wrapped in `lettered()` (`geom.ts`), or the words read backwards from behind.
+  - `node scripts/holes.mjs [year ...]` builds each year without a browser and lists what vanishes from behind and what is joined to
+    nothing, with the line of code. Run it after any change to shapes. It does not judge how things look: still render.
 - **Mirrored text is the most common bug.**
   - `ribbon(st, profile, uvScale, flip)`: a vertical segment faces the field by default. Use `flip=true` to face the concourse or street. A negative `uvScale[0]` mirrors u.
   - `GB.wall(a, b, ...)` is single-sided.

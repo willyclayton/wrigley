@@ -17,7 +17,7 @@ import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import type { Man } from './bronze';
 import { Crowd } from './seating';
-import { viewSpots } from './park';
+import { twoFaced, viewSpots } from './park';
 import { walkFor } from './arrival';
 import { streetVendors } from './streetVendors';
 import { Path, clipLine, joinLines, joinTracks, trains } from './city';
@@ -421,7 +421,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const net = network(data);
   const era = year < 1930 ? 'early' : year < 1970 ? 'mid' : 'late';
   const add = (feature: string, geo: THREE.BufferGeometry, m: THREE.Material, cast = true) => {
-    const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = feature; mesh.castShadow = cast; mesh.receiveShadow = true; g.add(mesh); return mesh;
+    twoFaced(geo, m); const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = feature; mesh.castShadow = cast; mesh.receiveShadow = true; g.add(mesh); return mesh;
   };
   /** Geometry buckets, one mesh per feature and material. */
   const buckets = new Map<string, { gb: GB; feat: string; m: THREE.Material; cast: boolean }>();

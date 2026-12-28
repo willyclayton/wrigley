@@ -39,7 +39,7 @@ const within = (L: P2[]) => (s: Station) => L.some(r => s.t >= r[0] && s.t <= r[
 
 /** Rear wall of the deck, 31 ft high from the ramps to the eave, one bay of 13 ft to the tile. */
 function rearTexture(kind: 'plain' | 'west' | 'addison' | 'club'): THREE.CanvasTexture {
-  return T.canvasTex('rear19' + kind, 256, 512, (c, w, h) => {
+  return T.canvasTex('rear19b' + kind, 256, 512, (c, w, h) => {
     const Y = (ft: number) => h - ft / 31 * h, X = (ft: number) => ft / 13 * w;
     const rect = (x0: number, x1: number, y0: number, y1: number, f: string | CanvasGradient) => { c.fillStyle = f; c.fillRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); };
     c.fillStyle = kind === 'plain' ? '#a9a699' : CREAM; // (2018: a darker grey-beige than the dormers in front of it)
@@ -50,9 +50,9 @@ function rearTexture(kind: 'plain' | 'west' | 'addison' | 'club'): THREE.CanvasT
       // 2018: plain stucco up to a strip of mesh between green posts, under a green eave
       rect(0, 13, 23.5, 30, g); mesh(23.5, 30); rect(0, 13, 23.1, 23.6, GREEN); for (const x of [0, 6.5]) rect(x, x + 0.5, 23.5, 30, GREEN);
     } else if (kind === 'west') {
-      // 2022: mesh and window panels with green posts over the cream wall
-      rect(0, 13, 17, 30, g); mesh(17, 30); rect(0, 13, 16.7, 17.2, GREEN); rect(0, 13, 23.4, 23.8, GREEN);
-      for (const x of [0, 4.33, 8.67]) rect(x, x + 0.45, 17, 30, GREEN);
+      // a strip of mesh about 6 ft high between green posts, the seat backs behind it, over the cream wall (2024_west-north-end-sandberg_54288845405.jpg)
+      rect(0, 13, 23.8, 30, g); for (let x = 0.2; x < 13; x += 0.62) rect(x, x + 0.5, 24.6, 26, 'rgba(126,142,148,0.55)'); mesh(23.8, 30);
+      rect(0, 13, 23.3, 23.8, '#8c8b80'); rect(0, 0.45, 23.3, 30, GREEN); for (const x of [4.33, 8.67]) rect(x, x + 0.12, 23.8, 30, '#a9ada8');
     } else if (kind === 'addison') {
       // 2022: green segmental hoods over dark openings, a glazed strip under the eave
       rect(0, 13, 17, 30, g); rect(0, 13, 16.7, 17.2, GREEN);
@@ -85,10 +85,83 @@ const nameFlag = (name: string) => T.canvasTex('nameflag' + name, 200, 112, (c, 
 export interface Rear { year: number; up: Station[]; path: Path; upB: (D: number, s?: Station) => number; roofB: (D: number, s?: Station) => number; CONC: number; roofMat: THREE.Material;
   add: (feature: string, geo: THREE.BufferGeometry, m: THREE.Material, o?: { cast?: boolean; receive?: boolean }) => THREE.Mesh; fixUV: (m: THREE.Mesh) => void }
 
-/** The wall's kind along the stand. */
-export function rearWall({ year, up, upB, roofB, CONC, add, fixUV }: Rear) {
+/** Pieces of the deck's rear wall by kind, each with its texture running 0 to 1 across and up. */
+function wallCells<K extends string>({ up, upB, roofB, CONC }: Rear) {
+  const lots = new Map<K, THREE.BufferGeometry[]>(), T0 = up[0].t, T1 = up[up.length - 1].t; // short of 0 to 1 when only one side is built
+  const at = (t: number) => {
+    let i = 0; while (i < up.length - 2 && up[i + 1].t < t) i++;
+    const p = up[i], q = up[i + 1], k = Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t || 1)));
+    const on = (s: Station) => { const D = dist(s.a, s.b), d = upB(D, s); return { p: lerp2(s.a, s.b, d / D), y: roofB(D, s) }; }, a = on(p), b = on(q);
+    return { p: lerp2(a.p, b.p, k), y: lerp(a.y, b.y, k) };
+  };
+  const cell = (k: K, t0: number, t1: number) => {
+    t0 = Math.max(T0, t0); t1 = Math.min(T1, t1); if (t1 - t0 < 0.002) return;
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [], n = 3;
+    for (let i = 0; i <= n; i++) { const s = at(lerp(t0, t1, i / n)); pos.push(s.p[0], CONC + 4, -s.p[1], s.p[0], s.y, -s.p[1]); uv.push(i / n, 0, i / n, 1); if (i) { const j = i * 2; idx.push(j - 2, j, j - 1, j - 1, j, j + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const l = lots.get(k); if (l) l.push(g); else lots.set(k, [g]);
+  };
+  return { lots, cell };
+}
+
+/** The ten glazed bays behind home, 1988-2018: their first and last joints, and one bay, by t. Read off the 2007 photograph
+ *  (research/img/p2/facade-old/2007_clark_addison_overall_highsm64239.jpg) with a camera fitted to 13 columns of the street wall. */
+const GLAZED: P2 = [0.4116, 0.5786], GBAY = (GLAZED[1] - GLAZED[0]) / 10;
+/** North of this the wall is open steel (2018 and 2024 west-side photographs). */
+const OPEN_N = 0.131;
+
+/** One bay of the rear wall since the 1988 roof works, 31 ft from the ramps to the eave.
+ *  g: two big panes about 5.6 ft high in pale frames, 3 ft under the eave, over a pale sill and a blind arch with a thin dark green hood
+ *  (2005, 2007 and October 2016). m: the bay at each end of the glass, mesh over stucco. x: a strip of mesh with the seat backs behind it,
+ *  open below, with arched green braces (2007 beside the glass; 2018 and 2024 at the left-field end). */
+function glazedBay(kind: 'g' | 'm' | 'x', wall: string, steel: string): THREE.CanvasTexture {
+  return T.canvasTex('rear88' + kind + wall + steel, 320, 620, (c, w, h) => {
+    const Y = (ft: number) => h - ft * 20, rect = (x0: number, x1: number, y0: number, y1: number, f: string | CanvasGradient) => { c.fillStyle = f; c.fillRect(x0 * w, Y(y1), (x1 - x0) * w, Y(y0) - Y(y1)); };
+    const pale = '#dcdad3', arch = (x0: number, x1: number, foot: number) => { c.beginPath(); c.moveTo(x0 * w, Y(foot)); c.lineTo(x0 * w, Y(16)); c.quadraticCurveTo(w / 2, Y(22.6), x1 * w, Y(16)); c.lineTo(x1 * w, Y(foot)); };
+    rect(0, 1, 0, 31, kind === 'x' ? '#1a201e' : wall);
+    if (kind === 'g') {
+      rect(0, 1, 21.4, 28.6, pale);
+      const g = c.createLinearGradient(0, Y(28), 0, Y(22.2)); g.addColorStop(0, '#3f5666'); g.addColorStop(0.6, '#5f7986'); g.addColorStop(1, '#46565c');
+      for (const x of [0.045, 0.51]) { rect(x, x + 0.445, 22.2, 28, g); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x * w, Y(28), 0.445 * w, 4); }
+      c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(0, Y(21.4), w, 4);
+      for (const x of [0, 0.965]) rect(x, x + 0.035, 15.8, 21.4, pale); // the pilaster between two arches
+      c.fillStyle = 'rgba(0,0,0,0.07)'; arch(0.1, 0.9, 0); c.closePath(); c.fill(); c.strokeStyle = '#1f3a2c'; c.lineWidth = 7; c.beginPath(); c.moveTo(0.1 * w, Y(16)); c.quadraticCurveTo(w / 2, Y(22.6), 0.9 * w, Y(16)); c.stroke();
+    } else {
+      const top = kind === 'm' ? 21 : 23.6, g = c.createLinearGradient(0, Y(29), 0, Y(top)); g.addColorStop(0, '#161b1a'); g.addColorStop(1, '#3a403d'); rect(0, 1, top, 29, g);
+      for (let x = 6; x < w; x += 13) { c.fillStyle = 'rgba(126,142,148,0.55)'; c.fillRect(x, Y(25.6), 10, 30); } // seat backs
+      c.save(); c.beginPath(); c.rect(0, Y(29), w, Y(top) - Y(29)); c.clip(); c.strokeStyle = 'rgba(150,158,152,0.3)'; c.lineWidth = 1; for (let k = -160; k < w + 160; k += 8) { c.beginPath(); c.moveTo(k, Y(top)); c.lineTo(k + 160, Y(top) - 160); c.moveTo(k, Y(top)); c.lineTo(k - 160, Y(top) - 160); c.stroke(); } c.restore();
+      for (const x of [0.33, 0.66]) rect(x, x + 0.008, top, 29, '#a9ada8');
+      if (kind === 'x') {
+        rect(0, 1, 22.6, 23.6, '#8c8b80'); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, Y(22.6), w, 14); // the edge of the top step
+        c.strokeStyle = '#59605a'; c.lineWidth = 9; for (const q of [15.5, 9.5]) { c.beginPath(); c.moveTo(0, Y(q)); c.lineTo(w, Y(q)); c.stroke(); } c.lineWidth = 6; c.beginPath(); c.moveTo(w * 0.1, Y(22)); c.lineTo(w * 0.5, Y(9.5)); c.stroke();
+        c.strokeStyle = steel; c.lineWidth = 7; c.beginPath(); c.moveTo(0, Y(16)); c.quadraticCurveTo(w * 0.1, Y(21.4), w / 2, Y(21.6)); c.quadraticCurveTo(w * 0.9, Y(21.4), w, Y(16)); c.stroke();
+        rect(0, 1, 0, 6.5, '#6f6d64');
+      } else { c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 3; arch(0.1, 0.9, 0); c.stroke(); }
+      for (const x of [0, 0.975]) rect(x, x + 0.025, kind === 'm' ? top : 0, 29, steel);
+    }
+    rect(0, 1, 28.6, 31, steel); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, Y(28.6), w, 5);
+    if (kind !== 'x') T.speckle(c, w, h, 2400, 0.04);
+  });
+}
+
+/** Rear wall 1988-2018. The glass over the corner stands from the 1988 press box works (the year is an assumption) to the 2018-19 rebuild: it is
+ *  there in 2005, 2007 and October 2016. The open sides before 2016 are carried back from 2018 and out from the 2007 photograph's edges. */
+export function rearGlazed(o: Rear) {
+  const { year, add } = o, { lots, cell } = wallCells<'g' | 'm' | 'x'>(o), steel = year >= 2016 ? STEEL16 : '#1f3a2c', wall = T.archWallKey(year);
+  for (let i = 0; i < 10; i++) cell('g', GLAZED[0] + i * GBAY, GLAZED[0] + (i + 1) * GBAY);
+  const side = (t0: number, t1: number) => { const n = Math.max(1, Math.round((t1 - t0) / GBAY)); for (let i = 0; i < n; i++) cell('x', lerp(t0, t1, i / n), lerp(t0, t1, (i + 1) / n)); };
+  if (year < 2016) { cell('m', GLAZED[0] - GBAY, GLAZED[0]); cell('m', GLAZED[1], GLAZED[1] + GBAY); side(0, GLAZED[0] - GBAY); side(GLAZED[1] + GBAY, 1); }
+  else side(0, OPEN_N);
+  for (const [k, g] of lots) add('upperDeck', mergeGeometries(g)!, sharedMat('rear88' + k + wall + steel, () => mat({ map: glazedBay(k, wall, steel), roughness: k === 'g' ? 0.6 : 0.9, side: THREE.DoubleSide })));
+}
+
+/** Rear wall from 2016, by its kind along the stand: open steel at the left-field end, then stucco under a strip of mesh; the glass over the corner to 2018. */
+export function rearWall(o: Rear) {
+  const { year, up, upB, roofB, CONC, add, fixUV } = o;
+  if (year < REAR_NEW) rearGlazed(o);
+  else { const { lots, cell } = wallCells<'x'>(o); for (let i = 0; i < 8; i++) cell('x', OPEN_N * i / 8, OPEN_N * (i + 1) / 8); for (const [k, g] of lots) add('upperDeck', mergeGeometries(g)!, sharedMat('rear19' + k, () => mat({ map: glazedBay(k, CREAM, GREEN), roughness: 0.9, side: THREE.DoubleSide }))); }
   const kind = (s: Station) => (year < REAR_NEW ? 'plain' : s.t < CLUB_T[0] ? 'west' : s.t < CLUB_T[1] ? 'club' : 'addison') as Parameters<typeof rearTexture>[0];
-  for (const k of ['plain', 'west', 'club', 'addison'] as const) for (const run of splitRuns(up, s => kind(s) === k))
+  for (const k of ['plain', 'west', 'club', 'addison'] as const) for (const run of splitRuns(up, s => s.t >= OPEN_N - 0.006 && kind(s) === k && !(year < REAR_NEW && s.t > GLAZED[0] + 0.006 && s.t < GLAZED[1] - 0.006)))
     fixUV(add('upperDeck', ribbon(run, (D, s) => [[upB(D, s), roofB(D, s)], [upB(D, s), CONC + 4]], [13, 9999]), sharedMat('rearWall' + k, () => mat({ map: rearTexture(k) }))));
 }
 
@@ -225,4 +298,60 @@ export function angledPoles(year: number, path: Path, add: Rear['add']) {
   }
   add('facade', mergeGeometries(rods)!, sharedMat('anglePole', () => mat({ color: 0xb9bcbd, roughness: 0.35, metalness: 0.6 })));
   add('facade', mergeGeometries(balls)!, sharedMat('angleBall', () => mat({ color: 0xc09a3e, roughness: 0.35, metalness: 0.7 })));
+}
+
+/** What stands between the ramp dormers on the deck's rear wall, one letter to a bay: o an open arch, w a pair of small windows. Counted
+ *  on the 1951 Grogan aerial and checked on the 1958 one, which agree on all four runs that both show. The run before the first dormer has two arches in
+ *  1951; the dormer's place here leaves room for one. */
+const REAR_RUNS = ['o', 'oooo', 'oowwwwoo', 'ooooo', 'oooooooo', 'oooooo', 'owwwwwoo', 'oooowo', 'oo'];
+
+/** One bay of the rear wall as in 1951 and 1958, 31 ft from the ramps to the eave: the arch is open from just over the terrace roof
+ *  to about 4 ft under the eave, with the ramp's parapet and the roof's braces in the dark behind it. */
+function openBay(kind: 'o' | 'w' | 'p', wall: string): THREE.CanvasTexture {
+  return T.canvasTex('rearOpen' + kind + wall, 192, 384, (c, w, h) => {
+    const Y = (ft: number) => h - ft / 31 * h; c.fillStyle = wall; c.fillRect(0, 0, w, h);
+    const arch = (g: number) => { c.beginPath(); c.moveTo(w * 0.2 - g, Y(6)); c.lineTo(w * 0.2 - g, Y(23.6)); c.quadraticCurveTo(w / 2, Y(29.4) - g * 2, w * 0.8 + g, Y(23.6)); c.lineTo(w * 0.8 + g, Y(6)); c.closePath(); };
+    if (kind === 'o') {
+      const g = c.createLinearGradient(0, Y(26), 0, Y(6)); g.addColorStop(0, '#0c1110'); g.addColorStop(1, '#2b312f');
+      c.save(); arch(0); c.clip(); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(120,130,122,0.45)'; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.2, Y(9)); c.lineTo(w * 0.8, Y(25)); c.moveTo(w * 0.8, Y(9)); c.lineTo(w * 0.2, Y(25)); c.stroke();
+      c.fillStyle = 'rgba(150,152,142,0.5)'; c.fillRect(0, Y(10), w, Y(6) - Y(10));
+      c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(w * 0.2, 0, 7, h); // the wall's thickness, in shade
+      c.restore(); c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 2; arch(1); c.stroke();
+    } else if (kind === 'w') {
+      c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 3; arch(0); c.stroke();
+      for (const x of [0.3, 0.55]) { c.fillStyle = '#26302d'; c.fillRect(w * x, Y(17.5), w * 0.15, Y(12.5) - Y(17.5)); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(w * x, Y(15), w * 0.15, 2); }
+    }
+    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, w, 10); T.speckle(c, w, h, 1600, 0.05);
+  });
+}
+
+/** Rear wall of the deck to 1987: seen on the c.1938 and c.1950 postcards, the 1939 snapshot and the 1951 and 1958 aerials. Carrying it back to
+ *  1927 and on to the 1988 roof works is an assumption: no photograph of it is known for those years. */
+export function rearOpenArches(o: Rear) {
+  const { year, add } = o, { lots, cell } = wallCells<'o' | 'w' | 'p'>(o);
+  const HALF = 0.0095; // half a dormer
+  REAR_RUNS.forEach((run, i) => {
+    const t0 = i ? DORMERS[i - 1] + HALF : 0, t1 = i < DORMERS.length ? DORMERS[i] - HALF : 1, w = (t1 - t0) / run.length;
+    [...run].forEach((k, j) => cell(k as 'o' | 'w', t0 + j * w, t0 + (j + 1) * w));
+    if (i < DORMERS.length) cell('p', DORMERS[i] - HALF, DORMERS[i] + HALF);
+  });
+  const wall = T.archWallKey(year);
+  for (const [k, g] of lots) add('upperDeck', mergeGeometries(g)!, sharedMat('rearOpen' + k + wall, () => mat({ map: openBay(k, wall), roughness: 0.93, side: THREE.DoubleSide })));
+}
+
+/** Bare white poles on the roofs, 1938-87: one to a bay along the street edge of the ramp roof and one to two bays along the back of the main
+ *  roof, with a pipe rail there (c.1938 and c.1950 postcards, 1951 and 1958 aerials; held to the 1988 works, an assumption).
+ *  About 9 ft high by eye against the wall. */
+export function roofPoles({ up, path, upB, roofB, CONC, add }: Rear) {
+  const g: THREE.BufferGeometry[] = [], bw = path.len / BAYS, stick = (x: number, y: number, z: number) => { const c = new THREE.CylinderGeometry(0.08, 0.13, 9, 5); c.translate(x, y + 4.5, z); g.push(c); };
+  const T0 = up[0].t, T1 = up[up.length - 1].t;
+  for (let k = 1; k < BAYS; k++) {
+    const t = k / BAYS; if (t < T0 || t > T1) continue;
+    const p = path.pos(bayLine(k) * bw, -0.6, CONC + 0.6); stick(p.x, p.y, p.z);
+    if (k % 2) continue;
+    const s = up.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), D = dist(s.a, s.b), q = lerp2(s.a, s.b, upB(D, s) / D); stick(q[0], roofB(D, s) + 1, -q[1]);
+  }
+  add('roof', mergeGeometries(g)!, sharedMat('terPole', () => mat({ color: 0xf2f2ee, roughness: 0.5, metalness: 0.3 })));
+  add('roof', ribbon(up, (D, s) => [[upB(D, s) + 0.9, roofB(D, s) + 1.2], [upB(D, s) + 0.9, roofB(D, s) + 4]], [6, 2.8]), alphaMat('rail-roof51', T.railTexture('#e6e4da')), { cast: false });
 }

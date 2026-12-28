@@ -28,7 +28,7 @@ const SILL = 36, STUB = 4.5, BEAM = 27, TOP = 35, ROWS = [28.9, 32.3, 35.7], AHE
 export function buildLightTowers(park: THREE.Group, year: number, up: Station[], upB: (D: number, s?: Station) => number, roofAt: (s: Station, d: number) => number) {
   const legM = sharedMat('lightsteel3', () => mat({ color: 0xdfe5e8, metalness: 0.1, roughness: 0.6 }));
   const railM = alphaMat('rail-light', T.railTexture('#dfe5e8'));
-  const shellM = sharedMat('lampShell', () => mat({ color: 0xb9bdbb, metalness: 0.35, roughness: 0.45 }));
+  const shellM = sharedMat('lampShell', () => mat({ color: 0xb9bdbb, metalness: 0.35, roughness: 0.45, side: THREE.DoubleSide, shadowSide: THREE.BackSide })) /* half shells, open to the field */;
   const own = (g: THREE.Object3D) => g.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.userData.feature = 'lights'; m.castShadow = true; } });
 
   for (const side of [0, 1] as const) {
