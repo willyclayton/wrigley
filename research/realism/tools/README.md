@@ -1,0 +1,20 @@
+# Tools of the realism pass
+
+Working scripts, kept so that the measuring can go on. They are rough: most hold one photograph's points in the code.
+
+- They were written to run from the repo root and read each other from `/tmp/wrig`. Copy this folder there first: `mkdir -p /tmp/wrig && cp research/realism/tools/* /tmp/wrig/`.
+- The `.npy` cameras they load are in `solved.json`. Save a list back with `numpy.save` if a script asks for its file.
+- The photographs are in `research/img/` (not in git); `research/catalog/` and `new-photos.md` give their addresses.
+- `cmp.cjs` and `chk.cjs` need Playwright in `/tmp/wrig/pw` and a Chrome listening on 127.0.0.1:9333.
+
+| File | Use |
+|---|---|
+| `build.sh`, `cmp.cjs`, `chk.cjs` | Build and serve; photograph beside model (`shots.json`); page errors for a year |
+| `loose.mjs`, `loose2.mjs`, `what.mjs`, `all3.sh` | What stands near a point, what is loose, the hole check over all years |
+| `ortho22.py`, `osmplan.py`, `plan22c.py` | An aerial flattened to a plan; mapped outlines at the same scale |
+| `crop.py`, `cols.py`, `rect.py` | Enlarge, sample colours, flatten a wall |
+| `fitbk*.py`, `rd7*.py`, `rdbk.py`, `rd22.py` | The 2018 Banks photograph: camera, then the office's measures |
+| `zfit*.py`, `zach.py`, `drum.py`, `hcam.py`, `hz22*.py`, `hzread.py`, `shopfr.py`, `let.py` | Hotel Zachary |
+| `fit07b.py`, `t17fit.py`, `t24fit.py`, `w18fit.py`, `s24fit.py`, `fit22c.py`, `bay22.py`, `t18ray.py` | Cameras for the west wall, the corner and the aerials |
+| `bkpose.mjs`, `bkp2.mjs`, `bkfit.mjs`, `lamp18.py`, `mast.py`, `st.py`, `hb.py`, `fitpy.py` | Statue pose, lampposts, masts, stage, pylon |
+| `osm.json`, `osmfit.py` | Map data, [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL |

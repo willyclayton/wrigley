@@ -2,6 +2,8 @@
 
 This is a working notebook for whoever picks up the model next. It records what the photographs settled, which sources held up, the traps in the code, and the open questions. The detailed per-photo evidence is in `research/catalog/*.md`. This file says where to look and what was concluded.
 
+**The realism pass (from 27 Dec 2026)** has its own folder, `research/realism/`. Start with `rendering.md`: why things floated, how renders are checked against photographs, the numbers, and what still looks wrong. `YEAR-AUDIT.md` lists the differences by year.
+
 ## 1. Method that works
 
 1. **Survey photos by subject, not by era.** Agents briefed per subject (facade, interior, scoreboard, street walls, outfield rooftops, Gallagher Way, Clark Street, the 2025 park) each produced a `catalog/<subject>.md` table: what the model shows, what the dated photo shows, and what to change, with UNKNOWN where no photo settles it. The briefs are `catalog/BRIEF.md` and `catalog/BRIEF3.md`. Reuse that format.
@@ -198,6 +200,8 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - A ribbon that carries words must be wrapped in `lettered()` (`geom.ts`), or the words read backwards from behind.
   - `node scripts/holes.mjs [year ...]` builds each year without a browser and lists what vanishes from behind and what is joined to
     nothing, with the line of code. Run it after any change to shapes. It does not judge how things look: still render.
+  - It is wrong about two things: a see-through picture over a one-faced shape reads as a hole (put a plain solid shape under it), and pieces
+    cut off by its grid's edge (u = -329 or 488) read as loose. Gaps under about a foot get past it. More in `realism/rendering.md`.
 - **`cast` is a reserved word in GLSL.** Used as a variable in `far.ts`, it stopped the shader compiling and the whole far city vanished,
   while the page still loaded. Read the console as well as the picture.
 - **Mirrored text is the most common bug.**
@@ -613,8 +617,9 @@ Six testers (words, code, the sweep, the field, the walk, the street) and three 
 - **The buildings of 1990 and later are built in `modern.ts`, not painted**: the office on Gallagher Way (`office.ts`), Hotel Zachary, Addison & Clark, the newer flats. It works as `houses.ts` does and shares its `Walls`: a panel per storey with a `PANE` kind (curtain wall, strip window, hotel room, shop, balcony...) and a `SKIN` (bronze, terracotta boards, brick, precast...). Rooms, desks, blinds, curtains and lamps are worked out in the shader, in feet. The second wall atlas (512 x 1024, color and relief) and the hotel's seven pictures are gone.
   - **How strongly glass mirrors has to be set in two places in three.js r187**: `material.specularColorBlended` for lamps and `material.specularColor` for the sky (`RE_IndirectSpecular_Physical`). With only the first set, the office's windows stayed black by day and nothing complained.
   - Coated glass mirrors about a fifth of the light, plain glass a twentieth. The mirrored sky is cut off below the roofs across the way (`top` in `MAIN`), which is why the low windows look dark and the high ones blue, as in 2018.
-  - Raise 'modern-v1' and 'roof-v1' in `customProgramCacheKey` when those shaders change.
-- **The office** is drawn from four photographs, listed at the head of `office.ts`; its outline and steps are OpenStreetMap's. Heights were scaled from the 2018 photograph (8.1 px to the foot), good to about 2 ft.
+  - Raise the number of 'modern-v2' and 'roof-v2' in `customProgramCacheKey` when those shaders change.
+- **The office** is drawn from four photographs, listed at the head of `office.ts`; its outline and steps are OpenStreetMap's. Its heights were scaled from the 2018 photograph with a camera that assumed them, and are too low. Solved again from mapped positions only (28 Dec 2026), the front is 76.2 ft high (72.6 in the model), the set-back floor 92.2 (84) and the roof box 108.3 (100), good to about 2 ft; **not yet in the code**.
+- **Hotel Zachary** is its own module since 27 Dec 2026 (`zachary.ts`), measured from an aerial of June 2022 and a photograph of 2018; the plaza's floor and furniture are in `plazaGround.ts` and `plaza.ts`.
 - **Gallagher Way was empty on a game day.** `plaza.ts` has what the 2022 aerial and the September 2024 photograph show. The places were read from the aerial by a flat fit on the lawn's south-east corner; it puts the four picnic tables on one line and the dark strip square to it, which is the check that it holds. The hot dog cart moved to a planter on the Clark side, where the 2024 photograph has it.
 - **Planters** (`planting.ts`): the brick beds had a flat green slab for plants and their trees stood beside them, because the beds' middle was worked out from Clark's edge 12 ft further south. The narrow trees now stand in the beds, over daylilies, hostas and grass (2018, 2024). The terracotta boxes on the curb stood in the gutter, inside the parked cars; they are on the sidewalk, as in the 2018 and 2019 photographs. **Clark runs aslant: take its edge at the same n as the thing itself.**
 - **Flat roofs** (`roofs.ts`): the old tile was 48 ft of strong stains, which showed as a pattern on every big roof from the air. The laps, patches and water marks now come from the place in the city, so they never repeat.

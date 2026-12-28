@@ -1,0 +1,5 @@
+// what meshes (any feature, instanced too) have corners within r of a point, 2018
+import fs from 'node:fs';
+import { ROOT, THREE, server, C, P } from './scripts/headless.mjs';
+const [Y,U,VV,H,R]=process.argv.slice(2).map(Number); const data=JSON.parse(fs.readFileSync(ROOT+'/public/data/context.json','utf8')); const root=C.buildContext(data,Y,{share:.01}); root.updateMatrixWorld(true); const c=new THREE.Vector3(U,H,-VV), q=new THREE.Vector3();
+root.traverse(o=>{ if(!o.isMesh) return; const p=o.geometry.attributes.position; const N=o.isInstancedMesh?o.count:1; for(let k=0;k<N;k++){const M=o.matrixWorld.clone(); if(o.isInstancedMesh){const L=new THREE.Matrix4();o.getMatrixAt(k,L);M.multiply(L);} let lo=1e9,hi=-1e9,n=0; for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).applyMatrix4(M); if(Math.hypot(q.x-c.x,q.z-c.z)<R){n++;lo=Math.min(lo,q.y);hi=Math.max(hi,q.y);}} if(n) console.log(o.userData.feature??'', o.name, o.isInstancedMesh?'inst '+k:'merged', o.material.name||'', n, lo.toFixed(2), hi.toFixed(2));}}); await server.close(); process.exit(0);

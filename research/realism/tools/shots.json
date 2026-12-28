@@ -1,0 +1,756 @@
+{
+ "pw": [
+  {
+   "n": "t24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-elevation-tickets-grilles_8506.jpg",
+   "pos": [
+    -246.4,
+    -16.7,
+    6.9
+   ],
+   "look": [
+    -198.7,
+    -22.1,
+    20.9
+   ],
+   "hfov": 106.2,
+   "roll": 0.92
+  },
+  {
+   "n": "t18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_west-toyota-booth-stair_42488180875.jpg",
+   "pos": [
+    -277.3,
+    -3.1,
+    4.6
+   ],
+   "look": [
+    -244.9,
+    33.2,
+    16.1
+   ],
+   "hfov": 56.4,
+   "roll": 1.4
+  },
+  {
+   "n": "t17",
+   "y": 2017,
+   "photo": "research/img/p2/facade-new/2017_west-tickets-grilles_185032.jpg",
+   "pos": [
+    -233.5,
+    -46.0,
+    5.3
+   ],
+   "look": [
+    -214.3,
+    -1.1,
+    16.1
+   ],
+   "hfov": 54.7,
+   "roll": 5.68
+  },
+  {
+   "n": "p24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-plaza-paving_8489.jpg",
+   "pos": [
+    -228,
+    -78,
+    5.8
+   ],
+   "look": [
+    -236,
+    0,
+    10
+   ],
+   "hfov": 108
+  },
+  {
+   "n": "bk18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_plaza-office-banks-statue_42488187655.jpg",
+   "pos": [
+    -218.74,
+    -133.95,
+    4.77
+   ],
+   "look": [
+    -228.34,
+    -95.12,
+    9.39
+   ],
+   "hfov": 32.08,
+   "roll": 1.54,
+   "extra": "&t=637"
+  },
+  {
+   "n": "py18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_gallagher-way-pylon-zachary_43344242442.jpg",
+   "pos": [
+    -230.60860732935788,
+    1.6569430076533578,
+    4.670484835945886
+   ],
+   "look": [
+    -279.3152241878778,
+    7.006298398849481,
+    14.622865008348072
+   ],
+   "hfov": 55.744462670346955,
+   "roll": -1.47,
+   "extra": "&t=620"
+  },
+  {
+   "n": "ae22",
+   "y": 2022,
+   "photo": "research/img/1988-2025/Wrigley_Field_NE.jpg",
+   "pos": [
+    -393.62,
+    -390.91,
+    216.93
+   ],
+   "look": [
+    -365.95,
+    -363.91,
+    206.66
+   ],
+   "hfov": 70.45,
+   "roll": 0.82
+  },
+  {
+   "n": "hz22",
+   "y": 2022,
+   "photo": "research/img/p2/zachary/2022_Hotel_Zachary_Chicago.jpg",
+   "pos": [
+    -282.9,
+    358.6,
+    205.1
+   ],
+   "look": [
+    -305.3,
+    267.7,
+    169.85
+   ],
+   "hfov": 68.8,
+   "roll": -1.05,
+   "shiftX": 0.09291666666666668,
+   "shift": 0.05592592592592593,
+   "extra": "&t=654"
+  },
+  {
+   "n": "hc17",
+   "y": 2018,
+   "photo": "research/img/realism-new/Hotel_Zachary_under_construction_(26370796339).jpg.jpg",
+   "pos": [
+    -425.6,
+    -263.1,
+    4.8
+   ],
+   "look": [
+    -369.4,
+    -185.6,
+    33.7
+   ],
+   "hfov": 62.8,
+   "roll": -2.2,
+   "extra": "&t=600"
+  }
+ ],
+ "push2": [
+  {
+   "n": "flam18",
+   "y": 2018,
+   "pos": [
+    -273.4,
+    222.8,
+    5.2
+   ],
+   "look": [
+    -272.8,
+    239.8,
+    3.8
+   ],
+   "hfov": 50,
+   "roll": 0,
+   "extra": ""
+  },
+  {
+   "n": "duct24",
+   "y": 2024,
+   "pos": [
+    -112,
+    112,
+    5.8
+   ],
+   "look": [
+    -114,
+    142,
+    11.5
+   ],
+   "hfov": 70,
+   "roll": 0,
+   "extra": ""
+  },
+  {
+   "n": "duct24b",
+   "y": 2024,
+   "pos": [
+    -122,
+    128,
+    5.8
+   ],
+   "look": [
+    -112,
+    142,
+    12
+   ],
+   "hfov": 75,
+   "roll": 0,
+   "extra": ""
+  }
+ ],
+ "w": [
+  {
+   "n": "sw22",
+   "y": 2022,
+   "photo": "public/photos/aerial-clark-addison-2022.jpg",
+   "pos": [
+    -408.2,
+    -410.4,
+    223.5
+   ],
+   "look": [
+    197.3,
+    190.6,
+    0
+   ],
+   "hfov": 65.9,
+   "roll": 0.1
+  },
+  {
+   "n": "w24",
+   "y": 2024,
+   "photo": "public/photos/west-facade-gallagher-way-2024.jpg",
+   "pos": [
+    -300,
+    -60,
+    6
+   ],
+   "look": [
+    -190,
+    130,
+    32
+   ],
+   "hfov": 62
+  },
+  {
+   "n": "w18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_west-from-plaza-lawn_43344192702.jpg",
+   "pos": [
+    -396.9,
+    107.7,
+    6.0
+   ],
+   "look": [
+    -217.2,
+    189.6,
+    38.0
+   ],
+   "hfov": 53.04,
+   "roll": 0.6
+  },
+  {
+   "n": "o07",
+   "y": 2007,
+   "photo": "research/img/p2/facade-old/2007_clark_addison_overall_highsm64239.jpg",
+   "pos": [
+    -288.0,
+    -215.5,
+    4.8
+   ],
+   "look": [
+    -200.82999999999998,
+    -166.5,
+    4.8
+   ],
+   "hfov": 68.2,
+   "roll": 0,
+   "shift": -0.39906542056074773
+  },
+  {
+   "n": "s24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg",
+   "pos": [
+    -362.0,
+    116.5,
+    5.8
+   ],
+   "look": [
+    -198.9,
+    228.8,
+    33.9
+   ],
+   "hfov": 38.26,
+   "roll": 0.52
+  }
+ ],
+ "mq": [
+  {
+   "n": "o07",
+   "y": 2007,
+   "photo": "research/img/p2/facade-old/2007_clark_addison_overall_highsm64239.jpg",
+   "pos": [
+    -288.0,
+    -215.5,
+    4.8
+   ],
+   "look": [
+    -200.83,
+    -166.5,
+    4.8
+   ],
+   "hfov": 68.2,
+   "roll": 0,
+   "shift": -0.399
+  },
+  {
+   "n": "c05",
+   "y": 2005,
+   "pos": [
+    -257.9,
+    -261.2,
+    5.5
+   ],
+   "look": [
+    -165,
+    -165,
+    17
+   ],
+   "hfov": 68
+  },
+  {
+   "n": "c14",
+   "y": 2014,
+   "photo": "research/img/realism-new/flickr14688144454.jpg",
+   "pos": [
+    -268,
+    -206,
+    5
+   ],
+   "look": [
+    -178,
+    -165,
+    19
+   ],
+   "hfov": 78
+  },
+  {
+   "n": "c16",
+   "y": 2016,
+   "photo": "research/img/realism-new/Wrigley_Field_at_dusk._(29988365643).jpg.jpg",
+   "pos": [
+    -262,
+    -268,
+    5
+   ],
+   "look": [
+    -165,
+    -168,
+    24
+   ],
+   "hfov": 88
+  },
+  {
+   "n": "m39",
+   "y": 1939,
+   "photo": "research/img/p2/facade-old/1939_marquee_corner_52358841455.jpg",
+   "pos": [
+    -215,
+    -195,
+    5.5
+   ],
+   "look": [
+    -165,
+    -165,
+    22
+   ],
+   "hfov": 62
+  },
+  {
+   "n": "m65",
+   "y": 1965,
+   "pos": [
+    -226,
+    -226,
+    6
+   ],
+   "look": [
+    -165,
+    -165,
+    22
+   ],
+   "hfov": 62
+  },
+  {
+   "n": "m85",
+   "y": 1985,
+   "pos": [
+    -190,
+    -235,
+    6
+   ],
+   "look": [
+    -160,
+    -160,
+    24
+   ],
+   "hfov": 62
+  },
+  {
+   "n": "m19",
+   "y": 2019,
+   "photo": "research/img/p2/facade-new/2019_marquee-corner-from-clark_47996783347.jpg",
+   "pos": [
+    -238,
+    -190,
+    5
+   ],
+   "look": [
+    -172,
+    -160,
+    26
+   ],
+   "hfov": 72
+  }
+ ],
+ "ends": [
+  {
+   "n": "e18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_leftfield-gate-waveland_43344228102.jpg",
+   "pos": [
+    -126.7,
+    461,
+    5.4
+   ],
+   "look": [
+    -104,
+    384,
+    32
+   ],
+   "hfov": 70
+  },
+  {
+   "n": "cf22",
+   "y": 2022,
+   "photo": "public/photos/aerial-from-center-field-2022.jpg",
+   "pos": [
+    583.1,
+    608.3,
+    264.4
+   ],
+   "look": [
+    386.2,
+    403.7,
+    167.5
+   ],
+   "hfov": 67.67,
+   "roll": -1.03,
+   "quality": "fitted",
+   "note": "refitted with the stand end; not reliable at the right-field end",
+   "rendered": true
+  },
+  {
+   "n": "s22",
+   "y": 2022,
+   "photo": "research/img/1988-2025/Wrigley_Field_S.jpg",
+   "pos": [
+    -93.1,
+    824.8,
+    210.2
+   ],
+   "look": [
+    -15.9,
+    542.2,
+    145.6
+   ],
+   "hfov": 58.98,
+   "quality": "fitted",
+   "note": "refitted: field points, foul poles, horizon and the stepped edge of the left-field stand end",
+   "rendered": true,
+   "roll": 0.4
+  }
+ ],
+ "rt": [
+  {
+   "n": "r52",
+   "y": 1952,
+   "pos": [
+    50,
+    447,
+    43.4
+   ],
+   "look": [
+    110,
+    120,
+    0
+   ],
+   "hfov": 80
+  },
+  {
+   "n": "r26",
+   "y": 1926,
+   "pos": [
+    50,
+    447,
+    43.4
+   ],
+   "look": [
+    110,
+    120,
+    0
+   ],
+   "hfov": 80
+  },
+  {
+   "n": "r38",
+   "y": 1938,
+   "pos": [
+    50,
+    447,
+    43.4
+   ],
+   "look": [
+    110,
+    120,
+    0
+   ],
+   "hfov": 80
+  },
+  {
+   "n": "r65",
+   "y": 1965,
+   "pos": [
+    50,
+    447,
+    43.4
+   ],
+   "look": [
+    110,
+    120,
+    0
+   ],
+   "hfov": 80
+  },
+  {
+   "n": "r84",
+   "y": 1984,
+   "pos": [
+    50,
+    447,
+    43.4
+   ],
+   "look": [
+    110,
+    120,
+    0
+   ],
+   "hfov": 80
+  },
+  {
+   "n": "r08",
+   "y": 2008,
+   "pos": [
+    50,
+    470.2,
+    54.4
+   ],
+   "look": [
+    110,
+    120,
+    0
+   ],
+   "hfov": 80
+  },
+  {
+   "n": "r20",
+   "y": 2020,
+   "pos": [
+    50,
+    478.5,
+    58.7
+   ],
+   "look": [
+    110,
+    120,
+    0
+   ],
+   "hfov": 80
+  },
+  {
+   "n": "sh60",
+   "y": 1960,
+   "pos": [
+    469,
+    270,
+    44
+   ],
+   "look": [
+    300,
+    270,
+    5
+   ],
+   "hfov": 90
+  },
+  {
+   "n": "fd52",
+   "y": 1952,
+   "pos": [
+    60,
+    60,
+    5.8
+   ],
+   "look": [
+    60,
+    300,
+    12
+   ],
+   "hfov": 80
+  }
+ ],
+ "d": [
+  {
+   "n": "p50",
+   "y": 1950,
+   "photo": "public/photos/aerial-linen-postcard-1950.jpg",
+   "pos": [
+    -1215.7,
+    -1096.2,
+    1072.8
+   ],
+   "look": [
+    -1027.5,
+    -924.6,
+    914.3
+   ],
+   "hfov": 23.18,
+   "roll": -4.89,
+   "quality": "fitted",
+   "note": "9 points, 8.5 px of 1600; painted card, shapes are the artist's",
+   "rendered": true
+  },
+  {
+   "n": "a51",
+   "y": 1951,
+   "photo": "research/img/p2/facade-old/1951_aerial_grandstand_grogan.jpg",
+   "pos": [
+    -1614.8,
+    -2054.5,
+    1174.8
+   ],
+   "look": [
+    -1442.7,
+    -1837.8,
+    1058.9
+   ],
+   "hfov": 16.05,
+   "roll": -0.5,
+   "quality": "estimate",
+   "note": "13 points, 20 px of 1024; plate and corner points hidden by the roof",
+   "rendered": false
+  },
+  {
+   "n": "c70",
+   "y": 1970,
+   "photo": "public/photos/cubs-reds-1970.jpg",
+   "pos": [
+    -123.7,
+    55,
+    33.2
+   ],
+   "look": [
+    807.5,
+    -59.9,
+    -21.8
+   ],
+   "hfov": 46,
+   "quality": "fitted",
+   "note": "resected in research/catalog/towers.md; moved 60 ft forward of the true spot to clear the roof",
+   "rendered": true
+  },
+  {
+   "n": "f12",
+   "y": 2012,
+   "photo": "public/photos/first-base-grandstand-2012.jpg",
+   "pos": [
+    -50,
+    140,
+    14
+   ],
+   "look": [
+    170,
+    -60,
+    32
+   ],
+   "hfov": 62,
+   "quality": "guess",
+   "note": "placed by eye",
+   "rendered": false
+  },
+  {
+   "n": "w18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_west-from-plaza-lawn_43344192702.jpg",
+   "pos": [
+    -396.9,
+    107.7,
+    6.0
+   ],
+   "look": [
+    -217.2,
+    189.6,
+    38.0
+   ],
+   "hfov": 53.04,
+   "roll": 0.6
+  },
+  {
+   "n": "s24",
+   "y": 2024,
+   "photo": "research/img/p2/facade-new/2024_west-north-end-sandberg_54288845405.jpg",
+   "pos": [
+    -362.0,
+    116.5,
+    5.8
+   ],
+   "look": [
+    -198.9,
+    228.8,
+    33.9
+   ],
+   "hfov": 38.26,
+   "roll": 0.52
+  },
+  {
+   "n": "e18",
+   "y": 2018,
+   "photo": "research/img/p2/facade-new/2018_leftfield-gate-waveland_43344228102.jpg",
+   "pos": [
+    -126.7,
+    461,
+    5.4
+   ],
+   "look": [
+    -104,
+    384,
+    32
+   ],
+   "hfov": 70
+  }
+ ]
+}
