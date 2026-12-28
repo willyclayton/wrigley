@@ -1,5 +1,6 @@
 import { boardAt, CLOCKS, gallagherOffice, railGlass } from './office';
 import { modernMat, PANE, SKIN } from './modern';
+import { AC_FOOT, AC_POD, AC_TOP, AC_UP, addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
 import { plazaPeople, plazaThings } from './plaza';
 import { Clump, PLANT, PLANT_SHEET, drawPlants, plantCards, plantMat } from './planting';
 import { roofKit } from './roofs';
@@ -112,6 +113,8 @@ type Row = [number, number, number?][];
  *  3700-06 N Sheffield (W1), 2022 (research/img/p2/flickr/51816012305.jpg): three stacks of recessed porches with black rails, wide
  *  windows of three lights between them, a door in a stone surround. Its Waveland side has no close photograph: windows by turns. */
 const KNOWN: Record<number, (year: number, south: boolean) => { floors: Row[]; low: [number, number]; top?: number } | undefined> = {
+  // 3621-25 N Sheffield: the recess between its two bays, behind the porch. The doors are hidden by the columns in 1977, so theirs is a guess
+  210329877: (_, south) => south ? undefined : { floors: [[[5, OPEN.one], [9, OPEN.french], [5, OPEN.one]], [[1, OPEN.one], [1, OPEN.one], [1, OPEN.one]]], low: [OPEN.none, WALL.base] },
   158622288: (y, south) => south ? { floors: [[[1, OPEN.porch, y < 2017 ? WALL.base : WALL.red]]], low: [OPEN.cellar, y < 2017 ? WALL.base : WALL.red] } : undefined,
   210328647: (_, south) => south ? { floors: [[[6.5, OPEN.door], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[2, OPEN.none], [15, OPEN.porch], [2, OPEN.none]]], low: [OPEN.cellar, WALL.base], top: WALL.cream } : undefined,
   210328639: (_, south) => south ? { floors: [[[1, OPEN.porch]]], low: [OPEN.none, WALL.base] } : undefined,
@@ -120,7 +123,7 @@ const KNOWN: Record<number, (year: number, south: boolean) => { floors: Row[]; l
     [[2.4, OPEN.none], [9, OPEN.two], [13, OPEN.wide], [9, OPEN.door], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.door], [8, OPEN.wide], [6, OPEN.one], [3.1, OPEN.none]],
     [[2.4, OPEN.none], [9, OPEN.porch], [13, OPEN.wide], [9, OPEN.one], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.porch], [8, OPEN.wide], [6, OPEN.porch], [3.1, OPEN.none]]], low: [OPEN.cellar, WALL.base] },
 };
-const FLAT_FRONT = new Set([210329976, 210330000, 1058679139, 1058679140]);
+const FLAT_FRONT = new Set([210329877, 210329976, 210330000, 1058679139, 1058679140]);
 type Style = 'flat' | 'shop' | 'frame' | 'plain' | 'ware' | 'inst' | 'glass' | 'nbrick' | 'panel' | 'mid';
 /** Mean brick colour of each face, for gable ends drawn without the atlas. */
 const FACE_K = { red: 0x8f3f2f, brown: 0x6a4334, stone: 0xb9b2a2, buff: 0xc2a676 } as const;
@@ -132,9 +135,11 @@ const LOST: Lost[] = [
   { feature: 'seminary', from: 1892, to: 1914, p: [[252, 339], [321, 333], [318, 303], [250, 309]], storeys: 2.5, roof: 'hip', color: 0x6e4638, style: 'inst', roofK: 0x3f3d3b }, // president's house: dark brick, 2½ storeys, steep dark roof (1914 photographs)
   // 3627, 3631 and 3633 N Sheffield, three-flats demolished 2025-26 (greystone and brick fronts in the 2007 photographs)
   ...([[47, 74, 'stone'], [77, 112, 'stone'], [114, 137, 'buff']] as [number, number, 'stone' | 'buff'][]).map(([n0, n1, face]): Lost => ({ feature: 'sheffieldFlats', from: 1905, to: 2024, p: G(449, n0, 540, n1), storeys: 3, color: 0x9a5a44, style: 'flat', face })),
-  // 3617-3621 N Sheffield before the lot was cleared (a continuous row in the 1951 aerial, a parking lot by 2002)
-  { feature: 'blockOld', from: 1905, to: 1995, p: G(445, -43, 540, -13), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'stone' },
-  { feature: 'blockOld', from: 1905, to: 1995, p: G(445, -75, 540, -46), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'red' },
+  // 3617 and 3619 N Sheffield (a continuous row in the 1951 aerial). In 1970 (public/photos/cubs-reds-1970.jpg) 3619 is a two-storey
+  // greystone and the L shows through the gap where 3617 stood; on 6 August 1977 both are gone and cars park against 3621-25
+  // (Library of Congress afc1981004.b71991, frames 17-26). Each is held to the year before it is seen gone, an assumption.
+  { feature: 'blockOld', from: 1905, to: 1976, p: G(445, -43, 540, -13), storeys: 2, color: 0x9a5a44, style: 'flat', face: 'stone' },
+  { feature: 'blockOld', from: 1905, to: 1969, p: G(445, -75, 540, -46), storeys: 3, color: 0x9a5a44, style: 'flat', face: 'red' },
   // older corner building at Addison and Sheffield: gone by June 2010, when the cream Sports Corner stands (research/img/p2/flickr/5023378415.jpg)
   { feature: 'blockOld', from: 1914, to: 2009, p: G(440, -219, 499, -146), storeys: 2, color: 0x8f6b55, style: 'shop', face: 'brown' },
   // frame houses on Waveland where the rooftop buildings now stand (1951 aerial, 1978 photograph)
@@ -177,9 +182,11 @@ const LOST: Lost[] = [
 const LOTS: [string, number, number, P2[]][] = [
   ['parking', 1963, 2100, G(-431, 428, -250, 540)], // north-west of Seminary and Waveland (c.2002 orthophoto)
   ['parking', 1976, 2100, G(437, 428, 560, 500)], // the former filling station at Waveland and Sheffield
-  ['parking', 1996, 2005, G(440, -76, 560, -13)],
+  // 3617-19 N Sheffield: open ground at 3617 in 1970 (its parking then is an assumption), a paved lot over both in August 1977 (frames
+  // 17-26 of afc1981004.b71991) and in the c.2002 orthophoto; the years between are held, an assumption
+  ['parking', 1970, 1976, G(440, -76, 560, -45)], ['parking', 1977, 2005, G(440, -76, 560, -13)],
   ['parking', 1980, 2015, G(318, -342, 364, -289)], // the corner lot at Addison and Sheffield (14 August 2012 photograph)
-  ['parking', 1965, 2100, G(-731, -564, -454, -439)], // surface lot south-west of Clark and Addison (mapped today as a parking lot) // 3617-3621 N Sheffield between demolition and rebuilding
+  ['parking', 1965, 2100, G(-731, -564, -454, -439)], // surface lot south-west of Clark and Addison (mapped today as a parking lot)
 ];
 
 /** Year something is first drawn on each mapped roof. Only 1050 W Waveland (1999) has a published year; W4 and W7 follow their
@@ -575,12 +582,14 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; paint?: number; roofK?: number; pitch?: number }
   /** Feet from the middle of a wall to the sidewalk in front of it. */
   const yardOf = (a: P2, b: P2) => { const q = nearest(net, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); return q.r ? q.d - q.r.hw - q.r.walk : 99; };
+  /** The roofs across from the bleachers, where the stands are: no made-up decks there. */
+  const club = (q: P2) => { const [e, n] = toGrid(q); return (n > 430 && n < 620 && e > -270 && e < 430) || (e > 450 && e < 640 && n > -60 && n < 450); };
   const emit = (s: Spec) => {
     const A = analyse(net, s.key, s.p), p0 = A.p, h0 = hash(s.id * 1.7), h1 = hash(s.id * 3.1 + 7), h2 = hash(s.id * 5.3 + 2);
     const n = Math.max(1, Math.round(s.storeys)), modern = s.style === 'glass' || s.style === 'nbrick' || s.style === 'panel' || s.style === 'mid';
     const base = s.style === 'flat' || s.style === 'inst' || s.style === 'frame' || KNOWN[s.id] ? 3 : 0, h = s.storeys * 11.5 + 3, sh = (h - base) / n;
     const par = s.style === 'frame' || s.hip || s.gable ? 0 : s.style === 'plain' ? 1.2 : modern ? 3.4 : 2.6, top = h + par, y0 = -0.7;
-    const t = (0.88 + 0.2 * h0) * (modern ? 1 : soot), tint = new THREE.Color(t, t * (0.97 + 0.04 * h1), t * (0.94 + 0.06 * h2));
+    const t = (0.82 + 0.32 * h0) * (modern ? 1 : soot), tint = new THREE.Color(t, t * (0.95 + 0.09 * h1), t * (0.90 + 0.13 * h2)); // every building its own lot of brick; which is darker is made up
     const wallK = s.style === 'frame' ? K(s.paint ?? FRAME_PAINT[Math.floor(h1 * FRAME_PAINT.length)]).multiplyScalar(soot) : s.style === 'plain' ? K(s.color ?? 0xb9b4a8).multiplyScalar(0.95 * (year < 1962 ? 0.92 : 1)) : tint;
     const atlas = B(s.feat, 'atlasOld'), rows = CT.OLD.rows, stripsRow = CT.OLD.strips;
     let up = 0, gr = 0, strip = -1, baseStrip = -1;
@@ -591,7 +600,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const hw = B(s.feat, 'house') as Walls, own = s.style === 'flat' || s.style === 'shop' || s.style === 'frame' || !!KNOWN[s.id], wall = s.id === 210328639 ? WALL.cream : s.style === 'frame' ? WALL.board : WALL[(s.style === 'shop' && s.face === 'stone' ? 'buff' : s.face ?? 'red')], bld = 0.05 + 0.9 * hash(s.id * 0.913 + 3), hk = s.style === 'frame' ? wallK : tint;
     const yard = p0.map((q, i) => yardOf(q, p0[(i + 1) % p0.length])), plan = own ? layout(p0, A.face, yard, s.id, s.style === 'flat' && !s.hip && !s.gable && !FLAT_FRONT.has(s.id)) : null, p = plan?.p ?? p0;
     const side = (a: P2, b: P2, y1: number, i: number) => { // party, side and rear walls: common brick, or boards on a frame house, its windows here and there
-      const m = s.style === 'frame' ? WALL.board : modern && KNOWN[s.id] ? wall : WALL.common; let y = base; if (base) hw.panel(a, b, y0, base, OPEN.none, s.style === 'frame' ? WALL.base : m, s.style === 'frame' ? tint : hk, bld);
+      // 3621-25 N Sheffield: the front's stone turns the corner as far as the side wall proper (1977, loc1977-17)
+      const m = s.style === 'frame' ? WALL.board : (modern && KNOWN[s.id]) || (s.id === 210329877 && toGrid(a)[0] < 457 && toGrid(b)[0] < 457) ? wall : WALL.common; let y = base; if (base) hw.panel(a, b, y0, base, OPEN.none, s.style === 'frame' ? WALL.base : m, s.style === 'frame' ? tint : hk, bld);
       for (let f = 0; f < n; f++, y += sh) hw.panel(a, b, f || base ? y : y0, y + sh, dist(a, b) < 5 ? OPEN.none : OPEN.side, m, hk, bld, hash(s.id + i * 7.3 + f * 1.9)); if (y1 > y) hw.panel(a, b, y, y1, OPEN.none, m, hk, bld);
     };
     const doors: [number, number, number][] = []; // middle and half width
@@ -688,7 +698,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // roof
     const o = obb(p0);
     if (s.style === 'frame' || s.hip || s.gable) {
-      const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
+      // 210329942's slopes are grey in the 2022 centre-field aerial; held for the earlier years, an assumption
+      const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.id === 210329942 ? 0x77736c : s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
       const P = (ka: number, kb: number, y: number) => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, y, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
       const T3 = (q: number[]) => [q[0], q[1], -q[2]], ov = 1.2, sg = B(s.feat, 'shingle'), r1 = P(-(o.hl - inset), 0, h + rise), r2 = P(o.hl - inset, 0, h + rise), L2 = (o.hl * 2) / 12;
       const c00 = P(-o.hl - ov, -o.hs - ov, h - 0.6), c01 = P(-o.hl - ov, o.hs + ov, h - 0.6), c10 = P(o.hl + ov, -o.hs - ov, h - 0.6), c11 = P(o.hl + ov, o.hs + ov, h - 0.6);
@@ -700,9 +711,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
       else { const gk = s.style === 'frame' ? wallK : K(FACE_K[s.face ?? 'red']).multiply(tint), pl = B(s.feat, 'plain'); pl.tri(P(-o.hl, o.hs, h), P(-o.hl, -o.hs, h), P(-o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); pl.tri(P(o.hl, -o.hs, h), P(o.hl, o.hs, h), P(o.hl, 0, h + rise * o.hs / (o.hs + ov)), gk); }
       B(s.feat, 'plain').poly(p, h - 0.2, K(0x55504a), flatUV(20));
-      if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
+      // 3701 N Kenmore's chimney stands on the slope away from the park, clear of the 1951 roof boards; its place is generic
+      const ck = s.id === W2_ID ? Math.sign(o.bx[0] * GN[0] + o.bx[1] * GN[1]) : 1;
+      if (h1 < 0.8) B(s.feat, 'plain').box(o.c[0] + o.ax[0] * o.hl * 0.3 + o.bx[0] * o.hs * 0.35 * ck, o.c[1] + o.ax[1] * o.hl * 0.3 + o.bx[1] * o.hs * 0.35 * ck, h, 2, rise + 3, 2, 0, K(0x7a4a3a).multiplyScalar(soot));
     } else {
-      const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(ROOFS[Math.floor(h2 * ROOFS.length)]);
+      // By 2022 most old flat roofs round the park wear pale membranes (public/photos/aerial-from-center-field-2022.jpg). When each was
+      // re-covered is not known: from 2006 on is an assumption, and which roof has which tone is generic.
+      const rk = modern ? K([0xb9bbb8, 0xa9aba8, 0xc9cac6][s.id % 3]) : K(s.roofK ?? (year >= 2006 && h2 < 0.75 ? [0xc4c4bf, 0xadaea9, 0xd2d2cd, 0x9c9b95][Math.floor(h2 / 0.75 * 4)] : ROOFS[Math.floor(h2 * ROOFS.length)]));
       B(s.feat, 'roof', undefined, false).poly(p, h, rk, flatUV(48));
       if (par > 0 && !anew) { // the parapet: its inner face and a coping of pale tile or stone (1951 aerial)
         const m = p.length, off = 1.1, q = p.map((b, i): P2 => {
@@ -715,12 +730,14 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       }
       const inside = (k: number, f: number): P2 => { const q = p[Math.floor(k * p.length) % p.length]; return [A.c[0] + (q[0] - A.c[0]) * f, A.c[1] + (q[1] - A.c[1]) * f]; };
       const pl = B(s.feat, 'plain');
+      // one stack to about 25 ft of party wall, alternately on the two long sides (1951 aerial: rows of them along the walls)
+      const chim = (c: number): P2 => { const m = Math.max(1, Math.ceil(A.area / 1500)), a = ((Math.floor(c / 2) + 0.5 + 0.3 * (hash(s.id + c * 3.3) - 0.5)) / m - 0.5) * o.hl * 1.7, b = (c % 2 ? 1 : -1) * (o.hs - 2.4); return [o.c[0] + o.ax[0] * a + o.bx[0] * b, o.c[1] + o.ax[1] * a + o.bx[1] * b]; };
       if (!modern && s.style !== 'plain' && A.area > 600) { // chimneys
-        for (let c = 0; c < (A.area > 2200 ? 2 : 1); c++) { const q = inside(h1 + c * 0.47, 0.74); if (pointInPoly(q, p)) hw.run(gridBoxAt(q, 1), [[0, h], [0, h + 4.7], [0.2, h + 4.9], [0.2, h + 5.5], [-0.35, h + 5.5], [-0.35, h + 5]], WALL.common, tint, bld, true); }
+        for (let c = 0; c < Math.min(6, 1 + Math.floor(A.area / 750)); c++) { const w = p.length, q = A.area > 750 && w === 4 ? chim(c) : inside(h1 + c * 0.47, 0.74); if (pointInPoly(q, p)) hw.run(gridBoxAt(q, 1), [[0, h], [0, h + 4.7], [0.2, h + 4.9], [0.2, h + 5.5], [-0.35, h + 5.5], [-0.35, h + 5]], WALL.common, tint, bld, true); }
         if (A.area > 2600) { const q = inside(h2, 0.3); if (pointInPoly(q, p) && nearestEdge(q, p) > 8) pl.box(q[0], q[1], h, 8, 7, 6, ANG_E, K(0x8f8676).multiplyScalar(soot)); } // stair bulkhead
         else if (h0 > 0.55) { const q = inside(h0, 0.25); pl.box(q[0], q[1], h, 5, 1.2, 3.5, ANG_E, K(0xaab4b8)); } // skylight
       }
-      if (s.style !== 'plain') roofKit(pl, { p, ...o, y: h, area: A.area, year, modern, id: s.id, clear: q => nearestEdge(q, p) });
+      if (s.style !== 'plain') roofKit(pl, { p, ...o, y: h, area: A.area, year, modern, id: s.id, clear: q => nearestEdge(q, p), home: s.style === 'flat' || s.style === 'shop' || s.style === 'mid', deck: !club(A.c) });
       // open timber back porches
       if (s.style === 'flat' && A.rear >= 0 && n >= 2 && A.area > 900) {
         const a = p0[A.rear], b = p0[(A.rear + 1) % p0.length], L = dist(a, b);
@@ -747,9 +764,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   // drum to the entrance tower it stops there under a railed roof, north of it a band of grooved red-tan brick about 15 ft high
   // tops it, carrying "HOTEL / ZACHARY / AT GALLAGHER WAY" and a "Z" round the corner. Behind the slab a brick block rises to
   // the band's height. A charcoal brick entrance tower stands on the podium's face. At the Addison corner the podium carries
-  // McDonald's (3610 N Clark, OpenStreetMap node 5834769443); above it a glass drum, as wide as the south end and drawn as the
-  // circle that touches the Clark and Addison lines, rises to a light blue roof with "Gallagher" under the firm's globe
-  // emblem, which is drawn as a plain ring (no free file of it). Seven levels (OpenStreetMap) are the podium's two and the five
+  // McDonald's (3610 N Clark, OpenStreetMap node 5834769443); above it a glass drum, not round but an oval about 107 by 56 ft with
+  // its long side on Addison (its rim traced in public/photos/aerial-clark-addison-2022.jpg, whose camera is solved; the west end is
+  // taken from the word being centred), rises to a light blue roof with "Gallagher" along the south edge and the firm's globe over
+  // it, drawn from the photograph (no free file of it). Seven levels (OpenStreetMap) are the podium's two and the five
   // of glass (Q.14). Where things stand along the face is measured in the 2022 aerial with a perspective fit and checked against
   // the 2018 photographs, ±20 ft. Shop signs as read in 2018
   // (McDONALD'S, WINTRUST BANK, WESTTOWN BAKERY + TAP, BIG STAR); the two only partly legible ("BRICK…", "BBQ SMOKE…") are blank
@@ -757,8 +775,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const ZACH = 424621447, Z_POD = 30, Z_DECK = 21, Z_FL = 10.6, Z_NF = 5, Z_LOW = Z_POD + Z_NF * Z_FL, Z_HIGH = Z_LOW + 15, Z_DRUMTOP = Z_HIGH + 0.8;
   // along the Clark face, feet north of its south end where the rounded corner starts; depth is feet in from the Clark wall
   const Z_SET = 26, Z_FRONT = 46, Z_TOPS = 200, Z_T1 = [100, 170], Z_TWR = [170, 194], Z_T2 = [204, 290], Z_BAY = [172, 196];
-  const zGreen = () => { // the planted podium roof: low green with straw-coloured patches (2022 aerial)
-    const m = canvasMat('zach-green', 240, 240, c => { c.fillStyle = '#6c8a45'; c.fillRect(0, 0, 240, 240); for (let k = 0; k < 900; k++) { c.fillStyle = ['#7f9d50', '#5b7839', '#8f8a55'][k % 3]; c.fillRect(240 * hash(k * 1.3), 240 * hash(k * 2.7 + 5), 3, 3); } }) as THREE.MeshStandardMaterial;
+  const zGreen = () => { // the planted roofs: sedum in flower, yellow-green in both June 2022 aerials, here and at Addison & Clark
+    const m = canvasMat('zach-green', 240, 240, c => { c.fillStyle = '#9a9c3c'; c.fillRect(0, 0, 240, 240); for (let k = 0; k < 900; k++) { c.fillStyle = ['#b0ac3a', '#7d8c36', '#a49a4c'][k % 3]; c.fillRect(240 * hash(k * 1.3), 240 * hash(k * 2.7 + 5), 3, 3); } }) as THREE.MeshStandardMaterial;
     if (m.map!.wrapS !== THREE.RepeatWrapping) { m.map!.wrapS = m.map!.wrapT = THREE.RepeatWrapping; m.map!.needsUpdate = true; }
     return m;
   };
@@ -793,12 +811,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const S = (q: P2) => (q[0] - a0[0]) * dir[0] + (q[1] - a0[1]) * dir[1], D = (q: P2) => (q[0] - a0[0]) * nIn[0] + (q[1] - a0[1]) * nIn[1];
     const pt = (s: number, d: number): P2 => [a0[0] + dir[0] * s + nIn[0] * d, a0[1] + dir[1] * s + nIn[1] * d];
     const floors = (pane: number, skin: number, a: P2, c: P2, s0: number, w = 1e9, z0 = Z_POD, z1 = Z_LOW) => { const nf = Math.max(1, Math.round((z1 - z0) / Z_FL)); for (let f = 0; f < nf; f++) Z(a, c, z0 + (z1 - z0) * f / nf, z0 + (z1 - z0) * (f + 1) / nf, pane, skin, w, s0); };
-    // the drum: the circle that touches the Clark line and the Addison line, its radius about half the south end's width
-    let j = ci; while (dist(p[(j - 1 + n) % n], p[j]) < 16) j = (j - 1 + n) % n;
-    const s0 = p[(j - 2 + n) % n], sl = dist(s0, p[j]), sd: P2 = [(p[j][0] - s0[0]) / sl, (p[j][1] - s0[1]) / sl];
-    const tt = ((a0[0] - s0[0]) * dir[1] - (a0[1] - s0[1]) * dir[0]) / (sd[0] * dir[1] - sd[1] * dir[0]), corner: P2 = [s0[0] + sd[0] * tt, s0[1] + sd[1] * tt];
-    const bx = dir[0] - sd[0], by = dir[1] - sd[1], bl = Math.hypot(bx, by), half = Math.acos(Math.max(-1, Math.min(1, -(dir[0] * sd[0] + dir[1] * sd[1])))) / 2;
-    const R = 42, dc = (R + 4) / Math.sin(half), C: P2 = [corner[0] + bx / bl * dc, corner[1] + by / bl * dc], sC = S(C);
+    // the drum's middle and half its length and depth, on the grid
+    const CE = -329, CN = -190, RE = 53.5, RN = 28, C: P2 = fromGrid(CE, CN), sC = S(C);
     const inT = (s: number) => (s > Z_T1[0] && s < Z_T1[1]) || (s > Z_T2[0] && s < Z_T2[1]);
     const cutAt = (sA: number, sB: number, at: number[]) => [sA, ...at.filter(s => s > sA + 0.05 && s < sB - 0.05), sB].sort((x, y) => x - y);
 
@@ -868,22 +882,28 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     { const m = pt(280, Z_SET + 36); plain.box(m[0], m[1], Z_HIGH - 1.4, 44, 9, 28, ang, K(0x56595c)); }
 
     // ---- the drum: five floors of glass and a tall top band, a grey rim, and the light blue roof with the name
-    const NS = 64, ring: P2[] = [], circ = 2 * Math.PI * R;
-    for (let k = 0; k < NS; k++) { const t = k / NS * Math.PI * 2; ring.push([C[0] + Math.cos(t) * R, C[1] + Math.sin(t) * R]); }
+    const NS = 64, ring: P2[] = [], circ = 264, sq = (x: number) => Math.sign(x) * Math.abs(x) ** (2 / 2.4);
+    for (let k = 0; k < NS; k++) { const t = k / NS * Math.PI * 2; ring.push(fromGrid(CE + RE * sq(Math.cos(t)), CN + RN * sq(Math.sin(t)))); }
     for (let k = 0; k < NS; k++) {
       const q0 = ring[k], q1 = ring[(k + 1) % NS], s0 = k / NS * circ;
       floors(PANE.room, SKIN.fascia, q0, q1, s0); Z(q0, q1, Z_LOW, Z_DRUMTOP - 1.2, PANE.room, SKIN.fascia, 1e9, s0);
       plain.wall(q0, q1, Z_DRUMTOP - 1.2, Z_DRUMTOP + 0.6, 0, 1, 0, 1, K(0x9aa0a3));
     }
-    const dm = canvasMat('zach-drumroof', 840, 840, (cx, w, h) => {
-      // the 2022 aerials: the emblem sits above the start of the word, which runs across the middle reading from the south
+    const dm = canvasMat('zach-drumroof', 1296, 684, (cx, w, h) => {
+      // twelve pixels to the foot, north up; every place on it is read from the June 2022 aerial
+      const X = (e: number) => (e - CE + 54) * 12, Y = (n: number) => (CN + 28.5 - n) * 12, ink = '#22303f';
       cx.fillStyle = '#97cde8'; cx.fillRect(0, 0, w, h);
-      const ink = '#1f2b3a', r = h * 0.075, ex = w * 0.4, ey = h * 0.3;
-      cx.strokeStyle = ink; cx.lineWidth = r * 0.3; cx.beginPath(); cx.ellipse(ex, ey, r * 1.35, r, 0, 0, 7); cx.stroke();
-      cx.fillStyle = ink; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = `700 ${Math.round(h * 0.2)}px Arial, "Helvetica Neue", sans-serif`;
-      const k = Math.min(1, w * 0.76 / cx.measureText('Gallagher').width); cx.save(); cx.translate(w * 0.5, h * 0.55); cx.scale(k, 1); cx.fillText('Gallagher', 0, 0); cx.restore();
+      cx.fillStyle = 'rgba(255,255,255,0.10)'; for (let e = -380; e < -276; e += 10) cx.fillRect(X(e), 0, 3, h); // the laps of the sheet
+      cx.save(); cx.translate(X(-331), Y(-182)); cx.scale(1, 0.44);
+      cx.fillStyle = '#dcebf2'; cx.beginPath(); cx.arc(0, 0, 176, 0, 7); cx.fill(); cx.strokeStyle = '#8fb4c8'; cx.lineWidth = 9;
+      for (const a of [-0.55, 0, 0.55]) { cx.beginPath(); cx.moveTo(-176 * Math.cos(a), 176 * Math.sin(a)); cx.lineTo(176 * Math.cos(a), 176 * Math.sin(a)); cx.stroke(); }
+      for (const a of [60, 120]) { cx.beginPath(); cx.ellipse(0, 0, a, 176, 0, 0, 7); cx.stroke(); }
+      cx.strokeStyle = ink; cx.lineWidth = 40; cx.beginPath(); cx.arc(0, 0, 160, 0.1, 5.4); cx.stroke(); cx.fillStyle = ink; cx.fillRect(20, -20, 160, 46); cx.restore();
+      cx.fillStyle = ink; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = '700 170px Rockwell, "Roboto Slab", Georgia, serif';
+      const k = 78 * 12 / cx.measureText('Gallagher').width; cx.save(); cx.translate(X(-329), Y(-208)); cx.scale(k, 0.95); cx.fillText('Gallagher', 0, 0); cx.restore();
     });
-    B(F, 'zach-drumroof', dm, false).poly(ring, Z_DRUMTOP + 0.3, WHITE, q => [(q[0] - C[0]) / (2 * R) + 0.5, (q[1] - C[1]) / (2 * R) + 0.5]);
+    B(F, 'zach-drumroof', dm, false).poly(ring, Z_DRUMTOP + 0.3, WHITE, q => { const t = toGrid(q); return [(t[0] - CE) / 108 + 0.5, (t[1] - CN) / 57 + 0.5]; });
+    for (let i = 0; i < 8; i++) { const q = fromGrid(-366 + i * 10.5, -196 + (i % 2) * 1.5); plain.box(q[0], q[1], Z_DRUMTOP + 0.3, 0.5, 1.6, 0.5, 0, K(0xd4d8da)); } // a row of vent pipes (same aerial)
 
     // ---- signs: the name on the band near the north end and a "Z" round the corner, and the shop signs in the podium's sign band
     const sN = Math.max(...high.filter(q => Math.abs(D(q) - Z_SET) < 0.05).map(S));
@@ -913,6 +933,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     return Z_DRUMTOP;
   };
 
+  const kit: Kit = { B, G: fromGrid, ang: ANG_E, year, sign: (key, w, h, draw) => canvasMat('sg-' + key, Math.round(w * 24), Math.round(h * 24), draw, 0, true), green: zGreen, glass: railGlass, put: zSign, roofs: (p, y, a, id) => roofKit(B('newBuild', 'plain'), { p, ...obb(p), y, area: a, year, modern: true, id, clear: q => nearestEdge(q, p) }) };
+  if (year === 2022) steelFrame(kit); // June 2022; no photograph shows the site between September 2021 and then
   for (const b of data.buildings) {
     const feat = classify(b);
     if (SKIP.has(b.id) || (BUILT[b.id] ?? FEATURES[feat].from) > year) continue;
@@ -920,13 +942,16 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const a = area(b.p), A = analyse(net, 'b' + b.id, b.p);
     if (b.id === ZACH) { heights.set(b.id, hotelZachary(b)); continue; }
     if (feat === 'gallagher') { heights.set(b.id, 72); continue; } // built whole, in office.ts
+    if (b.id === 445947686) { heights.set(b.id, addisonClark(kit)); continue; }
+    if (b.id === 1265638381) { heights.set(b.id, sportsbook(kit)); continue; }
+    if (b.id === 210328599 && year >= 2022) { emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: 2, feat, style: 'shop', face: 'buff', roofK: 0xdcdcd6 }); heights.set(b.id, 26); continue; } // two storeys under a white roof in the 2022 aerial; three in 2018 (clark.md), held to 2021
     let lv = STOREYS[b.id] || b.levels || (a < 500 ? 1 : 2 + (hash(b.id) > 0.45 ? 1 : 0));
     if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
     if (b.id === 31136054 && year >= 2007) lv = 3; // three storeys of buff brick on Waveland in the 2007 and 2018 photographs (research/catalog/bars.md)
     const hh = hash(b.id * 2.3 + 1), o = obb(A.p), boxy = A.area > o.rect * 0.82;
     let style: Style, face: Spec['face'] = hh < 0.34 ? 'red' : hh < 0.56 ? 'brown' : hh < 0.82 ? 'stone' : 'buff', hip = false, gable = false, color: number | undefined, paint: number | undefined;
     if (feat === 'hotel') style = 'nbrick';
-    else if (feat === 'newBuild') style = b.id === 445947686 ? 'nbrick' : b.id % 2 ? 'panel' : 'glass'; // Addison & Clark: brick-clad (2018 descriptions)
+    else if (feat === 'newBuild') style = b.id % 2 ? 'panel' : 'glass'; // Addison & Clark and the sportsbook are built in blocks.ts
     else if (b.id === 210331426) { style = 'mid'; } // Sports Corner: cream banded masonry (2010 and 2016 photographs)
     else if (b.id === 210328639) { style = 'panel'; } // 1044 W Waveland (W6, "BRIXEN IVY"): a cream precast frame with full-width recessed balconies (June 2006 photograph research/img/p2/outfield/ov_169954834.jpg)
     else if ((BUILT[b.id] ?? 0) >= 1990) style = 'nbrick';
@@ -967,6 +992,46 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           sg5.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nf - 0.4, yB), P3g(eb, nb, yB), roofK, [0, 0, 0, 0.8, 0.8, 0.8]); sg5.tri(P3g(ea, nf - 0.4, yA), P3g(eb, nb, yB), P3g(ea, nb, yA), roofK, [0, 0, 0.8, 0.8, 0.8, 0]);
           pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB - 0.7), P3g(eb, nf - 0.45, yB), trimK); pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB), P3g(ea, nf - 0.45, yA), trimK);
         }
+      }
+    }
+    // S10, 3621-25 N Sheffield, as on 6 August 1977 (Library of Congress afc1981004.b71991, frames 17-26): rough stone, a course over
+    // each floor of the two bays, and between them a porch of five round columns under a stone entablature. Held for all years, an
+    // assumption; the 1970 photograph shows the same front and the railed ledge over the porch. Sizes are read to about 1 ft.
+    const s10 = bld(210329877);
+    if (s10) {
+      const pl = B(classify(s10), 'plain'), stK = K(0xb3ac9d).multiplyScalar(soot1), dkK = K(0x8f897c).multiplyScalar(soot1), ironK = K(0x2a2a29);
+      const bx = (e: number, n: number, y: number, de: number, hh: number, dn: number, k: THREE.Color) => { const q = fromGrid(e, n); pl.box(q[0], q[1], y, de, hh, dn, aE, k); };
+      for (const n of [1.5, 35]) for (const y of [14.1, 25.6]) bx(449.85, n, y, 0.5, 0.7, n < 9 ? 15.4 : 14.4, stK);
+      bx(451.6, 18.5, -0.7, 4.8, 3.7, 19, dkK); // the porch floor
+      for (let i = 0; i < 5; i++) bx(448.7 - i * 0.95, 18.5, -0.7, 0.96, 3.1 - i * 0.62, 8, dkK); // the steps up to it
+      for (const n of [14, 23]) bx(446.8, n, -0.7, 4.6, 3.2, 1, stK);
+      for (let i = 0; i < 5; i++) { const q = fromGrid(450.3, 10.7 + i * 3.9), c = new THREE.CylinderGeometry(0.62, 0.74, 8.7, 12); c.translate(q[0], 3.4 + 4.35, -q[1]); pl.add(c, stK); bx(450.3, 10.7 + i * 3.9, 3, 1.8, 0.45, 1.8, stK); bx(450.3, 10.7 + i * 3.9, 12, 1.7, 0.6, 1.7, stK); }
+      bx(451.6, 18.5, 12.6, 4.9, 1.7, 19, stK); bx(451.4, 18.5, 14.3, 5.7, 0.4, 19.4, dkK);
+      // the iron fire escape: a landing at each upper floor, railed, and the stair between them. First seen in 1977; held after it
+      if (year >= 1977) {
+        const rail = (n0: number, n1: number, y: number) => {
+          bx(448, (n0 + n1) / 2, y, 3.4, 0.14, n1 - n0, ironK);
+          for (const yy of [1.5, 3]) { bx(446.4, (n0 + n1) / 2, y + yy, 0.12, 0.12, n1 - n0, ironK); for (const n of [n0, n1]) bx(448, n, y + yy, 3.3, 0.12, 0.12, ironK); }
+          for (let n = n0; n <= n1 + 0.01; n += (n1 - n0) / 6) bx(446.4, n, y, 0.12, 3, 0.12, ironK);
+          for (const n of [n0 + 2, n1 - 2]) bx(448.6, n, y - 1, 2.4, 0.15, 0.15, ironK);
+        };
+        rail(-1, 27, 15.4); rail(13, 27, 26.6);
+        for (let i = 0; i < 15; i++) { const t = (i + 0.5) / 15; bx(447.4, 2 + 12 * t, 15.4 + 11.2 * t, 2, 0.12, 0.75, ironK); for (const e of [446.4, 448.4]) bx(e, 2 + 12 * t, 15.2 + 11.2 * t, 0.12, 0.85, 0.85, ironK); }
+      }
+      // the parking sign painted on the brick side wall, facing the lot, its words as read in 1977. The top of the dark field is out of
+      // the frames. Held while the lot is open, an assumption: no later photograph shows this wall
+      if (year >= 1977 && year <= 2005) {
+        const m = canvasMat('dollarSigns77', 832, 736, (c, W) => {
+          c.clearRect(0, 0, W, 736); c.fillStyle = '#34322f'; c.fillRect(0, 0, W, 320); c.fillRect(260, 592, W - 420, 120); c.fillStyle = '#d9d5ca'; c.fillRect(0, 320, W, 272);
+          c.textBaseline = 'middle'; const t = (x: string, cx: number, y: number, w: number, font: string, k: string) => { c.font = font; c.fillStyle = k; c.textAlign = 'center'; c.fillText(x, cx, y, w); };
+          const A = 'Arial, Helvetica, sans-serif', lt = '#e4e0d6', dk = '#2b2926';
+          t('PARKING', W / 2, 118, 780, `900 180px ${A}`, lt); t('Reserved Parking', 240, 264, 430, `italic 700 62px ${A}`, lt); t('421-4136', 630, 240, 250, `700 50px ${A}`, lt); t('282-7366', 630, 290, 250, `700 50px ${A}`, lt);
+          t('POSITIVELY NOT RESPONSIBLE for', W / 2, 364, 780, `700 54px ${A}`, dk); t('THEFT or DAMAGE', W / 2, 424, 540, `700 56px ${A}`, dk);
+          t('WEEKLY-MONTHLY PARKING Available', W / 2, 478, 780, `italic 700 44px ${A}`, dk); t('Cars without CURRENT PIONEER Stickers', W / 2, 522, 780, `italic 700 38px ${A}`, dk); t('WILL BE TOWED', 470, 566, 380, `italic 700 44px ${A}`, dk);
+          t('DOLLAR SIGNS INC.', 460, 650, 340, `700 42px ${A}`, lt);
+        }, 0, true) as THREE.MeshStandardMaterial;
+        const q = fromGrid(463.2, -7.36), nr = fromGrid(0, -1), w = new THREE.Mesh(new THREE.PlaneGeometry(13, 11.5), m);
+        w.position.set(q[0] + nr[0] * 0.05, 12.6 + 5.75, -(q[1] + nr[1] * 0.05)); w.rotation.y = Math.atan2(nr[0], -nr[1]); w.userData.feature = 'parking'; g.add(w);
       }
     }
     // S4, 3643-45 N Sheffield: the footprint's two projecting ends are bay towers; they rise above the eaves under small hipped
@@ -1012,9 +1077,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           c.fillStyle = '#8c7f36'; c.fillRect(0, 0, W, 3); c.fillRect(0, 0, 3, H); c.fillRect(W / 2 - 1, 0, 3, H);
         }) as THREE.MeshStandardMaterial;
         if (sheath.map && sheath.map.wrapS !== THREE.RepeatWrapping) { sheath.map.wrapS = sheath.map.wrapT = THREE.RepeatWrapping; sheath.map.needsUpdate = true; }
-        const h = (STOREYS[b.id] || b.levels) * 11.5 + 3, sh = B('newBuild', 'sheath', sheath);
-        for (let i = 0; i < b.p.length; i++) { const a = b.p[i], q = b.p[(i + 1) % b.p.length], L = dist(a, q); sh.wall(a, q, -0.7, h, 0, L / 8, 0, h / 8, WHITE); }
-        B('newBuild', 'plain').poly(b.p, h, K(0x6a6560), flatUV(20));
+        // its plan and heights are those of the finished building, read from the 2022 aerials (blocks.ts)
+        const h = AC_TOP, sh = B('newBuild', 'sheath', sheath);
+        for (const [ring, y0, y1] of [[AC_FOOT, -0.7, AC_POD], [AC_UP, AC_POD, h]] as [P2[], number, number][]) {
+          const r = ring.map(q => fromGrid(q[0], q[1]));
+          for (let i = 0; i < r.length; i++) { const a = r[i], q = r[(i + 1) % r.length]; sh.wall(a, q, y0, y1, 0, dist(a, q) / 8, y0 / 8, y1 / 8, WHITE); }
+          B('newBuild', 'plain').poly(r, y1, K(0x6a6560), flatUV(20));
+        }
         // the tower crane: a pale lattice mast about 40 ft over the roof, a long jib and a short counter-jib with its weights
         const o = obb(b.p), st = B('newBuild', 'steel'), ck = K(0xd9d6cc), ang = Math.atan2(o.ax[1], o.ax[0]), top = h + 40;
         st.box(o.c[0], o.c[1], -0.7, 7, top + 0.7, 7, ang, ck);
@@ -1057,6 +1126,16 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // 1031-35 W Addison: a third truss frame on its roof, its face a dark picture, nothing legible, in July 2018 (research/img/
     // p2/clark/42488204465.jpg). Drawn in 2018 only: no other photograph shows this roof.
     if (year === 2018) board(-20, -312, 50, GN, 'dark');
+  }
+  // The same corner in June 2022 (public/photos/aerial-clark-addison-2022.jpg; heights from its solved camera, about 4 ft either way):
+  // Sports World's frame is a single board along Addison, its dark back seen from the south; 1031-35 W Addison is a white patched
+  // roof about 26 ft up with two tan units, a dark block with a white roof behind its west end, and a board across its east end
+  // that faces west. What the boards showed cannot be read: dark faces, no words. Held to 2025, an assumption.
+  if (year >= 2019) {
+    const pl = B('blockOld', 'plain'), stl = B('blockOld', 'steel'), sk = K(0x4a4a4a), pic = K(0x2b3036), at = (e: number, n: number, y: number, w: number, h: number, d: number, k: THREE.Color) => { const q = fromGrid(e, n); pl.box(q[0], q[1], y, w, h, d, ANG_E, k); };
+    const frame = (e0: number, n0: number, e1: number, n1: number, foot: number) => { const L = Math.hypot(e1 - e0, n1 - n0), ew = Math.abs(e1 - e0) > Math.abs(n1 - n0); for (let i = 0; i <= 3; i++) { const q = fromGrid(e0 + (e1 - e0) * i / 3, n0 + (n1 - n0) * i / 3); stl.box(q[0], q[1], foot, 0.8, 46 - foot, 0.8, ANG_E, sk); } const c = [(e0 + e1) / 2, (n0 + n1) / 2]; at(c[0], c[1], 31, ew ? L : 0.8, 14.5, ew ? 0.8 : L, pic); for (const y of [30, 45.6]) at(c[0], c[1], y, ew ? L + 1 : 1.6, 0.5, ew ? 1.6 : L + 1, K(0x9a9a96)); at(c[0], c[1], 29.4, ew ? L : 3.4, 0.2, ew ? 3.4 : L, sk); };
+    frame(-134, -302, -88, -302, 24);
+    if (year >= 2022) { frame(60, -322, 60, -295, 24); at(-23, -303, 26, 9, 5, 6, K(0xc2b69c)); at(14, -318, 26, 9, 5, 6, K(0xc2b69c)); at(-38, -331, 20, 26, 22, 20, K(0x2e3032)); at(-38, -331, 42, 26.4, 0.3, 20.4, K(0xe2e3df)); at(-42, -334, 42.3, 1.2, 1.8, 1.2, K(0x9a9e9f)); }
   }
   // The pole billboard in the lot on the east side of Clark north of the corner shop (2007: research/img/p2/clark/957976020.jpg,
   // and beyond the shop in research/img/p2/flickr/957966722.jpg): one steel column, a 48 by 14 ft face with a catwalk, turned to
@@ -1564,6 +1643,22 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           else if (word) { c.font = 'bold 96px Arial, sans-serif'; c.fillText(word, w / 2, hh * 0.55, w * 0.7); } });
         (m as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
         const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = 'blockOld'; g.add(mesh);
+      }
+      // Two boards leaning along the slope that faces the park, clear of the roof (1951 aerial, research/img/p2/facade-old/
+      // 1951_aerial_grandstand_grogan.jpg at 365,178 of 1024): a plain pale one in the middle, and east of it a larger one with a
+      // white frame round a grey field. The lettering cannot be read there, so they carry none. No photograph found shows this roof
+      // between 1951 and the painted slope of 1994: holding them to 1993 is an assumption. Sizes are shares of the front in the aerial.
+      if (year >= 1951 && year < 1994) {
+        const roofY = (ka: number, kb: number) => h + rise * Math.max(-0.05, Math.min(1 - Math.abs(kb) / o.hs, (o.hl - Math.abs(ka)) / o.hs));
+        const east = flip ? -1 : 1, stl = B('blockOld', 'steel'), sk = K(0x4a4440), rot = Math.atan2(o.ax[1], o.ax[0]);
+        for (const [e0, e1, t0, t1, up, framed] of [[-0.62, -0.04, 0.34, 0.92, 2.6, false], [0.02, 0.86, 0.06, 1.02, 1.6, true]] as [number, number, number, number, number, boolean][]) {
+          const pt = (e: number, t: number): [number, number, number] => [east * e * o.hl, sb * o.hs * (1 - t), h + rise * t + up], c4 = [pt(e0, t0), pt(e1, t0), pt(e1, t1), pt(e0, t1)], uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+          const pos: number[] = [], uv: number[] = []; for (const i of [0, 1, 2, 0, 2, 3]) { const q = at(c4[i][0], c4[i][1]); pos.push(q[0], c4[i][2], -q[1]); uv.push(...uvs[i]); }
+          const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+          const m = canvasMat('w2board' + (framed ? 'F' : 'P'), 128, 64, (c, w, hh) => { c.fillStyle = '#dcd9cf'; c.fillRect(0, 0, w, hh); if (framed) { c.fillStyle = '#85857f'; c.fillRect(w * 0.08, hh * 0.13, w * 0.84, hh * 0.74); } });
+          (m as THREE.MeshStandardMaterial).side = THREE.DoubleSide; const mesh = new THREE.Mesh(geo, m); mesh.userData.feature = 'blockOld'; g.add(mesh);
+          for (const u of [0.04, 0.35, 0.65, 0.96]) for (const v of [0.08, 0.92]) { const [ka, kb, y] = pt(e0 + (e1 - e0) * u, t0 + (t1 - t0) * v), q = at(ka, kb), y0 = roofY(ka, kb); if (y - y0 > 0.3) stl.box(q[0], q[1], y0 - 0.2, 0.4, y - y0 + 0.1, 0.4, rot, sk); }
+        }
       }
       // The turret, from the 2006-08 photographs (research/img/p2/outfield/ov_957133331.jpg, ov_169955121.jpg, ov_2393743488.jpg)
       // and the 1951 aerial (research/img/p2/streetwalls/1951_aerial_waveland.jpg): an eight-sided tower engaged at the corner,

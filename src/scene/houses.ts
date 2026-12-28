@@ -56,6 +56,12 @@ const GLSL = /* glsl */`
       float f = fract(q.y / 0.36), r = floor(q.y / 0.36), fade = smoothstep(0.06, 0.25, w.y), e = min(f, 1.0 - f) * 0.36; c = mix(lo, hi, hh(vec2(r, floor(q.x / 11.0 + hh(vec2(r, 1.0))))));
       c = mix(c * (1.0 - 0.55 * clamp((0.017 - e) / w.y + 0.5, 0.0, 1.0) * min(1.0, 0.034 / w.y)) * (1.0 - 0.16 * smoothstep(0.55, 1.0, f) * (1.0 - fade)), (lo + hi) * 0.46, fade);
     } else c = mix(lo, hi, hn(q * 1.7)); // smooth trim, painted metal
+    if (m < 2 || m == 3 || m == 4) { // each building was laid from its own lot of brick: darker or paler, toward plum or toward orange
+      float a = fract(sd * 37.13) - 0.5, b = fract(sd * 71.7) - 0.5; c *= vec3(1.0 + 0.34 * a + 0.07 * b, 1.0 + 0.34 * a - 0.05 * b, 1.0 + 0.30 * a - 0.20 * b);
+      if (m == 4) { // side and back walls: a lower part once painted and worn off, and stretches pointed again in pale mortar
+        float worn = hn(q * vec2(0.8, 0.5) + sd * 11.0) * 0.6 + hn(q * vec2(3.1, 2.3)) * 0.4, top = 9.5 + 9.0 * fract(sd * 13.7); if (fract(sd * 19.3) < 0.24) c = mix(c, vec3(0.50, 0.48, 0.43) * (0.8 + 0.3 * worn), smoothstep(0.36, 0.50, worn) * smoothstep(0.1, -0.1, q.y - top) * 0.75);
+        vec2 z = floor(q / vec2(13.0, 7.0) + sd); if (hh(z + 3.3) < 0.14) c = mix(c, vec3(0.46, 0.41, 0.35), 0.35 * smoothstep(0.42, 0.52, hn(q * vec2(0.35, 0.45) + sd * 5.0)));
+      } }
     return c;
   }
   /** The opening nearest p in a stretch W wide and H high: centre, half its size, its kind (0 none) and how deep it is set back. */
@@ -112,6 +118,9 @@ const MAIN = /* glsl */`
     // a band of stone at the floor line on half of the fronts
     if (kind > 0 && kind != 5 && kind != 6 && (m < 2 || m == 3 || m == 2) && fract(bld * 7.31) < 0.55) { float b = hbox(vec2(0.0, p.y), vec2(0.0, 0.28), vec2(9.0, 0.28), w); c = mix(c, trim, b); rel = mix(rel, 0.12, b); }
     vec2 oc, oh; float dep, t = opening(kind, p, W, H, sd, oc, oh, dep);
+    if (kind == 5 && t < 0.5 && oh.y > 1.0) { // a window long bricked up: newer brick in the old opening, its lintel and sill left
+      float in1 = hbox(p, oc, oh, w), edge = in1 - hbox(p, oc, oh - 0.07, w), l = hbox(p, vec2(oc.x, oc.y + oh.y + 0.36), vec2(oh.x + 0.02, 0.36), w), z = hbox(p, vec2(oc.x, oc.y - oh.y - 0.17), vec2(oh.x + 0.32, 0.17), w), r0;
+      vec3 k = masonry(q + vec2(0.31, 0.1), hh(vec2(sd, bld)) < 0.3 ? 1 : 4, w, fract(bld + 0.37 + sd * 0.2), r0); c = mix(c, mix(k * 0.94, HMO[4] * 0.6, edge * 0.8), in1); c = mix(c, HLO[4] * 0.84 * (0.85 + 0.3 * step(0.12, fract(q.x / 0.24))), l); c = mix(c, trim, z); rel = mix(rel, 0.15, z); }
     if (t > 0.5) {
       vec2 lo = oc - oh, hi = oc + oh; float in1 = hbox(p, oc, oh, w);
       if (m == 5) { float b = hbox(p, oc + vec2(0.0, 0.08), oh + vec2(0.42, 0.5), w); c = mix(c, trim, b); rel = mix(rel, 0.07, b); }
@@ -166,7 +175,7 @@ export function houseMat(): THREE.Material {
         // glass at street level mirrors the sky only above the roofs and trees across the way
         if (hGlass > 0.0) { vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); float az = atan(rw.z, rw.x) * 9.0, top = 0.12 + 0.16 * hn(vec2(az, 1.5)) + 0.05 * hn(vec2(az * 5.0, 8.0)); reflectedLight.indirectSpecular *= mix(1.0, mix(0.35, 2.1, smoothstep(top - 0.02, top + 0.02, rw.y)), hGlass); }`);
   };
-  m.customProgramCacheKey = () => 'houses-v1'; held.set('house', m); return m;
+  m.customProgramCacheKey = () => 'houses-v2'; held.set('house', m); return m;
 }
 
 /** Collects walls for `houseMat`. Every corner knows the size of its stretch of wall, what opens in it and what it is made of. */
