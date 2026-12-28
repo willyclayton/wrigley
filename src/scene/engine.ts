@@ -299,9 +299,9 @@ export class Engine {
       const n = new THREE.DirectionalLight(0xffffff, 0), k = n.shadow.camera; n.castShadow = true; n.shadow.mapSize.set(2048, 2048); k.left = k.bottom = -NEAR_SHADOW; k.right = k.top = NEAR_SHADOW; k.near = 10; k.far = 1400;
       n.shadow.bias = -0.00025; n.shadow.normalBias = 0.2; n.shadow.radius = 1.6; this.nearSun = n; this.scene.add(n, n.target);
     }
-    for (let i = 0; i < 6; i++) { const s = new THREE.SpotLight(0xfff4e2, 0, 1100, 0.62, 0.75, 0); s.castShadow = false; this.rig.push(s); this.scene.add(s, s.target); }
+    for (let i = 0; i < 6; i++) { const s = new THREE.SpotLight(0xfff3d8, 0, 1100, 0.62, 0.75, 0); s.castShadow = false; this.rig.push(s); this.scene.add(s, s.target); }
     for (const [from, to, ang] of [[[70, 70, 120], [-80, -80, 18], 0.5], [[150, 20, 120], [-70, 150, 18], 0.62], [[20, 150, 120], [150, -70, 18], 0.62]] as [number[], number[], number][]) {
-      const s = new THREE.SpotLight(0xfff1dc, 0, 0, ang, 1, 0); s.castShadow = false; s.position.copy(V(from[0], from[1], from[2])); s.target.position.copy(V(to[0], to[1], to[2])); s.target.updateMatrixWorld();
+      const s = new THREE.SpotLight(0xfff0d2, 0, 0, ang, 1, 0); s.castShadow = false; s.position.copy(V(from[0], from[1], from[2])); s.target.position.copy(V(to[0], to[1], to[2])); s.target.updateMatrixWorld();
       this.bowl.push(s); this.scene.add(s, s.target);
     }
     this.setTime(this.time, true);
@@ -334,11 +334,12 @@ export class Engine {
   /** The light is on the move (the evening coming down): its frames, each with new shadows, say nothing of what the picture costs. */
   lightMoves() { this.quality.scene(performance.now()); }
   /** Point the rig at a year's light banks, or switch it off for years without them. Strengths set against
-   *  night-from-rooftop-2004.jpg: a bright, even field and the seats readable under the decks. */
+   *  night-from-rooftop-2004.jpg: a bright, even field and the seats readable under the decks. The turf there is (115,134,36)
+   *  of 255; at 2.1 and 1.0/0.8 it came out here at about (156,159,94), hence the lower strengths. */
   private aimRig(w: World) {
     this.hemi.intensity = this.hemiI * (1 + 7 * this.amongFans * this.flood);
-    this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 2.1 * this.flood * (this.winLevels[b.bank] ?? 1); });
-    const lit = w.banks.length > 0 && this.flood >= 0.01, l = this.winLevels, k = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 1; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 1.0 : 0.8) * this.flood * k : 0; });
+    this.rig.forEach((s, i) => { const b = w.banks[i]; if (!b || this.flood < 0.01) { s.intensity = 0; return; } s.position.copy(b.pos); s.target.position.copy(b.aim); s.target.updateMatrixWorld(); s.intensity = 1.8 * this.flood * (this.winLevels[b.bank] ?? 1); });
+    const lit = w.banks.length > 0 && this.flood >= 0.01, l = this.winLevels, k = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 1; this.bowl.forEach((s, i) => { s.intensity = lit ? (i === 0 ? 0.86 : 0.69) * this.flood * k : 0; });
   }
 
   private world(year: number): World {
