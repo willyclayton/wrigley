@@ -198,6 +198,8 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
   - A ribbon that carries words must be wrapped in `lettered()` (`geom.ts`), or the words read backwards from behind.
   - `node scripts/holes.mjs [year ...]` builds each year without a browser and lists what vanishes from behind and what is joined to
     nothing, with the line of code. Run it after any change to shapes. It does not judge how things look: still render.
+- **`cast` is a reserved word in GLSL.** Used as a variable in `far.ts`, it stopped the shader compiling and the whole far city vanished,
+  while the page still loaded. Read the console as well as the picture.
 - **Mirrored text is the most common bug.**
   - `ribbon(st, profile, uvScale, flip)`: a vertical segment faces the field by default. Use `flip=true` to face the concourse or street. A negative `uvScale[0]` mirrors u.
   - `GB.wall(a, b, ...)` is single-sided.
