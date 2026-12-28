@@ -2294,7 +2294,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           const q: P2 = [pc.m[0] + pc.n[0] * sg * (r.hw + 4.4), pc.m[1] + pc.n[1] * sg * (r.hw + 4.4)];
           if (!pc.open[si] || hash(ts * 5.1) > tDens * (r.green ? 1 : year >= 1995 ? 0.6 : 0.12) || inPark(q) || inLots(q) || inOther(net, q, r.name, 16)) return;
           if (year >= 1990) { const e = toGrid(q); if (e[1] > 415 && e[1] < 445 && e[0] > -235 && e[0] < 45) return; } // no trees before the rooftop buildings (2008 photograph)
-          if (/Clark/.test(r.name)) { const e = toGrid(q); if (year < 2017 && e[1] > -125 && e[1] < 370 && e[0] > clarkE(e[1])) return; if (year >= 1985 && e[1] < -200 && e[1] > -420) return; } // none on the lot's Clark frontage (c.2002, 2007) or south of Addison (2010, 2018)
+          if (/Clark/.test(r.name)) { const e = toGrid(q); if (e[1] > -125 && e[1] < 370 && e[0] > clarkE(e[1])) return; if (year >= 2018 && e[1] > 60 && e[1] < 260) return; if (year >= 1985 && e[1] < -200 && e[1] > -420) return; } // none on the park's side of Clark (c.2002, 2007; lamps, planters and the trees in the brick beds only in 42488187655 and 43344242442, 2018, and 2024_west-curve-looking-north_8465), before the hotel (43344242442; its ends are estimated, and held after) or south of Addison (2010, 2018)
           // the kerbs facing the outfield, 1932-67: thin trees topping out at the 2nd storey, one per ~50 ft (1951 aerial, c.1954 postcard)
           const eg = toGrid(q), facing = year >= 1932 && year < 1968 && ((eg[1] > 385 && eg[1] < 478 && eg[0] > -240 && eg[0] < 475) || (eg[0] > 392 && eg[0] < 478 && eg[1] > -262 && eg[1] < 478));
           if (facing && hash(ts * 3.7) > 0.42) return;

@@ -42,9 +42,10 @@ const SHAPES: Record<TreeKind, Shape[]> = {
     { height: 42, base: 15, wide: 16, trunk: 13, rad: 1.1, clumps: 42, size: 4.1, flat: 0.66, gap: 0.12, at: t => Math.pow(Math.sin(Math.PI * Math.pow(t * 0.9 + 0.08, 1.25)), 0.55) },
     { height: 37, base: 16, wide: 21, trunk: 10, rad: 1.3, clumps: 44, size: 4.4, flat: 0.55, gap: 0.16, at: t => Math.sqrt(Math.max(0.02, 1 - Math.pow(t * 0.96 - 0.05, 2) * 1.05)) },
   ],
+  // about half as wide as high, pointed: the trees by the pylon in 2018 (43344242442) and September 2024 (54299887611)
   column: [
-    { height: 34, base: 6.5, wide: 7.6, trunk: 7, rad: 0.5, clumps: 40, size: 2.9, flat: 0.85, gap: 0.03, at: t => Math.pow(Math.max(0, 1 - t), 0.62) * Math.min(1, 0.62 + t * 2.6) },
-    { height: 33, base: 7, wide: 8.4, trunk: 7.5, rad: 0.5, clumps: 40, size: 3.0, flat: 0.85, gap: 0.05, at: t => Math.pow(Math.max(0, 1 - t), 0.7) * Math.min(1, 0.55 + t * 2.4) },
+    { height: 34, base: 6.5, wide: 8.2, trunk: 7, rad: 0.5, clumps: 46, size: 2.7, flat: 0.85, gap: 0.03, at: t => Math.pow(Math.max(0, 1 - t), 0.62) * Math.min(1, 0.62 + t * 2.6) },
+    { height: 33, base: 7, wide: 8.9, trunk: 7.5, rad: 0.5, clumps: 46, size: 2.8, flat: 0.85, gap: 0.05, at: t => Math.pow(Math.max(0, 1 - t), 0.7) * Math.min(1, 0.55 + t * 2.4) },
   ],
 };
 /** Uv of wood: past the picture of the leaves; the shader takes it as bark (x) with the height up the tree (y). */
@@ -85,13 +86,13 @@ function treeGeo(form: TreeKind, k: number, full: number): THREE.BufferGeometry 
   const mid = new V(axis(H * 0.6).x, S.base + (H - S.base) * 0.42, axis(H * 0.6).z), half = (H - S.base) * 0.5;
   type Card = { p: number[]; n: number[]; u: number[]; c: number[] }; const cards: Card[] = [];
   for (const { c, R, dim } of cs) {
-    const nC = Math.round((form === 'column' ? 5.4 : 1.25) * R * R), warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
+    const nC = Math.round((form === 'column' ? 9 : 1.25) * R * R), warm = r() * 2 - 1, tone = 0.86 + 0.28 * r();
     for (let i = 0; i < nC; i++) {
       const z = 1 - (i + 0.5) / nC * 1.72, a = i * 2.39996 + r() * 0.8, q = Math.sqrt(Math.max(0, 1 - z * z)), o = new V(Math.cos(a) * q, z, Math.sin(a) * q), deep = r() < 0.2 ? 0.45 : 0.72 + 0.34 * r();
       const at = c.clone().add(new V(o.x * R * deep, o.y * R * S.flat * deep, o.z * R * deep));
       const az = r() * 6.3, tan = new V(Math.cos(az), 0, Math.sin(az)), out = new V(o.x, 0.15 * o.y + (r() - 0.42) * 1.1, o.z).addScaledVector(tan, 0.4 + r()).normalize();
       const side = new V().crossVectors(out, o.clone().add(new V((r() - 0.5) * 1.1, 0.5 + (r() - 0.5) * 0.8, (r() - 0.5) * 1.1)).normalize()); if (side.lengthSq() < 1e-3) side.set(1, 0, 0); side.normalize();
-      const L = (form === 'column' ? 0.72 : 1.65) * (0.78 + 0.5 * r()), W = L * 0.86, cell = Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
+      const L = (form === 'column' ? 0.5 : 1.65) * (0.78 + 0.5 * r()), W = L * 0.86, cell = Math.floor(r() * 2), flip = r() < 0.5, card: Card = { p: [], n: [], u: [], c: [] };
       const crown = new V((at.x - mid.x) / S.wide, (at.y - mid.y) / half, (at.z - mid.z) / S.wide), reach = Math.min(1, crown.length()); crown.normalize();
       const nn = o.clone().multiplyScalar(0.62).addScaledVector(crown, 0.55).normalize();
       // darker inside the crown, under each clump and low in the tree
