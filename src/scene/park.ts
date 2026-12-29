@@ -2968,9 +2968,10 @@ export const VIEWS: Record<string, ViewDef> = {
     // standing on the top of its five rows of aluminium to 2009 (June 2006 photographs; ROWS in context.ts), whose boards are 51.9 ft up
     { to: 2009, pos: [50, 470.2, 57.3] },
   ] },
-  // on Clark by the park, a little north of Addison, looking south-south-east down the street through Wrigleyville
   seat: { label: 'Behind home plate', pos: seat, look: gaze, eras: [{ to: 1922, pos: seatEarly }, { to: 2017, pos: seatOf(2017) }] },
-  wrigleyville: { label: 'Wrigleyville', pos: [-326, 22, 6.2], look: [-128, -420, 14], street: true },
+  // on Clark by the park, a little north of Addison, looking south-east: the park on the left, the street running on to the right.
+  // Turned toward the park 29 Dec 2026: looking straight down Clark, a phone's narrow picture had almost none of it
+  wrigleyville: { label: 'Wrigleyville', pos: [-326, 22, 6.2], look: [-190, -150, 17], street: true },
 };
 /** A view as it stands in a year, or null when it has no station that year. `key` changes when the station does
  *  (another era entry, or the early frame), so a caller can tell when a year change must move the camera. */

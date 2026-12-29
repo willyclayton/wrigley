@@ -25,7 +25,7 @@ import { lampGlows, nightGlow } from './daylight';
 import { statue } from './bleacherStreet';
 import type { Man } from './bronze';
 import { Crowd } from './seating';
-import { streetWallLength, twoFaced, viewSpots } from './park';
+import { streetWallLength, twoFaced, viewAt, viewSpots } from './park';
 import { bayLine } from './facade';
 import { LAWN_FROM, LAWN_POLES, LAWN_TO, LAWN_TREES, addisonLawn } from './addisonLawn';
 import { PLATE_GRID, TURN1, wing1 } from './earlyPlan';
@@ -2275,8 +2275,12 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const share = year < 1918 ? 0.02 : year < 1925 ? 0.07 : year < 1932 ? 0.16 : year < 1946 ? 0.32 : year < 1958 ? 0.5 : 0.72;
     const fl = fleet(year), cols = carColors(year), cars = new Map<string, Place[]>();
     const cams = viewSpots(year); // no car parked right in front of a street view's camera
+    // nor across the foreground of the Wrigleyville view, whose camera stands at the kerb and looks along the parked row
+    const wv = viewAt('wrigleyville', year)!, wl = Math.hypot(wv.look[0] - wv.pos[0], wv.look[1] - wv.pos[1]);
+    const inClark = (u: number, v: number) => { const x = u - wv.pos[0], y = v - wv.pos[1], d = Math.hypot(x, y); return d < 62 && x * (wv.look[0] - wv.pos[0]) + y * (wv.look[1] - wv.pos[1]) > 0.7 * d * wl; };
     const car = (u: number, v: number, ang: number, seed: number) => {
       if (cams.some(q => q.y < 12 && Math.hypot(q.x - u, q.z + v) < 27)) return;
+      if (inClark(u, v)) return;
       if (sellers.road.some(q => dist(q, [u, v]) < 17)) return; // the pedicabs' place at the curb
       let pick = hash(seed * 1.31 + 4), style = fl[0][0]; for (const [s, w] of fl) { if (pick < w) { style = s; break; } pick -= w; }
       if (!cars.has(style)) cars.set(style, []); cars.get(style)!.push({ u, v, ang, y: Y_ROAD, color: cols[Math.floor(hash(seed * 2.77 + 1) * cols.length)] });

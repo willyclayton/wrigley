@@ -374,3 +374,9 @@ The user opened the live site on a telephone, pressed Rooftop in 2025 and saw th
 - Billboards with no photographed wording were clean white and drew the eye down Clark in 1995-2009. They are bare weathered panels (an assumption).
 - "nuveen" reads backwards from the Rooftop in 2018 because the sign faces the field.
 
+
+### Wrigleyville view turned toward the park (29 Dec 2026)
+- Looking straight down Clark Street, a phone's narrow picture (about 43 degrees across) held almost none of the ballpark. The camera
+  stands where it did and now looks at (-190, -150, 17): the park fills the left, Clark runs on to the right.
+- No car is parked within 62 ft in front of it (`inClark`, `context.ts`); one filled the foreground in 2025.
+- Pressed as the site's own button at phone size in 1925, 1960 and 2025. Still open: the 1925 corner openings read solid black.
