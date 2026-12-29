@@ -4,6 +4,8 @@ const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
 /** The next batter's mat, first-base side then third. In 1988 the Cubs' stood at (-43.5, 4.5), on the edge of the dirt under the wall
  *  (public/photos/sandberg-at-bat-1988.jpg, fitted camera); it has come in with the wall since, on the dirt in front of it (2018 and 2022
  *  photographs). The visitors' is held to mirror it. */
+/** Where a side comes out of its dugout when the park gives no benches: to 1922 the middle of the roofs in parkEarly.ts. */
+export const dugoutsOf = (year: number): { home: P2; vis: P2 } => (year < 1923 ? { home: [-41, 79.7], vis: [91, -27.5] } : { home: [-32, 92], vis: [92, -32] });
 export function onDeck(year: number, side: 0 | 1): [number, number] {
   if (year < 1923) return side === 0 ? [37, -22] : [-22, 37];
   const [d, o] = year >= 2018 ? [18, 30] : year >= 2013 ? [5, 33.5] : year >= 2004 ? [5, 36] : [4.5, 43.5];
@@ -284,7 +286,7 @@ export class Game {
   private line: P2[] | null;
   constructor(file: PlaysFile, year: number, minutes: number | null, dug?: { home: P2; vis: P2 }, line: P2[] | null = null) {
     this.line = line;
-    this.year = year; this.hands = file.hands ?? {}; if (dug) this.dug = dug;
+    this.year = year; this.hands = file.hands ?? {}; this.dug = dug ?? dugoutsOf(year);
     const recs = file.rec;
     for (const r of recs) if (r[0] === 's' || r[0] === 'u') { this.names.set(r[1] as string, r[2] as string); this.team.set(r[1] as string, r[3] as 0 | 1); }
     for (const r of recs) if (r[0] === 's' && +r[5] >= 1 && +r[5] <= 9) this.defense[r[3] as 0 | 1].set(+r[5], r[1] as string);
@@ -1143,6 +1145,6 @@ export { ord };
 
 /** The outfield wall's distance from home at a field angle (0 the right-field line, 90 the left), from the published distances. */
 export function wallDistance(year: number): (deg: number) => number {
-  const [lf, cf, rf] = year >= 1937 ? [355, 400, 353] : year >= 1926 ? [364, 440, 321] : year >= 1923 ? [319, 446, 318] : year >= 1915 ? [327, 425, 298] : [315, 420, 298];
+  const [lf, cf, rf] = year >= 1937 ? [355, 400, 353] : year >= 1926 ? [364, 440, 321] : year >= 1923 ? [319, 446, 318] : year >= 1915 ? [327, 450, 322] : [315, 450, 322];
   return deg => { const a = clamp(deg, 0, 90); const k = a < 45 ? a / 45 : (90 - a) / 45, side = a < 45 ? rf : lf; return side + (cf - side) * Math.sin((k * Math.PI) / 2) ** 1.6; };
 }

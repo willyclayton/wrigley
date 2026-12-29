@@ -37,7 +37,7 @@ const stands = (year: number) => year < 1923 ? first ??= early.standStations().m
 /** The property, corner to corner: the backs of the stands, then Sheffield and Waveland. */
 function outline(year: number): P2[] {
   const { W0, S0 } = streetLines(year), key = year < 1923 ? 0 : W0; let o = outlines.get(key); if (o) return o; const v = W0 - 0.084 * S0;
-  o = key ? [...stands(year).map(s => s.b), [S0 - 10.6, -151], [S0 + 0.07 * v, v], [-150, W0 + 12.6]] : [...stands(year).map(s => s.b), ...([[early.SHEFF, -158], [early.SHEFF, early.WAVE], [-158, early.WAVE]] as P2[]).map(turn)];
+  o = key ? [...stands(year).map(s => s.b), [S0 - 10.6, -151], [S0 + 0.07 * v, v], [-150, W0 + 12.6]] : [...stands(year).map(s => s.b), ...([[early.SHEFF, -101], [early.SHEFF, early.WAVE], [-113, early.WAVE]] as P2[]).map(turn)];
   outlines.set(key, o); return o;
 }
 /** How far outside the walls (inside: negative), and the nearest piece of them: a point on it and the way it runs. */

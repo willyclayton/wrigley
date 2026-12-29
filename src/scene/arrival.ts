@@ -28,7 +28,7 @@ const seatOld: P3 = [-60.17, -56.36, 8.5];
 export const seatOf = (year: number): P3 => (year < 1923 ? seatEarly : year < 2018 ? seatOld : seat);
 export const gaze: P3 = [112, 112, 3];
 /** 1914-22, in the early park's own frame: the ninth row of the boxes, just off the aisle behind the old plate. */
-export const seatEarly: P3 = [-58.1, -51.1, 12.7];
+export const seatEarly: P3 = [-50.1, -43, 12];
 
 // From the concourse in between the walls of the stairs that stand between stations 44 and 45, up to the cross-aisle and the seat.
 // 1923-2017 the aisle is about 5 ft up, from 2018 about 9 (foul.ts bowl), so the later flight is longer.
@@ -47,11 +47,11 @@ const up18: P3[] = [
 const corner: P3[] = [[-206, -206, 5.8], [-199, -199, 5.8], [-174, -176.5, 5.8], [-155.74, -158.32, 5.8]]; // to the middle of bay 28 (Gate 3 today)
 const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now' | 'now18', { gate: P3; pts: P3[] }> = {
   // 1914-22: through the open steel frame at the back of the stand, straight on to the stairs behind the old plate
-  early: { gate: [-101.9, -111.5, 5.4], pts: [
-    [-152.1, -165.8, 5.4], [-137.2, -149.7, 5.4], [-120.2, -131.3, 5.4], [-101.9, -111.5, 5.4], [-89.7, -98.2, 5.4], [-80.2, -87.9, 5.4],
-    [-74.1, -81.3, 5.4], // foot of the stairs
-    [-72.4, -79.5, 6.1], [-67.3, -74, 10.3], [-62.6, -68.8, 14.3], [-60.6, -66.6, 15.44], [-59.5, -64.8, 15.45], // cross-aisle
-    [-59.6, -60.6, 15.3], [-57.3, -57.3, 14.9], [-55.4, -55.2, 14.45], [-56.7, -52.9, 14.2], seatEarly] },
+  early: { gate: [-86.1, -108.8, 5.4], pts: [
+    [-130.5, -168.1, 5.4], [-117.3, -150.5, 5.4], [-102.3, -130.4, 5.4], [-86.1, -108.8, 5.4], [-75.4, -94.3, 5.4], [-66.4, -82.2, 5.4],
+    [-60.4, -74.3, 5.4], // foot of the stairs
+    [-58.9, -72.3, 6], [-54.3, -66.3, 9.8], [-50.3, -60.6, 13.6], [-48.5, -58.2, 14.6], [-47.6, -56.4, 14.6], // cross-aisle
+    [-49.8, -53.5, 14.6], [-48, -49.9, 14.1], [-46.3, -47.6, 13.7], [-48.2, -45.1, 13.45], seatEarly] },
   // 1927-59: the bay under the middle of the marquee is a wall with ticket booths, so in by the open bay west of it
   booths: { gate: [-169.7, -144.9, 5.8], pts: [
     [-206, -206, 5.8], [-203, -193, 5.8], [-186, -168, 5.8], [-169.7, -144.9, 5.8], [-161, -138, 5.8], [-141.9, -120.1, 5.8], [-119.5, -101.7, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up] },

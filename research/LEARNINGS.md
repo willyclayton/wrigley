@@ -141,7 +141,7 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - **The ivy turns in late September (S12, 22 Dec 2026):** the park build now gets the featured game's date (`ParkOpts.date`). On or after 21 September the ivy has dull red and yellow patches (`park.ts` `ivyTurning`, `textures.ts` `turnedLeaf`), as on 30 September 1988 (`p2/interior/1988_cf-wall-door-basket_reagan1.jpg`; its red patches sample `#8a6e5a`, its yellow `#7c7856`, its green `#6e7852`: a faded print, so the model's colours are darker but as dull). 4 September 1995 is still all green. Only 1938's game (28 September) is that late. The starting day and using 1988's week for every year are assumptions. Bare April vines (1996, 2005) and bare trees are not drawn, because no shown game is that early: do them if an April game is ever featured.
 
 ### Turf (S6)
-- **The grass is yellow-green, not green.** Measured over the green pixels of the colour photographs, the turf on screen has a hue of 80–95° with red at 0.75–0.90 of green: c.1954 postcard 0.75, 1988 0.89, 1995 0.90, 1997 0.91, 2005 0.80, 2012 0.76, 2018 0.88, 2024 0.83. The model drew it at hue 100–120 (red 0.5–0.7 of green), bluer in each later era. Since 19 Dec 2026 it renders at hue 81–87, red 0.82–0.86, in sunny midsummer light. The infield dirt already sat within the photos' spread (hue 25–38°) and was left alone.
+- **The grass is yellow-green, not green.** Measured over the green pixels of the colour photographs, the turf on screen has a hue of 80–95° with red at 0.75–0.90 of green: c.1954 postcard 0.75, 1988 0.89, 1995 0.90, 1997 0.91, 2005 0.80, 2012 0.76, 2018 0.88, 2024 0.83. The model drew it at hue 100–120 (red 0.5–0.7 of green), bluer in each later era. Since 19 Dec 2026 it renders at hue 81–87, red 0.82–0.86, in sunny midsummer light. The infield dirt already sat within the photos' spread (hue 25–38°) and was left alone. On 28 Dec 2026 the grass of every year before 2015 was darkened, hue kept: beside the dirt it was still too light (figures in `realism/inside.md`).
 
 ### Crowd clothing (S7)
 - **Crowds read pale and muted, not confetti.** Over the stands, strongly coloured pixels (HSL saturation above 0.45) are about 1% of the crowd in the 1970 and 1988 photographs and 0–2% in 2012, 2018 and 2025, against 6–11% in the model before 19 Dec 2026. The 1970 and 1988 stands are mostly white and pale shirts with dark hair. `left-field-rooftops-1978.jpg` is a faded print (57% "saturated" from its colour cast) and cannot be used for this. The 1966–89 palette is now mostly whites, pale blues, tans and greys, and every colour from 1966 is toned down (30% before 1990, 45% after). Measured again: 1970 at 1–5%; 2018 at 4–5%, most of it the green fascia, signs and seats rather than the crowd.
@@ -184,6 +184,12 @@ Reachable hosts in this environment include loc.gov, tile.loc.gov, archive.org, 
 - OSM draws many lakefront towers as **one outline over the whole lot** with the tower's storey count, and some only as `building:part`s under a low outline (Lake Park Plaza, Eight Eleven Uptown, The New York). Extract both.
 - **The c.1954 outfield postcard shows more pre-war mid-rises** behind the right-centre bleachers than the model has (only 3750 N LSD there). Probably under the 85 ft cut; not modelled until named (towers.md, Open).
 - Sampling facade colours from photos by script fails (camera error of 5-10 px against towers 30-80 px wide picks up sky and windows); read them by eye.
+
+### The 1914 stand (early.md 1.8)
+- The plate stood about 42 ft east of today's, not Selter's 60; right field was about 322 ft, not 298. Three photographs agree within 10 ft.
+- Count columns from both ends in every photograph before fitting a curve. The first fit had four too many.
+- Panoramas can repeat a strip at a joint, and those from a swinging lens put bearing, not its tangent, on x.
+- The early park has its own frame (`EARLY_FRAME`). `parkEarly.ts`, the `early` route and the early dugouts are in it; the shot tool is not.
 
 ## 4. Code gotchas
 

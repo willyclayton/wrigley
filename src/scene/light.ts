@@ -191,6 +191,10 @@ must('lights_fragment_begin', 'bool inSpotLightMap;', /* glsl */`bool inSpotLigh
   chunk.lights_fragment_begin = src.slice(0, a) + 'if ( max( spotLight.color.r, spotLight.color.b ) * floodIn > 1e-4 ) { ' + get + ' directLight.color *= floodIn;' + src.slice(a + get.length, b) + ' }' + src.slice(b);
 }
 
+// three.js turns its five shadow samples from pixel to pixel; on a wall the sun only grazes that noise is drawn out into drips along the
+// edge of every eave. Held still, the samples (each already filtered over four texels) give a smooth edge.
+must('shadowmap_pars_fragment', 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', 'float phi = 0.6;'); // the first of them: the sun's and the lamps' maps
+
 // How much of the ground out in front of an upright surface the sun is on: five looks into the whole park's map, 4 to 40 ft out
 // and downward, turned from pixel to pixel so that a shadow's edge out there comes back soft.
 must('shadowmap_pars_fragment', '#if NUM_SPOT_LIGHT_SHADOWS > 0', /* glsl */`#if NUM_DIR_LIGHT_SHADOWS == 2 && defined( SHADOWMAP_TYPE_PCF )

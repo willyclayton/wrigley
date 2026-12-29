@@ -442,14 +442,14 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // 1937-2005: the upper centre stand is a wedge, wide at the foot and as wide as the scoreboard at the top, raised about 6.5 ft over
     // the walk behind the main tier, with stepped parapets up both sides (outfield-postcard-1954.jpg, sandberg-at-bat-1988.jpg,
     // outfield-from-home-1995.jpg, scoreboard-2003.jpg, junipers-2005.jpg). Measured in the 1988 and 1995 photographs from a point under
-    // the middle of the board, square to the line from the plate: 62 ft to the left and 70 to the right at the foot, 33 and 36 at the
+    // the middle of the board, square to the line from the plate: 66 ft to the left and 72 to the right at the foot, 33 and 36 at the
     // top (+-5 ft). The outline of before 1954 is held from c.1954. The stair about 8 ft wide up its right edge is not modelled.
     const TH = Math.atan2(board[1], board[0]), LAT: P2 = [-Math.sin(TH), Math.cos(TH)], F0 = 30.5;
     const latAt = (s: Station, d: number) => { const { dir } = sdir(s); return (s.a[0] + dir[0] * d - board[0]) * LAT[0] + (s.a[1] + dir[1] * d - board[1]) * LAT[1]; };
     const upCache = new Map<Station, { uD: number; full: boolean }>();
     /** 1937-2005: how far back the raised rows run at a station, and whether they reach the street side there. */
     const upEdge = (s: Station) => { let r = upCache.get(s); if (r) return r;
-      const cap = Math.min(dist(s.a, s.b) - 4.3, 82); let uD = 0; const inside = (d: number) => { const l = latAt(s, d), p = (d - 37) / 45; return l <= 62 - 29 * p && l >= -(70 - 34 * p); };
+      const cap = Math.min(dist(s.a, s.b) - 4.3, 82); let uD = 0; const inside = (d: number) => { const l = latAt(s, d), p = (d - 37) / 45; return l <= 66 - 33 * p && l >= -(72 - 36 * p); };
       for (let d = 37; d <= cap + 1e-6 && inside(d); d += 0.5) uD = d;
       r = { uD, full: uD >= cap - 0.5 }; upCache.set(s, r); return r; };
     // 2015-: the lower rows of centre field stop under a dark fascia at about 30.5 ft carrying the LED ribbon, and the upper section starts over it
@@ -565,7 +565,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           for (const t of [t0, t1]) q.quad(P(t, a), P(t, b), P(t, b, top), P(t, a, top), 0, 0.1, 0, 1);
         }
       }
-      const g = q.build(); if (g) { g.userData.sheet = true; add('bleachers', g, sharedMat('upParapet', () => mat({ color: 0x3d5a4c, map: T.concreteDetail('#e9efea', 'parapet'), roughness: 0.85 }))); }
+      const g = q.build(); if (g) { g.userData.sheet = true; add('bleachers', g, sharedMat('upParapet', () => mat({ color: 0x58756a, map: T.concreteDetail('#e9efea', 'parapet'), roughness: 0.85 }))); }
     }
     if (year >= 1952) {
       const eye = splitRuns(bl, isEye), eyeAt = (i: number) => i >= 0 && i < bl.length && isEye(bl[i]);
@@ -1996,7 +1996,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (litC) lightConcourse(park, fixtures, walls, nowC);
   }
 
-  const sheet = (hex: string) => sharedMat('roof' + hex, () => new THREE.MeshStandardMaterial({ map: T.roofDetail(hex), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.85, side: THREE.DoubleSide })), roofMat = sheet(modern ? '#4a4d4b' : '#3d403c');
+  const sheet = (hex: string) => sharedMat('roof' + hex, () => new THREE.MeshStandardMaterial({ map: T.roofDetail(hex), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.85, side: THREE.DoubleSide })), roofMat = sheet(modern ? '#4a4d4b' : year >= 1938 && year < 1960 ? '#2e312e' /* near-black in 1951 and 1958: 55 against 225 for the wall and 110 for the grass */ : '#3d403c');
   // the stand's columns: dark in 1929, pale grey in 1970 and in every colour photograph since (cubs-reds-1970.jpg, 1997, 2012, 2025);
   // the change is not photographed, so the dark is held to 1969
   const colM = year >= 1970 ? steelMat(0xc3c6bf) : steel;
@@ -2079,7 +2079,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     else if (year < 1988) { rearOpenArches(rear); if (year >= 1938) roofPoles(rear); }
     else rearGlazed(rear);
     // Behind the last row: from the 1988 works the strip under the eave is open mesh with the sky in it (2012, 2018 and 2022 photographs);
-    // closed behind the glass over the corner, and everywhere before 1988, where the arches' backs are not photographed (an assumption).
+    // closed behind the glass over the corner. Open before 1988 too (1939 snapshot from Clark Street; held for 1927-87, an assumption).
     for (const [run, high] of [[up, false], ...splitRuns(up, s => !stripOpen(year, s.t)).map(r => [r, true])] as [Station[], boolean][]) add('upperDeck', ribbon(run, (D, s) => [[upB(D, s) - 0.6, upTop(D, s) - 1], [upB(D, s) - 0.6, high ? roofB(D, s) + 1.2 : upTop(D, s) + 0.1]], [20, 20]), sharedMat('deckRear', () => mat({ color: 0x3a4a44, roughness: 1 })));
     const rf = (D: number, s?: Station) => upF(D, s) - 2;
     // In the June 2022 aerial (public/photos/aerial-clark-addison-2022.jpg) the roof over the club and a little to each side is a newer, near-black
@@ -2159,7 +2159,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         (NEW ? barrels : roofs).push(place(strip(0.3, -len, 0.12, 0)));                                  // tar roof over the box
         // the moulding along the front: a deep face with a thin lip over it
         { const face = new THREE.Shape(); top.forEach((p, i) => i ? face.lineTo(p.x, p.y + 0.35) : face.moveTo(p.x, p.y + 0.35)); for (const p of [...top].reverse()) face.lineTo(p.x, p.y - 0.75); const f = new THREE.ExtrudeGeometry(face, { depth: 0.6, bevelEnabled: false }); f.translate(0, 0, 0.02); copes.push(place(f)); }
-        copes.push(place(strip(1.1, -0.9, 0.36, 0).toNonIndexed()));
+        (year < 1960 ? roofs : copes).push(year < 1960 ? place(strip(0.6, -0.9, 0.36, 0)) : place(strip(1.1, -0.9, 0.36, 0).toNonIndexed()));
         if (!NEW) {
           // side walls back to the deck's wall, a tar roof between them and a green coping along each: level in 1951 and
           // 1958 (aerials), sweeping down in 2018; the change is put at the 1988 roof works, an assumption
@@ -2167,7 +2167,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           for (let q = 0; q <= n; q++) side.lineTo(-zq(q), hz(q)); side.lineTo(-zq(n), 0);
           for (const x of [-10, 9.4]) { const w = new THREE.ExtrudeGeometry(side, { depth: 0.6, bevelEnabled: false }); w.rotateY(Math.PI / 2); w.translate(x, 0, 0); const wu = w.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < wu.count; i++) wu.setXY(i, 0.1, 0.97); fronts.push(place(w)); }
           const grid = (x0: number, x1: number, dy: number, arch: boolean) => { const g = new THREE.PlaneGeometry(1, 1, 8, n), a = g.attributes.position as THREE.BufferAttribute; for (let r = 0, i = 0; r <= n; r++) for (let k = 0; k <= 8; k++, i++) { const u = k / 8; a.setXYZ(i, x0 + (x1 - x0) * u, hz(r) + dy + (arch ? 3.4 * (1 - (2 * u - 1) ** 2) * (1 - r / n) : 0), zq(r)); } g.computeVertexNormals(); return place(g); };
-          roofs.push(grid(-9.6, 9.6, -0.1, true)); for (const x of [-10.5, 9.1]) copes.push(grid(x, x + 1.4, 0.3, false).toNonIndexed());
+          roofs.push(grid(-9.6, 9.6, -0.1, true)); for (const x of [-10.5, 9.1]) { const g = grid(x, x + 1.4, 0.3, false); if (year < 1960) roofs.push(g); else copes.push(g.toNonIndexed()); } // the tar rolls over the side walls in 1939 and 1951
         }
         if (NEW) {
           // A low-pitched roof climbs from the back of the barrel to about 66 ft at the deck's wall, about 14 ft wide there, over plain walls with a
@@ -2185,7 +2185,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       if (fronts.length) {
         // chain-link by 2007; open in 1951 (the change year is not known; placed with the 1959-60 recladding). Grey pipe rails
         // across the opening in 2007, green from the rebuild (August 2016 photograph)
-        const wire = year >= 1960, rail = year >= REAR_NEW ? '#2f3b35' /* hardly seen in the dark arch from the air, June 2022 */ : year >= 2016 ? GREEN16 : '#9c9f9a', trim = year >= 2016 ? GREEN16 : year >= 1960 ? '#1f3a2c' : '#3a5a48';
+        const wire = year >= 1960, rail = year >= REAR_NEW ? '#2f3b35' /* hardly seen in the dark arch from the air, June 2022 */ : year >= 2016 ? GREEN16 : '#9c9f9a', trim = year >= 2016 ? GREEN16 : year >= 1960 ? '#1f3a2c' : '#dedbd1'; // white surrounds in the 1939 snapshot and the 1951 and 1958 aerials; green by 2007, the change put with the recladding
         add('roof', mergeGeometries(fronts)!, sharedMat('dormer4' + T.archWallKey(year) + wire + rail, () => mat({ map: T.dormerTexture(T.archWallKey(year), trim, wire, rail, year >= REAR_NEW ? '#c8c5b8' : undefined), roughness: 0.9 })));
         if (barrels.length) add('roof', mergeGeometries(barrels)!, sharedMat('dormerBarrel', () => mat({ color: 0x666763, roughness: 0.95, side: THREE.DoubleSide }))); // darker than the long roof behind it (June 2022 aerial)
         add('roof', mergeGeometries(roofs)!, sharedMat('dormerRoof3' + (year >= REAR_NEW), () => mat({ color: year >= REAR_NEW ? 0x6b6c67 : 0x2c2c2a, roughness: 0.95, side: THREE.DoubleSide })));
@@ -2233,9 +2233,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       for (let i = 3; i < up.length - 2; i += step) {
         const s = up[i], { D, dir } = sdir(s), d = rf(D, s) + 1.2, y = roofY(D, s), x = s.a[0] + dir[0] * d, v = s.a[1] + dir[1] * d;
         // in the 2022 aerials they are small and hang limp, about 3 by 2 ft on poles about 9 ft: that size from 2015
-        const sm = year >= 2015, ph = sm ? 9 : rect ? 12 : 11, c = new THREE.CylinderGeometry(sm ? 0.06 : 0.1, sm ? 0.09 : 0.14, ph, 5); c.translate(x, y + ph / 2, -v); poles.push(c);
+        // 2012: blue pennants that taper, about 4.5 ft long on 8 ft poles against the lamp posts (first-base-grandstand-2012.jpg); held to 2014
+        const sm = year >= 2015, tp = year >= 2012 && !sm, ph = tp ? 8 : sm ? 9 : rect ? 12 : 11, c = new THREE.CylinderGeometry(sm ? 0.06 : 0.1, sm ? 0.09 : 0.14, ph, 5); c.translate(x, y + ph / 2, -v); poles.push(c);
         const key = !rect ? 'p' + i % pal.length : year >= 2016 ? years[n % years.length] : year >= 2012 ? '3' : ['0', '3', '1', '0', '0', '2'][n % 6]; n++; // 1997: red, navy, white, dark red, red, green; 2012: blue
-        const fg = sm ? flagGeo(3.4, 2.3, i, 0, 0.6) : rect ? flagGeo(5, 3.5, i, 0, 0.75) : flagGeo(5.2, 2.4, i, 1); fg.translate(0.12, 0, 0); fg.rotateY(WIND_YAW); fg.translate(x, y + ph - (sm ? 1.3 : rect ? 2 : 1.4), -v); const l = cloths.get(key); if (l) l.push(fg); else cloths.set(key, [fg]);
+        const fg = tp ? flagGeo(4.5, 2, i, 1, 0.85) : sm ? flagGeo(3.4, 2.3, i, 0, 0.6) : rect ? flagGeo(5, 3.5, i, 0, 0.75) : flagGeo(5.2, 2.4, i, 1); fg.translate(0.12, 0, 0); fg.rotateY(WIND_YAW); fg.translate(x, y + ph - (sm || tp ? 1.3 : rect ? 2 : 1.4), -v); const l = cloths.get(key); if (l) l.push(fg); else cloths.set(key, [fg]);
       }
       if (poles.length) add('roof', mergeGeometries(poles)!, chalk, { cast: false });
       for (const [key, l] of cloths) add('roof', mergeGeometries(l)!, sharedMat('roofFlag' + key, () => key[0] === 'p' ? clothMat({ color: pal[+key.slice(1)] }) : clothMat({ map: T.roofFlagTexture(key) }, true)), { cast: false });
@@ -2651,7 +2652,8 @@ export function diamond(g: THREE.Group, modern: boolean, opts: { year?: number; 
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, cast = false) => { const x = new THREE.Mesh(geo, m); x.userData.feature = 'field'; x.receiveShadow = true; x.castShadow = cast; g.add(x); return x; };
   /** A cap of dirt, its texture laid flat from above: a sphere's own mapping pinches it into a star at the top. */
   const cap = (r: number, a: number, arc: number) => { const s = new THREE.SphereGeometry(r, a, 8, 0, Math.PI * 2, 0, arc), p = s.attributes.position, uv = s.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 9 + 0.5, p.getZ(i) / 9 + 0.5); return s; };
-  const mound = add(cap(18, 32, 0.5), dirt);
+  // before 1923 the pitcher stands on turf (federal-league-park-panorama-1914.jpg)
+  const mound = add(cap(18, 32, 0.5), year < 1923 ? sharedMat('mound14', () => mat({ color: new THREE.Color(T.fieldColors(year).grass), roughness: 1 })) : dirt);
   mound.scale.set(1, 0.42, 1); mound.position.copy(V(41.7, 41.7, -6.7));
   // the rubber, 24 by 6 in, its long side across the line to the plate and its front edge 60 ft 6 in from the plate's point (the rules)
   const rubber = add(new THREE.BoxGeometry(2, 0.15, 0.5), chalk); rubber.position.copy(V(42.96, 42.96, 0.9)); rubber.rotation.y = -Math.PI / 4;
@@ -2679,7 +2681,13 @@ export function diamond(g: THREE.Group, modern: boolean, opts: { year?: number; 
   rect([R(-3, -2.2), R(-8.5, -2.2), R(-8.5, 2.2), R(-3, 2.2)]);                                           // catcher's box
   // coaches' boxes: one long chalk line on the side of the diamond with a short leg at each end, open toward the stands (1970, 1997, 2012
   // and 2018 photographs, two of them with fitted cameras: foul.ts); held for every year
-  for (const lf of [false, true]) { const Q = (d: number, o: number): P2 => lf ? [-o, d] : [d, -o], { d0, d1, o, leg } = COACH; line(Q(d0, o + leg), Q(d0, o), 0.25); line(Q(d0, o), Q(d1, o), 0.25); line(Q(d1, o), Q(d1, o + leg), 0.25); }
+  if (year >= 1923) for (const lf of [false, true]) { const Q = (d: number, o: number): P2 => lf ? [-o, d] : [d, -o], { d0, d1, o, leg } = COACH; line(Q(d0, o + leg), Q(d0, o), 0.25); line(Q(d0, o), Q(d1, o), 0.25); line(Q(d1, o), Q(d1, o + leg), 0.25); }
+  if (year < 1923) {
+    // 1914: no coaches' boxes to be seen; the foul lines run on past the plate to the players' lines, 75 ft long, and the runner's lane is closed at both ends (federal-league-park-panorama-1914.jpg). The rules put
+    // those lines 50 ft out; the panoramas give 36 to 41, and at 50 they would run into the stand (earlyPlan.ts)
+    line([-1.5, 0], [-38, 0]); line([0, -1.5], [0, -38]); line([-38, 0], [-38, 75]); line([0, -38], [75, -38]);
+    line([45, -3], [90, -3], 0.25); line([45, -3], [45, 0], 0.25); line([90, -3], [90, 0], 0.25);
+  }
   if (year >= 1950) line([45, -2.5], [90, -2.5], 0.25);                                                       // running lane
   const cg = q.build(); if (cg) add(cg, chalk);
   // bullpens in foul ground along the lines (1937-2016): Cubs in left, visitors in right. Each is one broad mound with two rubbers
@@ -2898,8 +2906,8 @@ export const VIEWS: Record<string, ViewDef> = {
   // the top row of whichever outfield stand stood that year, eyes about 4 ft over the bench
   bleachers: { label: 'Bleachers', pos: [150, 352, 30], look: [40, 30, 0], eras: [
     // 1914: the right-field "jury box" against the Sheffield wall, removed before 1915 (early.md 1.5; KWF panorama, April 1914;
-    // parkEarly.ts, benches 3 to 15 ft from x 262 to 297)
-    { to: 1914, pos: [295.5, 182, 19], look: [30, 40, 0] },
+    // parkEarly.ts, benches 3 to 15 ft from x 286 to 321)
+    { to: 1914, pos: [319.5, 182, 19], look: [30, 40, 0] },
     // 1915-22: the wooden left-field bleachers on the seminary site (early.md, "spring 1915"; parkEarly.ts, benches 3 to 17 ft, y 327 to 363)
     { to: 1922, pos: [120, 361.5, 21], look: [40, 30, 0] },
     // 1923-36: the steel left-field bleacher, at a spot inside the 500-seat "jury box" that was all that remained after August 1925

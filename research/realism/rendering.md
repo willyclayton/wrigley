@@ -237,3 +237,68 @@ Results are in `inside.md`; this is how they were got.
 - **`holes.mjs` since the back was opened** reports the facade's dark back wall (`facade.ts`, colour 141a19) and `back16`. Those are the daylight openings. "Floating" pieces at u -329 or 488 are the edge of its grid. Run on 1925, 1970, 1997, 2007, 2012, 2022 and 2025: nothing else but 65 px at the edge of the 1970 scoreboard.
 
 The haze hides whether Hawthorne House stands beside the clubs in the 2012 photograph, so it is kept.
+
+## The far city against the 2022 aerials (28 December 2026)
+
+Measured on `Wrigley_Field_in_line_with_home_plate.jpg` (view `g22`, looking south-west). "Pale" is brightness above 170, mostly white roofs.
+
+| Band | Photograph | Model before | Model after the first pass |
+|---|---|---|---|
+| Rows 66-110 | 110 120 122, green 13%, pale 13% | darker, green 47%, pale 4% | 102 116 111, green 21%, pale 7% |
+| Rows 110-170 | 111 116 109, green 33%, pale 18% | green 52%, pale 9% | 90 99 86, green 51%, pale 7% |
+| Row 60, last of the ground | 118 142 165 | 109 122 115 | 115 136 140 |
+
+The "before" bands were cut slightly differently, so read that column as a guide.
+
+- **What changed (`far.ts`, `daylight.ts`)**: trees thin out from 1,600 ft and are halved by 3,200 ft; one dark roof in ten became white from 2008; the
+  painted ground beyond the blocks is less leafy; the haze keeps more of its blue (0.12 taken out, was 0.35).
+- **The horizon** is not sky-coloured ground. In the photograph the last of the ground is blue haze about a third darker than the sky above it. The painted
+  land now fades to that first, and to the sky only beyond 45,000 ft.
+- The tree thinning is measured in 2022 only and applied to every year: an assumption for the others.
+- **Trap**: the shot tool gives way to the other job on this Mac and prints `SKIP`. Check for it before reading a folder of pictures.
+
+## The street side of 1927-59 against the 1939, 1951 and 1958 photographs (29 December 2026)
+
+Evidence is in `research/catalog/facade-old.md` 5.2 to 5.3a. The 1939 view was rendered on 29 December 2026 from the solved camera and matches: board, rail, arches and words.
+
+| Part | Model before | Now |
+|---|---|---|
+| Addison mezzanine | walled, three windows a bay, all along | open, but for bays 48-51 |
+| West mezzanine | open all along, red band from 1938 | white wall at bays 5-7; red band from 1953 |
+| Columns, 1938-59 | dark green on the corner and Addison | pale everywhere |
+| Fascia, 1938-59 | panels in dark frames | one white band under a dark eave |
+| Rear wall of the deck | solid to the roof, rail on the roof edge | open strip with posts and a rail, 1927-87 |
+| Dormers to 1959 | green moulding | white surround, tar roof over the edges |
+| Main roof, 1938-59 | mid grey, blotched | near-black |
+| Roof poles | bare from 1938 | flags to 1949, then bare |
+
+- **Trap: shadows read as steel.** Regular dark diagonals behind a frame may be the frame's own shadow. Look for a pale surface behind them and compare the
+  slope from bay to bay: a shadow keeps the sun's angle.
+- **Trap: a camera fit cannot number repeating bays** in a long-lens aerial. Shifting the count by one changed the error only from 8.3 to 6.3 pixels. Use fixed
+  things instead: the marquee and the dormers.
+- **Check without a browser**: `scripts/headless.mjs` can build a year in Node. It caught a merge failure that would have stopped every year from 1927 to 1959.
+
+## The 1914-22 stand, and faults of the renderer (29 December 2026)
+Compared with all three 1914 photographs from solved cameras: the roof line, columns, press box, gable, hall and scoreboard fall in place.
+The plan and its error bars are in `research/catalog/early.md` 1.8. Rules that came out of it:
+- **Convert the frame.** Cameras fitted in the 1914 park's own frame must be turned into field coordinates before a shot is taken.
+- **A black or brown frame means the camera is inside something.** Look for the wall before looking for a rendering fault.
+- **A texture edit that shows nothing** usually means another path draws the object. Eliza Hall has its own floor layout, so it takes its
+  brick from `BRICK` in `context.ts`, not from the old picture atlas.
+- **Stripes on far surfaces** came from depth precision: the near plane now moves out with the camera's height,
+  clamp((y - 150) x 0.25, 1, 30) ft, every frame.
+- **Grain in soft shadows** came from three.js turning its shadow samples by a random angle per pixel. `light.ts` fixes the angle. It
+  looks for one line of the library's source, so check it after an upgrade.
+- **A pale blank strip at the bottom of a shot** can be the near clip of that shot's own camera, not missing ground.
+
+### The far city, second pass
+Mean colours, photograph against model, June 2022 aerial (R G B, 0-255; green and pale are shares of pixels):
+
+| Band | Photograph | Model |
+| --- | --- | --- |
+| Horizon (row 60) | 118 142 165 | 116 136 142 |
+| Far | 110 120 122, 13% green, 13% pale | 105 117 113, 17%, 8% |
+| Middle | 111 116 109, 33% green, 18% pale | 91 100 88, 47%, 7% |
+| Left | 99 103 104, 9% green, 18% pale | 80 84 79, 25%, 8% |
+
+Still too green and too few pale roofs in the middle and left bands, and the horizon lacks blue.

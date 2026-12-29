@@ -803,6 +803,9 @@ export class Engine {
     for (const w of this.worlds.values()) { w.root.visible = false; if (HDR) { const v = this.visOf(w); v.visible = false; v.resolution.z = 0.25 + 0.2 * this.nightK; /* deep shade: near black by day (first-base-grandstand-2012.jpg, aerial-clark-addison-2022.jpg), readable by night */ w.lamps!.visible = false; w.lamps!.resolution.x = 1.15 * this.street; w.lamps!.resolution.z = this.nightK; } w.pins.visible = this.pinsVisible && !this.overlay; }
     const a = this.worlds.get(this.yearA), b = this.yearB !== null ? this.worlds.get(this.yearB) : null;
     for (const w of [a, b]) if (w) { w.outer ??= w.root.getObjectByName('outer-city'); if (w.outer) w.outer.visible = this.camera.position.y > 45; }
+    // from the air the near plane moves out: at 1 ft the depth steps are 0.4 ft at 2,500 ft, more than lies between the lawn, the paving
+    // and the ground under them, and they came through each other in stripes. Nothing near the park stands over 150 ft
+    { const c = this.camera, nr = THREE.MathUtils.clamp((c.position.y - 150) * 0.25, 1, 30); if (c.near < nr * 0.8 || (c.near <= 30 && c.near > nr * 1.25)) { c.near = nr; c.updateProjectionMatrix(); } }
     // the spectators nearest the camera are drawn in detail (seating.ts nearCrowd)
     for (const w of [a, b]) if (w) { if (nearCrowd(w.root, this.camera.position, 0.445 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) && !this.animOn) (w.ctx?.userData.tick as ((t: number, dt: number) => void) | undefined)?.(this.cityT, 0); /* walkers held still are drawn for where the camera is now */ turfSee(w.root, this.camera.position, this.nearOn && !this.coarse && !this.overlay); w.stroll?.see(this.camera.position); w.hawk?.see(this.camera.position); if (w.see?.(this.camera) && this.overlay) this.applyOverlay(w); }
     const sm = this.renderer.shadowMap, sun = this.sunLight.shadow; sun.autoUpdate = false; this.aimNear();

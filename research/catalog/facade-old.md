@@ -100,16 +100,19 @@ Sources: `1939_marquee_corner_52358841455.jpg`, `1951_*` (four files), `1958_aer
 - **Ramp dormers:** stucco box about 1 bay wide projecting over the lower roof, front with a **segmental-arched
   opening** under a curved (bell-shaped) parapet; light walls, dark roof.
 
-### 5.2 Addison east of the corner wall
-- Ground + mezzanine: a **two-storey base wall**, darker than the corner wall (brick-coloured or painted; reads mid-
-  grey), with **three small windows per bay** at mezzanine level and awning-covered openings at the sidewalk
-  (about 6 separate dark awnings near the east end) `[P 1951_addison_east_half]`.
-- Above it the frame is **completely open for two more levels**: columns, floor edges and the sloping ramps are all
-  visible; no cladding, no fencing visible at this resolution.
+### 5.2 Addison east of the corner wall (CORRECTED 29 December 2026 on an enlarged copy of the 1951 aerial)
+- The ground wall is **one storey**, not two: three small windows to the bay, light grey, with a sloping ledge on top.
+- The mezzanine and the storey above it are both **open**. The ramps show in the dark as long pale lines, two at a time, crossing slowly.
+- **Bays 48-51** have a near-white mezzanine wall with three small windows each. Three separate cloth awnings hang at bays 47-49.
+- From bay 52 to Sheffield a long pent roof runs over dark openings, with a small booth under it at about 52 and 54.
+- Bay numbers are counted from the marquee (27 and 28) and agree with the dormer fronts at 31, 38, 47 and 54. That count leaves one
+  bay more at the Sheffield end than the model's 56. Not settled: a fitted camera cannot tell, as the view is almost parallel.
 
 ### 5.3 West side
-- Fully open steel frame for its whole height, ramps forming X patterns in each bay, pipe rails
-  (`1951_west_side_crop_grogan.jpg`).
+- Open steel frame over a low wall with small windows and a sloping ledge. **Bays 5-7** have a near-white mezzanine wall with three windows each.
+- CORRECTED: the "X patterns" and "braces" are **shadows** of the columns and beams, falling on a pale wall or ramp behind the frame.
+  No diagonal steel is to be drawn there.
+- The floor beam is pale in 1951, so the red band of the colour slide is started in 1953 (an assumption).
 - Colour, c.1953-57 (`1950s_west_side_colour_tracks.jpg`): frame and rails **cream/off-white**; a **red-orange band
   at the first floor line** (CORRECTED in batch 2: scaled from the base wall and the cars, the band is about 24 ft up,
   about 15 ft over the top of the base, i.e. on the mezzanine floor beam, not at 10 ft); **red-brown base wall** about 8 ft high; dormers cream with the same curved parapet.
@@ -117,6 +120,30 @@ Sources: `1939_marquee_corner_52358841455.jpg`, `1951_*` (four files), `1958_aer
   `#B8442E`, base `#7A4A3C` `[EST]`.
 - At the foot of the west side near the corner: a **parking strip for about 25 cars** (players' lot) bounded by a low
   white kerb/wall with a rounded south end, then railroad tracks and the coal yard `[P 1951, 1958]`.
+
+
+### 5.3a What the 1939 snapshot settles for the corner (`1939_marquee_corner_52358841455.jpg`)
+- Columns **pale**; one unbroken white fascia under a **thin dark eave**; the mezzanine floor beam **dark**.
+- The rear wall of the upper deck **stops short of the main roof**: an open strip with a post on every bay and a pipe rail runs over it.
+  The two pale lines along the top of the wall in the 1951 aerial are this rail, not a rail on the roof.
+- The arches are tall, with square shoulders and a flat curved head, about two thirds of the bay wide. A blind arch in relief stands beside the dormer.
+- Dormer: thick white surround, low arch, a rail across the opening, greyer side walls, dark roof edge. No green moulding.
+- Small **flags fly** on the roof poles (also on the c.1938 card); in 1951 and 1958 the poles are bare.
+
+### 5.3b The ground outside, measured on the 1951 aerial (29 December 2026)
+Grid feet, from a camera fitted to the street-wall columns. The foot of the stand's wall, projected the same way, falls 2 to 6 ft from the model's.
+- **Kerb wall**: white, leaves the stand at n 45, turns south in a round corner at e -227, runs to about n -78. Pale walk behind it.
+- **Cars**: 13 angled against it from n 31 to -76, a second short row at e -250 near Clark, a few between n 45 and 90 and around n 135 to 215.
+- **Boxcars** on the track nearest the park (e -270), the last one at n -13.
+- **Trees** in square pits on Addison at (199,-207), (235,-194), (270,-181), (283,-170).
+- **Tones** (0 to 255, film contrast is high): open ground 215, gravel roofs 200 to 221, Addison 74 to 81, stand roof 45 to 69. So the ground and most
+  flat roofs belong near the top of the scale, and the street near the bottom.
+- 1958: the strip is packed with cars in several rows on a football Sunday; no tracks can be made out under them.
+
+### 5.3c A camera for the 1939 snapshot
+pos (-355.6, -259.2, 5.2), look (-261.9, -224.4, 5.6), hfov 29.4, roll 0.004. Fitted to eight points on the fascia at bay lines 27 to 31, with the
+model's heights 43 and 48.1: no point is off by more than 5 px of 2,000. That is an independent check of both heights and of the bay numbers. The same camera puts the dark floor
+beam at 24 to 27.5 ft (model 25 to 26.9).
 
 ### 5.4 Marquee 1939-58
 - Dark body, white letters "WRIGLEY FIELD / HOME OF / CHICAGO CUBS", stepped striped sides, two-line changeable-letter

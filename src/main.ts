@@ -1006,8 +1006,8 @@ function walkText(stage: number, y: number): [string, string] {
     case 2: return ['Up the steps', early ? 'An April 1914 photograph shows stair openings like this one on the third-base side.'
       : 'These steps lead to the aisle between the box seats and the grandstand.'];
     case 3: return [early ? 'The box seats' : 'Lower grandstand', early
-      ? 'Home plate is about 60 feet east of today’s spot. It moves in the 1923 rebuild.'
-      : 'Home plate moved about 60 feet west in the 1923 rebuild.'];
+      ? 'Home plate is about 40 feet east of today’s spot. It moves in the 1923 rebuild.'
+      : 'Home plate moved about 40 feet west in the 1923 rebuild.'];
     default: return ['Behind home plate',
       y === 1914 ? 'Two old seminary buildings still stand just beyond the left-field fence.'
       : early ? 'Wooden bleachers have filled left field since 1915, where the seminary stood.'

@@ -34,7 +34,7 @@ Branch `realism-field`. Judged in renders beside the photographs. Everything the
 | `outfield-postcard-1954.jpg` | c.1954 | by eye | Stepped upper stand, olive benches, pale aisles, doors, corner gate, no track, base paths | Dirt greyer and wall browner in the photo; crowd whiter in the model; coach's box and on-deck spot |
 | `cubs-reds-1970.jpg` | 1970 | fitted | Grass to the wall, doors, gate, size of the 368, low dugout roof, men in the dugout | Purple cast of the film; two worn bullpen strips in the photo, one mound in the model; ivy thinner in May |
 | `left-field-rooftops-1978.jpg` | 1978 | by eye | Overall layout | Grey fence where the photo has a green board |
-| `sandberg-at-bat-1988.jpg` | 1988 | fitted | Upper stand, closed benches, two aisles, hut, yellow 400 and 368, message board | On-deck circle place; grass lighter in the model, on purpose |
+| `sandberg-at-bat-1988.jpg` | 1988 | fitted | Upper stand, closed benches, two aisles, hut, yellow 400 and 368, message board | On-deck circle place; grass darkened on 28 December 2026 (see the end) |
 | `outfield-from-home-1995.jpg` | 1995 | fitted | Upper stand, aisles, hut and platform, benches, cloth, figures on the ivy, faint bands | Cloth slightly bluer; photo crowd has more tan and skin; the pair's camera is moved forward, so the right-field doors look 7-10% off |
 | `scoreboard-2003.jpg` | 2003 | by eye | Stepped parapets, two aisles, hut, board, junipers | The wide stair up the right edge is missing; junipers blocky |
 | `aerial-from-center-field-2022.jpg` and the other 2022 aerials | 2022 | fitted | Mowing stripes, terrace, food stand, brick wall, green band across the back | Back of the stand more closed in the model; stairs differ; railings and small things on the terrace |
@@ -172,3 +172,11 @@ The change years between photographs are assumptions.
 - 1951: dormers have flat white sides and more arches; ours shows red awnings where none can be seen.
 - 2007: green shed on the terrace missing; mezzanine windows should be pale in white frames.
 - Not yet compared in a render: the seat, stair and aisle views of 1930, 2012 and 2025, and the press box.
+
+## Turf and bleacher parapets, second reading (28 December 2026)
+
+- **Grass before 2015 was too light beside the dirt.** Green of the grass over green of the dirt: 0.57-0.74 in 1995 and 1997, 0.64-0.92 in 1988 (hazy), 0.55
+  in 2012; the model gave 0.93. The grass was darkened with its hue kept. This replaces "grass lighter in the model, on purpose" in the 1988 row.
+  Measured again for 1995 (model, photograph): outfield 107 121 74, 88 97 70; infield 111 120 76, 68 75 56; dirt 195 149 108, 184 131 96. The infield is still light.
+- **Upper centre bleachers, 1937-2005**: 66 ft to the left and 72 ft to the right at the foot; parapet a paler grey-green (`#58756a`).
+- Seen in 1995 and not modelled: a sloping chain-link fence with people on the stair, beyond the parapets on the left.

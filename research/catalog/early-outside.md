@@ -64,8 +64,8 @@ Seen in passing: `img/exterior/1914_opening_day_federal_league_postcard.jpg` loo
 ## 2. Ground, street by street
 
 Plan facts used **[der]**, from the model's own frame (`parkEarly.ts`, `EARLY_FRAME`) and `PARK_BLOCK`. The back of the stand is about
-**62 ft** from the Addison property line, **134 ft** from the Seminary line, and **170 ft** from the Clark cut-off at the corner, measured out from the middle of the curve.
-Selter's figures agree: a 588-ft block, less 298 ft to right field, 62 ft to the backstop and 100 ft of stand, leaves 128 ft.
+**81 ft** from the Addison property line, **121 ft** from the Seminary line, and **163 ft** from the Clark cut-off at the corner, measured out from the middle of the curve.
+(Remeasured 29 December 2026 on the plan solved from the 1914 photographs, `early.md` 1.8. Selter's 298 ft to right field, 62 to the backstop and 100 of stand would leave 128 ft of the 588-ft block.)
 
 | Street | From the curb to the stand | Tag |
 | --- | --- | --- |

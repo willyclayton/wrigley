@@ -187,7 +187,7 @@ function aces(c: number[], exposure: number): number[] {
  *  greyed everything past the park (aerial-clark-addison-2022.jpg keeps black shade a mile off). Under a deck, and after
  *  dark, it is as bright as the horizon. light.ts and far.ts mix it over distance. */
 export function hazeLight(exposure: number, out = new THREE.Color()): THREE.Color {
-  untone(DAY.haze.value, exposure, out); const l = out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722; return out.lerp(new THREE.Color(l, l, l), 0.35).multiplyScalar(1 - 0.5 * DAY.sunK.value);
+  untone(DAY.haze.value, exposure, out); const l = out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722; return out.lerp(new THREE.Color(l, l, l), 0.12).multiplyScalar(1 - 0.5 * DAY.sunK.value);
 }
 /** The linear colour that tone-maps (ACES, `exposure`) to the screen colour `c`. */
 export function untone(c: THREE.Color, exposure: number, out = new THREE.Color()): THREE.Color {

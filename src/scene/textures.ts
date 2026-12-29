@@ -29,13 +29,15 @@ export const FIELD_MIN = -100, FIELD_SPAN = 560;
  *  0.76; upper-deck-panorama-2018 0.88; rooftop-view-sheffield-2024 0.83), where the model drew it a blue-green (hue
  *  100-120). From 2015 the dirt is redder and the grass deeper: the middle of upper-deck-panorama-2018, the 2022 aerial,
  *  video-board-and-ivy-2024 and grandstand-after-game-2025 (dirt: green 0.71 of red, blue 0.51; first-base-grandstand-2012
- *  is still tan). No colour photograph shows the turf before 1937: drawn like 1937-69 a little drier, an assumption. */
+ *  is still tan). Before 2015 the grass was still drawn too light beside the dirt: green of the grass over green of the dirt is
+ *  0.57 to 0.74 in the 1995 and 1997 photographs, 0.64 to 0.92 in 1988 (hazy), 0.55 in 2012, where the model gave 0.93; darkened in
+ *  December 2026, the hue kept. No colour photograph shows the turf before 1937: drawn like 1937-69 a little drier, an assumption. */
 export function fieldColors(year: number) {
-  if (year < 1937) return { dirt: '#a78b68', grass: '#758042', grass2: '#6b763c' };
-  if (year < 1970) return { dirt: '#b79a72', grass: '#708044', grass2: '#66773e' };
-  if (year < 1990) return { dirt: '#c2a57c', grass: '#737f45', grass2: '#6a7640' };
-  if (year < 2008) return { dirt: '#b98a63', grass: '#737f45', grass2: '#6a7640' }; // browner in outfield-from-home-1995 and grandstand-from-right-1997; placed at 1990
-  if (year < 2015) return { dirt: '#b3845c', grass: '#6d7d42', grass2: '#62713b' };
+  if (year < 1937) return { dirt: '#a78b68', grass: '#6a743b', grass2: '#606a35' };
+  if (year < 1970) return { dirt: '#b79a72', grass: '#60703a', grass2: '#576734' };
+  if (year < 1990) return { dirt: '#c2a57c', grass: '#637040', grass2: '#5a673a' };
+  if (year < 2008) return { dirt: '#b07d57', grass: '#5b6639', grass2: '#525d33' }; // browner in outfield-from-home-1995 and grandstand-from-right-1997; placed at 1990
+  if (year < 2015) return { dirt: '#b3845c', grass: '#596835', grass2: '#505e2f' };
   // 2015-: set against the two 2022 aerials put into plan (Wrigley_Field_in_line_with_home_plate.jpg, Wrigley_Field_S.jpg:
   // dirt 171,117,85 and grass 109,132,58 in the pictures, where the model gave 200,151,108 and 119,141,82)
   return { dirt: '#a2673f', grass: '#5a6e27', grass2: '#506223' };
@@ -51,10 +53,13 @@ export function fieldColors(year: number) {
 export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const era = year < 1937 ? 0 : year < 1990 ? 1 : year < 2008 ? 3 : year < 2018 ? 4 : year < 2022 ? 5 : 6;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
-  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11, bare = year >= 1990 && year < 2004; // 2022 aerials: about 10-11 ft
+  // 23 April and 1 May 1914 (federal-league-park-panorama-1914.jpg, weeghman-left-field-1914.jpg): turf over the whole square of the bases
+  // and all the foul ground up to the stand; bare earth only in the band behind the bases. Held to the 1923 rebuilding, an assumption
+  const turf14 = year < 1923;
+  const pens = year >= 1937 && year < 2017, keyhole = year >= 1923 && year < 1950, track = turf14 ? 0 : year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11, bare = year >= 1990 && year < 2004; // 2022 aerials: about 10-11 ft
   // 1937-81: grass to the foot of the outfield wall and of the stands (outfield-postcard-1954.jpg, cubs-reds-1970.jpg, left-field-
   // rooftops-1978.jpg; back to 1937 an assumption). The dirt track is first seen in 1988 (sandberg-at-bat-1988.jpg); 1982 is an assumption.
-  return canvasTex('field10' + (year < 1990 ? 'c' : '') + (year < 2004 ? 'd' : '') + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
+  return canvasTex('field12' + (turf14 ? 'w' : '') + (year < 1990 ? 'c' : '') + (year < 2004 ? 'd' : '') + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -113,12 +118,14 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
       if (bare) { c.beginPath(); c.rect(-120, -120, 135, 135); c.rect(0, 0, 420, 420); c.rect(330, -80, 80, 80); c.rect(-80, 330, 80, 80); c.clip(); }
       c.stroke(); c.restore(); }
     // infield skin
-    c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
+    c.save(); c.beginPath(); if (turf14) c.rect(0, 0, 300, 300); else c.rect(-3, -3, 300, 300); c.clip();
     c.fillStyle = dirt; c.beginPath(); c.arc(42.78, 42.78, 95, 0, 7); c.fill(); c.restore();
     // foul-territory grass between the skin and the stands keeps its dirt cut-outs: plate circle and base cut-outs
-    c.fillStyle = grass; c.fillRect(3, 3, 84, 84);
-    c.save(); c.beginPath(); c.rect(3, 3, 84, 84); c.clip(); mow(true); c.restore();
+    const g0 = turf14 ? -0.5 : 3, g1 = turf14 ? 89.5 : 84;
+    c.fillStyle = grass; c.fillRect(g0, g0, g1, g1);
+    c.save(); c.beginPath(); c.rect(g0, g0, g1, g1); c.clip(); mow(true); c.restore();
     c.fillStyle = dirt;
+    if (!turf14) {
     // the circle round the plate: 16.5 to 17 ft in 1970, 1988 and 1995, 14.3 ft in 2018 (fitted cameras); the change is placed at 2015
     c.beginPath(); c.arc(0, 0, year >= 2015 ? 14.3 : 16.5, 0, 7); c.fill();
     if (year < 2004) for (const [x, y] of [[-12.5, 24.5], [24.5, -12.5]]) { c.beginPath(); c.arc(x, y, 4.5, 0, 7); c.fill(); } // worn circles either side of the plate: 1970, 1988, 1995, 1997; gone by 2004
@@ -133,6 +140,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     // outfield-postcard-1954.jpg looks the same). The change is placed at 2015, an assumption: 2022 shows 3 ft on each side.
     const inside = year >= 2015 ? 6 : 4.8;
     c.fillStyle = year >= 2015 ? '#b58259' : dirt; c.fillRect(-3, 11, inside, 95); c.fillRect(11, -3, 95, inside); c.fillStyle = dirt;
+    }
     if (keyhole) { c.save(); c.rotate(Math.PI / 4); c.fillRect(8, -2.2, 45, 4.4); c.restore(); } // worn path from plate to mound
     if (pens) for (const lf of [true, false]) {                                                   // bullpens along the foul lines (see park.ts PEN)
       const P = (d: number, o: number): [number, number] => lf ? [-o, d] : [d, -o];
@@ -142,7 +150,7 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     // Worn landing areas and arc-shaped rake marks. These are surface variation,
     // not a reconstruction of any particular grounds crew's passes.
     c.save();
-    for (const [x,y,r] of [[0,0,12],[90,0,10],[0,90,10],[90,90,10],[41.7,41.7,8]]) {
+    for (const [x,y,r] of turf14 ? [] : [[0,0,12],[90,0,10],[0,90,10],[90,90,10],[41.7,41.7,8]]) {
       const worn = c.createRadialGradient(x,y,0,x,y,r);
       worn.addColorStop(0,'rgba(73,40,20,.30)'); worn.addColorStop(1,'rgba(73,40,20,0)');
       c.fillStyle = worn; c.fillRect(x-r,y-r,2*r,2*r);

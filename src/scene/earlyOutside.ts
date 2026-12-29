@@ -4,6 +4,7 @@ import type { Adder } from './park';
 import { copyOf } from './canvas';
 import { QuadList, alphaMat, mat, sharedMat } from './park';
 import { P2, Station, dist, lettered, ribbon } from './geom';
+import { BOX_END, DEPTH, SHEFF, wing1 } from './earlyPlan';
 import * as T from './textures';
 import { sidewalkTex, paving } from './contextTextures';
 import { Crowd } from './seating';
@@ -32,12 +33,11 @@ import { Crowd } from './seating';
 //   - The main entrance's form: four open bays of the frame under the signboard, pickets like those at the stand's end on the
 //     Clark and Seminary side, three plain booths where the photograph shows one. All held to 1922.
 //   - The width of the north-west and Sheffield gates, within about 15 ft.
-const SHEFF = 298, FRONT = 58, DEPTH = 100;
-/** The bays of the frame that stand open as the main entrance: from column 10 to column 14, round the middle of the curve. */
-const OPEN: [number, number] = [10, 14];
+/** The bays of the frame that stand open as the main entrance: from station 8 to station 12, round the middle of the curve. */
+const OPEN: [number, number] = [8, 12];
 
 /** Upright iron pickets, 5 in apart, with a rail near the top and bottom; one tile is 8 ft by 8. */
-const picketTex = () => T.canvasTex('pickets-early', 256, 256, (c, w, h) => {
+export const picketTex = () => T.canvasTex('pickets-early', 256, 256, (c, w, h) => {
   c.clearRect(0, 0, w, h); c.fillStyle = '#23292a';
   for (let k = 0; k < 19; k++) { const x = (k + 0.5) * w / 19; c.fillRect(x - 2, 10, 4, h - 14); c.beginPath(); c.moveTo(x - 3.4, 12); c.lineTo(x, 0); c.lineTo(x + 3.4, 12); c.fill(); }
   c.fillRect(0, 26, w, 6); c.fillRect(0, h - 26, w, 6);
@@ -67,7 +67,7 @@ export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[
 
   // ---- ground: a walk of 11 ft along the columns with the floor under the stand, and the corner paved out to the sidewalks
   add(F, ribbon(st, () => [[DEPTH + 11, -0.5], [DEPTH + 11, -0.02], [1, -0.02]], [20, 20], true), conc, { cast: false });
-  const arc = st.slice(OPEN[0], OPEN[1] + 1).map(s => out(s, DEPTH + 10.9)), fan: P2[] = [[-292, -92], [-292, -143.6], [-249, -219.6], [-140, -219.6], ...arc.reverse()];
+  const arc = st.slice(OPEN[0], OPEN[1] + 1).map(s => out(s, DEPTH + 10.9)), fan: P2[] = [[-268, -92], [-268, -143.6], [-225, -219.6], [-116, -219.6], ...arc.reverse()];
   const slab = (pts: P2[], h: number) => {
     const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(q[0], q[1])))); g.rotateX(-Math.PI / 2); g.translate(0, h, 0);
     const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / 20; uv[i * 2 + 1] = -p.getZ(i) / 20; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals();
@@ -76,7 +76,7 @@ export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[
   };
   slab(fan, -0.02);
   // in front of the Sheffield gates, paved across the grass to the curb
-  slab([[SHEFF + 1.4, -158], [SHEFF + 19, -158], [SHEFF + 19, -145], [SHEFF + 1.4, -145]], 0.03);
+  slab([[SHEFF + 1.4, -104], [SHEFF + 19, -104], [SHEFF + 19, -91], [SHEFF + 1.4, -91]], 0.03);
   if (year === 1914) slab([[SHEFF + 1.8, 154], [SHEFF + 19, 154], [SHEFF + 19, 170], [SHEFF + 1.8, 170]], 0.03);
 
   // ---- the ground storey: pickets between the columns, open at the corner, where the leaves stand folded in
@@ -85,21 +85,22 @@ export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[
     for (let i = 0; i < st.length - 1; i++) {
       const a = out(st[i], D), b = out(st[i + 1], D);
       if (i >= OPEN[0] && i < OPEN[1]) { for (const s of [st[i], st[i + 1]]) face(q, out(s, D), out(s, D - 11), 0, 8, 8); continue; }
-      if (a[1] < -150 && b[0] > 250) { if (a[0] < 250) face(wall, a, [250, a[1]], 0, 11.6, 6.6); continue; } // the stuccoed building stands in the last bay
+      if (i >= st.length - 3) { if (i === st.length - 3) face(wall, a, wing1(211.4, D), 0, 11.6, 6.6); continue; } // the stuccoed building stands in the last bay and a half
       if (i >= OPEN[1]) face(wall, a, b, 0, 11.6, 6.6); else face(q, a, b, 0, 8, 8);
     }
     const e = st[0]; face(q, out(e, 6), out(e, D), 0, 8, 8); // the third-base end (LoC 2007663728)
+    face(q, wing1(BOX_END, 0.6), wing1(BOX_END, 32), 0, 13.4, 8); // and tall ones at the end of the front boxes toward Sheffield (Rigot; the same)
     add(F, q.build()!, pickets, { cast: false }); add(F, wall.build()!, sharedMat('lowWallEarly', () => mat({ map: lowWallTex(), roughness: 0.95, side: THREE.DoubleSide })));
     // the signboard on the lower girders over the entrance, about 6.5 ft high, and the small board under it
     const sign = sharedMat('signEarlyOut', () => mat({ color: 0xe9e6db, roughness: 0.9, side: THREE.DoubleSide })), sg = st.slice(OPEN[0], OPEN[0] + 3), edge = sharedMat('signEdgeEarly', () => mat({ color: 0x3a3f3a, roughness: 0.9, side: THREE.DoubleSide }));
     add(F, lettered(ribbon(sg, () => [[DEPTH - 0.6, 13], [DEPTH - 0.6, 19.5]], [16, 6.5])), sign); add(F, ribbon(sg, () => [[DEPTH - 0.9, 12.7], [DEPTH - 0.9, 19.8], [DEPTH - 0.5, 19.8], [DEPTH - 0.5, 19.5]], [16, 7]), edge);
-    const s0 = out(st[11], DEPTH - 0.5), s1 = out(st[12], DEPTH - 0.5), L = dist(s0, s1), k0 = 0.5 - 4 / L, k1 = 0.5 + 4 / L, small = new QuadList(), on = (k: number): P2 => [s0[0] + (s1[0] - s0[0]) * k, s0[1] + (s1[1] - s0[1]) * k]; face(small, on(k0), on(k1), 9.6, 11.2, 8); add(F, small.build()!, sign);
+    const s0 = out(st[9], DEPTH - 0.5), s1 = out(st[10], DEPTH - 0.5), L = dist(s0, s1), k0 = 0.5 - 4 / L, k1 = 0.5 + 4 / L, small = new QuadList(), on = (k: number): P2 => [s0[0] + (s1[0] - s0[0]) * k, s0[1] + (s1[1] - s0[1]) * k]; face(small, on(k0), on(k1), 9.6, 11.2, 8); add(F, small.build()!, sign);
   }
   // ticket booths: 5 by 5 ft, boarded, a low roof, a window to the street with a shelf under it
   const wood = sharedMat('boothEarly2', () => mat({ map: T.plankTexture('#e6e2d6', 'booth2'), roughness: 0.9, side: THREE.DoubleSide })), roof = sharedMat('boothRoofEarly', () => mat({ color: 0x4a453d, roughness: 0.95 })), dark = sharedMat('dark', () => mat({ color: 0x15181a, roughness: 1 }));
   const folk = new Crowd(year); let h = year * 0.31;
   const man = (x: number, y: number, to: P2, lift = 0) => folk.add(x, 2.93 + lift, -y, Math.atan2(to[0], -to[1]), h += 0.618, true, 0);
-  for (const i of [11, 12, 13]) {
+  for (const i of [9, 10, 11]) {
     const s = st[i], c = out(s, DEPTH + 13), o = out(s, DEPTH + 14), n: P2 = [o[0] - c[0], o[1] - c[1]], t: P2 = [-n[1], n[0]], at = (u: number, v: number): P2 => [c[0] + t[0] * u + n[0] * v, c[1] + t[1] * u + n[1] * v];
     const w = new QuadList(), side = (a: P2, b: P2, h0: number, h1: number) => face(w, a, b, h0, h1, 8, 8), W = 2.5;
     side(at(-W, W), at(W, W), 0, 3.4); side(at(-W, W), at(W, W), 6.4, 7.8); side(at(-W, W), at(-1.5, W), 3.4, 6.4); side(at(1.5, W), at(W, W), 3.4, 6.4);
@@ -108,37 +109,37 @@ export function buildEarlyOutside(add: Adder, park: THREE.Object3D, st: Station[
     const g = new THREE.ConeGeometry(4.4, 1.7, 4, 1); g.rotateY(Math.PI / 4); const r = add(F, g, roof); r.position.set(c[0], 8.6, -c[1]); r.rotation.y = turn;
     const back = at(0, -W + 0.12); box(back[0], back[1], 4.6, 0.05, 0, 7.6, dark, turn);
     man(...at(0.2, 0.6), n); // the seller
-    man(...at(0, W + 1.9), [-n[0], -n[1]]); if (i !== 12) man(...at(1.3, W + 4.6), [-n[0] - t[0] * 0.4, -n[1] - t[1] * 0.4]);
+    man(...at(0, W + 1.9), [-n[0], -n[1]]); if (i !== 10) man(...at(1.3, W + 4.6), [-n[0] - t[0] * 0.4, -n[1] - t[1] * 0.4]);
   }
   // a man taking tickets in each open bay, and a few people about the forecourt
-  for (let i = OPEN[0]; i < OPEN[1]; i++) { if (i === 12) continue; const a = out(st[i], DEPTH - 2), b = out(st[i + 1], DEPTH - 2), a2 = out(st[i], DEPTH), n: P2 = [a2[0] - a[0], a2[1] - a[1]]; man(a[0] * 0.55 + b[0] * 0.45, a[1] * 0.55 + b[1] * 0.45, n); }
-  for (const [x, y, dx, dy] of [[-188, -112, 1, 0.4], [-184.6, -110.8, -1, -0.5], [-186.8, -108.4, 0.1, -1], [-136, -190, 0.4, 1], [-133, -188, -0.7, 0.8], [-222, -128, 1, -0.2], [-96, -186, -1, 0.3], [-93, -184.5, -0.9, -0.6], [-236, -196, 0.7, 0.7]]) man(x, y, [dx, dy]);
+  for (let i = OPEN[0]; i < OPEN[1]; i++) { if (i === 10) continue; const a = out(st[i], DEPTH - 2), b = out(st[i + 1], DEPTH - 2), a2 = out(st[i], DEPTH), n: P2 = [a2[0] - a[0], a2[1] - a[1]]; man(a[0] * 0.55 + b[0] * 0.45, a[1] * 0.55 + b[1] * 0.45, n); }
+  for (const [x, y, dx, dy] of [[-188, -112, 1, 0.4], [-184.6, -110.8, -1, -0.5], [-186.8, -108.4, 0.1, -1], [-136, -190, 0.4, 1], [-133, -188, -0.7, 0.8], [-222, -128, 1, -0.2], [-96, -186, -1, 0.3], [-93, -184.5, -0.9, -0.6], [-236, -196, 0.7, 0.7]]) man(x + 24, y, [dx, dy]);
 
   // ---- the gate at the south end of the Sheffield wall
   const post = (x: number, y: number, w: number, top: number) => { box(x, y, w, w, 0, top, brick); box(x, y, w + 0.6, w + 0.6, top, top + 0.7, cap); };
   {
-    const yP = -141, x = SHEFF + 0.65; post(x, yP, 3, 13);
-    add(F, ribbon([{ a: [SHEFF, -118], b: [SHEFF + 1.3, -118], t: 0 }, { a: [SHEFF, yP], b: [SHEFF + 1.3, yP], t: 1 }], () => [[0, 0], [0, 10.5], [1.3, 10.5], [1.3, 0]], [8, 8]), brick);
+    const yP = -87, x = SHEFF + 0.65; post(x, yP, 3, 13);
+    add(F, ribbon([{ a: [SHEFF, -64], b: [SHEFF + 1.3, -64], t: 0 }, { a: [SHEFF, yP], b: [SHEFF + 1.3, yP], t: 1 }], () => [[0, 0], [0, 10.5], [1.3, 10.5], [1.3, 0]], [8, 8]), brick);
     const lf = sharedMat('leafEarlyOut', () => mat({ map: leafTex(), roughness: 0.95, side: THREE.DoubleSide })), l = new QuadList();
-    face(l, [x, -142.5], [x + 5.6, -147.4], 0.2, 8.7, 10); // one leaf stands open
-    face(l, [x, -150.2], [x, -157.6], 0.2, 8.7, 10); add(F, l.build()!, lf);
-    box(x, -150.1, 0.9, 16.4, 9.6, 10.5, board); box(x, -158, 0.9, 0.9, 0, 10.5, board);
-    const r = new QuadList(); face(r, [x, -158.2], [293, -160], 0, 9, 14); add(F, r.build()!, board);
-    man(SHEFF + 3, -148.6, [1, -0.3]);
+    face(l, [x, -88.5], [x + 5.6, -93.4], 0.2, 8.7, 10); // one leaf stands open
+    face(l, [x, -96.2], [x, -103.6], 0.2, 8.7, 10); add(F, l.build()!, lf);
+    box(x, -96.1, 0.9, 16.4, 9.6, 10.5, board); box(x, -104, 0.9, 0.9, 0, 10.5, board);
+    const r = new QuadList(); face(r, [x, -104.2], wing1(254.4, DEPTH + 2), 0, 9, 14); add(F, r.build()!, board);
+    man(SHEFF + 3, -94.6, [1, -0.3]);
   }
   // ---- the north-west gate, in line with the fence: vehicles and teams
   {
-    const xs = [-61, -73.5, -86, -98.5], y = 292, l = new QuadList(), lf = sharedMat('leafEarlyOut', () => mat({ map: leafTex(), roughness: 0.95, side: THREE.DoubleSide }));
+    const xs = [-61, -73.5, -86, -98.5], y = 277, l = new QuadList(), lf = sharedMat('leafEarlyOut', () => mat({ map: leafTex(), roughness: 0.95, side: THREE.DoubleSide }));
     for (const x of xs) post(x, y, 2.3, 10.4);
     face(l, [xs[1] - 1.1, y], [xs[2] + 1.1, y], 0.2, 8.7, 10); face(l, [xs[2] - 1.1, y], [xs[3] + 1.1, y], 0.2, 8.7, 10); add(F, l.build()!, lf); // two shut, the first open
     const o = new QuadList(); face(o, [xs[0] - 1.1, y], [xs[0] - 2.5, y - 9.6], 0.2, 8.7, 10); add(F, o.build()!, lf);
-    const q = new QuadList(); face(q, [xs[3], y], [-158, 271.4], 0, 8, 14); if (year >= 1915) face(q, [xs[0], y], [-FRONT, 327], 0, 8, 14); add(F, q.build()!, board);
-    man(-66, 295, [-0.2, 1]);
+    const q = new QuadList(); face(q, [xs[3], y], st[0].b, 0, 8, 14); if (year >= 1915) face(q, [xs[0], y], [-58, 327], 0, 8, 14); add(F, q.build()!, board);
+    man(-66, 280, [-0.2, 1]);
   }
   // ---- 1916: the bear cub "Joa" lived "in a cage stationed directly outside the park on Addison Street" (SABR ballpark
   // biography). Its size, its bars and its place along the street are assumptions.
   if (year === 1916) {
-    const cx = 60, cy = -205, iron = sharedMat('cageEarly', () => mat({ color: 0x2b2f30, roughness: 0.6, metalness: 0.5 })), bars: THREE.BufferGeometry[] = [], W = 5, D = 3.5, H = 6;
+    const cx = 84, cy = -205, iron = sharedMat('cageEarly', () => mat({ color: 0x2b2f30, roughness: 0.6, metalness: 0.5 })), bars: THREE.BufferGeometry[] = [], W = 5, D = 3.5, H = 6;
     const bar = (x: number, z: number) => { const g = new THREE.CylinderGeometry(0.05, 0.05, H, 5); g.translate(x, 1 + H / 2, z); bars.push(g); };
     for (let x = -W; x <= W + 0.01; x += 0.5) { bar(x, -D); bar(x, D); } for (let z = -D + 0.5; z < D; z += 0.5) { bar(-W, z); bar(W, z); }
     for (const y of [1, 1 + H]) for (const [w, d, x, z] of [[2 * W, 0.15, 0, -D], [2 * W, 0.15, 0, D], [0.15, 2 * D, -W, 0], [0.15, 2 * D, W, 0]]) { const g = new THREE.BoxGeometry(w, 0.15, d); g.translate(x, y, z); bars.push(g); }

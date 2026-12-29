@@ -330,6 +330,8 @@ const PAL: Record<string, { b: string[]; m: string }> = {
   common: { b: ['#b08466', '#a87a5e', '#ba9173', '#9c7058', '#c09c7c', '#a5806a', '#b38e6c', '#94685a'], m: '#8a7a68' },
   // the Engine 78 firehouse: dark tan-brown, #9b8362 where the sun falls on it in 2017 (research/img/p2/outfield/ov_34097114982.jpg)
   tan: { b: ['#8e7656', '#9b8362', '#86704f', '#a08a68', '#7f6a4c', '#957d5c'], m: '#6a5c4a' },
+  // the seminary: dull dark red-brown, near the grey of its shadows in the plate of 1 May 1914 (weeghman-left-field-1914.jpg)
+  hall: { b: ['#74463a', '#7d4c3f', '#6b4034', '#82523f', '#64392e', '#774839'], m: '#4c3a33' },
   stone: { b: ['#bdb7a6', '#b5ae9c', '#c6c0b0', '#aea796', '#b9b2a2'], m: '#8d887b' },
 };
 
@@ -379,7 +381,7 @@ function oldAtlas(): Duo {
     for (let i = 0; i < 3; i++) { D.set('#3d4a44', 0.55, 0.7).r(24 + i * 170.6, y0 + 44, 122, 2).r(24 + i * 170.6, y0 + 76, 122, 2); }
   }
   // institutional brick with tall arched windows: red (the seminary), tan-brown (the firehouse)
-  for (const [row, pal] of [[OLD.inst, PAL.red], [OLD.instTan, PAL.tan]] as const) {
+  for (const [row, pal] of [[OLD.inst, PAL.hall], [OLD.instTan, PAL.tan]] as const) {
     const y0 = row * ROW; bricks(D, 0, y0, 512, ROW, pal.b, pal.m, r);
     D.set('#c9c2b0', 0.95, 0.85).r(0, y0 + ROW - 5, 512, 5);
     for (let i = 0; i < 4; i++) {

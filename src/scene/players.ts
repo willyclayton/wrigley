@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { onDeck } from './foul';
 import { V, hash } from './geom';
 import { gearFor } from './uniforms';
-import { ActorState, BOX, Frame, Game, PlaysFile, SPOTS, THROWN, faceDir, mound, pitchTo, throwFace } from './plays';
+import { ActorState, BOX, Frame, Game, PlaysFile, SPOTS, THROWN, dugoutsOf, faceDir, mound, pitchTo, throwFace } from './plays';
 import { cutReady, loadPlayers, looseBat, LITE } from './playerCut';
 import { bodiesReady } from './playerBodies';
 import { loadHumans } from './humans';
@@ -81,7 +81,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   }
   for (const p of extras.pens) if (p.count !== undefined) p.mate = extras.pens.filter(q => q.role === 'catcher').sort((a, b) => Math.hypot(a.a.u - p.a.u, a.a.v - p.a.v) - Math.hypot(b.a.u - p.a.u, b.a.v - p.a.v))[0];
   // the dugouts, for players coming off the field: the middle of each side's bench; and the rest of both teams along the rails
-  const dug: { home: [number, number]; vis: [number, number] } = { home: [-32, 92], vis: [92, -32] };
+  const dug: { home: [number, number]; vis: [number, number] } = dugoutsOf(year);
   for (const home of [1, 0]) { const b = bench.filter(x => x[2] === home); if (b.length) { const c: [number, number] = [b.reduce((a, x) => a + x[0], 0) / b.length, b.reduce((a, x) => a + x[1], 0) / b.length]; if (home) dug.home = c; else dug.vis = c; } }
   for (const [u, v, home, k, y] of bench) if (hash(k * 3.1 + home + year) < 0.8) extras.bench.push(extra(u, v, 'hands', home === 1, 60 + (k - 3) * 12, 60 - (k - 3) * 12, 'bench', home === 1 ? 'In the home dugout' : 'In the visitors\' dugout', y ?? -1));
 

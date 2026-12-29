@@ -107,12 +107,12 @@ export interface Rear { year: number; up: Station[]; path: Path; upB: (D: number
 
 /** Pieces of the deck's rear wall by kind, up to the roof's underside, each with its texture 0 to 1 across; upward it hangs from the eave at its own
  *  height `tall`, or without one is stretched to the wall. */
-function wallCells<K extends string>({ up, upB, roofB, CONC }: Rear, tall?: number) {
+function wallCells<K extends string>({ up, upB, roofB, CONC }: Rear, tall?: number, cut = 0) {
   const lots = new Map<K, THREE.BufferGeometry[]>(), T0 = up[0].t, T1 = up[up.length - 1].t; // short of 0 to 1 when only one side is built
   const at = (t: number) => {
     let i = 0; while (i < up.length - 2 && up[i + 1].t < t) i++;
     const p = up[i], q = up[i + 1], k = Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t || 1)));
-    const on = (s: Station) => { const D = dist(s.a, s.b), d = upB(D, s); return { p: lerp2(s.a, s.b, d / D), y: roofB(D, s) + 1.2 }; }, a = on(p), b = on(q);
+    const on = (s: Station) => { const D = dist(s.a, s.b), d = upB(D, s); return { p: lerp2(s.a, s.b, d / D), y: roofB(D, s) + 1.2 - cut }; }, a = on(p), b = on(q);
     return { p: lerp2(a.p, b.p, k), y: lerp(a.y, b.y, k) };
   };
   const cell = (k: K, t0: number, t1: number) => {
@@ -132,7 +132,7 @@ const GLAZED: P2 = [0.4116, 0.5786], GBAY = (GLAZED[1] - GLAZED[0]) / 10;
 const OPEN_N = 0.131;
 
 /** Whether the strip under the eave is open mesh at this place: everywhere from 1988 but the glass over the corner. */
-export const stripOpen = (year: number, t: number) => year >= 1988 && (year < REAR_NEW ? t < GLAZED[0] - 0.006 || t > GLAZED[1] + 0.006 : t < bayT(24.1) - 0.006 || t > bayT(33) + 0.006);
+export const stripOpen = (year: number, t: number) => year < 1988 || year >= 1988 && (year < REAR_NEW ? t < GLAZED[0] - 0.006 || t > GLAZED[1] + 0.006 : t < bayT(24.1) - 0.006 || t > bayT(33) + 0.006);
 
 /** One bay of the rear wall since the 1988 roof works, TALL ft from the ramps to the eave. Heights over 7 are read down from the eave.
  *  g: two big panes about 5.6 ft high in pale frames, 3 ft under the eave, over a pale sill and a blind arch with a thin dark green hood
@@ -415,43 +415,58 @@ const REAR_RUNS = ['o', 'oooo', 'oowwwwoo', 'ooooo', 'oooooooo', 'oooooo', 'owww
 /** One bay of the rear wall as in 1951 and 1958, from the ramps to the eave (drawn on a scale of 31, stretched to the wall): the arch is open from just over the terrace roof
  *  to about 4 ft under the eave, with the ramp's parapet and the roof's braces in the dark behind it. */
 function openBay(kind: 'o' | 'w' | 'p', wall: string): THREE.CanvasTexture {
-  return T.canvasTex('rearOpen' + kind + wall, 192, 384, (c, w, h) => {
+  return T.canvasTex('rearOpen2' + kind + wall, 192, 384, (c, w, h) => {
     const Y = (ft: number) => h - ft / 31 * h; c.fillStyle = wall; c.fillRect(0, 0, w, h);
-    const arch = (g: number) => { c.beginPath(); c.moveTo(w * 0.2 - g, Y(6)); c.lineTo(w * 0.2 - g, Y(23.6)); c.quadraticCurveTo(w / 2, Y(29.4) - g * 2, w * 0.8 + g, Y(23.6)); c.lineTo(w * 0.8 + g, Y(6)); c.closePath(); };
+    const arch = (g: number) => { c.beginPath(); c.moveTo(w * 0.17 - g, Y(5)); c.lineTo(w * 0.17 - g, Y(24)); c.bezierCurveTo(w * 0.26, Y(27.6) - g, w * 0.74, Y(27.6) - g, w * 0.83 + g, Y(24)); c.lineTo(w * 0.83 + g, Y(5)); c.closePath(); };
     if (kind === 'o') {
       const g = c.createLinearGradient(0, Y(26), 0, Y(6)); g.addColorStop(0, '#0c1110'); g.addColorStop(1, '#2b312f');
       c.save(); arch(0); c.clip(); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(120,130,122,0.45)'; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.2, Y(9)); c.lineTo(w * 0.8, Y(25)); c.moveTo(w * 0.8, Y(9)); c.lineTo(w * 0.2, Y(25)); c.stroke();
-      c.fillStyle = 'rgba(150,152,142,0.5)'; c.fillRect(0, Y(10), w, Y(6) - Y(10));
-      c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(w * 0.2, 0, 7, h); // the wall's thickness, in shade
+      c.strokeStyle = 'rgba(120,130,122,0.3)'; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.2, Y(9)); c.lineTo(w * 0.8, Y(25)); c.moveTo(w * 0.8, Y(9)); c.lineTo(w * 0.2, Y(25)); c.stroke();
+      c.fillStyle = 'rgba(150,152,142,0.2)'; c.fillRect(0, Y(10), w, Y(6) - Y(10)); // the deck's floor, pale from the air (1951), dark from the street (1939)
+      c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(w * 0.17, 0, 7, h); // the wall's thickness, in shade
       c.restore(); c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 2; arch(1); c.stroke();
-    } else if (kind === 'w') {
-      c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 3; arch(0); c.stroke();
+    } else {
+      // a blind arch in relief round the windows and on the bay a dormer meets (1951 aerial; clear beside the dormer in 1939)
+      c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 4; arch(0); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 2; arch(4); c.stroke();
+      if (kind === 'w')
       for (const x of [0.3, 0.55]) { c.fillStyle = '#26302d'; c.fillRect(w * x, Y(17.5), w * 0.15, Y(12.5) - Y(17.5)); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(w * x, Y(15), w * 0.15, 2); }
     }
     c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, w, 10); T.speckle(c, w, h, 1600, 0.05);
   });
 }
 
+/** The wall stops short of the eave: over it runs an open strip with a post on every bay and a pipe rail, dark under the roof (1939 snapshot
+ *  1939_marquee_corner_52358841455.jpg; its rail is the pair of pale lines along the wall's top in the 1951 aerial). About 4.5 ft by eye. */
+const STRIP = 4.5;
+
 /** Rear wall of the deck to 1987: seen on the c.1938 and c.1950 postcards, the 1939 snapshot and the 1951 and 1958 aerials. Carrying it back to
  *  1927 and on to the 1988 roof works is an assumption: no photograph of it is known for those years. */
 export function rearOpenArches(o: Rear) {
-  const { year, add } = o, { lots, cell } = wallCells<'o' | 'w' | 'p'>(o);
+  const { year, add } = o, { lots, cell } = wallCells<'o' | 'w' | 'p'>(o, undefined, STRIP);
   const HALF = 0.0095; // half a dormer
   REAR_RUNS.forEach((run, i) => {
     const t0 = i ? DORMERS[i - 1] + HALF : 0, t1 = i < DORMERS.length ? DORMERS[i] - HALF : 1, w = (t1 - t0) / run.length;
     [...run].forEach((k, j) => cell(k as 'o' | 'w', t0 + j * w, t0 + (j + 1) * w));
     if (i < DORMERS.length) cell('p', DORMERS[i] - HALF, DORMERS[i] + HALF);
   });
+  const edge = (D: number, s: Station) => o.roofB(D, s) + 1.2 - STRIP, posts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k <= BAYS; k++) { const t = k / BAYS; if (t < o.up[0].t || t > o.up[o.up.length - 1].t) continue; const s = o.up.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), D = dist(s.a, s.b), q = lerp2(s.a, s.b, o.upB(D, s) / D), c = new THREE.BoxGeometry(0.6, STRIP + 0.6, 0.6); c.translate(q[0], edge(D, s) + STRIP / 2, -q[1]); posts.push(c); }
+  if (posts.length) add('upperDeck', mergeGeometries(posts)!, steelMat(0xd6d2c6));
+  add('upperDeck', ribbon(o.up, (D, s) => [[o.upB(D, s) + 0.1, edge(D, s)], [o.upB(D, s) + 0.1, edge(D, s) + 2.8]], [6, 2.8]), alphaMat('rail-roof51', T.railTexture('#e6e4da')), { cast: false });
   const wall = T.archWallKey(year);
-  for (const [k, g] of lots) add('upperDeck', mergeGeometries(g)!, sharedMat('rearOpen' + k + wall, () => mat({ map: openBay(k, wall), roughness: 0.93, side: THREE.DoubleSide })));
+  for (const [k, g] of lots) add('upperDeck', mergeGeometries(g)!, sharedMat('rearOpen2' + k + wall, () => mat({ map: openBay(k, wall), roughness: 0.93, side: THREE.DoubleSide })));
 }
 
 /** Bare white poles on the roofs, 1938-87: one to a bay along the street edge of the ramp roof and one to two bays along the back of the main
- *  roof, with a pipe rail there (c.1938 and c.1950 postcards, 1951 and 1958 aerials; held to the 1988 works, an assumption).
+ *  roof (c.1938 and c.1950 postcards, 1951 and 1958 aerials; held to the 1988 works, an assumption).
  *  About 9 ft high by eye against the wall. */
-export function roofPoles({ up, path, upB, roofB, CONC, add }: Rear) {
-  const g: THREE.BufferGeometry[] = [], bw = path.len / BAYS, stick = (x: number, y: number, z: number) => { const c = new THREE.CylinderGeometry(0.08, 0.13, 9, 5); c.translate(x, y + 4.5, z); g.push(c); };
+export function roofPoles({ year, up, path, upB, roofB, CONC, add }: Rear) {
+  // Small flags fly from them in the September 1939 snapshot and on the postcard of about 1938; the poles are bare in 1951 and 1958. The
+  // change year is an assumption (1950), and so are the colours: the card is hand-tinted red and white, the snapshot black and white.
+  const g: THREE.BufferGeometry[] = [], cloth: THREE.BufferGeometry[][] = [[], []], bw = path.len / BAYS, stick = (x: number, y: number, z: number) => {
+    const c = new THREE.CylinderGeometry(0.08, 0.13, 9, 5); c.translate(x, y + 4.5, z); g.push(c);
+    if (year < 1950) { const f = flagGeo(3.4, 2.2, g.length + 30, 0, 0.75); f.rotateY(WIND_YAW); f.translate(x, y + 7.7, z); cloth[g.length % 2].push(f); }
+  };
   const T0 = up[0].t, T1 = up[up.length - 1].t;
   for (let k = 1; k < BAYS; k++) {
     const t = k / BAYS; if (t < T0 || t > T1) continue;
@@ -460,5 +475,5 @@ export function roofPoles({ up, path, upB, roofB, CONC, add }: Rear) {
     const s = up.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), D = dist(s.a, s.b), q = lerp2(s.a, s.b, upB(D, s) / D); stick(q[0], roofB(D, s) + 1, -q[1]);
   }
   add('roof', mergeGeometries(g)!, sharedMat('terPole', () => mat({ color: 0xf2f2ee, roughness: 0.5, metalness: 0.3 })));
-  add('roof', ribbon(up, (D, s) => [[upB(D, s) + 0.9, roofB(D, s) + 1.2], [upB(D, s) + 0.9, roofB(D, s) + 4]], [6, 2.8]), alphaMat('rail-roof51', T.railTexture('#e6e4da')), { cast: false });
+  cloth.forEach((l, i) => { if (l.length) add('roof', mergeGeometries(l)!, sharedMat('poleFlag39' + i, () => clothMat({ color: i ? 0xe9e5da : 0xb03a33 })), { cast: false }); });
 }

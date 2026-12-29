@@ -21,12 +21,12 @@ Photo measurements are ±15 % unless stated.
 
 ### 1.1 Grandstand, field side
 - Single deck, steel frame, one continuous roof round the curve. [P] `1914_kwf-pano_opening-day_loc2007663728.jpg`, `1914_panorama-rigot_wppan14.jpg`
-- Roof: mono-pitch falling to the field, thin fascia. Underside is open steel: lattice (Warren) trusses on
+- Roof: double pitch, ridge almost over the front columns (corrected 29 December 2026, see 1.8), thin fascia. Underside is open steel: lattice (Warren) trusses on
   riveted built-up columns (laced channel type), one column row near the front and one at mid-depth. [P] `1914_kwf-pano_crop-3b-end-near.jpg`
 - Roof ends: a **gabled pediment end** at the Sheffield (east) end of the 1B wing, light-painted, panelled with
   vertical battens [P] `1914_panorama-rigot_wppan14.jpg`; a hipped end at the 3B end [P] `1914_grandstand_wp1914png.png`.
-- The roof stops about 2 bays short of the end of the seating on the 1B side; the last section of seats is
-  open to the sky and steps down to the Sheffield wall. [P] `1914_kwf-pano_crop-1b-end-detail.jpg`, `1915_mayor-thompson_wpmt.png`
+- The roof covers the whole main bank. Only the front boxes run on past the gable, about 14 ft, open to the sky
+  (corrected 29 December 2026, see 1.8). [P] `1914_kwf-pano_crop-1b-end-detail.jpg`, `1915_mayor-thompson_wpmt.png`
 - Press box: shed-roofed box sitting on top of the main roof at the curve behind home, about 9 open bays wide,
   roughly 60 ft long × 8 ft high [E from roof bay spacing]. [P] `1914_kwf-pano_crop-pressbox-home.jpg`, `1914_panorama-rigot_wppan14.jpg`
 - Roof flags: a pole at about every second column line. US flags alternate with white-ground pennants lettered
@@ -112,6 +112,70 @@ Two different constructions, north and south.
 - Flagpole: at the junction of the LF fence and the Sheffield wall, in play, about 70–80 ft [E, 7–8× the wall]. [P]
 
 ---
+
+### 1.7 Measured from two photographs in hand (28 December 2026)
+`public/photos/weeghman-left-field-1914.jpg` (Chicago Daily News). The plate carries a mirrored stamp, read "MAY 1 14", so it is
+1 May 1914 or a day or so before, not opening day. The scoreboard already stands right of the hall, its right half blank with a painters'
+stage hung on it, while the hall's porch is still up. So the board moved before the porch came off.
+- **Eliza Hall**, scaled from its 63 ft front: eave 35.4 ft, roof 19.2 ft more, ridge about 19 ft long, eaves out 2.4 ft on brackets. Five
+  bays at 0, 11-12 and 23.5 ft from the middle; sash windows 3.2 x 6 ft, square-headed, pale sills. Middle bay: a small pair at the top,
+  a 6.3 ft arched window between floors. Dormers 17.3 ft apart, 10.3 ft wide, two windows each, hip roofs. Chimney 10.5 ft wide, a 3 ft stack
+  at each end, 4.3 ft above the ridge.
+- **Signs**: "UNIVERSAL PORTLAND CEMENT / USED IN FEDERAL BALL PARK", 28.6 x 4.6 ft, middle 25.3 ft up, on the right half of the hall;
+  "BEING ERECTED BY / BLOME SINEK CO. / BUILDING CONSTRUCTION / CITY HALL SQUARE BLDG. CHICAGO", 16.4 x 5.1 ft, on top of the fence.
+- **Not drawn**: the porch (the model shows July, after it went), the painters' stage, the pale strip along the foot of the fence.
+
+`public/photos/federal-league-park-panorama-1914.jpg` (Max Rigot; the scoreboard is still in its opening-week place).
+- **Infield**: turf over the full square of the bases and beyond the lines. No bare path to first or third, no circle at the plate, no
+  bare mound. Skin only in a band behind first, second and third, with a clean rounded outer edge.
+- **Chalk**: both foul lines run on past the plate; the third-base one turns a corner and goes on parallel to the first-base line. These
+  are the rulebook's players' lines, 50 ft out (75 ft long by the rules). The 1 May plate shows the other corner, about 56 ft from
+  the foul line by a rough camera. The runner's lane to first is a closed box. No coaches' boxes seen.
+- **No foul pole and no dirt strip** at the left-field corner or along the stand. A pale strip past third base, outside the line, on
+  23 April is not explained (new ground?) and is gone by 1 May; not drawn.
+- Held to 1922: an assumption, no later photograph of the early field is on this disk.
+- The 1 May camera puts the hall's middle about 28 ft right of the left foul line where the model had 9 ft. That was real: the plate
+  stood further west than Selter has it. Settled in 1.8.
+
+### 1.8 The stand solved from three photographs (29 December 2026)
+P1 = `weeghman-left-field-1914.jpg` (1 May 1914). P2 = `federal-league-park-panorama-1914.jpg` (Rigot, from a roof east of Sheffield).
+P3 = `weeghman-opening-day-1914.jpg` (Kaufmann, Weimer & Fabry, 23 April 1914, from left field near the third-base end). Early frame:
+origin at the old plate, +x along Sheffield-bound right-field line. The plan is `src/scene/earlyPlan.ts`; the section is in `parkEarly.ts`.
+
+**What went wrong first.** An earlier fit had 24 column lines round the stand; the photographs have 20. Count the columns from both ends in
+every photograph before fitting a curve. Traps in these three:
+- P2 is a print joined from pieces, with seams at about x 511, 614 and 830 of 2400. The seam at 511 prints one column twice (478 = 528),
+  and the strip left of it needs its own yaw (-0.041) and scale (0.978).
+- P3 comes from a swinging lens: x is proportional to bearing, not to its tangent. A flat camera can only be compared near its middle.
+- P1's best camera falls about 4 ft behind the solved front wall. The comparison render stands 7 ft further forward.
+
+| Quantity | Value | How sure |
+| --- | --- | --- |
+| Plate, east of the street-grid origin | 42 ft (Selter 60) | about 10 ft |
+| Right field, plate to the Sheffield wall | 322 ft (Selter 298) | about 10 ft |
+| Column lines | 20, 33.2 ft apart, then a half bay to the gable | counted in P2 and P3 |
+| Wings turned in from the foul lines | third 12.5 deg, first 9.5 deg | first fits 6 to 11.5 |
+| Curve | radius 72.3 ft at the front wall | |
+| Front wall to front columns | 42 ft | photos give 36 to 46 |
+| Depth | 96 ft | back posts fit 86, 94 and 100 |
+| Posts at the back | every 16.6 ft along their own line | P2 and P3 |
+| Floor | 4 ft at the wall, 8.8 at the aisle (32-36 ft back), 15.5 at 47 ft, 29.5 at the back | beam seen at the end in P2 |
+| Roof | front edge 41.7 ft up and 22 ft back; ridge 49.2 at 44 ft; back edge 38.4 | P1, P2 |
+| Dugouts | third 66.5-99.5 ft along the wing, first 76-110.4 | P1; P3 |
+| Backstop | seven posts, 24 ft high, 8.5 ft apart | P2 |
+| Aisle letters | A and B at the third-base end (P1), U near the first-base end (P2) | read; the rest not drawn |
+
+- **Press box**: front wall 1 to 4.5 ft above the roof's front edge, roof lip about 11 ft above it, hinged at the ridge, nine A-shaped braces,
+  a row of men. P2 and P3 disagree by 10 to 13 ft on its ends. One flight of stairs behind the back row leads to it.
+- **Flags**: one on every column line along the front edge but the press box's, four on the press box, six along the ridge. More than the
+  "twenty-two" of the text.
+- **Seen, not explained**: two dark boarded blocks behind the back row, with pale ends (drawn; use unknown); small lattice objects under the
+  roof at some front columns in P3 (not drawn).
+- **Not drawn, because the model's 1914 is 11 July**: the banner "I LO[VE] / THE LADIES / GENE GREENE", the standing crowd in the outfield and
+  the benches along the wall, all opening day.
+- **Open**: what closed the gap between the front boxes and the Sheffield wall; how the gable's foot ended at the back; whether the same plan
+  stood to 1922 (assumed). The 1915 distance of 321 ft given to Lowry is from memory and has not been checked.
+- **Eliza Hall's brick**: dark and dull in P1, so dark red-brown, not the bright red drawn before.
 
 ## 2. 1915–1922 (Weeghman Park, then Cubs Park)
 

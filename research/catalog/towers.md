@@ -83,4 +83,18 @@ Average of each face in the photograph, haze included: Sherway 98 93 97, Montros
 - The colours in `towers.json` marked "my reading" are the bare wall as judged by eye from these, not samples.
 - Slabs were set for towers whose outline covers the whole lot. The Boardwalk's true width is not settled.
 - `slabs` has no effect on an entry that has a `parent`.
-- A large dark red-brown block at the right of this skyline is in neither the map data nor the model.
+- The large red-brown block left of Gill Park at the right of this skyline was in neither the map data nor the model. It is now in the `extra` list of
+  `towers.json` as "Halsted block of 2005" (my label). It stands on City survey lot 834873 (2005, no storeys recorded). The west and south walls and the
+  heights (brick to 168 ft, two pale storeys to 196 ft) were solved from the fitted camera; its depth north and its east wall are estimates.
+
+**Tones, second reading.** The lakefront slabs were too warm. Park Place is now `#b3b0a8` (core `#b5b0a6` to 552 ft) and Lake Park Plaza `#c8c7c2`
+with a blank west end wall `#c4c3be` and a long pale plant house whose footprint is estimated. Gill Park is `#d4d3cd` with a brown plant house. These replace the figures under "Colours".
+
+**Fields in `towers.json`** (then run `python3 -I scripts/build-towers.py`; never edit `src/data/towers.ts`):
+
+- `face`: 0 wide windows between slabs, 1 punched, 2 ribbons, 3 glass, 4 balcony bays, 5 wide panes between ribs 12.8 ft apart, 6 blank wall with a
+  double column of small windows, 7 blank wall. Types 6 and 7 get no roof plant.
+- `plant`: colour of the plant house. `add`: more blocks on a tower. `extra`: whole blocks the map leaves out.
+
+Still different: The Viridian should be half dark brick and half glass.
+

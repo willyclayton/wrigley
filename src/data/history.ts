@@ -7,7 +7,7 @@ export const KEYFRAMES = [1914, 1929, 1951, 2025];
 export const MODEL_FROM = 1914;
 
 export const ERAS: Era[] = [
-  { id: 'weeghman', name: 'Weeghman Park', from: 1914, to: 1922, blurb: 'Single-deck park for the Federal League, square to the street grid, with home plate about 60 ft east of today’s.', built: true },
+  { id: 'weeghman', name: 'Weeghman Park', from: 1914, to: 1922, blurb: 'Single-deck park for the Federal League, square to the street grid, with home plate about 40 ft east of today’s.', built: true },
   { id: 'cubspark', name: 'Cubs Park', from: 1923, to: 1926, blurb: 'Grandstand cut apart, moved and widened.', built: true },
   { id: 'upperdeck', name: 'Upper deck', from: 1927, to: 1936, blurb: 'Second deck added; marquee in 1934.', built: true },
   { id: 'ivy', name: 'Bleachers and ivy', from: 1937, to: 1987, blurb: 'Brick bleachers, hand-turned scoreboard, ivy.', built: true },
@@ -33,13 +33,14 @@ export function crowdShare(y: number, att: number | null): number | undefined {
   return Math.min(1, att / capacity(y));
 }
 
-/** Outfield distances. Nothing was posted before 1923; the 1914-22 figures are Ron Selter's estimates. */
+/** Outfield distances. Nothing was posted before 1923; left field in 1914-22 is Ron Selter's estimate, center and right are measured on
+ *  the plan fitted to the photographs of 1914 (src/scene/earlyPlan.ts; Selter has right field at 298). */
 export function dimensions(y: number): string | null {
   if (y >= 1937) return 'LF 355 · CF 400 · RF 353 ft';
   if (y >= 1926) return 'LF 364 · CF 440 · RF 321 ft';
   if (y >= 1923) return 'LF 319 · CF 446 · RF 318 ft';
-  if (y >= 1915) return 'LF 327 · CF 425 · RF 298 ft (est.)';
-  return 'LF 302–327 · RF 298 ft (est.)';
+  if (y >= 1915) return 'LF 327 · CF 450 · RF 322 ft (est.)';
+  return 'LF 302–327 · RF 322 ft (est.)';
 }
 
 /** One line on what the model for a year rests on, shown under the header. */
@@ -71,7 +72,7 @@ export const EVENTS: HistEvent[] = [
   { year: 1918, kind: 'game', title: 'A World Series played elsewhere', text: 'The Cubs win the pennant but play their home World Series games at larger Comiskey Park.' },
   { year: 1920, kind: 'club', title: 'Renamed Cubs Park', text: 'With Weeghman gone and William Wrigley Jr. taking control of the club, the park becomes Cubs Park.' },
   { year: 1921, kind: 'club', title: 'Football arrives', text: 'The Chicago Staleys, renamed the Bears a year later, begin half a century of football here.' },
-  { year: 1923, kind: 'build', title: 'Grandstand moved and widened', text: 'Over the winter the grandstand is cut into sections and rolled apart, new seating fills the gaps, the field is lowered and home plate moves about 60 feet west. Steel bleachers go up in left and right field and capacity rises to about 31,000.' },
+  { year: 1923, kind: 'build', title: 'Grandstand moved and widened', text: 'Over the winter the grandstand is cut into sections and rolled apart, new seating fills the gaps, the field is lowered and home plate moves about 40 feet west. Steel bleachers go up in left and right field and capacity rises to about 31,000.' },
   { year: 1927, kind: 'build', title: 'Wrigley Field, and an upper deck', text: 'The park takes the Wrigley name. An upper deck goes up along the third-base side in 1927 and the first-base side in 1928, lifting capacity past 38,000.' },
   { year: 1929, kind: 'game', title: 'First World Series here', text: 'Temporary bleachers are built over Waveland and Sheffield for the Series against the Philadelphia Athletics.' },
   { year: 1932, kind: 'game', title: 'The called shot', text: 'In Game 3 of the World Series on October 1, Babe Ruth gestures toward the outfield and then homers to center. Whether he was calling it is still argued.' },
