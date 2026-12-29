@@ -910,6 +910,14 @@ body:is(.arriving,.showcase,.winning,.cmp) #spot, body:has(#timebox:not([hidden]
    the edge. The row fades under it there, so its own fade at that end is not needed. */
 #views #rewind { position:sticky; right:0; z-index:1; background:#123a33; margin-left:8px }
 #views #rewind::before { content:''; position:absolute; right:calc(100% + 1px); top:-4px; bottom:-4px; width:26px; background:linear-gradient(to right,transparent,#0a2a26); pointer-events:none }
+#views #rewind svg { display:none; width:20px; height:20px }
+#views #rewind :is(svg,span) { pointer-events:none }
+/* On a telephone the words covered the next two views: a clock in their place, the words kept for a screen reader. */
+@media(max-width:560px) {
+  #views #rewind { width:44px; padding:0; display:grid; place-items:center }
+  #views #rewind svg { display:block }
+  #views #rewind span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+}
 body:not(.cmp,.arriving) #views.more-r:has(#rewind:not([hidden])) { mask-image:none }
 body:not(.cmp,.arriving) #views.more-l.more-r:has(#rewind:not([hidden])) { mask-image:linear-gradient(to right,transparent 4px,#000 56px) }
 /* The park's name gives way where the bar or the caption needs the room: under the Sound switch beside the open sheet, and under the

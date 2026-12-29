@@ -119,7 +119,16 @@ export function rawPiece(piece: string, lod: number) { return data && data.head.
 /** The clocks the crowd and the walkers go by (seating.ts). */
 export interface Clocks { t: { value: number }; pitch: { value: number }; cheer: { value: number }; walk: { value: number }; song: { value: THREE.Vector2 }; wave: { value: THREE.Vector4 } }
 /** How far a spectator has taken up the song (flag up, swaying), for the shaders of everybody who sings (here, seating.ts, win.ts). */
-export const SONG_UP = `uniform vec2 uSong; uniform vec4 uWave;
+export const SONG_UP = `uniform vec2 uSong; uniform vec4 uWave; uniform vec3 uViewer;
+/** The share of the cheer that brings someone to their feet: none within 16 ft of the visitor, who would see a row of backs and arms
+ *  and no field (they clap in their seats instead), all of it from 34 ft. */
+float cheerUp(float c) {
+#ifdef USE_INSTANCING
+  return c * smoothstep(16.0, 34.0, distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, uViewer));
+#else
+  return c;
+#endif
+}
 float songUp() {
 #ifdef USE_INSTANCING
   vec4 w = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec2 d = w.xz - uWave.xy; return uSong.x * (1.0 - smoothstep(10.0, 55.0, dot(d, uWave.zw)) * (1.0 - smoothstep(220.0, 320.0, length(d))));
@@ -169,7 +178,7 @@ void human(inout vec3 p, inout vec3 n) {
   bool cup = false;` : `
   bool cup = iPose.x == ${id('drink')}.0 || iPose.x == ${id('sip')}.0 || iPose.x == ${id('standDrink')}.0, seated = iPose.x < ${id('stand')}.0 - 0.5;
   float kAB = iPose.y == iPose.x ? 0.0 : smoothstep(0.35, 0.8, sin(cW * uT + sd * 6.2831853));
-  float up = seated ? smoothstep(0.0, 0.10, sd - (1.0 - 0.85 * uCheer)) * smoothstep(0.0, 0.3, uCheer) : 0.0;
+  float up = seated ? smoothstep(0.0, 0.10, sd - (1.0 - 0.85 * cheerUp(uCheer))) * smoothstep(0.0, 0.3, cheerUp(uCheer)) : 0.0;
   // singing after a win: nearly all on their feet, some with their arms up, all swaying to the beat; a few hold a W flag up by its corners (win.ts)
   bool hold = iPose.w > 1.5; float song = (hold ? 1.0 : step(sd, 0.96)) * smoothstep(sd * 0.7, sd * 0.7 + 0.3, songUp()), bt = 3.14159265 * uSong.y + 0.9 * (s2 - 0.5); if (seated) up = max(up, song);
   float clap = (cup ? 0.0 : step(0.62, s2) * smoothstep(5.0, 5.5, uP) * (1.0 - smoothstep(6.9, 7.7, uP))); clap = max(clap, cup ? 0.0 : step(0.4, s2) * smoothstep(0.1, 0.35, uCheer)) * (1.0 - up); if (iPose.w < 0.0) clap = 0.0;
@@ -197,7 +206,7 @@ void human(inout vec3 p, inout vec3 n) {
 /** The material the figures are drawn with, and the one for their shadows. */
 function materials(mode: Mode, c: Clocks) {
   const hit = mats.get(mode); if (hit) return hit;
-  const d = data!, vh = vertexHead(mode), uni = (sh: THREE.WebGLProgramParametersWithUniforms) => { sh.uniforms.uBones = { value: d.bones }; sh.uniforms.uT = c.t; sh.uniforms.uP = c.pitch; sh.uniforms.uCheer = c.cheer; sh.uniforms.uWalk = c.walk; sh.uniforms.uSong = c.song; sh.uniforms.uWave = c.wave; };
+  const d = data!, vh = vertexHead(mode), uni = (sh: THREE.WebGLProgramParametersWithUniforms) => { sh.uniforms.uBones = { value: d.bones }; sh.uniforms.uT = c.t; sh.uniforms.uP = c.pitch; sh.uniforms.uCheer = c.cheer; sh.uniforms.uWalk = c.walk; sh.uniforms.uSong = c.song; sh.uniforms.uWave = c.wave; sh.uniforms.uViewer = { value: viewer }; };
   const look = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, map: d.color, normalMap: d.normal, side: THREE.DoubleSide, alphaTest: 0.42, normalScale: new THREE.Vector2(0.9, 0.9) });
   const kit = mode === 'seat' ? fanKit() : null, smock = mode === 'walk';
   look.onBeforeCompile = sh => {
@@ -216,7 +225,7 @@ function materials(mode: Mode, c: Clocks) {
         // the tint: pictures are stored at half strength, so a tint is doubled; what is shown as painted has a tint of one
         float early = floor(fl0 / 4.0), sh1 = fract(sd0 * 31.7);
         vec3 shoe = early > 0.5 ? mix(vec3(0.030, 0.018, 0.012), vec3(0.11, 0.045, 0.02), sh1) : sh1 < 0.42 ? vec3(0.55, 0.55, 0.53) : sh1 < 0.66 ? vec3(0.035) : sh1 < 0.86 ? vec3(0.16, 0.17, 0.19) : vec3(0.09, 0.05, 0.03);
-        vTint = reg < 0.5 ? vec4(iA * 2.0, 0.93) : reg < 1.5 ? vec4(skin * 2.0, 0.56) : reg < 2.5 ? vec4(iA * 2.0, 0.9) : reg < 3.5 ? vec4(iC * 2.0, 0.92) : reg < 4.5 ? vec4(max(iA, vec3(0.019, 0.015, 0.013)) * 2.0, 0.62) : reg < 5.5 ? vec4(vec3(1.0), 0.6) : reg < 6.5 ? vec4(vec3(1.62, 1.6, 1.54), 0.55) : reg < 7.5 ? vec4(shoe * 2.0, 0.5) : vec4(vec3(0.05, 0.05, 0.07), 0.6);
+        vTint = reg < 0.5 ? vec4(iA * 2.0, 0.93) : reg < 1.5 ? vec4(skin * 2.0, 0.56) : reg < 2.5 ? vec4(iA * 2.0, 0.9) : reg < 3.5 ? vec4(iC * 2.0, 0.92) : reg < 4.5 ? vec4(max(iA, vec3(0.034, 0.028, 0.025) /* the darkest head in upper-deck-panorama-2018.jpg is 7 6 6 in the deck's shade, not 1 */) * 2.0, 0.62) : reg < 5.5 ? vec4(vec3(1.0), 0.6) : reg < 6.5 ? vec4(vec3(1.62, 1.6, 1.54), 0.55) : reg < 7.5 ? vec4(shoe * 2.0, 0.5) : vec4(vec3(0.05, 0.05, 0.07), 0.6);
         vHu = vec4(aWgt.w, reg, 0.0, 0.0); vMop = iA;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = hp;');
     sh.fragmentShader = sh.fragmentShader
@@ -251,10 +260,10 @@ void RE_Direct_Human(const in IncidentLight directLight, const in vec3 geometryP
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = mix(clamp(vHu.x * 1.12, 0.0, 1.0), 0.6, bald); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-11'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-13'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
-  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-6';
+  depth.customProgramCacheKey = () => 'human-depth-' + mode + '-7';
   const m = { look, depth }; mats.set(mode, m); return m;
 }
 

@@ -10,6 +10,10 @@ import { type P2 } from './geom';
 // The measurements are written up in research/catalog/outfield.md, "Waveland row measured". Everything is in the city's grid (e, n), feet.
 
 export const WAVELAND_FROM = 2010;
+/** W3's flat roof, for the years before the stand. */
+export const W3_ROOF = 41.9;
+/** The bare stand on W3, 1032-34, in the city's grid. The Rooftop view stands on its top row (park.ts, VIEWS), so the two move together. */
+export const W3_STAND = { e0: -4, e1: 25.6, n0: 454.6, y0: 50.6, rows: 10, tread: 2.6, rise: 1.3 };
 /** The roof outlines of the map that are drawn here instead: W8, W7, W6, W4, W3. */
 export const WAVELAND_ROOFS = new Set([451958286, 451958285, 450948750, 451958287, 450948749]);
 
@@ -93,9 +97,9 @@ export function waveland(o: WavelandOpts) {
   // ---- W3, 1032-34: a buff front 44.5 ft to its edge, a pipe rail along it, and a bare aluminium stand (2012, 2022, 2025; the blue
   // seats an earlier model gave it are in none of them) on dark steel over a white room, its stair at the east
   {
-    const R = 41.9, E = 44.6;
+    const R = W3_ROOF, E = 44.6;
     rail([-11.4, 446.7, E], [35.6, 446.7, E], 3.5, alu, 3, 6);
-    const t = tiers({ e0: -4, e1: 25.6, n0: 454.6, y0: 50.6, rows: 10, tread: 2.6, rise: 1.3, roof: R, seat: 'alu', steel: grey, seed: 210, gap: 2.8 });
+    const t = tiers({ ...W3_STAND, roof: R, seat: 'alu', steel: grey, seed: 210, gap: 2.8 });
     box(pl, -2, 24, 464, 480, R, 53.4, white); for (const e of [1, 7, 13, 19]) glazing(e, e + 3.6, 464, 45, 51, 2);
     stairs(27, 30.4, 457, R, t.nb, t.yb, grey); box(pl, 26.4, 31, t.nb, t.nb + 4, t.yb - 0.2, t.yb, grey);
     people(-10, 34, 449.4, R + 0.3, 233, 1, 9);

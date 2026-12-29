@@ -354,11 +354,13 @@ python3 -I scripts/buildings.py public/data/context.json --box 440 560 -100 330 
 BASE=http://127.0.0.1:5181/app.html node scripts/ui-check.cjs 'year|compare'   # the controls in awkward moments, by name pattern
 npx vite build --ssr scripts/field-check.ts --outDir node_modules/.check --logLevel error && node node_modules/.check/assets/app.js 1939 2025   # fielders: through the wall, to a base, two on a spot
 LAYOUT_ONLY=1 BASE=http://127.0.0.1:5181/app.html node scripts/tour-playback.cjs   # the tour played through, with gestures; with real drawing on software WebGL (5 frames a second) its grab of the divider misses the one-second lead-in
+node scripts/views.mjs 1914 1950 2025                          # every view button: a floor underfoot, no roof overhead, nothing against the lens (no browser; all years: $(seq 1914 2025))
 npx tsc --noEmit
 npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages), stamps the bundle's address
 ```
 
 - To rebuild a snapshot that is being served, build to a new folder, empty the served folder (`find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +`) and `cp -a` the new build in; there is no `rsync` here.
+- **Before a deploy, press the site's own view buttons at phone size, and run `scripts/views.mjs` for every year.** Checks made from research cameras missed the Rooftop view standing under a stand (28 December 2026) and inside a wall for 81 years. Details: `research/realism/rendering.md`, "Where a visitor stands".
 - Check a street camera's first frame before queueing more: a camera a few feet off the kerb can land inside a building (Gate D at (430,-240), the corner terrace at (-300,-280)).
 - **A quicker way for many pictures of one year** (about 20 s to load, then 2 to 3 s a picture at 800 x 450): open the page, replace `window.requestAnimationFrame` with a function that does nothing, place `engine.camera` with `engine.free = true`, set `engine.shadowDirty = true`, call the year's `ctx.userData.tick(engine.cityT, 0)` and `engine.draw()`, and read `#gl` with `toDataURL` in the same call. `world.tickGame(seconds)` before the draw gives any moment of the game, so a strip of frames shows how the players move. One such page at a time, with nothing else heavy running, or it runs into its time limit.
 - Each shot takes 1-3 minutes (software WebGL). Run one shot per command in a loop in the background, logging to a file. **Never run two batches into the same folder.**

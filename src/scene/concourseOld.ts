@@ -50,7 +50,7 @@ export const R = {
 } as const;
 
 function art(orange: boolean): THREE.CanvasTexture {
-  return T.canvasTex('concOldArt' + orange, AW, AH, (c) => {
+  return T.canvasTex('concOldArt2' + orange, AW, AH, (c) => {
     c.fillStyle = '#16201b'; c.fillRect(0, 0, AW, AH);
     const serif = (px: number, wt = 700) => `${wt} ${px}px Georgia, "Times New Roman", serif`;
     const cond = (px: number, wt = 800) => `${wt} ${px}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`;
@@ -63,14 +63,16 @@ function art(orange: boolean): THREE.CanvasTexture {
       else { sky.addColorStop(0, '#3f6fb4'); sky.addColorStop(0.6, '#2c4f8c'); sky.addColorStop(1, '#5d8a4e'); }
       c.fillStyle = sky; c.fillRect(x, 0, BW, split);
       for (let i = 0; i < 90; i++) { const h1 = hash(i * 3.1 + k), h2 = hash(i * 7.7 + k * 2); c.fillStyle = old ? `rgba(60,44,22,${0.10 + h1 * 0.14})` : `rgba(${200 * h2 | 0},${210 * h1 | 0},255,${0.08 + h1 * 0.12})`; c.beginPath(); c.arc(x + h1 * BW, h2 * split * 0.8, 6 + h2 * 9, 0, 7); c.fill(); }
-      const fig = old ? '#efe6cf' : '#f4f4f1', dark = old ? '#4a3a22' : '#1c2f5e';
-      c.fillStyle = fig; c.beginPath(); c.ellipse(x + BW * 0.47, split * 0.42, 30, 46, -0.12, 0, 7); c.fill();           // body
-      c.fillRect(x + BW * 0.36, split * 0.56, 22, split * 0.44); c.fillRect(x + BW * 0.5, split * 0.58, 22, split * 0.42); // legs
-      c.save(); c.translate(x + BW * 0.5, split * 0.3); c.rotate(-0.7); c.fillRect(0, -9, 62, 18); c.restore();           // arms out
-      c.fillStyle = old ? '#c9a57c' : '#b98a66'; c.beginPath(); c.arc(x + BW * 0.5, split * 0.17, 14, 0, 7); c.fill();     // head
-      c.fillStyle = dark; c.beginPath(); c.arc(x + BW * 0.5, split * 0.145, 14.5, Math.PI, 0); c.fill(); c.fillRect(x + BW * 0.5, split * 0.135, 22, 5); // cap
-      c.strokeStyle = old ? '#6b5433' : '#b08a55'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + BW * 0.74, split * 0.2); c.lineTo(x + BW * 0.92, split * 0.03); c.stroke(); // bat
-      if (!old) { c.strokeStyle = 'rgba(40,60,120,0.35)'; c.lineWidth = 1; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(x + BW * 0.47 + i * 8, split * 0.24); c.lineTo(x + BW * 0.45 + i * 8, split * 0.98); c.stroke(); } }
+      // the batter from the side, shaded, all in the tones of the print: as flat white shapes they read as blank cut-outs
+      const lite = old ? '#cdbb93' : '#d3d6da', mid = old ? '#a08a5f' : '#a4abb6', dark = old ? '#4a3a22' : '#1c2f5e', skin = old ? '#a98a60' : '#b08262', X = (u: number) => x + u * BW, Y = (v: number) => v * split;
+      const shape = (pts: number[][], a = lite, b = mid) => { const gr = c.createLinearGradient(X(0.28), 0, X(0.72), 0); gr.addColorStop(0, b); gr.addColorStop(0.55, a); gr.addColorStop(1, b); c.fillStyle = gr; c.beginPath(); pts.forEach(([u, v], i) => i ? c.lineTo(X(u), Y(v)) : c.moveTo(X(u), Y(v))); c.closePath(); c.fill(); };
+      c.save(); c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 8;
+      shape([[0.36, 0.62], [0.52, 0.60], [0.44, 0.80], [0.36, 1.0], [0.24, 1.0], [0.31, 0.80]]); shape([[0.44, 0.60], [0.59, 0.60], [0.66, 0.79], [0.73, 1.0], [0.62, 1.0], [0.55, 0.81]]); // legs, set wide
+      shape([[0.35, 0.29], [0.44, 0.25], [0.56, 0.28], [0.60, 0.40], [0.58, 0.62], [0.37, 0.63], [0.35, 0.46]]); // shirt
+      c.fillStyle = dark; c.fillRect(X(0.37), Y(0.60), BW * 0.215, 6); // belt
+      shape([[0.37, 0.30], [0.47, 0.31], [0.40, 0.44], [0.31, 0.42]]); shape([[0.31, 0.42], [0.38, 0.43], [0.31, 0.30], [0.26, 0.31]], skin, skin); shape([[0.50, 0.30], [0.57, 0.33], [0.40, 0.42], [0.33, 0.33], [0.36, 0.30], [0.42, 0.35]], skin, skin); // arms, hands back
+      c.fillStyle = skin; c.beginPath(); c.ellipse(X(0.51), Y(0.19), 13, 16, 0.1, 0, 7); c.fill(); c.fillStyle = dark; c.beginPath(); c.ellipse(X(0.50), Y(0.165), 16, 14, 0, Math.PI, 0); c.fill(); c.fillRect(X(0.50), Y(0.158), 27, 5); // head and cap
+      c.strokeStyle = old ? '#6b5433' : '#b08a55'; c.lineCap = 'round'; c.lineWidth = 5; c.beginPath(); c.moveTo(X(0.29), Y(0.31)); c.lineTo(X(0.34), Y(0.16)); c.stroke(); c.lineWidth = 8; c.beginPath(); c.moveTo(X(0.34), Y(0.16)); c.lineTo(X(0.40), Y(0.02)); c.stroke(); c.restore(); // bat, up over the shoulder
       // the band
       c.fillStyle = '#1d47a0'; c.fillRect(x, split, BW, BH - split);
       c.fillStyle = '#c8202f'; c.fillRect(x, split - 4, BW, 9);
@@ -106,9 +108,14 @@ function art(orange: boolean): THREE.CanvasTexture {
     { const [x, y, w, h] = R.plaque; c.fillStyle = '#2f6a4c'; c.fillRect(x, y, w, h); c.fillStyle = '#f4f2ea'; c.fillRect(x + 12, y + 10, w - 24, 60);
       c.strokeStyle = '#2f6a4c'; c.lineWidth = 5; c.beginPath(); c.arc(x + w / 2, y + 40, 20, 0, 7); c.moveTo(x + w / 2 - 14, y + 26); c.lineTo(x + w / 2 + 14, y + 54); c.stroke();
       c.fillStyle = '#f4f2ea'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = cond(22, 700); c.fillText('No', x + w / 2, y + 88, w - 10); c.fillText('smoking', x + w / 2, y + 110, w - 10); }
-    // a television's screen: dark, with the glare of the lights across it
-    { const [x, y, w, h] = R.screen; const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#1b3350'); g.addColorStop(0.5, '#27496f'); g.addColorStop(1, '#152a44'); c.fillStyle = g; c.fillRect(x, y, w, h);
-      c.fillStyle = 'rgba(210,230,255,0.16)'; c.beginPath(); c.moveTo(x + w * 0.2, y); c.lineTo(x + w * 0.5, y); c.lineTo(x + w * 0.3, y + h); c.lineTo(x, y + h); c.closePath(); c.fill(); }
+    // a television's screen: the game, from the camera in center field, with no wording (which picture was on is not known)
+    { const [x, y, w, h] = R.screen; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+      c.fillStyle = '#2f3b46'; c.fillRect(x, y, w, h * 0.3); for (let i = 0; i < 260; i++) { const a = hash(i * 1.7), b = hash(i * 4.3), d = hash(i * 9.1); c.fillStyle = ['#d9d9d6', '#2b4fa6', '#b04038', '#8d99a5', '#c9a07a'][Math.floor(d * 5)]; c.fillRect(x + a * w, y + b * h * 0.22, 4, 4); } // the stand
+      c.fillStyle = '#24492f'; c.fillRect(x, y + h * 0.24, w, h * 0.09); c.fillStyle = '#a9794c'; c.fillRect(x, y + h * 0.33, w, h * 0.3); c.fillStyle = '#4f8a3c'; c.fillRect(x, y + h * 0.62, w, h * 0.38); // wall, dirt round the plate, turf
+      c.fillStyle = '#b98a5c'; c.beginPath(); c.ellipse(x + w * 0.4, y + h * 1.0, w * 0.34, h * 0.16, 0, 0, 7); c.fill(); // the mound
+      const man = (cx: number, foot: number, k: number, top: string, legs: string, cap: string) => { c.fillStyle = legs; c.fillRect(cx - 5 * k, foot - 22 * k, 4 * k, 22 * k); c.fillRect(cx + 1 * k, foot - 22 * k, 4 * k, 22 * k); c.fillStyle = top; c.beginPath(); c.ellipse(cx, foot - 30 * k, 7 * k, 11 * k, 0, 0, 7); c.fill(); c.fillStyle = '#b98a66'; c.beginPath(); c.arc(cx, foot - 45 * k, 4.4 * k, 0, 7); c.fill(); c.fillStyle = cap; c.beginPath(); c.arc(cx, foot - 46.5 * k, 4.8 * k, Math.PI, 0); c.fill(); };
+      man(x + w * 0.60, y + h * 0.42, 0.8, '#22262c', '#5a5f66', '#22262c'); man(x + w * 0.60, y + h * 0.5, 0.62, '#8f969e', '#8f969e', '#8a2a2a'); man(x + w * 0.73, y + h * 0.52, 1, '#a6abb0', '#a6abb0', '#8a2a2a'); man(x + w * 0.4, y + h * 0.97, 1.7, '#f1f1ee', '#f1f1ee', '#1c2f5e'); // umpire, catcher, batter, pitcher
+      c.fillStyle = 'rgba(255,255,255,0.05)'; c.beginPath(); c.moveTo(x + w * 0.2, y); c.lineTo(x + w * 0.45, y); c.lineTo(x + w * 0.25, y + h); c.lineTo(x, y + h); c.closePath(); c.fill(); c.restore(); }
     { const [x, y, w, h] = R.dark; c.fillStyle = '#141a17'; c.fillRect(x - 6, y - 6, w + 12, h + 12); }
     // the small plate by the restroom's door: WOMEN in pale capitals on black (10 August 2016, Commons IMG 2353)
     { const [x, y, w, h] = R.women; c.fillStyle = '#0d0f10'; c.fillRect(x, y, w, h); c.strokeStyle = '#8f9290'; c.lineWidth = 3; c.strokeRect(x + 3, y + 3, w - 6, h - 6);
@@ -209,6 +216,8 @@ export class OldConcourse {
   /** A television set hung from the steel: the screen's centre at p, facing n. */
   tv(p: THREE.Vector3, n: THREE.Vector3, top: number) {
     this.box(p.clone().addScaledVector(n, -0.2), n, 3.5, 2.2, 0.4, 0x121416); this.panel(p.clone().addScaledVector(n, 0.01), n, 3.2, 1.9, R.screen);
+    // a second set back to back with it, for those walking the other way (an assumption: from behind, a lone set was a black board)
+    this.box(p.clone().addScaledVector(n, -0.6), n, 3.5, 2.2, 0.4, 0x121416); this.panel(p.clone().addScaledVector(n, -0.81), n.clone().negate(), 3.2, 1.9, R.screen);
     this.bar(p.clone().addScaledVector(n, -0.2).setY(p.y + 1.1), p.clone().addScaledVector(n, -0.2).setY(top), 0.14, 0.14, 0x2a2c2d);
   }
   /** A drinks cart on the floor at p (y: the floor), its front toward n: blue boards, glass above, a pitched roof, the red band. */

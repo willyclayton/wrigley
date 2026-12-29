@@ -73,7 +73,7 @@ const BUILT: Record<number, number> = {
   210331426: 2010, // ~ corner of Addison and Sheffield: the cream three-storey building stands in June 2010 (research/img/p2/flickr/5023378415.jpg), an older one in 2002
   1079724658: 2020, 1019650755: 2020, // ~ large recent blocks west of Clark; the 2002 orthophoto and a c.2010 aerial show small older buildings there
   1002191518: 2012, // ~ stands in what the c.2002 orthophoto shows as an open parking lot
-  424621447: 2018, 445947686: 2019, // Addison & Clark: still sheathed, a crane over it, on 13 Jul 2018 (research/img/p2/clark/42488204465.jpg)
+  424621447: 2018, 445947686: 2019, // Addison & Clark: still sheathed on 13 Jul 2018 (research/img/p2/clark/42488204465.jpg)
   445947685: 1914, 1265638381: 2023, 210331414: 1900,
 };
 /** 3701 N Kenmore, the house at the corner of Waveland with the painted roof ("the Budweiser roof"). */
@@ -1103,7 +1103,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     else B('parking', 'flatgravel3', CT.groundMat('gravel', () => CT.paving('gravel'), 3, 0.6), false).poly(A.p, Y_FLAT, LOT_PALE, flatUV(64));
   }
   // Addison & Clark, ground broken 4 Aug 2016 (research/catalog/clark.md E5): an excavated, fenced site in 2016; in 2018 the
-  // shell stands to full height in yellow sheathing with a tower crane over it (13 Jul 2018, research/img/p2/clark/
+  // shell stands to full height in yellow sheathing, a scaffold frame on its roof (13 Jul 2018, research/img/p2/clark/
   // 42488204465.jpg). 2017 holds the 2018 state, an assumption. Finished from 2019.
   if (year >= 2016 && year <= 2018) {
     const b = data.buildings.find(x => x.id === 445947686);
@@ -1113,27 +1113,29 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const fz = B('newBuild', 'plain'), fk = K(0x2c3f31);
         for (let i = 0; i < b.p.length; i++) { const a = b.p[i], q = b.p[(i + 1) % b.p.length], L = dist(a, q); fz.wall(a, q, Y_BASE, 8, 0, L / 14, 0, 0.6, fk); fz.wall(q, a, Y_BASE, 8, 0, L / 14, 0, 0.6, fk); }
       } else {
-        // yellow sheathing boards, 4 by 8 ft, with dark printed marks (one tile is 8 ft square)
-        const sheath = canvasMat('sheathing', 256, 256, (c, W, H) => {
-          c.fillStyle = '#c4b54c'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(70,60,20,0.35)';
-          for (const x of [12, 140]) for (let y = 20; y < H; y += 48) c.fillRect(x + (y % 96 ? 40 : 0), y, 44, 5);
-          c.fillStyle = '#8c7f36'; c.fillRect(0, 0, W, 3); c.fillRect(0, 0, 3, H); c.fillRect(W / 2 - 1, 0, 3, H);
+        // yellow sheathing boards, 4 by 8 ft, with dark printed marks, as on the corner of it that the photograph shows. One tile is a bay
+        // of 24 ft by a storey of 13 with an unglazed window opening: the openings are an assumption (that corner has none)
+        const sheath = canvasMat('sheathing2', 768, 416, (c, W, H) => {
+          c.fillStyle = '#b3a531'; c.fillRect(0, 0, W, H);
+          for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { c.fillStyle = `rgba(${j ? 60 : 255},${j ? 55 : 240},${j ? 10 : 150},${0.03 + 0.07 * hash(i * 5.1 + j * 2.7)})`; c.fillRect(i * 128, j * 208, 128, 208); }
+          c.fillStyle = 'rgba(58,52,18,0.55)'; for (let x = 20; x < W; x += 64) for (let y = 26; y < H; y += 52) { c.fillRect(x, y, 22, 5); c.fillRect(x + 7, y + 9, 9, 5); }
+          c.fillStyle = '#7d7230'; for (let x = 0; x < W; x += 128) c.fillRect(x, 0, 3, H); c.fillRect(0, 0, W, 3); c.fillRect(0, 256, W, 3);
+          for (const x of [96, 448]) { c.fillStyle = '#6c6430'; c.fillRect(x - 6, 74, 236, 222); c.fillStyle = '#17191b'; c.fillRect(x, 80, 224, 210); c.fillStyle = '#5c5f5e'; for (const f of [0, 0.5, 0.97]) c.fillRect(x + 224 * f - (f ? 4 : 0), 80, 7, 210); c.fillStyle = '#3b3d3d'; c.fillRect(x, 270, 224, 20); }
         }) as THREE.MeshStandardMaterial;
         if (sheath.map && sheath.map.wrapS !== THREE.RepeatWrapping) { sheath.map.wrapS = sheath.map.wrapT = THREE.RepeatWrapping; sheath.map.needsUpdate = true; }
         // its plan and heights are those of the finished building, read from the 2022 aerials (blocks.ts)
-        const h = AC_TOP, sh = B('newBuild', 'sheath', sheath);
+        const h = AC_TOP, sh = B('newBuild', 'sheath2', sheath);
         for (const [ring, y0, y1] of [[AC_FOOT, -0.7, AC_POD], [AC_ARM, AC_POD, AC_ARM_TOP], [AC_UP, AC_POD, h]] as [P2[], number, number][]) {
-          const r = ring.map(q => fromGrid(q[0], q[1]));
-          for (let i = 0; i < r.length; i++) { const a = r[i], q = r[(i + 1) % r.length]; sh.wall(a, q, y0, y1, 0, dist(a, q) / 8, y0 / 8, y1 / 8, WHITE); }
+          const r = ring.map(q => fromGrid(q[0], q[1])), nf = Math.max(1, Math.round((y1 - y0) / 13));
+          for (let i = 0; i < r.length; i++) { const a = r[i], q = r[(i + 1) % r.length]; sh.wall(a, q, y0, y1, 0, Math.max(1, Math.round(dist(a, q) / 24)), 0, nf, WHITE); }
           B('newBuild', 'plain').poly(r, y1, K(0x6a6560), flatUV(20));
         }
-        // the tower crane: a pale lattice mast about 40 ft over the roof, a long jib and a short counter-jib with its weights
-        const o = obb(b.p), st = B('newBuild', 'steel'), ck = K(0xd9d6cc), ang = Math.atan2(o.ax[1], o.ax[0]), top = h + 40;
-        st.box(o.c[0], o.c[1], -0.7, 7, top + 0.7, 7, ang, ck);
-        const at = (d: number): P2 => [o.c[0] + o.ax[0] * d, o.c[1] + o.ax[1] * d];
-        { const c = at(60); st.box(c[0], c[1], top, 150, 4, 4, ang, ck); }
-        { const c = at(-25); st.box(c[0], c[1], top, 50, 4, 4, ang, ck); const w = at(-42); st.box(w[0], w[1], top - 6, 14, 6, 8, ang, K(0x8c8a84)); }
-        st.box(o.c[0], o.c[1], top + 4, 2, 16, 2, ang, ck);
+        // on the roof the photograph has a scaffold frame of three lifts, about 8 ft square, with a short pale boom slanting up out of it, and
+        // no tower crane (one was drawn here until December 2026, a misreading). Its place on the roof is an assumption.
+        const st = B('newBuild', 'steel'), sc = fromGrid(110, -318), dk = K(0x4a5560), au: P2 = [Math.cos(ANG_E), Math.sin(ANG_E)];
+        for (const sx of [-4, 4]) for (const sy of [-4, 4]) st.box(sc[0] + au[0] * sx - au[1] * sy, sc[1] + au[1] * sx + au[0] * sy, h, 0.3, 18, 0.3, ANG_E, dk);
+        for (const y of [6, 12, 18]) for (const s of [-4, 4]) { st.box(sc[0] - au[1] * s, sc[1] + au[0] * s, h + y, 8.3, 0.25, 0.25, ANG_E, dk); st.box(sc[0] + au[0] * s, sc[1] + au[1] * s, h + y, 0.25, 0.25, 8.3, ANG_E, dk); }
+        for (let i = 0; i < 10; i++) { const d = -7 + i * 2.2; st.box(sc[0] + au[0] * d, sc[1] + au[1] * d, h + 15 + i * 1.1, 2.6, 1.2, 1.1, ANG_E, K(0xd9d6cc)); }
       }
     }
   }
@@ -1903,6 +1905,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const seatG = K(0x2c4a40); // dark green seats at 3617-19 (2012 and June 2022)
     const al = B('rooftops', 'bleacher'), tr = B('rooftops', 'truss'), rl = B('rooftops', 'railing'), pl = B('rooftops', 'plain');
     // seats: bare aluminium, blue from 2006 (2006-2024 photographs); frames grey, green-painted on Sheffield from 2008
+    // Every other stand has benches on boards too, as those of 2022 do: drawn as solid steps before, they filled the Rooftop view with one
+    // flat color. The bench shape in earlier years is an assumption; the colors are the ones the stands had.
+    for (const r of roofs) if (!r.seats && r.rows !== 0 && r.id !== 451958290) Object.assign(r, { seats: [year >= 2006 ? 0x3d63a6 : 0xc4c8ca], floor: 0x8f9496, aisles: 0 });
     const alu = K(0xc4c8ca), seatK = year >= 2006 ? K(0x3d63a6) : alu, steelW = K(year < 2004 ? 0x6a5a4a : 0x8d9396), steelS = year >= 2008 ? K(0x2f5a44) : steelW;
     roofs.forEach((r, ri) => {
       const c = cen(r.p); const host = data.buildings.find(b => pointInPoly(c, b.p));
@@ -2878,7 +2883,7 @@ const plazaBoardMat = (year: number) => {
 /** Faces of the roof billboards on the Cubby Bear and Sports World (see the dated list where they are placed). Photographic
  *  boards are drawn plain: the photographed words, with the picture reduced to simple shapes. '' is a blank face. */
 function billboardMat(face: string): THREE.Material {
-  return canvasMat('bbFace' + face, 768, 224, (c, w, h) => {
+  return canvasMat('bbFace2' + face, 768, 224, (c, w, h) => {
     c.textBaseline = 'middle'; c.textAlign = 'left';
     const T = (t: string, x: number, y: number, font: string, col: string, max?: number) => { c.font = font; c.fillStyle = col; c.fillText(t, x, y, max); };
     if (face === 'coors') {
@@ -2920,7 +2925,9 @@ function billboardMat(face: string): THREE.Material {
       c.fillStyle = '#f2f0ec'; c.fillRect(w * 0.74, h * 0.08, w * 0.2, h * 0.52); c.strokeStyle = '#c8202e'; c.lineWidth = 16; c.beginPath(); c.arc(w * 0.56, h * 0.36, h * 0.2, 0.75, 5.53); c.stroke();
       T('Always Worth It', w * 0.71, h * 0.83, 'italic 700 34px Arial, sans-serif', '#ffffff');
     } else {
-      c.fillStyle = '#d6d7d3'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,0.06)'; for (let x = 0; x < w; x += 96) c.fillRect(x, 0, 2, h);
+      // no photograph of the words: bare weathered panels, as between two posters (an assumption); in white it drew the eye down the whole street
+      c.fillStyle = '#80837d'; c.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { const a = hash(i * 3.7), b = hash(i * 8.3); c.fillStyle = `rgba(${a > 0.5 ? '40,42,38' : '190,188,178'},${0.04 + b * 0.08})`; c.fillRect(a * w, 0, 3 + b * 26, h * (0.3 + hash(i * 1.9) * 0.7)); }
+      c.fillStyle = 'rgba(20,20,18,0.35)'; for (let x = 0; x < w; x += 96) c.fillRect(x, 0, 2, h); c.fillRect(0, h / 2, w, 2);
     }
   }, 0.2);
 }

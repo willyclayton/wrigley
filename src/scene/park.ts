@@ -19,6 +19,7 @@ import { HDR } from './light';
 import { buildEarlyPark } from './parkEarly';
 import { Crowd, Span, buildSeating, strollers } from './seating';
 import { staff } from './staff';
+import { W3_ROOF, W3_STAND } from './waveland';
 import { buildScoreboard } from './scoreboard';
 import { Path, STEEL16 } from './exterior';
 import { BAYS, bayLine, bayOf, bayYear, buildFacade, facadeEra } from './facade';
@@ -2894,17 +2895,26 @@ type V3 = [number, number, number];
  *  (old plate at the origin) and moved by EARLY_FRAME in engine.setView; street views are always in today's frame.
  *  `from`/`to` bound the years the view exists. `eras` override the station: the first entry whose `to` is at least the year wins. */
 export interface ViewDef { label: string; pos: V3; look: V3; tall?: V3; orbit?: boolean; street?: boolean; from?: number; to?: number; eras?: { to: number; pos?: V3; look?: V3 }[] }
+/** A visitor's eyes on the top row of the stand at 1032 W Waveland from 2010, taken from the stand itself: when the stand was measured
+ *  again and drawn 3.6 ft higher, a station written out by hand was left underneath it. Grid to field as in context.ts, fromGrid. */
+const roofTop = (): V3 => {
+  const s = W3_STAND, i = s.rows - 1, e = (s.e0 + s.e1) / 2, n = s.n0 + i * s.tread + 1;
+  return [0.9964 * e + 0.0842 * n, 0.9964 * n - 0.0842 * e, s.y0 + i * s.rise + 5.4];
+};
 /** Named viewpoints. All but the overview are places to stand: the camera stays put and looks around. `tall` is the place for
  *  a screen higher than it is wide. */
 export const VIEWS: Record<string, ViewDef> = {
   aerial: { label: 'Overview', pos: [-470, -470, 560], look: [120, 120, 0], orbit: true },
-  plate: { label: 'Home plate', pos: [-17, -17, 5.6], look: [200, 200, 22] },
+  // a step to the first-base side: straight behind the plate the umpire's back hid the batter, the catcher and the pitcher
+  plate: { label: 'Home plate', pos: [-9, -22, 5.8], look: [150, 232, 20] /* the batter, the pitcher and the whole scoreboard, even on a telephone */ },
   // just in front of the shortstop's spot (players.ts SPOTS[6]), looking in at the plate over the pitcher's shoulder
   infield: { label: 'Infield', pos: [62, 110, 5.6], look: [0, 0, 3.5] },
   // the upper deck was built over the third-base side in 1927 and carried round to first in 1928 (deckOf, above)
-  upper: { label: 'Upper deck', pos: [-118, -106, 67.4], look: [115, 115, -6], from: 1927, eras: [
-    // 1927: the deck ends behind the plate, so stand a little way along it on the third-base side (deck surface about 64 ft there)
-    { to: 1927, pos: [-148, -55, 68.4], look: [110, 190, 0] },
+  // standing in the front row at the rail, where upper-deck-panorama-2018.jpg was taken (floor 53.1 ft): from six rows back the
+  // heads in front, near black against the sunlit field as that photograph has them too, hid home plate
+  upper: { label: 'Upper deck', pos: [-102, -92, 58.5], look: [115, 115, -6], from: 1927, eras: [
+    // 1927: the deck ends behind the plate, so stand a little way along it on the third-base side, again in the front row (floor 52.9 ft)
+    { to: 1927, pos: [-123.5, -45.6, 58.4], look: [110, 190, 0] },
   ] },
   // in the concourse under the third-base stand (1923 on), halfway between the stands at the front and the street wall,
   // looking along it toward home plate (the line stays inside the concourse all the way: see standStations)
@@ -2912,7 +2922,7 @@ export const VIEWS: Record<string, ViewDef> = {
   concourse: { label: 'Concourse', pos: [-120,-91,5.8], look: [-70,-125,6.2], from: 1923, eras: [
     // 1923-26: the seats run further back, so the walk lies nearer the street wall
     { to: 1926, pos: [-147, 86.8, 5.8], look: [-126, -79, 6.5] },
-    { to: 2024, pos: [-134.5, 86.8, 5.8], look: [-122, -79, 6.5] },
+    { to: 2024, pos: [-139, 86.8, 5.8], look: [-125, -79, 6.5] /* a step toward the food stands: on the line of the columns one stood in the middle of the picture */ },
   ] },
   // the top row of whichever outfield stand stood that year, eyes about 4 ft over the bench
   bleachers: { label: 'Bleachers', pos: [150, 352, 30], look: [40, 30, 0], eras: [
@@ -2924,11 +2934,15 @@ export const VIEWS: Record<string, ViewDef> = {
     // 1923-36: the steel left-field bleacher, at a spot inside the 500-seat "jury box" that was all that remained after August 1925
     // (early.md; lfBleacherRange, u 157 to 235; benches 3.5 to 17 ft)
     { to: 1936, pos: [196, 345, 21], look: [40, 30, 0] },
+    // standing on the walk behind the top bench (floor 19.6 ft to 2005, 22.7 ft from the 2006 rebuilding to 2014): one station for all
+    // the years after 1936 left the eyes up to 10 ft over the older rows
+    { to: 2005, pos: [150, 348.8, 25.1] },
+    { to: 2014, pos: [150, 352, 28.2] },
   ] },
   // on the park's own corner, inside the traffic signals and lamp posts that crossed the sign from the far side of Clark, and with
   // no car lane between the visitor and the sign in any year. (Telephones had a place of their own 30 ft further back, in the
   // middle of Clark, where a car filled the foot of the picture and in some years drove through the visitor.)
-  marquee: { label: 'Marquee (Clark & Addison)', pos: [-206, -206, 5.8], look: [-162, -162, 22], street: true, eras: [
+  marquee: { label: 'Marquee (Clark & Addison)', pos: [-206, -206, 5.8], look: [-167.3, -157.3, 22] /* the middle of the sign, so that a telephone's narrow picture holds all of it */, street: true, eras: [
     // before 1923 the corner gate stood further east, with the old diamond
     { to: 1922, pos: [-200, -230, 6], look: [-80, -120, 20] },
   ] },
@@ -2936,13 +2950,13 @@ export const VIEWS: Record<string, ViewDef> = {
   sheffieldSt: { label: 'Sheffield Ave', pos: [406, 40, 6], look: [392, 330, 16], street: true },
   // on 1032 W Waveland, the roof with the WRIGLEYROOFTOPS.COM stand (W3, context.ts), standing at the back of its top row:
   // clear of the left-field video board and the Kenmore turret, both of which blocked the old station at u 150
-  waveland: { label: 'Rooftop', pos: [50, 478.5, 58.7], look: [110, 120, 0], street: true, eras: [
+  waveland: { label: 'Rooftop', pos: roofTop(), look: [110, 120, 0], street: true, eras: [
     // 1914: Eliza Hall stands between Waveland's roofs and the field until March 1915, so on a Sheffield roof
     { to: 1914, pos: [470, 111, 43.2], look: [90, 70, 0] },
     // before its stand (1996, STAND_FROM, an assumed year): on the bare flat roof near the front, as the roof-front crowds stand
-    { to: 1995, pos: [50, 447, 43.4] },
-    // its five rows of aluminium to 2009 (June 2006 photographs; ROWS in context.ts)
-    { to: 2009, pos: [50, 470.2, 54.4] },
+    { to: 1995, pos: [58, 448.7, W3_ROOF + 5.4] },
+    // standing on the top of its five rows of aluminium to 2009 (June 2006 photographs; ROWS in context.ts), whose boards are 51.9 ft up
+    { to: 2009, pos: [50, 470.2, 57.3] },
   ] },
   // on Clark by the park, a little north of Addison, looking south-south-east down the street through Wrigleyville
   seat: { label: 'Behind home plate', pos: seat, look: gaze, eras: [{ to: 1922, pos: seatEarly }, { to: 2017, pos: seatOf(2017) }] },

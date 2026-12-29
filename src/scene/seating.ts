@@ -293,7 +293,7 @@ const CROWD_MOTION = `
   transformed.z += cK * 0.06 * sin(cW * (2.0 + floor(cPh2 * 4.0)) * uT + cPh2 * 6.2831853);
   transformed.z += cK * 0.14 * smoothstep(3.6, 4.6, uP) * (1.0 - smoothstep(5.3, 6.6, uP));
   transformed.y += iSit * step(0.86, cPh2) * 0.4 * smoothstep(-0.3, 0.4, transformed.y) * smoothstep(5.1, 5.6, uP) * (1.0 - smoothstep(6.4, 7.6, uP));
-  float cSong = step(cPh, 0.96) * smoothstep(cPh * 0.7, cPh * 0.7 + 0.3, songUp()), cUp = max(step(1.0 - 0.85 * uCheer, cPh) * uCheer, cSong);
+  float cSong = step(cPh, 0.96) * smoothstep(cPh * 0.7, cPh * 0.7 + 0.3, songUp()), cUp = max(step(1.0 - 0.85 * cheerUp(uCheer), cPh) * cheerUp(uCheer), cSong);
   // getting up: the hips rise 1.6 ft, the thighs come upright under them, the shins stay on the floor (iSit: 1 for a seated figure)
   cUp *= iSit; vec3 cOn = transformed + vec3(0.0, 1.6 + 0.12 * sin(uT * 8.0 + cPh * 40.0) * (1.0 - cSong), 0.0);
   if (cw.w > 0.5 && position.z > 0.05) { cOn = position.y < 0.0 ? vec3(transformed.x, transformed.y, position.z - 1.42) : vec3(transformed.x, 1.75 - 1.058 * (position.z - 0.05), position.y - 0.26); }
@@ -348,7 +348,7 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
   if (kind === 'fans') m.map = fanKit();
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave; sh.uniforms.uMean = crowdMean;
+    sh.uniforms.uT = crowdClock; sh.uniforms.uP = crowdPitch; sh.uniforms.uCheer = crowdCheer; sh.uniforms.uSong = crowdSong; sh.uniforms.uWave = crowdWave; sh.uniforms.uViewer = { value: viewer }; sh.uniforms.uMean = crowdMean;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uP;\nuniform float uCheer;\nuniform vec3 uMean;\n' + SONG_UP + '\nattribute vec4 cw;\nattribute float cw2;\nattribute float iSit;\nattribute vec3 iCloth;\nattribute vec3 iSkin;\nattribute vec3 iHat;\nattribute vec3 iPants;\nattribute vec3 iHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CROWD_MOTION)
@@ -356,7 +356,7 @@ function crowdMaterial(kind: CrowdKind): THREE.MeshStandardMaterial {
         + (close ? '' : '\n\t{ float far = 3.0 * projectionMatrix[1][1] / max(distance((modelMatrix * instanceMatrix[3]).xyz, cameraPosition), 1.0); vColor.rgb = mix(vColor.rgb, uMean, 0.55 * (1.0 - smoothstep(0.006, 0.022, far))); }'));
     if (close) dressFans(sh, kind === 'fans');
   };
-  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v3' : close ? 'close-v3' : 'crowd-v7';
+  m.customProgramCacheKey = () => kind === 'fans' ? 'fans-v4' : close ? 'close-v4' : 'crowd-v8';
   fanMaterials.set(kind, m); return m;
 }
 

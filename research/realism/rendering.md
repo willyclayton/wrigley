@@ -337,3 +337,27 @@ Still different: the dark green box tower and the canopied bar on the corner ter
 planters on the rail; people and stands on the lower deck; the gate has no pale strip or Budweiser panel in June 2022; the billboard
 truss at 3631 is white with a blue top edge; the terraces, umbrellas and roof garden of 3621 to 3651, and the shingle slope at the back
 of 3649; a concrete slab across the walk by the right-field board; the siren stack on Waveland; trees paler than the photograph's.
+
+## Where a visitor stands: the view buttons (29 December 2026)
+
+The user opened the live site on a telephone, pressed Rooftop in 2025 and saw the underside of a grandstand. Every check up to then had been made from cameras solved from photographs, never from the buttons a visitor presses.
+
+- **Cause.** The Waveland stands were measured again on 28 December and W3's rose 3.6 ft. The Rooftop station was a number typed in by hand and stayed where it was, now under the boards. It is computed from `W3_STAND` (`waveland.ts`) now. A station on something that may be measured again must be taken from that thing.
+- **The same fault elsewhere**, found by `scripts/views.mjs`: 1915-95 Rooftop stood inside a brick party wall (the roof had gone up to 41.9 ft); 1996-2009 Rooftop was 1 ft over solid coloured steps; Bleachers 1937-2014 was up to 10 ft above the benches, because one station served stands of three heights (back walk 19.6 ft to 2005, 22.7 ft for 2006-14, 24-25 ft from 2015).
+- **`scripts/views.mjs`** builds a year without a browser and asks of each view: is there a floor 2.4 to 9 ft under the eyes, is there a roof within 3 ft overhead, is more than a quarter of a telephone's picture blocked within 9 ft. It exits 1 on a fault. It does not judge framing: look at pictures for that.
+- **Framing on a telephone** (390 wide; about 43 degrees across at the 68 degree setting). What a view is named for has to fit in 43 degrees:
+  - Home plate stood behind the umpire. From (-9, -22), turned to 58 degrees, it holds umpire, catcher, batter, pitcher and the hand-operated scoreboard.
+  - Marquee aimed left of the sign, which was cut off. It aims at the middle of the sign.
+  - Upper deck stood six rows back, and near-black heads hid home plate. It stands in the front row, where `upper-deck-panorama-2018.jpg` was taken.
+  - Concourse to 2024 stood on the line of the columns, with one in the middle of the picture. It stands a step toward the food stands.
+- **Near fans.** A cheering fan with arms up a few feet from the lens fills the picture. Within 16 ft of the viewer nobody stands to cheer, and by 34 ft all do (`cheerUp`, `humans.ts` and `seating.ts`).
+- **Dark fans in the deck's shade are right.** `upper-deck-panorama-2018.jpg`, people nearest the camera: navy back 2 2 6, shaded white shirts 51 54 73 and 82 90 122, hair 7 6 6. Model, 2012: white shirt 73 77 84, hair 1 1 1. Only the hair was lifted. Brightening the fans would have made it worse.
+
+### Things that read as unfinished
+
+- **The 2018 tower crane was never there.** `42488204465.jpg` shows a scaffold frame of three lifts with a short boom on the roof of Addison & Clark. The note had read it as a tower crane. Corrected in the model, the feature note and `clark.md`. The plain yellow block now has board joints, print marks and window openings (the openings are an assumption: the one corner in the photograph has none).
+- Concourse televisions were black from behind. They hang back to back and show a game with no wording (an assumption).
+- The figures on the 2006-09 player banners were flat white cut-outs. They are shaded, in the tones of the print. The names and years are as photographed.
+- Billboards with no photographed wording were clean white and drew the eye down Clark in 1995-2009. They are bare weathered panels (an assumption).
+- "nuveen" reads backwards from the Rooftop in 2018 because the sign faces the field.
+
