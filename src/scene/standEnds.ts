@@ -103,7 +103,7 @@ export function standEnd(x: EndSpec) {
   add('lowerDeck', mergeGeometries(parts)!, dark ? sharedMat('endSteelDark', () => mat({ color: left ? 0x34392f : 0x1f4030, roughness: 0.6, metalness: 0.25 })) : sharedMat('endCream', () => mat({ color: 0xcdc6b4, roughness: 0.6, metalness: 0.2 })));
 
   // the fences: green chain link in pipe about 4 ft high, a panel to a step, the lower end's top corner rounded
-  const links: THREE.BufferGeometry[] = [], H = 4, R = 2.4;
+  const parts25: THREE.BufferGeometry[] = [], links: THREE.BufferGeometry[] = [], H = 4, R = 2.4;
   const fence = (d0: number, d1: number, y: number) => {
     const p = Q(d0, edge(d0) - 0.35, y), q = Q(d1, edge(d1) - 0.35, y), len = p.distanceTo(q), ang = Math.atan2(-(q.z - p.z), q.x - p.x);
     const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(len, 0); sh.lineTo(len, H); sh.lineTo(R, H); sh.absarc(R, H - R, R, Math.PI / 2, Math.PI, false); sh.lineTo(0, 0);
@@ -116,6 +116,20 @@ export function standEnd(x: EndSpec) {
   };
   for (const [d0, d1, y] of steps) fence(d0, d1, y);
   add('lowerDeck', mergeGeometries(links)!, alphaMat('standEndLink', T.chainLinkTexture('#2f5a45', 0.75), { roughness: 0.7 }), { cast: false });
+  // 2025: dark green screens along the steps, opaque from the field, and over them three posts with rails and rows of dark boards turned to
+  // the street, their backs to the park (grandstand-after-game-2025.jpg; not in the 2022 aerials; drawn from 2025, the first year seen).
+  // What the boards say is seen only from behind, so they are blank
+  if (left && year >= 2025) {
+    const scr: number[] = [], up = (d: number) => Math.max(yLow(d) + 0.5, 19), SM = sharedMat('endScreen25', () => mat({ color: 0x1d382c, roughness: 0.9, side: THREE.DoubleSide })), bd: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 8; i++) { const a = lerp(37, 70, i / 8), b = lerp(37, 70, (i + 1) / 8); quadTo(scr, Q(a, edge(a) + 0.3, up(a)), Q(b, edge(b) + 0.3, up(b)), Q(b, edge(b) + 0.3, 43), Q(a, edge(a) + 0.3, 43)); }
+    const so = (d: number) => Math.min(32, x.streetO(d) - 1); quadTo(scr, Q(16, so(16), 20), Q(48, so(48), 20), Q(48, so(48), 39), Q(16, so(16), 39)); tri(scr, SM);
+    for (const d of [16.4, 27, 37.5, 47.6]) bar(greens, Q(d, so(d) + 0.4, 0), Q(d, so(d) + 0.4, 39), 0.5);
+    const ps: P2[] = [[52, 57], [64, 58], [76, 60]], o = (d: number) => edge(d) - 0.2;
+    for (const [d, t] of ps) bar(parts25, Q(d, o(d), yLow(d)), Q(d, o(d), t), 0.75);
+    for (let i = 1; i < 3; i++) { const [a, ta] = ps[i - 1], [b, tb] = ps[i]; bar(parts25, Q(a, o(a), ta - 0.3), Q(b, o(b), tb - 0.3), 0.5); bar(parts25, Q(a, o(a), ta - 2.2), Q(b, o(b), tb - 2.2), 0.3); bar(parts25, Q(a, o(a), 43), Q(b, o(b), 43), 0.4);
+      for (const [y, f0, f1] of [[53, 0.12, 0.86], [49.6, 0.08, 0.92], [46, 0.1, 0.94]]) { const p = lerp(a, b, f0), q = lerp(a, b, f1); bar(bd, Q(p, o(p) + 0.4, y), Q(q, o(q) + 0.4, y), 1.7, 0.15); } }
+    add('lowerDeck', mergeGeometries([...parts25, ...bd])!, sharedMat('endSteel25', () => mat({ color: 0x23302b, roughness: 0.6, metalness: 0.25 })));
+  }
   // the rail along the street-side end of the flat deck
   { const a = edge(END) - 0.5; for (const h of [1.8, 3.5]) bar(greens, Q(END, a, deckY + h), Q(Math.min(D, END + 6), 0, deckY + h), 0.16); }
   add('lowerDeck', mergeGeometries(greens)!, sharedMat('standEndRail', () => mat({ color: 0x24523c, roughness: 0.6, metalness: 0.3 })));

@@ -1415,8 +1415,8 @@ export function retiredFlagTexture(num: string, name = ''): THREE.CanvasTexture 
 }
 /** One diamond of the foul-pole screen's yellow mesh (2006 photograph): blended, not cut out, so that far off it thins to a yellow veil. */
 export function poleMeshTexture(): THREE.CanvasTexture {
-  const t = canvasTex('polemesh', 64, 64, (c, w, h) => {
-    c.fillStyle = 'rgba(214,160,42,0.004)'; c.fillRect(0, 0, w, h); c.lineWidth = 7;
+  const t = canvasTex('polemesh2', 64, 64, (c, w, h) => {
+    c.fillStyle = 'rgba(214,160,42,0.004)'; c.fillRect(0, 0, w, h); c.lineWidth = 3.2;
     for (const [a, b, col] of [[0, 1, '#d9a73a'], [1, 0, '#f0cb5a']] as [number, number, string][]) { c.strokeStyle = col; c.beginPath(); for (const o of [-1, 0, 1]) { c.moveTo((a + o) * w * 1 - (b - a) * 8, -8); c.lineTo((b + o) * w + (b - a) * 8, h + 8); } c.stroke(); }
   }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }

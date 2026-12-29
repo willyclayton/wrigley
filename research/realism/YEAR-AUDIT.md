@@ -186,7 +186,7 @@ Pixel positions are in the photo as shown in the pair (1280 wide unless noted). 
 - **D34. Lampposts and banners at the corner (2019-25).** c19, marq24, w24: dark hanging acorn lantern. Model: white egg globe, plain blue banners. `props.ts`.
 - **D35. Planters (2018-25).** c19: about six boxy terracotta planters on the curb. Model: one or two, a raised bed at the curb and a hedge block before the west wall. `plaza.ts`, `planting.ts`.
 - **D36. Terrace club behind the marquee (2016-25).** sw22 (600,490) (fitted): an open terrace with tables between two beige blocks. Model: beige boxes with two small booths. `upperRear.ts`.
-- **D37. Coca-Cola script sign on a roof beyond left field (2025; start unknown).** after25 (1110,490). Model: missing. `context.ts` roof boards.
+- **D37 (done 28 Dec 2026: on W5, from 2024, the first year seen). Coca-Cola script sign on a roof beyond left field (2025; start unknown).** after25 (1110,490). Model: missing. `context.ts` roof boards.
 - **D38. Distance numbers (1995).** c95: small yellow figures straight on the ivy. Model: figures on a bare brick panel. `park.ts`.
 - **D40. Light tower lamp banks (1988-2025).** after25 and `first-base-grandstand-2012.jpg`: solid rows of white cans. Model: see-through dark rings. `lightTowers.ts`.
 - **D41. Terrace roof railing (about 2005-14).** 2007 photo: a tall, dense white lattice that hides the foot of the wall behind. Model: barely visible. A dark green box also stands on the terrace in the photo. `upperRear.ts`.

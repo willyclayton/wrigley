@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { P2, dist, hash, pointInPoly, smooth } from './geom';
 import { painted, renew } from './canvas';
 import { FEATURES } from '../data/features';
+import { WAVELAND_FROM, WAVELAND_ROOFS, waveland } from './waveland';
 import * as CT from './contextTextures';
 import { GB, Place, LAMP_HEAD, LampKind, instances, lampGeo, poleGeo, wagonGeo } from './props';
 import { season, treeMeshes } from './trees';
@@ -84,12 +85,16 @@ const SKIP = new Set([1161285297, 210328756]); // mapped as building=no; a surfa
 const STOREYS: Record<number, number> = {
   // 1038, 1044, 1048 and 1050 W Waveland (W4, W6, W7, W8): four storeys in the June 2006 photographs (research/img/p2/
   // outfield/ov_169954834.jpg, ov_169955121.jpg) and in 2017 (ov_34097114982.jpg); the map gives three
-  210328617: 4, 210328639: 4, 210328647: 4, 158622288: 4,
+  // since set, with 1040-42 and 1032-34 (W5, W3), to the heights measured in the 2012 and 2025 photographs (research/catalog/
+  // outfield.md, "Waveland row measured"): parapets at 48.6, 45.8, 45.3, 47.4, 46.5 and 44.5 ft; how many floors that holds is in LEVELS
+  210328617: 3.67, 210328639: 3.43, 210328647: 3.38, 158622288: 3.57,
   // 3639, 3637 and 3621-25 N Sheffield (S5, S6, S10): their roof lines read off the May 1970 photograph (public/photos/cubs-reds-1970.jpg,
   // camera fitted to the bases and the pole): 42, 39 and 42 ft to the top of the front, good to about 2 ft
   210329929: 3.19, 210329920: 2.93, 210329877: 3.2,
   210331425: 3, // The Dugout, 950 W Addison: three storeys under its gable (2016 photograph research/img/p2/flickr/23967798635.jpg)
-  210328663: 3 /* 1065 W Addison: three storeys in the 2010 and 2016 photographs (research/catalog/bars.md) */, 210329839: 3, 210329869: 3, 31136054: 2, 826048746: 3, 210328599: 3, 445947685: 1, 1058679140: 3, 1058679139: 3, 210329979: 2.4, 210331426: 3, 210329942: 1.7, 210329956: 2.3 };
+  210328663: 3 /* 1065 W Addison: three storeys in the 2010 and 2016 photographs (research/catalog/bars.md) */, 210329839: 3, 210329869: 3, 31136054: 2, 826048746: 3.557, 210328599: 3, 445947685: 1, 1058679140: 3.38, 1058679139: 3.38, 210329979: 2.4, 210331426: 3, 210329942: 1.7, 210329956: 2.3 };
+/** Floors drawn where the measured height does not round to them. The last two are the bays of 1040-42 W Waveland, drawn by themselves. */
+const LEVELS: Record<number, number> = { 210328647: 4, 210328639: 3, 826048746: 3, 8260487461: 3, 8260487462: 3 };
 /** What individual buildings look like in the photographs: face material, roof form. */
 const LOOK: Record<number, { style?: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; hip?: boolean; gable?: boolean }> = {
   210328663: { style: 'shop', face: 'brown' }, // 1065 W Addison, west of the Cubby Bear: dark brown brick over shops (2010, 2016 photographs)
@@ -117,7 +122,7 @@ const LOOK: Record<number, { style?: Style; face?: 'red' | 'brown' | 'stone' | '
 type Row = [number, number, number?][];
 /** Fronts photographed closely enough to draw window by window, west to east or south to north; `south`: the side on Waveland.
  *  1050 W Waveland (W8), June 2006 (research/img/p2/outfield/ov_169954834.jpg): a stack of balconies between rough stone piers, glazed
- *  doors behind; in 2017 (ov_34097114982.jpg) deep brick porches in their place, drawn from 2017, the first year seen.
+ *  doors behind; in 2012 and 2017 (ov_34097114982.jpg) open brick porches in their place, drawn from 2010.
  *  1048 (W7), 2006: a door on the left under a white hood, windows, and across the top floor an open porch under a cream parapet.
  *  1044 (W6), 2006: a cream frame, every floor an open porch the width of the front.
  *  1038 (W4), 2006 (ov_169955121.jpg): a cream ground floor, two floors of open porches, wide glazing at the top.
@@ -130,15 +135,24 @@ const KNOWN: Record<number, (year: number, south: boolean) => { floors: Row[]; l
   // photograph); the floors below are hidden by the stand there, and take plain wide windows, an assumption
   210329839: (_, south) => south ? undefined : { floors: [[[1, OPEN.wide], [1, OPEN.wide]], [[1, OPEN.wide], [1, OPEN.wide]], [[1, OPEN.loft]]], low: [OPEN.none, WALL.base] },
   210329869: (_, south) => south ? undefined : { floors: [[[1, OPEN.wide], [1, OPEN.wide]], [[1, OPEN.wide], [1, OPEN.wide]], [[1, OPEN.loft]]], low: [OPEN.none, WALL.base] },
-  158622288: (y, south) => south ? { floors: [[[1, OPEN.porch, y < 2017 ? WALL.base : WALL.red]]], low: [OPEN.cellar, y < 2017 ? WALL.base : WALL.red] } : undefined,
+  158622288: (y, south) => south ? y < WAVELAND_FROM ? { floors: [[[1, OPEN.porch, WALL.base]]], low: [OPEN.cellar, WALL.base] } : { floors: [[[1, OPEN.none]]], low: [OPEN.none, WALL.salmon] } : undefined, // its porches stand in front, below
   210328647: (_, south) => south ? { floors: [[[6.5, OPEN.door], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[6.5, OPEN.one], [12.5, OPEN.wide]], [[2, OPEN.none], [15, OPEN.porch], [2, OPEN.none]]], low: [OPEN.cellar, WALL.base], top: WALL.cream } : undefined,
-  210328639: (_, south) => south ? { floors: [[[1, OPEN.porch]]], low: [OPEN.none, WALL.base] } : undefined,
+  // 1040-42 W Waveland (W5), 2012 (research/img/realism-new/Wrigley_Field_left_field_rooftops_2012.JPG.jpg): wide windows in the two bays,
+  // the recess between them blank but for four small openings at odd heights, set in by hand below; the ground floor is hidden, its doors a guess
+  826048746: (_, south) => south ? { floors: [[[16, OPEN.none], [9, OPEN.door], [9, OPEN.door], [15.4, OPEN.none]], [[1, OPEN.none]]], low: [OPEN.none, WALL.base] } : undefined,
+  8260487461: (_, south) => south ? { floors: [[[1, OPEN.wide]]], low: [OPEN.cellar, WALL.base] } : undefined, 8260487462: (_, south) => south ? { floors: [[[1, OPEN.wide]]], low: [OPEN.cellar, WALL.base] } : undefined,
+  210328639: (_, south) => south ? { floors: [[[3, OPEN.none], [3.6, OPEN.door], [15, OPEN.loft]], [[1, OPEN.loft]]], low: [OPEN.none, WALL.base] } : undefined, // the back wall of its open floors; the frame stands in front, below
+  // 1032 W Waveland, the west half of W3: blank above but for two wide dark openings a little under the middle (2012; 2025), set in waveland.ts
+  1058679140: (y, south) => south && y >= WAVELAND_FROM ? { floors: [[[8, OPEN.door], [14, OPEN.wide]], [[1, OPEN.none]]], low: [OPEN.none, WALL.base] } : undefined,
   210328617: (_, south) => south ? { floors: [[[7, OPEN.door, WALL.cream], [14, OPEN.wide, WALL.cream]], [[1, OPEN.porch]], [[1, OPEN.porch]], [[1, OPEN.loft]]], low: [OPEN.cellar, WALL.base] } : undefined,
   210329976: (_, south) => south ? undefined : { floors: [
     [[2.4, OPEN.none], [9, OPEN.two], [13, OPEN.wide], [9, OPEN.door], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.door], [8, OPEN.wide], [6, OPEN.one], [3.1, OPEN.none]],
     [[2.4, OPEN.none], [9, OPEN.porch], [13, OPEN.wide], [9, OPEN.one], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.porch], [8, OPEN.wide], [6, OPEN.porch], [3.1, OPEN.none]]], low: [OPEN.cellar, WALL.base] },
 };
-const FLAT_FRONT = new Set([210329839, 210329869, 1265761908, 210329877, 210329976, 210330000, 1058679139, 1058679140]);
+const FLAT_FRONT = new Set([826048746, 8260487461, 8260487462, 210329839, 210329869, 1265761908, 210329877, 210329976, 210330000, 1058679139, 1058679140]);
+const WAVE_RED = new Set([210328617, 210328647, 158622288]);
+/** Bricks of their own, sampled in the 2012 photograph: the salmon of the rooftop buildings of the 1990s, the brown-red of 1040-42. */
+const BRICK: Record<number, number> = { 210328617: WALL.salmon, 210328647: WALL.salmon, 158622288: WALL.salmon, 826048746: WALL.umber, 1058679139: WALL.sand, 1058679140: WALL.sand };
 type Style = 'flat' | 'shop' | 'frame' | 'plain' | 'ware' | 'inst' | 'glass' | 'nbrick' | 'panel' | 'mid';
 /** Mean brick colour of each face, for gable ends drawn without the atlas. */
 const FACE_K = { red: 0x8f3f2f, brown: 0x6a4334, stone: 0xb9b2a2, buff: 0xc2a676 } as const;
@@ -636,15 +650,17 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
   const ROOFS = [0xb0aba0, 0x57544f, 0xa39e94, 0xbab5aa, 0x4d4a46, 0x938e85, 0x6f6b63, 0xaaa59a].concat(year >= 1975 ? [0x9c9e9c, 0x4a4846, 0xa9aaa6] : [], year >= 2005 ? [0xc9cac6, 0xd6d7d2, 0xb7b9b6] : []);
   const FRAME_PAINT = [0xe8e4d8, 0xd9d2bc, 0xc9ccc0, 0xb7a98c, 0xa7b0a4, 0xe0d8c4, 0x8f8676, 0xd8c9a0];
   /** Height of the parapet over the roof, feet, where it is known. */
-  const PARAPET: Record<number, number> = { 1265761908: 1.3 };
-  interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; paint?: number; roofK?: number; pitch?: number; /** no chimneys, porches or made-up roof plant: the roof is known */ bare?: boolean; coping?: number; /** darker or lighter than its lot of brick */ tone?: number }
+  const PARAPET: Record<number, number> = { 1265761908: 1.3, 8260487461: 0, 8260487462: 0, 210328639: 0 /* the parapet is the frame's */ };
+  /** The brick of each building already standing: its tint and its lot, for what is built on to it. */
+  const lots = new Map<number, [THREE.Color, number]>();
+  interface Spec { key: string; id: number; p: P2[]; storeys: number; feat: string; style: Style; face?: 'red' | 'brown' | 'stone' | 'buff'; color?: number; hip?: boolean; gable?: boolean; paint?: number; roofK?: number; pitch?: number; /** no chimneys, porches or made-up roof plant: the roof is known */ bare?: boolean; coping?: number; /** darker or lighter than its lot of brick */ tone?: number; /** the building whose lot of brick it shares */ like?: number }
   /** Feet from the middle of a wall to the sidewalk in front of it. */
   const yardOf = (a: P2, b: P2) => { const q = nearest(net, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); return q.r ? q.d - q.r.hw - q.r.walk : 99; };
   /** The roofs across from the bleachers, where the stands are: no made-up decks there. */
   const club = (q: P2) => { const [e, n] = toGrid(q); return (n > 430 && n < 620 && e > -270 && e < 430) || (e > 450 && e < 640 && n > -60 && n < 450); };
   const emit = (s: Spec) => {
-    const A = analyse(net, s.key, s.p), p0 = A.p, h0 = hash(s.id * 1.7), h1 = hash(s.id * 3.1 + 7), h2 = hash(s.id * 5.3 + 2);
-    const n = Math.max(1, Math.round(s.storeys)), modern = s.style === 'glass' || s.style === 'nbrick' || s.style === 'panel' || s.style === 'mid';
+    const A = analyse(net, s.key, s.p), p0 = A.p, lot = s.like ?? s.id, h0 = hash(lot * 1.7), h1 = hash(lot * 3.1 + 7), h2 = hash(lot * 5.3 + 2);
+    const n = LEVELS[s.id] ?? Math.max(1, Math.round(s.storeys)), modern = s.style === 'glass' || s.style === 'nbrick' || s.style === 'panel' || s.style === 'mid';
     const base = s.style === 'flat' || s.style === 'inst' || s.style === 'frame' || KNOWN[s.id] ? 3 : 0, h = s.storeys * 11.5 + 3, sh = (h - base) / n;
     const par = s.style === 'frame' || s.hip || s.gable ? 0 : s.style === 'plain' ? 1.2 : PARAPET[s.id] ?? (modern ? 3.4 : 2.6), top = h + par, y0 = -0.7;
     const t = (s.tone ?? 0.82 + 0.32 * h0) * (modern ? 1 : soot), tint = s.tone && s.bare ? new THREE.Color(t * 0.8, t * 1.0, t * 1.02) : new THREE.Color(t, t * (0.95 + 0.09 * h1), t * (0.90 + 0.13 * h2)); // every building its own lot of brick; which is darker is made up
@@ -655,7 +671,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     else if (s.style === 'ware') { up = gr = CT.OLD.ware; strip = 0; }
     else if (s.style === 'inst') { up = gr = s.face === 'brown' ? CT.OLD.instTan : CT.OLD.inst; strip = s.face === 'brown' ? 1 : 0; baseStrip = 4; }
     // the flats, the frame houses and the floors over the shops are built and shaded in houses.ts
-    const hw = B(s.feat, 'house') as Walls, own = s.style === 'flat' || s.style === 'shop' || s.style === 'frame' || !!KNOWN[s.id], wall = s.id === 210328639 ? WALL.cream : s.style === 'frame' ? WALL.board : WALL[(s.style === 'shop' && s.face === 'stone' ? 'buff' : s.face ?? 'red')], bld = 0.05 + 0.9 * hash(s.id * 0.913 + 3), hk = s.style === 'frame' ? wallK : tint;
+    const hw = B(s.feat, 'house') as Walls, own = s.style === 'flat' || s.style === 'shop' || s.style === 'frame' || !!KNOWN[s.id], wall = BRICK[lot] ?? (s.id === 210328639 ? WALL.metal : s.style === 'frame' ? WALL.board : WALL[(s.style === 'shop' && s.face === 'stone' ? 'buff' : s.face ?? 'red')]), bld = 0.05 + 0.9 * hash(lot * 0.913 + 3), hk = s.style === 'frame' ? wallK : tint;
+    lots.set(s.id, [tint, bld]);
     const yard = p0.map((q, i) => yardOf(q, p0[(i + 1) % p0.length])), plan = own ? layout(p0, A.face, yard, s.id, s.style === 'flat' && !s.hip && !s.gable && !FLAT_FRONT.has(s.id)) : null, p = plan?.p ?? p0;
     const side = (a: P2, b: P2, y1: number, i: number) => { // party, side and rear walls: common brick, or boards on a frame house, its windows here and there
       // 3621-25 N Sheffield: the front's stone turns the corner as far as the side wall proper (1977, loc1977-17)
@@ -713,7 +730,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       if (base) for (const part of open(line)) hw.run(part, [[0, base - 0.25], [0.22, base - 0.25], [0.22, base], [0, base + 0.12]], WALL.trim, tint, bld);
       if (!par) continue;
       if (wall === WALL.stone || wall === WALL.brown) { const mk = wall === WALL.stone ? WALL.trim : WALL.metal; hw.run(line, [[0, h - 0.9], [0.18, h - 0.8], [0.18, h + 0.4], [0.35, h + 0.5]], mk, tint, bld); hw.run(line, [[0.35, h + 0.5], [1.15, h + 0.75], [1.35, h + 1.3], [1.4, h + 1.6], [0, h + 1.85]], mk, tint, bld); }
-      else { hw.run(line, [[0, h - 0.6], [0.16, h - 0.5], [0.16, h - 0.1], [0.36, h], [0.36, h + 0.5], [0, h + 0.62]], WALL.trim, tint, bld); hw.run(line, [[0, top - 0.75], [0.2, top - 0.7], [0.2, top + 0.02], [0, top + 0.02]], WALL.trim, tint, bld); }
+      else { if (lot !== 826048746) /* 1040-42 W Waveland: plain brick up to the coping, diamonds in it */ hw.run(line, [[0, h - 0.6], [0.16, h - 0.5], [0.16, h - 0.1], [0.36, h], [0.36, h + 0.5], [0, h + 0.62]], WALL.trim, tint, bld); hw.run(line, [[0, top - 0.75], [0.2, top - 0.7], [0.2, top + 0.02], [0, top + 0.02]], WALL.trim, tint, bld); }
     }
     // a building of today (modern.ts): bays of equal width, shops or wide windows at the sidewalk, a coping
     const anew = modern && !plan;
@@ -799,8 +816,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       // open timber back porches
       if (s.style === 'flat' && !s.bare && A.rear >= 0 && n >= 2 && A.area > 900) {
         const a = p0[A.rear], b = p0[(A.rear + 1) % p0.length], L = dist(a, b);
-        if (L > 14) {
-          const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = ty, ny = -tx, w = Math.min(L * 0.8, 26), m0 = (L - w) / 2, dp = 7.5;
+        const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = ty, ny = -tx, w = Math.min(L * 0.8, 26), m0 = (L - w) / 2, dp = 7.5;
+        // none where a neighbour stands: until 28 Dec 2026 one ran through the front of 1038 W Waveland
+        const free = [0.02, 0.35, 0.65, 0.98].every(f => [2.5, dp].every(o => { const q: P2 = [a[0] + tx * (m0 + w * f) + nx * o, a[1] + ty * (m0 + w * f) + ny * o]; return !data.buildings.some(x => x.id !== s.id && Math.abs(x.p[0][0] - q[0]) < 400 && pointInPoly(q, x.p)); }));
+        if (L > 14 && free) {
           const q0: P2 = [a[0] + tx * m0, a[1] + ty * m0], q1: P2 = [a[0] + tx * (m0 + w), a[1] + ty * (m0 + w)], q2: P2 = [q1[0] + nx * dp, q1[1] + ny * dp], q3: P2 = [q0[0] + nx * dp, q0[1] + ny * dp];
           const po = B(s.feat, 'porch'), ht = base + n * sh, wk = K(year < 1950 ? 0x9a958a : 0xb4b6b2), u = w / 12;
           po.wall(q3, q2, y0 + 0.4, ht, 0, u, -(base - y0) / sh, n, wk); po.wall(q0, q3, y0 + 0.4, ht, 0, dp / 12, -(base - y0) / sh, n, wk); po.wall(q2, q1, y0 + 0.4, ht, 0, dp / 12, -(base - y0) / sh, n, wk);
@@ -873,7 +892,14 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (b.id === 31136054 && year >= 2007) face = 'buff'; // Murphy's: buff brick on Waveland (2007, 2018 photographs)
     if (b.id === 445947685) face = year <= 1972 ? 'stone' : year < 2018 ? 'buff' : 'brown'; // E2: light stucco in 1935, tan brick in 2010, brown in 2018 (research/catalog/clark.md E2); the stucco is held to 1972 with its gables, an assumption
     if (b.id === 210329929 && year >= 1970 && year < 1979) face = 'brown'; // 3639 N Sheffield: dark red-brown in May 1970 (cubs-reds-1970.jpg), light c.1954, buff by 1988; brown to 1978, the midpoint, an assumption
-    heights.set(b.id, emit({ key: 'b' + b.id, id: b.id, p: b.p, storeys: lv, feat, style, face, hip, gable, color, paint }));
+    if (b.id === 826048746) { // 1040-42 W Waveland: the block behind its parapet, and in front the two bays, stopping at the eaves of their gables (2012)
+      heights.set(b.id, emit({ key: 'b' + b.id + 'm', id: b.id, p: G(-86.7, 456.4, -37.4, 534), storeys: lv, feat, style, face }));
+      emit({ key: 'b' + b.id + 'w', id: 8260487461, like: b.id, p: G(-86.7, 446.5, -70.9, 456.9), storeys: 3.26, feat, style, face, bare: true }); emit({ key: 'b' + b.id + 'e', id: 8260487462, like: b.id, p: G(-52.9, 447.3, -37.4, 456.9), storeys: 3.26, feat, style, face, bare: true }); continue;
+    }
+    if (WAVE_RED.has(b.id)) face = 'red'; // 1038, 1048 and 1050 W Waveland are red brick (2012)
+    // 1044 and, from 2010, 1050 W Waveland: the map's outline takes in their open porches, which are built below; the walls stand behind them
+    const wp = b.id === 210328639 ? G(-110.6, 469, -88.3, 549.2) : b.id === 158622288 && year >= WAVELAND_FROM ? G(-159, 458.2, -137.5, 555.2) : b.p;
+    heights.set(b.id, emit({ key: 'b' + b.id + (wp === b.p ? '' : 'm') /* analyse() remembers outlines by key */, id: b.id, p: wp, storeys: lv, feat, style, face, hip, gable, color, paint }));
   }
   // ---- fronts of the buildings across Waveland and Sheffield (research/catalog/outfield.md B6, B12, B15) ----
   {
@@ -882,15 +908,15 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const P3g = (e: number, n: number, y: number) => { const q = fromGrid(e, n); return [q[0], y, q[1]]; };
     // W5, 1040-42 W Waveland: the map's footprint already has the two projecting end bays and the recessed centre. Over each bay a
     // pediment gable, its apex about at the parapet top (1978 photograph research/img/p2/interior/1978_lf-bleachers-rooftops_
-    // 780819a.jpg); drawn as a gable 16 ft wide running back over the bay, its apex 1.5 ft above the parapet. Brick with light
+    // 780819a.jpg); drawn as a gable running back over the bay, its apex 2 ft under the parapet (measured 2012, 2025). Brick with light
     // trim along the slopes; the gable faces painted red from 2006, under brown shingles (2006 and 2010 photographs, catalog B12), which
     // are held for the years before (an assumption: the 1978 photograph shows only the trim).
-    const w5 = bld(826048746);
+    const w5 = bld(826048746), P3a = (e: number, n: number, y: number) => { const q = fromGrid(e, n); return [q[0], y, -q[1]]; };
     if (w5) {
-      const pl = B(classify(w5), 'plain'), h = 3 * 11.5 + 3, y0 = h - 2, ya = h + 2.6 + 1.5;
-      const faceK = year >= 2006 ? K(0x9a3328) : K(0x6a3328).multiplyScalar(soot1), roofK = K(0x5a4434), trimK = (year >= 2006 ? K(0x5a4434) : K(0xcfc6b2)).multiplyScalar(soot1), sg5 = B(classify(w5), 'shingle');
-      for (const [e0, e1, n0] of [[-87, -71, 446], [-53, -37, 447]]) {
-        const em = (e0 + e1) / 2, nf = n0 - 0.3, nb = n0 + 9.5;
+      const pl = B(classify(w5), 'plain'), h = STOREYS[826048746] * 11.5 + 3, y0 = h - 3.4, ya = h + 0.6; // eaves and apex as measured in 2012 and 2025, 2 ft under the parapet
+      const faceK = year >= 2006 ? K(0x6e3438) : K(0x6a3328).multiplyScalar(soot1), roofK = K(0x5a4434), trimK = (year >= 2006 ? K(0x5a4434) : K(0xcfc6b2)).multiplyScalar(soot1), sg5 = B(classify(w5), 'shingle');
+      for (const [e0, e1, n0] of [[-88, -69.6, 446], [-54.2, -36.1, 446.8]]) {
+        const em = (e0 + e1) / 2, nf = n0 - 0.3, nb = n0 + 10.4;
         pl.tri(P3g(e0, nf, y0), P3g(e1, nf, y0), P3g(em, nf, ya), faceK);
         pl.tri(P3g(e1, nb, y0), P3g(e0, nb, y0), P3g(em, nb, ya), faceK);
         for (const [ea, eb] of [[e0 - 0.4, em], [em, e1 + 0.4]]) {
@@ -899,6 +925,51 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB - 0.7), P3g(eb, nf - 0.45, yB), trimK); pl.tri(P3g(ea, nf - 0.45, yA - 0.7), P3g(eb, nf - 0.45, yB), P3g(ea, nf - 0.45, yA), trimK);
         }
       }
+      // between the gables a pale course level with their eaves, and over it three white diamonds set in the brick (2012; 2025)
+      { const q = fromGrid(-61.9, 456.25); pl.box(q[0], q[1], y0 + 0.2, 18, 0.7, 0.5, aE, K(0xcfc8ba).multiplyScalar(soot1)); }
+      for (const e of [-67.8, -61.9, -56]) { const r = 1.05, y = h - 0.4, k = K(0xe2dccf).multiplyScalar(soot1), n = 456.25; pl.tri(P3g(e - r, n, y), P3g(e + r, n, y), P3g(e, n, y + r), k); pl.tri(P3g(e + r, n, y), P3g(e - r, n, y), P3g(e, n, y - r), k); }
+    }
+    if (w5) { // the openings of the recess and the awnings of the second floor (2012, from the upper deck). The recess is held for all years;
+      // the awnings are drawn from 2010, their first year not known, an assumption
+      const pl = B(classify(w5), 'plain'), N = 456.4, whiteK = K(0xe4e2da).multiplyScalar(soot1), stoneK = K(0xbfb09c).multiplyScalar(soot1), pane = K(0x1b2124);
+      const bx = (e0: number, e1: number, y0: number, y1: number, o: number, k: THREE.Color) => { const q = fromGrid((e0 + e1) / 2, N - o / 2); pl.box(q[0], q[1], y0, e1 - e0, y1 - y0, o, aE, k); };
+      const win = (e0: number, e1: number, y0: number, y1: number, k: THREE.Color, t: number) => { bx(e0, e1, y0, y1, 0.14, k); const m = (e0 + e1) / 2; for (const [a, b] of [[e0 + t, m - t / 2], [m + t / 2, e1 - t]]) bx(a, b, y0 + t, y1 - t, 0.18, pane); };
+      win(-70.6, -66.6, 36.2, 39.8, whiteK, 0.4); bx(-70, -67.6, 33.6, 35.4, 0.9, K(0xb9b8b0)); // a small white pair, an air conditioner under it
+      win(-63.4, -58, 29.8, 34, K(0x6b625a), 0.3); bx(-64.4, -57, 34, 34.8, 0.4, stoneK); bx(-64, -57.4, 29.2, 29.8, 0.4, stoneK); // a pair in stone, between two floors
+      win(-70.6, -67, 24.2, 28.6, whiteK, 0.35); bx(-55.6, -53.4, 22.6, 28.2, 0.2, pane);
+      if (year >= WAVELAND_FROM) for (const [e0, e1, n0] of [[-50.6, -39.8, 447.3], [-84.2, -73.4, 446.5]]) for (let i = 0; i < 3; i++) {
+        const w = (e1 - e0) / 3, a = e0 + i * w + 0.15, b = a + w - 0.3; for (let j = 0; j < 5; j++) { const c = a + (b - a) * j / 5, d = a + (b - a) * (j + 1) / 5, k = K(j % 2 ? 0xe9edf0 : 0xa9c0d2); pl.quad(P3a(c, n0 - 2.2, 25.4), P3a(d, n0 - 2.2, 25.4), P3a(c, n0 - 0.1, 27.4), P3a(d, n0 - 0.1, 27.4), [0, 0, 0.3, 0.3], k); pl.quad(P3a(d, n0 - 2.2, 25.36), P3a(c, n0 - 2.2, 25.36), P3a(d, n0 - 0.1, 27.36), P3a(c, n0 - 0.1, 27.36), [0, 0, 0.3, 0.3], k); }
+      }
+    }
+    // W6, 1044 W Waveland: a frame of pale precast, every floor behind it open the width of the front, a rough pier up its west side
+    // (2012 from the upper deck, 2022, 2025; June 2006, ov_169954834.jpg). The entrance is hidden in all of them: its place is a guess
+    const w6 = bld(210328639);
+    if (w6) {
+      const hw = B(classify(w6), 'house') as Walls, pl = B(classify(w6), 'plain'), [tn, lot] = lots.get(210328639) ?? [WHITE, 0.5], cr = K(0xcfc7b4), fl = K(0x8d887c);
+      const bx = (e0: number, e1: number, n0: number, n1: number, y0: number, y1: number, k: THREE.Color) => { const q = fromGrid((e0 + e1) / 2, (n0 + n1) / 2); pl.box(q[0], q[1], y0, e1 - e0, y1 - y0, n1 - n0, aE, k); };
+      hw.block(fromGrid(-111.6, 470), fromGrid(-109.4, 470), 7.2, -0.7, 48.6, WALL.trim, tn, lot); hw.block(fromGrid(-91, 470), fromGrid(-88.2, 470), 7, -0.7, 48.5, WALL.cream, tn, lot);
+      for (const [y0, y1] of [[40.8, 45.8], [29.2, 32.8], [15.8, 19.4]]) { hw.block(fromGrid(-109.4, 464.2), fromGrid(-91, 464.2), 0.9, y0, y1, WALL.cream, tn, lot); bx(-109.4, -91, 463.4, 464.5, y0 + 0.03, y1 - 0.02, cr); }
+      for (const [a, b] of [[-109.4, -97.4], [-92, -91]]) { hw.block(fromGrid(a, 464.2), fromGrid(b, 464.2), 0.9, -0.7, 6.2, WALL.cream, tn, lot); bx(a, b, 463.4, 464.5, -0.7, 6.18, cr); }
+      for (const y of [3, 16.1, 29.3, 42.4]) bx(-109.4, -91, y === 3 ? 465 : 464.2, 469.2, y === 3 ? -0.7 : y - 0.8, y, fl);
+      for (let i = 0; i < 5; i++) bx(-97.2, -92.2, 460.4 + i * 0.95, 465, -0.7, -0.1 + i * 0.62, fl);
+      bx(-113.7, -111.6, 466, 480, -0.7, 45, K(0xc6b9a0)); // the set-back wall between it and 1048
+    }
+    // W8, 1050 W Waveland: open brick porches with pale bands, three floors of them, the top one open to the corners under its awning
+    // (2012, from the upper deck; read again in 2017, ov_34097114982.jpg). Drawn from 2010, an assumption
+    const w8 = year >= WAVELAND_FROM ? bld(158622288) : null;
+    if (w8) {
+      const hw = B(classify(w8), 'house') as Walls, pl = B(classify(w8), 'plain'), [tn, lot] = lots.get(158622288) ?? [WHITE, 0.5], cr = K(0xcdc3b0), bk = K(0x8f5946), dk = K(0x1c2326), fl = K(0x8d887c), W0 = -155, E0 = -137.2, S = 450.5, N = 458.4;
+      const bx = (e0: number, e1: number, n0: number, n1: number, y0: number, y1: number, k: THREE.Color) => { const q = fromGrid((e0 + e1) / 2, (n0 + n1) / 2); pl.box(q[0], q[1], y0, e1 - e0, y1 - y0, n1 - n0, aE, k); };
+      const pier = (e0: number, e1: number, n0: number, n1: number, y0: number, y1: number) => { hw.block(fromGrid(e0, n1), fromGrid(e1, n1), n1 - n0, y0, y1, WALL.salmon, tn, lot); hw.panel(fromGrid(e1, n0), fromGrid(e1, n1), y0, y1, OPEN.none, WALL.salmon, tn, lot); hw.panel(fromGrid(e0, n1), fromGrid(e0, n0), y0, y1, OPEN.none, WALL.salmon, tn, lot); };
+      const along = (y0: number, y1: number, k: 'brick' | 'pale', o = 0) => { // round the three open sides
+        if (k === 'pale') { bx(W0 - o, E0 + o, S - o, S + 1, y0, y1, cr); for (const e of [W0 - o, E0 - 1]) bx(e, e + 1 + o, S + 1, N, y0, y1, cr); }
+        else { hw.block(fromGrid(W0, S + 0.9), fromGrid(E0, S + 0.9), 0.9, y0, y1, WALL.salmon, tn, lot); hw.block(fromGrid(E0 - 0.9, S), fromGrid(E0 - 0.9, N), 0.9, y0, y1, WALL.salmon, tn, lot); hw.block(fromGrid(W0 + 0.9, N), fromGrid(W0 + 0.9, S), 0.9, y0, y1, WALL.salmon, tn, lot);
+          bx(W0 + 0.8, E0 - 0.8, S + 0.8, S + 1, y0, y1 - 0.02, bk); for (const e of [W0 + 0.85, E0 - 1.05]) bx(e, e + 0.2, S + 0.9, N, y0, y1 - 0.02, bk); } };
+      pier(W0, W0 + 1.7, S, S + 1.7, -0.7, 34.5); pier(E0 - 1.7, E0, S, S + 1.7, -0.7, 34.5);
+      for (const f of [31, 20.6, 9.8]) { along(f, f + 1.3, 'pale', 0.35); along(f + 1.3, f + 2.6, 'brick'); along(f + 2.6, f + 3.4, 'pale', 0.3); bx(W0 + 0.9, E0 - 0.9, S + 0.9, N, f, f + 0.6, fl); }
+      along(-0.7, 2, 'brick'); along(44.2, 46.6, 'brick'); bx(W0 + 0.9, E0 - 0.9, S + 0.9, N, 44.2, 44.8, fl);
+      for (const e of [W0 + 0.4, E0 - 0.9]) { bx(e, e + 0.5, S + 0.3, S + 0.8, 34.5, 44.3, K(0xdedbd2)); bx(e, e + 0.5, N - 0.6, N - 0.1, 34.5, 44.3, K(0xdedbd2)); }
+      for (const f of [31.6, 21.2, 10.4]) { for (const [a, b, h] of [[-152.6, -149.8, 7.6], [-147.4, -140, 7.6]]) { bx(a - 0.3, b + 0.3, N - 0.32, N - 0.1, f, f + h + 0.3, K(0xb9b2a4)); bx(a, b, N - 0.38, N - 0.1, f + 0.1, f + h, dk); } bx(-143.9, -143.5, N - 0.44, N - 0.1, f, f + 7.6, K(0xb9b2a4)); } // glazed doors behind: their sizes are a guess
     }
     // S10, 3621-25 N Sheffield, as on 6 August 1977 (Library of Congress afc1981004.b71991, frames 17-26): rough stone, a course over
     // each floor of the two bays, and between them a porch of five round columns under a stone entablature. Held for all years, an
@@ -1709,7 +1780,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
 
   // ------------------------------------------------------------------ rooftop grandstands on Waveland and Sheffield
   if (year >= FEATURES.rooftops.from) {
-    const roofs: { p: P2[]; base: number; rows?: number; id?: number }[] = data.rooftops.filter(r => year >= (STAND_FROM[r.id] ?? 9999))
+    const roofs: { p: P2[]; base: number; rows?: number; id?: number }[] = data.rooftops.filter(r => year >= (STAND_FROM[r.id] ?? 9999) && !(year >= WAVELAND_FROM && WAVELAND_ROOFS.has(r.id)))
       .map(r => ({ p: r.p, base: -1, id: r.id, rows: year <= (DECK_UNTIL[r.id] ?? 0) ? 0 : year <= (ROWS[r.id]?.[0] ?? 0) ? ROWS[r.id][1] : undefined }));
     // the outline over 3617 and 3619 is two stands, one on each house (first-base-grandstand-2012.jpg)
     { const i = roofs.findIndex(r => r.id === 451958290); if (i >= 0) { const [a, , , , , b, c, d] = roofs[i].p, cut = (f: number): [P2, P2] => [[a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], [d[0] + (c[0] - d[0]) * f, d[1] + (c[1] - d[1]) * f]], [n0, n1] = cut(0.475), [s0, s1] = cut(0.525);
@@ -1718,8 +1789,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // until a stand in the 2000s; 3627 a small bleacher of six to eight rows of blue seats on a low frame
     if (year >= 1988 && year <= 2024) roofs.push({ p: G(459, 116, 519, 137), base: S7_H, rows: year <= 2003 ? 0 : undefined });
     if (year >= 1993 && year <= 2024) roofs.push({ p: G(459, 49, 519, 70), base: S9_H, rows: year <= 2003 ? 7 : undefined, id: 3627 });
-    // W5 (1040-42 W Waveland), which the map gives no rooftop outline: about seven rows of blue seats by 2006
-    const w5 = data.buildings.find(b => b.id === 826048746); if (w5 && year >= 2004) roofs.push({ p: w5.p, base: -1, rows: 7 });
+    // W5 (1040-42 W Waveland), which the map gives no rooftop outline: about seven rows of blue seats by 2006; none in the 2012 photograph
+    // (Wrigley_Field_left_field_rooftops_2012) or since. Ended at 2009, with the change of the rest of the row, an assumption
+    const w5 = data.buildings.find(b => b.id === 826048746); if (w5 && year >= 2004 && year < WAVELAND_FROM) roofs.push({ p: w5.p, base: -1, rows: 7 });
     // Sheffield roofs the map has no outline for, all carrying stands or decks in the 2010 photograph
     if (year >= 2005) for (const [e0, n0, e1, n1, id] of [[456, 263, 482, 283], [500, 204, 526, 252], [458, 173, 482, 198, 3639], [458, 140, 484, 168]]) roofs.push({ p: G(e0, n0, e1, n1), base: -1, id }); // 3639: S5
     const seatG = K(0x2c4a40); // dark green seats at 3617-19 (2012 and June 2022)
@@ -1778,6 +1850,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         plate('rooftops', P(front - 0.25, (q0 + q1) / 2), [-dir[0], -dir[1]], carved ? top - 3.6 : deck + 0.3, bw, 3, canvasMat('rn' + txt + (carved ? 'C' : ''), 1024, Math.round(1024 * 3 / bw), (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = carved ? `600 ${Math.round(h * 0.5)}px Georgia, "Times New Roman", serif` : `800 ${Math.round(h * 0.62)}px Arial, sans-serif`; c.fillText(txt, w / 2, h / 2 + 2, w - 24); }, carved ? 0 : 0.15));
       } else if (ri % 3 === 0) pl.wall(P(hb + 0.3, q0), P(hb + 0.3, q1), topY + 3.6, topY + 6.4, 0, 1, 0, 1, K([0x1f3f7a, 0x2f5a44][ri % 2]));
     });
+  }
+
+  if (year >= WAVELAND_FROM) { // the five clubs across from the left-field bleachers, each from its own photographs
+    waveland({ year, at: fromGrid, ang: ANG_E, B, rail: clear => B('rooftops', 'railGlass' + clear, railGlass(clear), false), plate: (c, nrm, y0, w, h, m, back) => plate('rooftops', c, nrm, y0, w, h, m, back), sign: canvasMat, row: roofRow });
   }
 
   roofCrowd.flush(g, year < 1988 ? 'blockOld' : 'rooftops');

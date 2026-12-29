@@ -230,6 +230,10 @@ Results are in `inside.md`; this is how they were got.
 - **No daylight behind the lower stand**: a two-sided sheet filled the back up to the wall's top. Opening it showed the wall's top beam had only one face; it now has an inside one.
 - **A sign cut short or blank**: (1) the deck depth is stored per station, so a station made in between must be given its depth or the piece slides behind the rim; (2) a texture that does not repeat needs coordinates within 0 to 1.
 - **A face colour that would not take**: buildings dated 1990 or later were styled before the `LOOK` table was read. The table now wins.
+- **A back porch driven through the neighbour**: the generic timber porch goes on the wall that faces no street. On a building whose other walls touch neighbours that can be a party wall, and the porch of 1032 W Waveland ran through the front of 1038. It is now left out when its outer edge falls inside another footprint (`context.ts`, `free`).
+- **A changed footprint that did not change**: `analyse()` remembers outlines by key. A building given a new outline needs a new key.
+- **Brick hue**: do not recolour a wall with the vertex tint. It also colours the glass, frames and trim. Add a wall to `KS` in `houses.ts` and raise its shader key.
+- **What does a pixel show?** `research/realism/tools/pick.mjs <shots.json> <name> x,y` lists the surfaces behind a pixel of a render. It found both faults above.
 - **`holes.mjs` since the back was opened** reports the facade's dark back wall (`facade.ts`, colour 141a19) and `back16`. Those are the daylight openings. "Floating" pieces at u -329 or 488 are the edge of its grid. Run on 1925, 1970, 1997, 2007, 2012, 2022 and 2025: nothing else but 65 px at the edge of the 1970 scoreboard.
 
 The haze hides whether Hawthorne House stands beside the clubs in the 2012 photograph, so it is kept.

@@ -20,13 +20,16 @@ import { RELIEF } from './textures';
 /** What one storey of one stretch of wall carries. */
 export const OPEN = { none: 0, one: 1, wide: 2, two: 3, door: 4, side: 5, cellar: 6, porch: 7, french: 8, loft: 9 } as const;
 /** What a wall is made of. */
-export const WALL = { red: 0, brown: 1, stone: 2, buff: 3, common: 4, board: 5, base: 6, trim: 7, metal: 8, cream: 9 } as const;
+export const WALL = { red: 0, brown: 1, stone: 2, buff: 3, common: 4, board: 5, base: 6, trim: 7, metal: 8, cream: 9, salmon: 10, umber: 11, sand: 12 } as const;
 
 /** Lightest and darkest brick or block and the joint, for each wall; the means are those of the pictures they replace (FACE_K in
  *  context.ts, read from photographs: research/catalog/outfield.md B6, B9). */
 const KS: [string, string, string][] = [
   ['#7c3528', '#a24e3a', '#6a5048'], ['#5a372b', '#7d5040', '#4a3a33'], ['#aea796', '#c6c0b0', '#8d887b'], ['#ad8f60', '#cbb083', '#94846a'], ['#7f6250', '#b49a7e', '#8f8474'],
   ['#dedcd6', '#eceae4', '#8f8d88'], ['#958e7e', '#aca595', '#736d61'], ['#c3bcab', '#d0c9b8', '#8d887b'], ['#4b5248', '#5d655a', '#2f352e'], ['#d2cab8', '#dcd5c5', '#9a9484'],
+  // the smooth salmon brick of the 1990s rooftop buildings and the brown-red of 1040-42 W Waveland, and the pale buff of 1032, set against the 2012 photograph from the
+  // upper deck (research/catalog/outfield.md, "Waveland row measured")
+  ['#97614f', '#b37a68', '#9c8a7c'], ['#745046', '#8d6459', '#665650'], ['#b8a48a', '#cfbda3', '#a3927b'],
 ];
 const vec = (hex: string) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 const list = (name: string, i: number) => `const vec3 ${name}[${KS.length}] = vec3[${KS.length}](${KS.map(k => vec(k[i])).join(', ')});`;
@@ -38,10 +41,11 @@ const GLSL = /* glsl */`
   float hn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
   /** How much of a pixel w wide at p lies in the box round c. */
   float hbox(vec2 p, vec2 c, vec2 h, vec2 w) { vec2 a = clamp((h - abs(p - c)) / w + 0.5, 0.0, 1.0); return a.x * a.y; }
+  bool brick(int m) { return m < 2 || m == 3 || m == 4 || m > 9; }
   /** The wall itself at q (feet along and up), rel: how far it stands out, in feet. */
   vec3 masonry(vec2 q, int m, vec2 w, float sd, out float rel) {
     rel = 0.0; vec3 lo = HLO[m], hi = HHI[m], mo = HMO[m], c; float px = max(w.x * 0.35, w.y);
-    if (m < 2 || m == 3 || m == 4) { // brick; every sixth course of the common brick shows its ends
+    if (brick(m)) { // brick; every sixth course of the common brick shows its ends
       float r = floor(q.y / 0.2222), bw = m == 4 && mod(r, 6.0) > 4.5 ? 0.354 : 0.7083, x = q.x / bw + 0.5 * mod(r, 2.0), i = floor(x);
       vec2 f = vec2(fract(x) * bw, fract(q.y / 0.2222) * 0.2222), e = min(f, vec2(bw, 0.2222) - f), k = clamp((e - 0.017) / w + 0.5, 0.0, 1.0); float a = hh(vec2(i, r)), b = hh(vec2(r + 5.3, i));
       float fade = smoothstep(0.05, 0.17, px), in1 = k.x * k.y; vec3 brick = mix(lo, hi, a) * (b > 0.94 ? 0.6 : b < 0.05 ? 1.18 : 1.0);
@@ -56,7 +60,7 @@ const GLSL = /* glsl */`
       float f = fract(q.y / 0.36), r = floor(q.y / 0.36), fade = smoothstep(0.06, 0.25, w.y), e = min(f, 1.0 - f) * 0.36; c = mix(lo, hi, hh(vec2(r, floor(q.x / 11.0 + hh(vec2(r, 1.0))))));
       c = mix(c * (1.0 - 0.55 * clamp((0.017 - e) / w.y + 0.5, 0.0, 1.0) * min(1.0, 0.034 / w.y)) * (1.0 - 0.16 * smoothstep(0.55, 1.0, f) * (1.0 - fade)), (lo + hi) * 0.46, fade);
     } else c = mix(lo, hi, hn(q * 1.7)); // smooth trim, painted metal
-    if (m < 2 || m == 3 || m == 4) { // each building was laid from its own lot of brick: darker or paler, toward plum or toward orange
+    if (brick(m)) { // each building was laid from its own lot of brick: darker or paler, toward plum or toward orange
       float a = fract(sd * 37.13) - 0.5, b = fract(sd * 71.7) - 0.5; c *= vec3(1.0 + 0.34 * a + 0.07 * b, 1.0 + 0.34 * a - 0.05 * b, 1.0 + 0.30 * a - 0.20 * b);
       if (m == 4) { // side and back walls: a lower part once painted and worn off, and stretches pointed again in pale mortar
         float worn = hn(q * vec2(0.8, 0.5) + sd * 11.0) * 0.6 + hn(q * vec2(3.1, 2.3)) * 0.4, top = 9.5 + 9.0 * fract(sd * 13.7); if (fract(sd * 19.3) < 0.24) c = mix(c, vec3(0.50, 0.48, 0.43) * (0.8 + 0.3 * worn), smoothstep(0.36, 0.50, worn) * smoothstep(0.1, -0.1, q.y - top) * 0.75);
@@ -116,7 +120,7 @@ const MAIN = /* glsl */`
     float st = hn(q * vec2(0.23, 0.19) + bld * 7.0) * 0.6 + hn(q * vec2(1.9, 0.13) + bld * 3.0) * 0.4; c *= (m == 5 || m == 8 ? 0.95 : 0.87) + 0.24 * st; c *= 1.0 - 0.22 * (1.0 - smoothstep(-0.6, 1.8, q.y + st));
     vec3 trim = m == 5 ? vec3(0.80, 0.79, 0.74) : m == 2 ? c * 1.06 : m == 4 ? vec3(0.36, 0.33, 0.27) : mix(HLO[7], HHI[7], hn(q * 3.0)) * (0.86 + 0.2 * st);
     // a band of stone at the floor line on half of the fronts
-    if (kind > 0 && kind != 5 && kind != 6 && (m < 2 || m == 3 || m == 2) && fract(bld * 7.31) < 0.55) { float b = hbox(vec2(0.0, p.y), vec2(0.0, 0.28), vec2(9.0, 0.28), w); c = mix(c, trim, b); rel = mix(rel, 0.12, b); }
+    if (kind > 0 && kind != 5 && kind != 6 && (m < 4 || m > 9) && fract(bld * 7.31) < 0.55) { float b = hbox(vec2(0.0, p.y), vec2(0.0, 0.28), vec2(9.0, 0.28), w); c = mix(c, trim, b); rel = mix(rel, 0.12, b); }
     vec2 oc, oh; float dep, t = opening(kind, p, W, H, sd, oc, oh, dep);
     if (kind == 5 && t < 0.5 && oh.y > 1.0) { // a window long bricked up: newer brick in the old opening, its lintel and sill left
       float in1 = hbox(p, oc, oh, w), edge = in1 - hbox(p, oc, oh - 0.07, w), l = hbox(p, vec2(oc.x, oc.y + oh.y + 0.36), vec2(oh.x + 0.02, 0.36), w), z = hbox(p, vec2(oc.x, oc.y - oh.y - 0.17), vec2(oh.x + 0.32, 0.17), w), r0;
@@ -175,7 +179,7 @@ export function houseMat(): THREE.Material {
         // glass at street level mirrors the sky only above the roofs and trees across the way
         if (hGlass > 0.0) { vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); float az = atan(rw.z, rw.x) * 9.0, top = 0.12 + 0.16 * hn(vec2(az, 1.5)) + 0.05 * hn(vec2(az * 5.0, 8.0)); reflectedLight.indirectSpecular *= mix(1.0, mix(0.35, 2.1, smoothstep(top - 0.02, top + 0.02, rw.y)), hGlass); }`);
   };
-  m.customProgramCacheKey = () => 'houses-v2'; held.set('house', m); return m;
+  m.customProgramCacheKey = () => 'houses-v3'; held.set('house', m); return m;
 }
 
 /** Collects walls for `houseMat`. Every corner knows the size of its stretch of wall, what opens in it and what it is made of. */

@@ -98,7 +98,7 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
 | B9 | **S7 3633 front** | `LOST`: flat 'stone' box. | 1914: brick with a **shaped (stepped) gable** over an arched bay. c.1954: dark front with a shaped gable. 1970: a peaked top. 1988 and 1994: buff/tan brick, round-arched top-floor windows, rounded bay, flat top. 2008: tan brick #8a6d50 (sunlit), round-arched window, quoins. | Face buff #8a6d50; round-arched top-floor windows; a shaped gable on the front from 1905 to about 1970 (removed by 1988; year UNKNOWN). |
 | B10 | **Rooftop stands 2010-2025: form and colour** | Every stand is the same aluminium tier (0xc4c8ca) on grey steel 0x8d9396 with a multicoloured crowd; a plain blue or green banner board on every third; no canopies, no wording (`2025-U` LF/RF crops). | 2008-2011: 2-level stands of **green-painted steel with blue seats** (3639, 3637, 3633; `ov_3614953812`, `ov_3656687383`, `ov_4564379664`). 3627: a 2-level stand with white posts and a blue fascia "SKYBOX ON SHEFFIELD.com" (`ov_2611295857`). 3617-21: cream modern 3-storey with **2-level glass boxes** (`ov_4515300643`, `ov_4800442681`, `ov_6824885874`). 2016 LF (`p2/flickr/29526815951.jpg`): W3 a big 2-level stand, blue seats above a grey aluminium section; W4 a tall stand; an orange-red glazed box on a building at the west end (W7 or W8); blue seats throughout. 2022 aerial: a large 2-level steel stand on W1, blue seats, grey frame, stairs. 2024 (`p2/flickr/53922905357.jpg`): a 2-level green steel stand on red brick. | Seats blue, not multicoloured. Steel green on Sheffield (2008-2024). Glass boxes on S11-S12 from 2006. 2-level (stacked deck) stands, not single tiers. Exact row counts per building: UNKNOWN except as given here. |
 | B11 | **Wording on the rooftop stands, 2006-2025** | Plain boards, no words. | "WRIGLEYROOFTOPS.COM" (green, white capitals) along W3's parapet (2016, 2022) and on 3617-21 (2010-2012); "773-248-ROOF" on W4's stand (2016); "773-ROOF" on W6 (2016); "BEYOND the IVY" on W7 (2010); "WRIGLEY VIEW" band on W8 and "WRIGLEYVIEW" on its rooftop box (2017, `ov_34097114982`); "3639wrigleyrooftop.com" green on S5 (2009-2010); "SKYBOX ON SHEFFIELD.com" blue on S9 (2008); a green "WRIGLEYVILLE ROOFTOPS" on a Sheffield stand (2009, `ov_3917455597`; which building UNKNOWN). The 3617-21 banner is **charcoal** with white "www.WRIGLEYROOFTOPS.com", on both 3619 and 3617 (`ov_4515300643`, 2010). **28 Sep 2024** (`measure/c27_3b_stand_lf_corner_3840.jpg`, read west to east: W5 twin gables with diamond ornaments, W4 narrow brown brick, W3 buff): W4's stand carries a green "WRIGLEYROOFTOPS.COM" banner and a small "BEYOND the IVY" plate; W3 a green "WRIGLEYROOFTOPS.COM" banner and large white "NÜTRL" letters on its front; a red neon "Coca-Cola" script with a bottle on a frame above W5; a further green "WRIGLEYROOFTOPS.COM" banner on a stand west of W5 (W6 or beyond, not settled). | Put these words on the boards, in the years seen. Done Dec 2026 (batch 0): each name from its first sighting, W4 changing in 2024. Not yet built: NÜTRL on W3 and the Coca-Cola sign on W5 (2024). |
-| B12 | **W5 1040-42 form** | `LOOK` 826048746: 'flat', brown, a plain 3-storey box (`1955-U` LF crop, behind trees). | 1978 (`1978_lf-bleachers-rooftops_780819a.jpg`, colour #823f1c in a yellow-cast print): a dark red brick 3-storey double flat. **Two full-height projecting bays**, one at each end, each about a quarter of the front, with a recessed centre about 3/8 of the front. Each bay is topped by a **pediment gable** whose apex is level with the parapet top. Triple windows in each bay on every floor, single windows in the centre, small white ornaments in the parapet frieze. 2006 and 2010: the gable faces painted red with brown shingle roofs. | Add the two bays (about 3 ft deep, UNKNOWN) with pediment gables. Brick about #7a3e2e (the print colour corrected for cast; estimate). Add the stand (B5). |
+| B12 | **W5 1040-42 form** (done; heights corrected in "Waveland row measured") | `LOOK` 826048746: 'flat', brown, a plain 3-storey box (`1955-U` LF crop, behind trees). | 1978 (`1978_lf-bleachers-rooftops_780819a.jpg`, colour #823f1c in a yellow-cast print): a dark red brick 3-storey double flat. **Two full-height projecting bays**, one at each end, each about a quarter of the front, with a recessed centre about 3/8 of the front. Each bay is topped by a **pediment gable** whose apex is level with the parapet top. Triple windows in each bay on every floor, single windows in the centre, small white ornaments in the parapet frieze. 2006 and 2010: the gable faces painted red with brown shingle roofs. | Add the two bays (about 3 ft deep, UNKNOWN) with pediment gables. Brick about #7a3e2e (the print colour corrected for cast; estimate). Add the stand (B5). |
 | B13 | **Build years on Waveland** (`context.ts:36-41` BUILT) | 1038 (W4) 2001; 1048 (W7) 2003. | W4 has a datestone "**1999**" (`ov_169955121`, crop `c/v169955121_ds.png`). W7 has a datestone "**1996**" (`ov_169954834`). W6 "BRIXEN IVY" stood by June 2006 (model 2005: agrees). | W4 from 1999; W7 from 1996, and end the frame house on that lot in 1995. W4 form: narrow 4-storey red brick, big glass windows, light stone ground floor (not 'cream'). W7: 4-storey red brick, limestone pedimented entry, green-railed recessed balcony. W8: 4-storey red brick with rusticated limestone pilasters and balconies. W6: cream precast frame with full-width recessed balconies. |
 | B14 | **People on bare roofs before 1988** | None. | 1914 (KWF crop): people standing on the Sheffield roofs (S4 and others). 1978: about 10 people sitting on W3's roof. | Game-day figures along the roof edges: Sheffield S4-S9 from 1914 and W3 by 1978. Counts per era UNKNOWN beyond these. |
 | B15 | **S4 3643-45** | 'brown', hip, 1.7 storeys. | 1914: a low 2-storey brick front with tile-roofed bays and people on the roof. 1988: red-brown 2-storey with gabled roof and porch. 2009 (`ov_3614953812`): red-brown brick with **two bay towers under small hipped roofs**, porches. | Add the 2 bay towers with hipped caps and the porch. Storeys 2-2½ (agrees roughly). |
@@ -149,7 +149,7 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
 - **W4**: front-gabled white frame house until 1998; red brick 4-storey from 1999; railed deck in 2006; "773-248-ROOF" in 2016.
 - **W5**: twin-bay, twin-pediment red brick 3-storey (B12) in all years; blue stand by 2006; steel stand by 2010.
 - **W6, W7, W8**: frame houses (grey-white, front-gabled), then 4-storey rooftop buildings: W7 1996, W8 1999 (model), W6 by 2006. Railed decks in 2006; stands and signs by 2010-2016 (B11). **Model, Dec 2026 (batch 2E):** W4, W6, W7 and W8 are 4 storeys (OSM gave 3); W6 is the cream precast front (`ov_169954834`, `ov_169955121`, `ov_34097114982`). The old 'panel' override had been put on W7, which is red brick. **Model, 26 Dec 2026:** the four fronts are drawn window by window (`KNOWN` in `context.ts`):
-  - W8 2006: a stack of balconies between rough stone piers, glazed doors behind; 2017: brick porches in their place (drawn from 2017).
+  - W8 2006: a stack of balconies between rough stone piers, glazed doors behind; 2012 and 2017: brick porches in their place (drawn from 2010: "Waveland row measured").
   - W7 2006: door on the left under a white hood, a wide window beside single ones, the top floor an open porch, a cream parapet.
   - W6 2006: a cream frame, each floor an open porch the width of the front.
   - W4 2006: a cream ground floor, two floors of open porches, wide glazing at the top.
@@ -157,10 +157,41 @@ Things outside the fence for 1914-1979 that belong to Part B (rooftop people, bi
 - **W9**: firehouse, tan-brown brick, red door frame (B16).
 
 ### Signs not to build
-- **Coca-Cola**: none on any Waveland or Sheffield building in the photos of 1914-2022 viewed. On 28 Sep 2024 a red neon "Coca-Cola" script with a bottle stands on a frame above W5 (1040-42 W Waveland), seen from the third-base stand (`measure/c27_3b_stand_lf_corner_3840.jpg`). It is not on the Kenmore roof (W2), which that photo does not show. Build it for 2024 only, until its first year is found.
+- **Coca-Cola**: none on any Waveland or Sheffield building in the photos of 1914-2022 viewed. On 28 Sep 2024 a red neon "Coca-Cola" script with a bottle stands on a frame above W5 (1040-42 W Waveland), seen from the third-base stand (`measure/c27_3b_stand_lf_corner_3840.jpg`). It is not on the Kenmore roof (W2), which that photo does not show. It is there in 2025 too. **Built from 2024**, the first year seen (28 Dec 2026).
 - **Baby Ruth**: the c.1954 postcard shows a red board with white script on a tall building far behind the RF bleachers. It is not legible and its location is UNKNOWN. Do not add it until it is identified.
 
 ---
+
+## Waveland row measured
+
+28 December 2026. Built in `src/scene/waveland.ts` and the fronts block of `context.ts`; compared at the same cameras with two photographs:
+`research/img/realism-new/Wrigley_Field_left_field_rooftops_2012.JPG.jpg` (from the upper deck, about 22 px per foot, the best source) and
+`public/photos/grandstand-after-game-2025.jpg`. The June 2022 aerial (`research/img/1988-2025/Wrigley_Field_in_line_with_home_plate.jpg`) gives the roofs.
+Plans are OpenStreetMap's. Heights are feet above the field, about ±1.
+
+| Building | Parapet | What stands there |
+|---|---|---|
+| W8 1050 | 47.4 | Open brick porches on three sides, pale bands, slender white posts on the top floor under a striped awning, dentils. Glass-railed deck, stand, box lettered WRIGLEYVIEW.com |
+| W7 1048 | 45.3 | Salmon brick, one wide glazed opening with a rail; blue benches on steel, nearly empty in 2012 |
+| W6 1044 | 45.8 | Pale frame, floors open the full width, rough pier to 48.6 on the west |
+| W5 1040-42 | 46.5 | Brown-red brick. Eaves of the bay gables 40.5, apex 44.5 (2 ft **under** the parapet). Three white diamonds. Recess with four small openings at odd heights |
+| W4 1038 | 48.6 | Salmon brick, two wide openings in stone frames, blue benches |
+| W3 1032 | 44.5 | Pale buff. The west half is blank but for two wide dark openings |
+
+Median brick colours in the 2012 photograph (sRGB, hazy and bright, so compare hues and not levels): W7 185,131,112; W8 183,121,104; W4 202,134,104; W5 153,100,88;
+W5's gable face 80,47,57; W3 224,200,175; W6 210,192,177. They are now walls of their own in `houses.ts` (`salmon`, `umber`, `sand`).
+
+**Left-field corner, 2025** (same photograph):
+- GRAINGER faces the infield over the end of the seats, y 21.9-27.7, lettering toward the pole, underlined. It had been drawn on the wrong side of the terrace.
+- JIM BEAM fills the ribbon's first 13 ft from the pole. YETI is on the side wall. The letters nüTRL stand on posts on the bleachers, not on W3; HORIZON stood there in 2022.
+- Side wall in front of the seats: 14.3 ft at the pole, 11.7 at 9 ft from it, 10 at 35, 8.2 at 54, 6.7 at 78, 5.2 at 98, 3.6 at 123.
+- Dark green screens on the stepped end of the stand, to about 43 ft; three posts to 57-60 ft with rows of boards seen from behind (left blank).
+- The foul pole is white up to the top of the wall.
+
+**Assumptions**: first years of the W5 awnings and the W8 porches (drawn from 2010, first seen 2012); GRAINGER back to 2015; screens and posts only from 2025;
+W6's entrance, W3's ground floor and the doors behind W8's porches are guesses; W5's recess is held for all years.
+
+**Still different**: trees stand in front of W5 in the 2025 photograph; the flats and trees behind the row are too plain and too green.
 
 ## Unknown
 
