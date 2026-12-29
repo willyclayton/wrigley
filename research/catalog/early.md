@@ -272,6 +272,7 @@ every photograph before fitting a curve. Traps in these three:
     in two sections with a break.
   - Both read as open timber-and-scaffold stands, full of people, backs toward the houses.
 - 1929: crowd and seating visible beyond left field behind the 3B stand end. [P] `1929_ws-dugout_wpdug.jpg`
+- 1929, from the street: five photographs, listed in facade-old.md section 4 (scaffold, builder's sign, plank ticket booth).
 - Row counts, depth over the street: **UNKNOWN.**
 
 ### 4.5 Marquee and Clark/Addison 1934–36

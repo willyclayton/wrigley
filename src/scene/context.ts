@@ -27,6 +27,7 @@ import type { Man } from './bronze';
 import { Crowd } from './seating';
 import { streetWallLength, twoFaced, viewSpots } from './park';
 import { bayLine } from './facade';
+import { LAWN_FROM, LAWN_POLES, LAWN_TO, LAWN_TREES, addisonLawn } from './addisonLawn';
 import { PLATE_GRID, TURN1, wing1 } from './earlyPlan';
 import { walkFor } from './arrival';
 import { streetVendors } from './streetVendors';
@@ -2504,6 +2505,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // four young trees in square pits in the open ground on Addison (1951 aerial, by the fitted camera); held 1946-57, an assumption
     if (year >= 1946 && year <= 1957) for (const [e, n] of [[199, -207], [235, -194], [270, -181], [283, -170]]) { const q = fromGrid(e, n); treesAt.push(q); trees.push({ u: q[0], v: q[1], ang: n, s: 0.42, y: -0.3, color: tk[1] }); B('streets', 'plain').box(q[0], q[1], -0.44, 5, 0.06, 5, ANG_E, K(0x4a4036)); }
     for (const [e, n, top] of known70) { const q = fromGrid(e, n); treesAt.push(q); trees.push({ u: q[0], v: q[1], ang: n, s: top / 40, y: -0.3, color: tk[1] }); }
+    // two trees at the kerb by the lawn on Addison (October 1929 photograph, addisonLawn.ts)
+    if (year >= LAWN_FROM && year <= LAWN_TO) LAWN_TREES.forEach(([q, size], i) => { treesAt.push(q); trees.push({ u: q[0], v: q[1], ang: i * 2.1, s: size, y: -0.05, color: tk[1] }); });
     // back-yard trees
     const cents = data.buildings.map(b => cen(b.p));
     for (let i = 0; i < 260; i++) {
@@ -2545,6 +2548,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           // colour holds the 2010 green, and 2017 the 2016 black, both assumptions; before 2007 the cobra heads are held.
           const ca = /Clark|Addison/.test(r.name), gq = toGrid(q);
           if (globes && ca && gq[1] > -240 && gq[1] < (/Clark/.test(r.name) ? -95 : -220) && gq[0] > clarkE(gq[1]) && gq[0] < SHEFFIELD_E - 20) return; // the globe posts' stretch
+          if (year >= LAWN_FROM && year <= LAWN_TO && /Addison/.test(r.name) && gq[1] > -240 && gq[1] < -215 && gq[0] > 125 && gq[0] < 345) return; // no lamp on the kerb by the lawn in October 1929, only wooden poles (addisonLawn.ts)
           if (year >= 2018 && (besideHotel(r.name, gq) || (/Addison/.test(r.name) && gq[0] > -194 && gq[0] < 150))) return; // measured, below
           const kind: LampKind = year < 1956 ? 'post' : ca && year >= 2018 ? 'scroll' : ca && year >= 2016 ? 'davitB' : ca && year >= 2007 ? 'davitG' : year >= 2008 && r.main ? 'acorn' : year < 2000 ? 'cobraRod' : 'cobra';
           if (!lamps.has(kind)) lamps.set(kind, []); lamps.get(kind)!.push({ u: q[0], v: q[1], ang });
@@ -2589,6 +2593,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       for (const [kind, places] of lamps) for (const p of places) { let heads = byColor.get(hue(kind)); if (!heads) byColor.set(hue(kind), heads = []); heads.push(new THREE.Vector3(LAMP_HEAD[kind][0], LAMP_HEAD[kind][1], 0).applyAxisAngle(up, p.ang).add(new THREE.Vector3(p.u, p.y ?? 0, -p.v))); }
       for (const [color, heads] of byColor) { const gl = lampGlows(heads, color, 9); if (gl) g.add(gl); }
     }
+    if (year >= LAWN_FROM && year <= LAWN_TO) { put(addisonLawn()); for (const q of LAWN_POLES) poles.push({ u: q[0], v: q[1], ang: Math.PI / 2, y: 0 }); }
     put(instances(poleGeo('utility'), CT.mat('props'), poles, 'streets')); put(instances(poleGeo('trolley'), CT.mat('props'), spanPoles, 'streetcar'));
 
     // Traffic signals. Clark and Addison: a pole at each corner with a mast arm over the far side of the crossing for the

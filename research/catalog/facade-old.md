@@ -66,7 +66,24 @@ Evidence: one photo, January 1923, mid-construction (`1923_relocation_clark_addi
 - Finished cladding (stucco and iron grillwork, green paint) `[D]`; **no photo, UNKNOWN in detail**. Gates, ticket
   booths, colours: UNKNOWN.
 
-## 4. Era 1927-1936 (upper deck added) - no street photo obtained
+## 4. Era 1927-1936 (upper deck added)
+
+**October 1929, street photographs found 29 Dec 2026** (Chicago History Museum, seen as Getty Images previews; copies in
+`research/img/1929/`, private reference only):
+- `484084413`, Addison looking west from the Sheffield end `[P]`: a **lawn** between the sidewalk and the stand, right up to a
+  hip-high (about 3.5 ft) **black iron fence** along the sidewalk and across the Sheffield end, bars about 5 in apart standing above
+  the top rail, no heavy posts; a light strip at the foot of the wall; pale base wall with narrow upright windows; a dark open storey
+  above it with bunting on its rail; two trees (about 32 and 40 ft) and two wooden poles at the kerb, the near one with climbing steps;
+  no globe lamps on this kerb, one bracket lamp far down.
+  - Camera: grid (371, -203), 5 ft up, looking 13.7 degrees south of west, 33 degrees across. Set by the fence line, the street's
+    vanishing point and the three-storey flats at grid e 119-157, which then come out at three storeys, as measured in 1951. The
+    two-storey row at e 215 falls on the dark roof at the picture's left edge.
+  - Drawn in `src/scene/addisonLawn.ts`, 1923-34. Held back to 1923 and on to 1934 (assumptions); parked cars stand here in the
+    1935 aerial (early.md 4.1). The lawn's edge toward the right-field gate is not in the picture.
+- `484076377`, `567442071`, `484084275`: the outside of a tall temporary timber stand over the street, with the builder's sign
+  "ERECTED BY THE PATENT SCAFFOLDING CO."; `484083629`: a narrow plank ticket booth built into it, chicken wire behind;
+  `529323931`: raking timbers and chicken wire at its foot. World Series only, not drawn (early.md 4.4).
+- Still unseen: the Clark and Addison corner itself between 1924 and 1938.
 
 Model as the 1937-59 state below (the 1939 and 1951 photos show fabric that is 1927-28 work: arched upper-deck wall,
 ramp dormers, tile-roofed ticket booths `[D: SAH]`), with these differences: no marquee before 1934; marquee green
@@ -366,7 +383,7 @@ Each bay is stucco between dark green steel columns (column face about 1 ft wide
 
 1. **1960-1986 at the main corner**: no photograph (1987 is now covered, see section 8). Dark-blue entrance, original aluminium ticket windows, red
    marquee date, whether the arched ticket recesses are 1960 or later, all unverified.
-2. **1924-1938 street facade**: no photograph (stucco colour, grillwork, booths before 1939).
+2. **1924-1938 street facade**: only the Addison side from its Sheffield end, October 1929 (section 4); the corner, grillwork and booths before 1939 are unseen.
 3. Booth count (12 ±2) and bay counts (22 / 13 / 17, ±2 each) come from one oblique aerial; a plan would fix them.
 4. Awning/pent roof material and colour over the booths in the 1950s (tile or aluminium).
 5. Addison base wall east of the corner in 1951: brick or dark paint.
