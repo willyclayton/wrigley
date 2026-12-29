@@ -21,22 +21,31 @@ export interface Walk {
   gateway: [number, number][];
 }
 
-/** The seat and what it looks at. From 1923, in today's field feet. */
-export const seat: P3 = [-66.35, -62.0, 14.9];
+/** The seat and what it looks at, in today's field feet: in the last rows of the boxes, one row's height above that floor (foul.ts bowl).
+ *  The boxes and the cross-aisle were built higher for 2018, so there is a seat for 1923-2017 and one from 2018. */
+export const seat: P3 = [-63.12, -59.05, 13];
+const seatOld: P3 = [-60.17, -56.36, 8.5];
+export const seatOf = (year: number): P3 => (year < 1923 ? seatEarly : year < 2018 ? seatOld : seat);
 export const gaze: P3 = [112, 112, 3];
 /** 1914-22, in the early park's own frame: the ninth row of the boxes, just off the aisle behind the old plate. */
 export const seatEarly: P3 = [-58.1, -51.1, 12.7];
 
-// From the foot of the stairs between stations 44 and 45 up to the seat: the same in every year from 1927.
+// From the concourse in between the walls of the stairs that stand between stations 44 and 45, up to the cross-aisle and the seat.
+// 1923-2017 the aisle is about 5 ft up, from 2018 about 9 (foul.ts bowl), so the later flight is longer.
 const up: P3[] = [
-  [-112, -78, 5.8], [-104, -72.1, 5.8], // foot of the stairs
-  [-102.3, -71.05, 6.15], [-92, -64.45, 11.6], [-82, -58.15, 16.85], [-80.1, -57, 17.05], [-78, -57.6, 17.05],
-  [-73, -63, 16.9], [-68.1, -67.9, 16.8], // cross-aisle to the radial aisle
-  [-65, -65, 16.68], [-64.55, -64.45, 16.6], [-65.85, -62.55, 16.25], seat,
+  [-104, -72.1, 5.8], [-93, -65.1, 5.8], [-83.67, -59.22, 5.8], // foot of the stairs
+  [-81.98, -58.15, 6.15], [-79.11, -56.32, 8.2], [-74.89, -53.65, 10.1], [-73.03, -52.47, 10.3], [-71.06, -52.99, 10.3],
+  [-66.56, -57.7, 10.25], [-62.25, -62.08, 10.2], // cross-aisle to the radial aisle
+  [-59.12, -59.12, 10.02], [-58.68, -58.57, 9.82], [-59.72, -56.81, 9.44], seatOld,
+];
+const up18: P3[] = [
+  [-104, -72.1, 5.8], [-95.02, -66.42, 5.8], // foot of the stairs
+  [-93.33, -65.35, 6.15], [-86.47, -61, 10.35], [-78.27, -55.79, 14.4], [-76.41, -54.61, 14.6], [-74.39, -55.2, 14.6],
+  [-69.65, -60.24, 14.55], [-65.08, -64.9, 14.5], [-61.95, -61.95, 14.44], [-61.51, -61.4, 14.26], [-62.64, -59.54, 13.9], seat,
 ];
 // (It began five feet further out until 25 Dec 2026, where Clark's cars of 1937 passed within 18 inches of the visitor.)
 const corner: P3[] = [[-206, -206, 5.8], [-199, -199, 5.8], [-174, -176.5, 5.8], [-155.74, -158.32, 5.8]]; // to the middle of bay 28 (Gate 3 today)
-const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now', { gate: P3; pts: P3[] }> = {
+const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now' | 'now18', { gate: P3; pts: P3[] }> = {
   // 1914-22: through the open steel frame at the back of the stand, straight on to the stairs behind the old plate
   early: { gate: [-101.9, -111.5, 5.4], pts: [
     [-152.1, -165.8, 5.4], [-137.2, -149.7, 5.4], [-120.2, -131.3, 5.4], [-101.9, -111.5, 5.4], [-89.7, -98.2, 5.4], [-80.2, -87.9, 5.4],
@@ -45,17 +54,16 @@ const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now', { gate: P3; pt
     [-59.6, -60.6, 15.3], [-57.3, -57.3, 14.9], [-55.4, -55.2, 14.45], [-56.7, -52.9, 14.2], seatEarly] },
   // 1927-59: the bay under the middle of the marquee is a wall with ticket booths, so in by the open bay west of it
   booths: { gate: [-169.7, -144.9, 5.8], pts: [
-    [-206, -206, 5.8], [-203, -193, 5.8], [-186, -168, 5.8], [-169.7, -144.9, 5.8], [-161, -138, 5.8], [-141.9, -120.1, 5.8], [-119.5, -101.7, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up.slice(1)] },
-  // 1923-26: the seats run further back than under the 1927 deck, so the cross-aisle and its stairs stand 7 ft further out
+    [-206, -206, 5.8], [-203, -193, 5.8], [-186, -168, 5.8], [-169.7, -144.9, 5.8], [-161, -138, 5.8], [-141.9, -120.1, 5.8], [-119.5, -101.7, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up] },
+  // 1923-26, before the ticket booths: in under the middle of the front
   cut: { gate: corner[3], pts: [...corner,
-    [-142, -137, 5.8], [-131, -120, 5.8], [-127, -104, 5.8], [-125, -91, 5.8], [-119.3, -81.9, 5.8], [-113.4, -78.1, 5.8], // foot of the stairs
-    [-111.7, -77.1, 6.15], [-99.5, -69.3, 12.6], [-88.9, -62.6, 18.05], [-86.4, -61, 18.7], [-84, -61.4, 18.7],
-    [-79, -66.8, 18.6], [-74.2, -72.2, 18.5], [-70.8, -70.8, 18.3], [-65, -65, 16.7], [-64.55, -64.45, 16.6], [-65.85, -62.55, 16.25], seat] },
+    [-142, -137, 5.8], [-131, -120, 5.8], [-127, -104, 5.8], [-125, -91, 5.8], [-117, -80.5, 5.8], ...up] },
   // 1960-2015: in by the same bay, and through the back wall of the walk where it opens behind the gates
-  main: { gate: corner[3], pts: [...corner, [-150, -143, 5.8], [-134, -120, 5.8], [-119, -103, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up.slice(1)] },
-  now: { gate: corner[3], pts: [...corner, [-142, -137, 5.8], [-128, -118, 5.8], [-124, -106, 5.8], [-120, -91, 5.8], ...up] },
+  main: { gate: corner[3], pts: [...corner, [-150, -143, 5.8], [-134, -120, 5.8], [-119, -103, 5.8], [-112, -91, 5.8], [-108, -79, 5.8], ...up] },
+  now: { gate: corner[3], pts: [...corner, [-142, -137, 5.8], [-128, -118, 5.8], [-124, -106, 5.8], [-120, -91, 5.8], [-112, -78, 5.8], ...up] },
+  now18: { gate: corner[3], pts: [...corner, [-142, -137, 5.8], [-128, -118, 5.8], [-124, -106, 5.8], [-120, -91, 5.8], [-112, -78, 5.8], ...up18] },
 };
-const routeOf = (year: number) => (year < 1923 ? 'early' : year < 1927 ? 'cut' : year < 1960 ? 'booths' : year < 2016 ? 'main' : 'now');
+const routeOf = (year: number) => (year < 1923 ? 'early' : year < 1927 ? 'cut' : year < 1960 ? 'booths' : year < 2016 ? 'main' : year < 2018 ? 'now' : 'now18');
 /** The bay of the street wall (facade.ts) that stands open for the walk. */
 export const walkBay = (year: number) => (year < 1923 ? -1 : routeOf(year) === 'booths' ? 27 : 28);
 

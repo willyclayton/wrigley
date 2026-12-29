@@ -244,7 +244,8 @@ void RE_Direct_Human(const in IncidentLight directLight, const in vec3 geometryP
   reflectedLight.directSpecular += lit * clamp(0.55 + st, 0.1, 1.3) * (0.030 * pow(max(1.0 - a * a, 0.0), 40.0) + (material.diffuseColor * 0.22 + 0.006) * pow(max(1.0 - b * b, 0.0), 9.0));
 }
 #undef RE_Direct
-#define RE_Direct RE_Direct_Human`)
+#define RE_Direct RE_Direct_Human
+#define SUN_EDGE -0.26 // hair is lit a little past the edge; unshadowed there it drew a gold stripe on every head under a roof`)
       // hair is shaded as one rounded mass from either side; skin and hair have no cloth folds
       .replace('#include <normal_fragment_maps>', `if (vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5}) normal = normalize(vNormal); else if (vHu.y < 0.5 || (vHu.y > 1.5 && vHu.y < 3.5)) {\n#include <normal_fragment_maps>\n}`)
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim

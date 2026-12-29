@@ -51,10 +51,10 @@ export function fieldColors(year: number) {
 export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
   const era = year < 1937 ? 0 : year < 1990 ? 1 : year < 2008 ? 3 : year < 2018 ? 4 : year < 2022 ? 5 : 6;
   const sig = outline.length + ':' + outline.reduce((a, p) => a + p[0] * 3 + p[1], 0).toFixed(0);
-  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11; // 2022 aerials: about 10-11 ft
+  const pens = year >= 1937 && year < 2017, keyhole = year < 1950, track = year < 1937 ? 5 : year < 1982 ? 0 : year < 1990 ? 11 : year < 2015 ? 15 : 11, bare = year >= 1990 && year < 2004; // 2022 aerials: about 10-11 ft
   // 1937-81: grass to the foot of the outfield wall and of the stands (outfield-postcard-1954.jpg, cubs-reds-1970.jpg, left-field-
   // rooftops-1978.jpg; back to 1937 an assumption). The dirt track is first seen in 1988 (sandberg-at-bat-1988.jpg); 1982 is an assumption.
-  return canvasTex('field9' + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
+  return canvasTex('field10' + (year < 1990 ? 'c' : '') + (year < 2004 ? 'd' : '') + era + (pens ? 'b' : '') + (keyhole ? 'k' : '') + track + (year >= 2015 ? 'p' : year >= 1990 ? 'r' : '') + sig, 2048, 2048, (c, w) => {
     const s = w / FIELD_SPAN, { dirt, grass, grass2 } = fieldColors(year);
     c.fillStyle = dirt; c.fillRect(0, 0, w, w);
     c.setTransform(s, 0, 0, -s, -FIELD_MIN * s, (FIELD_MIN + FIELD_SPAN) * s);
@@ -106,7 +106,12 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     }
     c.restore();
     poly(); c.strokeStyle = year >= 2015 ? '#a4765f' : year >= 1990 ? '#a06853' : dirt; c.lineWidth = track * 2; // tan dirt in 1988, red-brown by April 1994 (opening-day-1994.jpg, junipers-2005.jpg), placed at 1990
-    c.lineJoin = 'round'; if (track) c.stroke(); // warning track / cinder path
+    c.lineJoin = 'round'; // warning track / cinder path
+    if (track) { c.save();
+      // in 1997 the grass runs to the foot of the wall down the first-base side (grandstand-from-right-1997.jpg); by 2004 there is dirt there
+      // (night-from-rooftop-2004.jpg). Held for both sides, 1990 to 2003, an assumption; behind the plate the dirt stays.
+      if (bare) { c.beginPath(); c.rect(-120, -120, 135, 135); c.rect(0, 0, 420, 420); c.rect(330, -80, 80, 80); c.rect(-80, 330, 80, 80); c.clip(); }
+      c.stroke(); c.restore(); }
     // infield skin
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
     c.fillStyle = dirt; c.beginPath(); c.arc(42.78, 42.78, 95, 0, 7); c.fill(); c.restore();
@@ -114,11 +119,15 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
     c.fillStyle = grass; c.fillRect(3, 3, 84, 84);
     c.save(); c.beginPath(); c.rect(3, 3, 84, 84); c.clip(); mow(true); c.restore();
     c.fillStyle = dirt;
-    c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill();
-    // The skin and its cut-outs stop 3 ft outside each foul line (2022 aerials; no picture of another year shows dirt in foul
-    // ground at first or third, so held for all), and a strip of dirt about 6 ft wide joins them to the plate circle.
+    // the circle round the plate: 16.5 to 17 ft in 1970, 1988 and 1995, 14.3 ft in 2018 (fitted cameras); the change is placed at 2015
+    c.beginPath(); c.arc(0, 0, year >= 2015 ? 14.3 : 16.5, 0, 7); c.fill();
+    if (year < 2004) for (const [x, y] of [[-12.5, 24.5], [24.5, -12.5]]) { c.beginPath(); c.arc(x, y, 4.5, 0, 7); c.fill(); } // worn circles either side of the plate: 1970, 1988, 1995, 1997; gone by 2004
+    if (year < 1990) for (const lf of [true, false]) { c.beginPath(); if (lf) c.rect(-23, 69, 6.5, 21); else c.rect(69, -23, 21, 6.5); c.fill(); } // the coaches' boxes on dirt in 1970, on grass by 1997
+    // Dirt outside the foul lines: 3 ft at first. In 2018 and 2022 (fitted cameras) 5.4 ft from the plate circle to 66 ft, then 7.6 ft past the
+    // bag, tapering to a corner at 125 ft. 1997, 2004 and 2012 show the same strip with its step, placed at 1990; before, an assumption.
+    if (year >= 1990) for (const lf of [true, false]) { c.beginPath(); [[11, 0], [11, -5.4], [66, -5.4], [66, -7.6], [108, -7.6], [125.2, -4.9], [127, 0]].forEach(([x, y], i) => { const q: [number, number] = lf ? [y, x] : [x, y]; if (i) c.lineTo(...q); else c.moveTo(...q); }); c.closePath(); c.fill(); }
     c.save(); c.beginPath(); c.rect(-3, -3, 300, 300); c.clip();
-    for (const [x, y, r] of [[90, 0, 13], [0, 90, 13], [90, 90, 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    for (const [x, y, r] of [[90, 0, year >= 2015 ? 16.5 : 13], [0, 90, year >= 2015 ? 16.5 : 13], [90, 90, year >= 2015 ? 16.5 : 13], [41.7, 41.7, 9]] as number[][]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     c.restore();
     // Before 2015 the grass comes to within 1 to 2 ft of the chalk on the fair side (cubs-reds-1970.jpg, outfield-from-home-1995.jpg;
     // outfield-postcard-1954.jpg looks the same). The change is placed at 2015, an assumption: 2022 shows 3 ft on each side.
@@ -130,7 +139,6 @@ export function fieldTexture(year: number, outline: P2[]): THREE.CanvasTexture {
       const [mx, my] = P(190, 8.3); c.beginPath(); c.ellipse(mx, my, lf ? 8 : 9, lf ? 9 : 8, 0, 0, 7); c.fill();
       const [x0, y0] = P(125.5, 0.8), [x1, y1] = P(133.5, 15.8); c.beginPath(); c.roundRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), 2.5); c.fill();
     }
-    for (const [x, y] of [[37, -22], [-22, 37]]) { c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); } // on-deck circles
     // Worn landing areas and arc-shaped rake marks. These are surface variation,
     // not a reconstruction of any particular grounds crew's passes.
     c.save();
@@ -370,6 +378,23 @@ export function suiteGlassTexture(): THREE.CanvasTexture {
   });
 }
 
+/** One bay of the wall behind the mezzanine boxes, 9.2 ft high from their floor: 1997 a dark doorway in a cream wall (19.2 ft),
+ *  2012 three small dark windows between cream piers (9.6 ft), 2025 one wide pane in a dark frame (about 12.8 ft). */
+export function mezzWallTexture(look: number): THREE.CanvasTexture {
+  return canvasTex('mezzWall' + look, 256, 184, (c, w, h) => {
+    const y = (ft: number) => h - (ft - 41.4) / 9.2 * h, wall = look === 25 ? '#4b4539' : '#c6c1b1';
+    c.fillStyle = wall; c.fillRect(0, 0, w, h);
+    if (look === 97) { c.fillStyle = '#23211f'; c.fillRect(w * 0.3, y(48.6), w * 0.34, h); c.fillStyle = '#a9a493'; c.fillRect(0, y(50.2), w, 4); c.fillRect(0, 0, 5, h); return; }
+    if (look === 12) {
+      const a = w * 0.13, ww = (w - a * 1.25) / 3; c.fillStyle = '#d8d4c6'; c.fillRect(0, 0, a, h);
+      for (let i = 0; i < 3; i++) { const x = a + i * ww + 5; c.fillStyle = '#1b2327'; c.fillRect(x, y(49), ww - 7, y(46.4) - y(49)); c.fillStyle = 'rgba(140,165,180,0.35)'; c.fillRect(x, y(47.2), ww - 7, y(46.4) - y(47.2)); }
+      c.fillStyle = '#8f8c80'; c.fillRect(a, y(46.3), w, 3); return;
+    }
+    const x = w * 0.13; c.fillStyle = '#6a6151'; c.fillRect(x - 6, y(49.2), w * 0.74 + 12, y(46) - y(49.2));
+    const g = c.createLinearGradient(0, y(49), 0, y(46.2)); g.addColorStop(0, '#7d95a8'); g.addColorStop(1, '#a9bccb'); c.fillStyle = g; c.fillRect(x, y(49), w * 0.74, y(46.2) - y(49));
+  });
+}
+
 /** A roof flag: a pennant or championship year since 2016 (light blue, red with white figures, white with blue figures,
  *  blue with white), plain colours before. */
 export function roofFlagTexture(key: string): THREE.CanvasTexture {
@@ -380,6 +405,35 @@ export function roofFlagTexture(key: string): THREE.CanvasTexture {
     if (yr) { c.fillStyle = sch[1]; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 66px Arial, Helvetica, sans-serif'; c.fillText(key, w / 2, h / 2 + 4, w - 16); }
     else if (sch[1]) { c.fillStyle = sch[1]; c.fillRect(0, h / 3, w, h / 3); }
     weave(c, w, h);
+  }, false);
+}
+
+/** Boards on the front of the upper deck toward right field in 2012, read in public/photos/first-base-grandstand-2012.jpg: 130 by 4 ft. */
+export function rightDeckSigns12(): THREE.CanvasTexture {
+  return canvasTex('deckRight12', 2600, 80, (c, w, h) => {
+    const f = w / 130; c.fillStyle = '#12171c'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'left';
+    c.fillStyle = '#eef0f2'; c.fillRect(0, 0, 31.8 * f, h); c.fillStyle = '#2c4f9e'; c.font = '700 32px Arial, sans-serif'; c.fillText('Where do you', 2.2 * f, h * 0.3, 11.5 * f); c.fillText('want to sit?', 2.6 * f, h * 0.7, 10.5 * f);
+    c.font = '900 62px Arial Narrow, Arial, sans-serif'; c.fillText('Stub', 15.6 * f, h * 0.52, 6.6 * f); c.fillStyle = '#d8322e'; c.fillText('Hub!', 22.3 * f, h * 0.52, 7.4 * f);
+    for (const x0 of [36.5, 90.5]) for (let i = 0; i < 4; i++) cubsRoundel(c, (x0 + i * 3.4) * f, h / 2, 1.45 * f);
+    c.fillStyle = '#f2f2ee'; c.textAlign = 'center'; c.font = '700 40px Arial, sans-serif'; c.fillText('FINAL SCORE', 69 * f, h * 0.36);
+    c.fillStyle = '#2f4fae'; c.fillRect(103.4 * f, 0, w, h); c.fillStyle = '#ffffff'; c.font = '700 40px Georgia, serif'; c.fillText('Liberty Mutual', 110 * f, h * 0.4, 9 * f); c.font = '700 17px Arial, sans-serif'; c.fillText('INSURANCE', 110 * f, h * 0.76);
+    c.font = '700 44px Arial, sans-serif'; c.fillText('Auto. Home. Life.', 122.3 * f, h * 0.46, 13 * f);
+  }, false);
+}
+/** The sign on the rim of the mezzanine in 2012 (same photograph): four rings, red letters, a small blue panel whose upper line cannot be read. */
+export function mezzSign12(): THREE.CanvasTexture {
+  return canvasTex('mezzSign12', 588, 64, (c, w, h) => {
+    c.fillStyle = '#4b6a56'; c.fillRect(0, 0, w, h); c.lineWidth = 7; c.strokeStyle = '#f4f6fa'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(32 + i * 37, h / 2, 23, 0, 7); c.stroke(); }
+    c.fillStyle = '#d3123a'; c.textBaseline = 'middle'; c.font = '900 66px Arial, sans-serif'; c.fillText('Audi', 205, h / 2 + 2, 215);
+    c.fillStyle = '#2d5f83'; c.fillRect(440, 2, w - 442, h - 4); c.fillStyle = '#eef3f6'; c.textAlign = 'center'; c.font = '800 34px Arial, sans-serif'; c.fillText('Suite', 512, h * 0.68);
+  }, false);
+}
+/** The cover of the rolled infield tarp in 2012 (same photograph): four wordmarks, each with a small white peak beside it. */
+export function tarpCover12(): THREE.CanvasTexture {
+  return canvasTex('tarpCover12', 1664, 86, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4560b4'); g.addColorStop(0.35, '#33499a'); g.addColorStop(1, '#222f6c'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#e9ecf4'; c.textBaseline = 'middle'; c.font = '700 54px Arial, sans-serif';
+    for (let i = 0; i < 4; i++) { const x = 70 + i * 400; c.beginPath(); c.moveTo(x, 62); c.lineTo(x + 30, 20); c.lineTo(x + 40, 38); c.lineTo(x + 54, 26); c.lineTo(x + 74, 62); c.lineTo(x + 40, 52); c.fill(); c.fillText('Invesco', x + 88, h / 2 + 3, 180); }
   }, false);
 }
 
@@ -519,7 +573,8 @@ const BOARD_MSG: Record<number, BoardMsg> = {
   2024: { ink: '#f4f4f0', font: SANS, rows: [['PHILLIES VS. CUBS', 0, 9.6, 120, 25], ['1:20 P.M.', 0, 6.9, 120, 25]] },
 };
 // research/img/exterior/loc_2007_highsmith_crop_marquee.jpg (LoC, Highsmith, 2007): small "WELCOME TO", larger "WRIGLEY FIELD"
-const WELCOME_LAMP: BoardMsg = { ink: AMBER, font: LAMP, rows: [['WELCOME TO', 0, 9.6, 80, 12], ['WRIGLEY FIELD', 0, 6.9, 118, 23]] };
+// (large, widely spaced lamps, red-orange in that photograph)
+const WELCOME_LAMP: BoardMsg = { ink: '#e2583a', font: LAMP, rows: [['WELCOME TO', 0, 9.6, 80, 12], ['WRIGLEY FIELD', 0, 6.9, 118, 23]] };
 // research/img/p2/facade-new/2025_marquee-corner-front_nov25.jpg: white serif letters
 const WELCOME_LED: BoardMsg = { ink: '#f3f1ea', font: '400 #px "Times New Roman", Times, serif', rows: [['WELCOME TO', 0, 9.5, 87, 10.8], ['WRIGLEY FIELD', 0, 6.9, 130, 20]] };
 
@@ -1079,6 +1134,14 @@ export function lampBankTexture(cols: number, rows: number): THREE.CanvasTexture
       g.addColorStop(0, '#fbfaf2'); g.addColorStop(0.55, '#c9cfd0'); g.addColorStop(1, '#7c8588');
       c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 0.86, 0, 7); c.fill();
     }
+  }, false);
+}
+
+/** One LED floodlight from the front: a black disc with a pale rim and a grey hub, as it looks by day (grandstand-after-game-2025.jpg). */
+export function ledTexture(lit: boolean): THREE.CanvasTexture {
+  return canvasTex('led' + lit, 64, 64, (c, w, h) => {
+    c.fillStyle = lit ? '#000' : '#8d9294'; c.fillRect(0, 0, w, h); c.fillStyle = lit ? '#fff' : '#15181b'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.45, 0, 7); c.fill();
+    if (!lit) { c.fillStyle = '#4d5458'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.12, 0, 7); c.fill(); }
   }, false);
 }
 

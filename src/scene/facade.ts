@@ -141,16 +141,17 @@ export function bayOf(year: number, k: number): Bay {
 }
 
 interface Look { band?: number; stucco: string; steel: number; frame: string; ground: number; mezz: number; open: number; top: number; brick: [number, number] | null; pent: [number, number, number] | null; tile: string }
+/** Heights from 2007_clark_addison_overall_highsm64239.jpg, squeeze corrected: the mezzanine beam 25-26.9 ft, the open storey to 43, the rim's top 48.1. */
 function lookOf(era: FacadeEra, year = 2000): Look {
   // 1987 photograph at Clark and Addison: whitewashed walls, the frame painted pale blue, a navy beam lettered in white over
   // the ground storey. Green by the 1990 photograph of the grandstand end; the change date is not known more closely.
-  if (era === 'p' && year < 1990) return { band: 0x1d2c4a, stucco: '#dddbd4', steel: 0x8fb0c2, frame: '#f2f1ec', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
+  if (era === 'p' && year < 1990) return { band: 0x1d2c4a, stucco: '#dddbd4', steel: 0x8fb0c2, frame: '#f2f1ec', ground: 10, mezz: 25, open: 43, top: 48.1, brick: null, pent: null, tile: '' };
   switch (era) {
-    case 'r': return { stucco: '#bdb8aa', steel: STEEL16, frame: '#2b4236', ground: 9.6, mezz: 24, open: 41.5, top: 45.5, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#94503f' };
-    case 'p': return { stucco: '#b9b6b0', steel: 0x1f3a2c, frame: '#eeeeea', ground: 10, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '' };
-    case 'g': return { stucco: '#cfccc2', steel: 0x3a4a44, frame: '#e6e2d6', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#8f4a34' };
-    case 'c': return { stucco: '#e9dfc2', steel: 0x2f5a40, frame: '#2f5a40', ground: 9.5, mezz: 25, open: 42, top: 45.5, brick: null, pent: null, tile: '#9c4a2e' };
-    default: return { stucco: '#d9d6cc', steel: 0x2f4a3c, frame: '#39413f', ground: 11, mezz: 11, open: 38, top: 45.5, brick: null, pent: null, tile: '#8c4a32' };
+    case 'r': return { stucco: '#bdb8aa', steel: STEEL16, frame: '#2b4236', ground: 9.6, mezz: 24, open: 43, top: 48.1, brick: [24, 26.6], pent: [9.6, 12.8, 5], tile: '#94503f' };
+    case 'p': return { stucco: '#b9b6b0', steel: 0x1f3a2c, frame: '#eeeeea', ground: 10, mezz: 25, open: 43, top: 48.1, brick: null, pent: null, tile: '' };
+    case 'g': return { stucco: '#cfccc2', steel: 0x3a4a44, frame: '#e6e2d6', ground: 9.5, mezz: 25, open: 43, top: 48.1, brick: null, pent: null, tile: '#8f4a34' };
+    case 'c': return { stucco: '#e9dfc2', steel: 0x2f5a40, frame: '#2f5a40', ground: 9.5, mezz: 25, open: 43, top: 48.1, brick: null, pent: null, tile: '#9c4a2e' };
+    default: return { stucco: '#d9d6cc', steel: 0x2f4a3c, frame: '#39413f', ground: 11, mezz: 11, open: 40.6, top: 48.1, brick: null, pent: null, tile: '#8c4a32' };
   }
 }
 
@@ -348,6 +349,10 @@ export function buildFacade(x: Ctx): Path {
   const path = new Path(st.map(s => s.b), [-700, -700]), bw = path.len / BAYS;
   // behind the closed gates: the dark of the concourse, seen from the street only; from the walk one looks out through the ironwork
   const darkOutM = sharedMat('fDarkOut', () => new THREE.MeshStandardMaterial({ color: 0x141a19, roughness: 1, side: THREE.FrontSide, shadowSide: THREE.DoubleSide }));
+  const slotM = sharedMat('fSlot', () => new THREE.MeshStandardMaterial({ color: 0x070908, roughness: 1, envMapIntensity: 0.2, side: THREE.DoubleSide })); // the dark slot over the filled bays, 2007
+  // The dark behind the open level is drawn for the street only: from the seats the back of the stand is open, and daylight comes in
+  // under the mezzanine over the last rows (1997, 2012 and 2025 photographs of the grandstand).
+  const backM = sharedMat('fBack', () => new THREE.MeshStandardMaterial({ color: 0x141a19, roughness: 1 }));
   const darkM = sharedMat('fDark', () => new THREE.MeshStandardMaterial({ color: 0x141a19, roughness: 1, side: THREE.DoubleSide }));
   const slabM = sharedMat('fSlab', () => new THREE.MeshStandardMaterial({ color: 0x8f8b80, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
   const lit = (key: string, map: THREE.Texture) => sharedMat('fTex' + key, () => mat({ map, roughness: 0.88 }));
@@ -512,11 +517,11 @@ export function buildFacade(x: Ctx): Path {
       else kit.box(path, sm, bw, beam, 0.9, u0, westG(k) ? bandG : steel, -0.2);
       // a pale ledge on the beam, and a wider one like a shelf over the ground-storey beam round the corner (2007 photograph)
       if (era === 'p') { kit.box(path, sm, bw, 0.3, 1.15, u0 + beam, ledgeM, -0.2); if (k >= 22 && k <= 34) kit.box(path, sm, bw + 0.1, 0.3, 2.4, L.ground, ledgeM, -0.1); }
-      if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, b.mezz === 'precast' ? lit('M' + era + 'precast', mezzTex(era, L, inner, top0 - L.ground, 'precast')) : b.mezz === 'win' ? stuccoM : lit('precast', precastTex()), 0.02); kit.wall(path, s0, s1, u0, L.open, darkM, -5); kit.slab(path, s0, s1, u0 + beam, -5, 0, slabM); kit.slab(path, s0, s1, L.open, -5, 0, slabM, false); kit.wall(path, a, z, L.open - 4, L.open, chainM, 0, [0, 0, inner / 1.5, 4 / 1.5]); if (era === 'p') kit.box(path, sm, 0.2, 4, 0.2, L.open - 4, pipeM, 0); }
+      if (b.upper === 'panel') { kit.wall(path, a, z, u0 + beam, L.open - 4, b.mezz === 'precast' ? lit('M' + era + 'precast', mezzTex(era, L, inner, top0 - L.ground, 'precast')) : b.mezz === 'win' ? stuccoM : lit('precast', precastTex()), 0.02); kit.wall(path, s0, s1, u0, L.open, era === 'p' && b.mezz === 'win' ? slotM : darkM, era === 'p' && b.mezz === 'win' ? -2.4 : -5); kit.slab(path, s0, s1, u0 + beam, -5, 0, slabM); kit.slab(path, s0, s1, L.open, -5, 0, slabM, false); if (era !== 'p' || b.mezz !== 'win') kit.wall(path, a, z, L.open - 4, L.open, chainM, 0, [0, 0, inner / 1.5, 4 / 1.5]); if (era === 'p') kit.box(path, sm, 0.2, 4, 0.2, L.open - 4, pipeM, 0); }
       else if (b.upper === 'solid') { kit.wall(path, a, z, u0 + beam, L.open, lit('infill', infillTex(L.stucco)), 0.02); kit.wall(path, z, a, u0 + beam, L.open, stuccoM, -0.1); }
       else {
         if (era === 'r') openLevel16(st16, k, s0, s1, u0 + beam, L.open, k < 21 || k > 29, railM);
-        else { kit.wall(path, s0, s1, u0, L.open, darkM, -9); kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false); }
+        else { kit.wall(path, s0, s1, u0, L.open, backM, -9); kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false); }
         // Round the corner since 2016 there is no ramp in view: a deep girder and a green main under the ceiling, and pale braces
         // running down and back from the column heads (2019 and November 2025 photographs, above).
         if (era === 'r' && k >= 21 && k <= 29) {
@@ -585,7 +590,7 @@ export function buildFacade(x: Ctx): Path {
   // (research/img/p2/facade-old/2014_marquee_wraps_wide_14503890848.jpg and 2014_marquee_100years_14667520656.jpg; bays 23-26
   // and 29-32 read off the wide photograph, where the G beam and the windowed bay sit under the sign)
   if (x.year === 2014) {
-    const lo = 11, m0 = 24.6, m1 = 25.6, hi = 44.2, H = hi - lo;
+    const lo = 11, m0 = 24.6, m1 = 25.6, hi = 46.8, H = hi - lo;
     ([[23, '1'], [24, '9'], [25, '1'], [26, '4'], [29, '2'], [30, '0'], [31, '1'], [32, '4']] as [number, string][]).forEach(([k, d]) => {
       const m = lit('wrap' + d, wrap2014Tex(d)), s = bayLine(k + 0.5) * bw;
       kit.panel(path, s, inner - 0.3, m0 - lo, lo, m, 1.2, [0, 0, 1, (m0 - lo) / H]);

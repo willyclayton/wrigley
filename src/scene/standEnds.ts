@@ -15,7 +15,7 @@ export interface EndSpec {
   /** Distance from the end of the stand out to the inside of the street wall, at a depth. */
   streetO: (d: number) => number;
   /** Depth of the back of the seats, height of the rows, the back of the cross-aisle, and the spacing the rows are counted from. */
-  L: number; yLow: (d: number) => number; aisle: [number, number];
+  L: number; yLow: (d: number) => number; /** the rows' floor between two depths, a point at each break */ line: (a: number, e: number, drop: number) => P2[]; aisles: [number, number][];
   chair: { kind: 'chair'; color: string; tread: string; year: number };
   add: Add; crowd: Crowd;
 }
@@ -43,7 +43,7 @@ export function standEnd(x: EndSpec) {
   const deckY = yLow(L) + 0.4, END = left ? 138 : D - 3;
 
   // the rows, in bands between the breaks of the edge, counted from the stand's own rows so that they line up with them
-  const pitch = 2.75, back = L - 0.6, row = (d: number) => x.aisle[1] + Math.max(0, Math.ceil((d - x.aisle[1]) / pitch)) * pitch;
+  const pitch = 2.75, back = L - 0.6, row = (d: number, from: number) => from + Math.max(0, Math.ceil((d - from) / pitch)) * pitch, [cross, second] = x.aisles;
   const st = (o: number): Station => ({ a: at(0, o), b: at(D, o), t: s.t });
   const slab: number[] = [], quadTo = (out: number[], a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => { for (const p of [a, b, c, a, c, d]) out.push(p.x, p.y, p.z); };
   const starts: P2[] = []; for (let d = knots[0][0]; d < back; d += pitch) starts.push([d, edge(d)]);
@@ -51,8 +51,8 @@ export function standEnd(x: EndSpec) {
   for (let i = 1; i < cuts.length; i++) {
     const o0 = cuts[i - 1], o1 = cuts[i], first = starts.find(p => p[1] >= o1 - 0.05)?.[0]; if (first === undefined) continue;
     const pair = left ? [st(o1), st(o0)] : [st(o0), st(o1)], d1 = back;
-    for (const [d0, dEnd] of [[first, x.aisle[0]], [row(Math.max(first, x.aisle[1])), d1]]) if (dEnd - d0 > pitch) buildSeating(add, { ...x.chair, feature: 'lowerDeck', stations: pair, span: () => ({ d0, y0: yLow(d0), d1: dEnd, y1: yLow(dEnd) }), aisle: () => false, fill: 0.62, seed: 61 + i + (left ? 0 : 20) }, x.crowd);
-    quadTo(slab, Q(first, o0, yLow(first) - 0.15), Q(first, o1, yLow(first) - 0.15), Q(L, o1, yLow(L) - 0.15), Q(L, o0, yLow(L) - 0.15));
+    for (const [d0, dEnd] of [[first, cross[0]], [row(first, cross[1]), second[0]], [row(first, second[1]), d1]]) if (dEnd - d0 > pitch) buildSeating(add, { ...x.chair, feature: 'lowerDeck', stations: pair, span: () => ({ d0, y0: yLow(d0), d1: dEnd, y1: yLow(dEnd) }), aisle: () => false, fill: 0.62, seed: 61 + i + (left ? 0 : 20) }, x.crowd);
+    { const l = x.line(first, L, 0.15); for (let j = 1; j < l.length; j++) quadTo(slab, Q(l[j - 1][0], o0, l[j - 1][1]), Q(l[j - 1][0], o1, l[j - 1][1]), Q(l[j][0], o1, l[j][1]), Q(l[j][0], o0, l[j][1])); }
   }
   const tri = (pos: number[], m: THREE.Material, o?: { cast?: boolean }) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const uv: number[] = []; for (let i = 0; i < pos.length; i += 3) uv.push((pos[i] + pos[i + 2]) / 10, pos[i + 1] / 10); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return add('lowerDeck', g, m, o); };
   const raw = sharedMat('endRaw', () => mat({ map: T.concreteDetail('#a2937c'), roughness: 0.95, side: THREE.DoubleSide }));
@@ -88,7 +88,7 @@ export function standEnd(x: EndSpec) {
     // the ramps to the west of the deck: green columns at the street end, two sloping slabs, green rails
     const ramp: THREE.BufferGeometry[] = [];
     for (const [ya, yb, o] of [[21, 27.5, 10], [18, 11.5, 10], [27.5, 33, -6]] as const) { const d0 = END + 2, d1 = D - 1.5; bar(ramp, Q(d0, o, ya), Q(d1, o, yb), 0.8, 11); for (const h of [1.7, 3.4]) bar(greens, Q(d0, o + 5.4, ya + h), Q(d1, o + 5.4, yb + h), 0.16); for (let k = 0; k <= 4; k++) { const d = lerp(d0, d1, k / 4), y = lerp(ya, yb, k / 4); bar(greens, Q(d, o + 5.4, y), Q(d, o + 5.4, y + 3.4), 0.14); } }
-    for (const o of [16, 2, -12]) bar(greens, Q(D - 0.8, o, 0), Q(D - 0.8, o, 40), 1.1);
+    for (const o of [16, 2, -12]) bar(greens, Q(D - 0.8, o, 0), Q(D - 0.8, o, 42.6), 1.1);
     for (const y of [19.6, 26]) bar(parts, Q(END - 1.5, 16, y), Q(D - 0.8, 16, y), 0.8, 0.5);
     add('lowerDeck', mergeGeometries(ramp)!, raw);
     add('lowerDeck', mergeGeometries(pipes)!, sharedMat('endPipes', () => mat({ color: 0xaeb3b3, roughness: 0.4, metalness: 0.6 })));
@@ -122,6 +122,6 @@ export function standEnd(x: EndSpec) {
 
   // the dark of the concourse behind, under the slope of the rows, and a plain wall under the low rows
   const depth = sharedMat('endDepths', () => mat({ color: 0x15191a, roughness: 1, side: THREE.DoubleSide })), blk: number[] = [], bo = left ? -10 : 2;
-  quadTo(blk, Q(24, bo, 0), Q(L, bo, 0), Q(L, bo, yLow(L) - 0.8), Q(24, bo, yLow(24) - 0.8)); quadTo(blk, Q(L, bo, 0), Q(D, bo, 0), Q(D, bo, 39), Q(L, bo, 39));
+  { const l = x.line(24, L, 0.8); for (let j = 1; j < l.length; j++) quadTo(blk, Q(l[j - 1][0], bo, 0), Q(l[j][0], bo, 0), Q(l[j][0], bo, l[j][1]), Q(l[j - 1][0], bo, l[j - 1][1])); } quadTo(blk, Q(L, bo, 0), Q(D, bo, 0), Q(D, bo, 41.6), Q(L, bo, 41.6));
   tri(blk, depth, { cast: false });
 }

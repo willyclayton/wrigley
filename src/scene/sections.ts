@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { fromEarly, type P2, type Station } from './geom';
 import * as park from './park';
 import * as early from './parkEarly';
+import { oldFront } from './foul';
 
 // Where in the stands a spot is, in the words and numbers of its year (research/catalog/tickets.md).
 //   2019 on: sections, lettered in blocks on the seating map of the club's 2025 media guide; the same numbers are assumed back to the
@@ -29,13 +30,13 @@ function line(st: Station[]) {
     let best = 1e9, out: { s: number; d: number; D: number } | null = null, was: { o: number; d: number; D: number } | null = null;
     st.forEach((q, i) => {
       const { dir, D } = sdir(q), x = u - q.a[0], y = v - q.a[1], d = x * dir[0] + y * dir[1], o = x * dir[1] - y * dir[0]; // o: to one side of the line through the station
-      if (was && d > -12 && d < D + 12 && (was.o <= 0) !== (o <= 0) && Math.abs(was.o - o) < best) { const f = was.o / (was.o - o); best = Math.abs(was.o - o); out = { s: cum[i - 1] + (cum[i] - cum[i - 1]) * f, d: was.d + (d - was.d) * f, D: was.D + (D - was.D) * f }; }
+      if (was && d > -32 && d < D + 12 && (was.o <= 0) !== (o <= 0) && Math.abs(was.o - o) < best) { const f = was.o / (was.o - o); best = Math.abs(was.o - o); out = { s: cum[i - 1] + (cum[i] - cum[i - 1]) * f, d: was.d + (d - was.d) * f, D: was.D + (D - was.D) * f }; }
       was = { o, d, D };
     });
     return out;
   };
   const near = (f: (s: Station) => number) => cum[st.reduce((b, s, i) => (f(s) < f(st[b]) ? i : b), 0)];
-  return { at, marks: [0, near(s => (s.a[0] < 0 ? Math.abs(s.a[1] - 90) : 1e9)), near(s => Math.abs(s.a[0] - s.a[1])), near(s => (s.a[1] < 0 ? Math.abs(s.a[0] - 90) : 1e9)), cum[cum.length - 1]] as Run };
+  return { at, marks: [0, near(s => (s.a[0] < 0 ? Math.abs(s.a[1] - 90) : 1e9)), near(s => Math.abs(s.a[0] - s.a[1])), near(s => (s.a[1] < 0 ? Math.abs(s.a[0] - 90) : 1e9)), cum[cum.length - 1]] as Run, front: (d: number) => oldFront(st[cum.reduce((b, c, i) => (Math.abs(c - d) < Math.abs(cum[b] - d) ? i : b), 0)]) };
 }
 let modern: ReturnType<typeof line> | null = null, old: ReturnType<typeof line> | null = null;
 const place = (s: number, m: Run, r: Run) => { let i = 0; while (i < 3 && s > m[i + 1]) i++; const k = Math.min(1, Math.max(0, (s - m[i]) / Math.max(1, m[i + 1] - m[i]))); return r[i] + (r[i + 1] - r[i]) * k; };
@@ -52,9 +53,9 @@ export function spotAt(p: THREE.Vector3, feature: string, year: number): Spot | 
   }
   const up = feature === 'upperDeck'; if (!up && feature !== 'lowerDeck') return null;
   const L = year < 1923 ? (old ??= line(early.standStations())) : (modern ??= line(park.standStations())), q = L.at(u, v); if (!q) return null;
-  // the cross-aisle parts the boxes from the seats behind: 30% of the way back in the lower deck (park.ts crossA), 9 ft up the upper one
-  const cross = year < 1923 ? early.CROSS : (year < 1927 ? q.D - 30 : Math.min(120, q.D * 0.68)) * 0.3, front = up ? p.y < 60 : q.d < cross + 3;
-  let tier: Tier = up ? (front ? 'upperBox' : 'upper') : front ? (q.d < cross * 0.48 ? 'club' : 'field') : q.d < cross + 5 + 17 ? 'terraceBox' : 'terrace';
+  // the cross-aisle parts the boxes from the seats behind: in the lower deck 26 ft behind the old front, 30 from 2018 (foul.ts bowl), 9 ft up the upper one
+  const cross = year < 1923 ? early.CROSS : L.front(q.s) + (year < 2018 ? 26 : 30), front = up ? p.y < 60 : q.d < cross + 3;
+  let tier: Tier = up ? (front ? 'upperBox' : 'upper') : front ? (q.d < cross * 0.48 ? 'club' : 'field') : q.d < cross + (year < 1923 ? 22 : 37) ? 'terraceBox' : 'terrace';
   const where = side(q.s, L.marks); let num = '';
   if (year >= 1983) {
     if (tier === 'club' && year < 2019) { const n = place(q.s, L.marks, AISLES.club); if (n < 8 || n > 34) tier = 'field'; }

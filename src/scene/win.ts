@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SONG_UP, holdsFlag, humansReady, palmIn } from './humans';
 import { crowdSong, crowdWave, personNumber, walkClock, type CrowdInfo, type Near } from './seating';
 import * as T from './textures';
@@ -51,12 +52,13 @@ export function lightShow(t: number, beat: number, calm: boolean): { bank: numbe
 }
 
 /** A W in the lamps of a rack, three rows of round lamps: nine columns of them. `pitch`: feet from lamp to lamp. */
-export function rackW(pitch: number, h: number): THREE.Mesh {
+/** xs: where the nine columns of lamps it is written on stand. */
+export function rackW(xs: number[], pitch: number, h: number): THREE.Mesh {
   const tex = T.canvasTex('rackW', 576, 192, (c, w, hh) => {
     c.clearRect(0, 0, w, hh); const s = w / 9;
     ['X...X...X', '.X.X.X.X.', '..X...X..'].forEach((r, j) => r.split('').forEach((ch, i) => { if (ch !== 'X') return; const x = (i + 0.5) * s, y = (j + 0.5) * s, g = c.createRadialGradient(x, y, 2, x, y, s * 0.7); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.42, 'rgba(255,250,235,1)'); g.addColorStop(0.6, 'rgba(255,240,210,0.35)'); g.addColorStop(1, 'rgba(255,240,210,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, s * 0.7, 0, 7); c.fill(); }));
   }, false);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(pitch * 9, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 })); m.renderOrder = 7; return m;
+  const m = new THREE.Mesh(mergeGeometries(xs.map((x, i) => { const p = new THREE.PlaneGeometry(pitch, h), uv = p.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setX(j, (uv.getX(j) + i) / 9); p.translate(x, 0, 0); return p; }))!, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 })); m.renderOrder = 7; return m;
 }
 
 /** Words on a board of amber lamps, as under the scoreboard in 1997. */

@@ -3,7 +3,7 @@ import { setupTest } from './ui/test';
 import { device } from './scene/device';
 import { spotAt, spotWords } from './scene/sections';
 import { setupSound } from './ui/sound';
-import { seat, seatEarly, Walk, walkFor } from './scene/arrival';
+import { seatEarly, seatOf, Walk, walkFor } from './scene/arrival';
 import { fareFor, fareNote, fareWords } from './data/tickets';
 import { boardClub } from './scene/boards';
 import '@fontsource/fraunces/latin-500.css';
@@ -1023,7 +1023,7 @@ function readyTicket() {
   const y = engine.viewYear, g = featured(y), fare = fareFor(y), button = $('#walk-ticket');
   button.textContent = fareWords(y); button.title = fareNote(y) || 'Look at your ticket'; $<HTMLButtonElement>('#walk-ticket').disabled = !fare || !g;
   if (!fare || !g || stubYear === y) return; stubYear = y;
-  const at = y < 1923 ? fromEarly(V(...seatEarly)) : V(...seat), lg = logoFor(y), logo = lg && fare.look !== 'stub' && fare.look !== 'plain' ? new Image() : null;
+  const at = y < 1923 ? fromEarly(V(...seatEarly)) : V(...seatOf(y)), lg = logoFor(y), logo = lg && fare.look !== 'stub' && fare.look !== 'plain' ? new Image() : null;
   const make = () => { if (stubYear !== y) return; engine.ticket.set({ fare, year: y, date: g.date, dow: g.dow, start: firstPitch(g), visitor: boardClub(g.vis, y), game: seasons.get(y)!.games.indexOf(g) + 1, num: spotAt(at, 'lowerDeck', y)?.num ?? '', logo: logo?.naturalWidth ? logo : null, park: parkName(y) }); engine.requestRender(); };
   if (logo && lg) { logo.onload = logo.onerror = make; logo.src = BASE + lg.file; } else make();
 }
@@ -1199,8 +1199,8 @@ type Chapter = { photo:string; view:string; title:string; note:string; seconds:n
 const walk25 = walkFor(LAST_YEAR);
 const chapters: Chapter[] = [
   {photo:'marquee-snapshot-1939',view:'marquee',title:'Meet at the marquee',note:'Start at Clark and Addison. Drag at any time to look around.',seconds:6,walk:[0,27]},
-  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Cross the concourse and follow the light up the stairs.',seconds:7,walk:[walk25.length-99.7,walk25.length-57.7]},
-  {photo:'cubs-park-crowd-panorama-1929',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[walk25.length-57.7,walk25.length],settle:5},
+  {photo:'aerial-postcard-tichnor',view:'concourse',title:'Under the grandstand',note:'Cross the concourse and follow the light up the stairs.',seconds:7,walk:[walk25.length-walk25.foot-44.5,walk25.length-walk25.foot-2.5]},
+  {photo:'cubs-park-crowd-panorama-1929',view:'seat',title:'Behind home plate',note:'The field opens up just past the last step. Settle in and watch the next pitch.',seconds:16,walk:[walk25.length-walk25.foot-2.5,walk25.length],settle:5},
   {photo:'home-plate-action-1930',view:'plate',title:'On the field',note:'This is a real game from the season, play by play, with the real lineups on the boards.',seconds:8,pan:10},
   {photo:'grandstand-from-right-1997',view:'bleachers',title:'In the bleachers',note:'Sit above the ivy in the outfield and look back at home plate.',seconds:7,pan:-16},
   {photo:'bleacher-gate-2007',view:'wavelandSt',title:'Beyond the ivy',note:'On Waveland Avenue, even a spot on the sidewalk comes with a chance to catch a home run.',seconds:6,pan:14},

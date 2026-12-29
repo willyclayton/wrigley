@@ -149,12 +149,15 @@ must('lights_fragment_maps', 'clearcoatRadiance += getIBLRadiance( geometryViewD
   const src = chunk.lights_fragment_begin, a = src.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = src.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
   if (a < 0 || b < a) throw new Error('light.ts: three.js chunk changed: lights_fragment_begin (sun)');
   chunk.lights_fragment_begin = src.slice(0, a) + /* glsl */`
+#ifndef SUN_EDGE
+#define SUN_EDGE 0.0 // how far round from the sun a surface is still lit by it (hair: humans.ts), and so must look up its shadow
+#endif
 #if NUM_DIR_LIGHTS == 2 && defined( RE_Direct )
 	{
 		DirectionalLight sun = directionalLights[ 0 ];
 		getDirectionalLightInfo( sun, directLight );
 		#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
-		if ( receiveShadow && dot( geometryNormal, sun.direction ) > 0.0 ) {
+		if ( receiveShadow && dot( geometryNormal, sun.direction ) > SUN_EDGE ) {
 			DirectionalLightShadow s0 = directionalLightShadows[ 0 ], s1 = directionalLightShadows[ 1 ];
 			vec3 nc = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
 			vec2 ed = smoothstep( vec2( 0.0 ), vec2( 0.08 ), nc.xy ) * smoothstep( vec2( 0.0 ), vec2( 0.08 ), 1.0 - nc.xy );

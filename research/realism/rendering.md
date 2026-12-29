@@ -210,3 +210,26 @@ Measured with `tools/var.cjs` (one page, several light settings), `tools/patch.p
   cumulus where the photograph is clear, solid green panels beside the upper stand where it has chain-link, and lighter grass.
 - Readings from the older shots still to act on: 1970, the row on Sheffield should be dark red-brown; 2016 at dusk, the rear wall and arches
   are too white; 2024, the road is too dark and brown (photograph about 166 165 162).
+
+## Measuring the stand: methods and traps (28 December 2026)
+
+Results are in `inside.md`; this is how they were got.
+
+- **Check a picture's shape first.** The 2007 corner photograph (Highsmith 64239) is squeezed about 8% vertically: its round Cubs logo measures 25.15 by 27.76 px (0.906) where the solved camera predicts 0.832. A fit with square pixels gave a 44.45 ft wall and a 74 ft eave, both wrong. With a free vertical scale of 0.924 the fit is good to 1.08 px and gives 48.1 ft. Use a known circle before trusting heights.
+- **Do not blame the camera for a height that disagrees.** The north-east aerial kept giving a lower roof; the wall was stretched to cover the gap, and the render then showed a blank band the photograph lacks. Refitted with walls of 43.0 and 48.1 ft its error fell from 7.45 to 6.83 px.
+- **Meet the ray with the right plane.** A dugout or a deck sign read at an assumed height lands feet away. Intersect with the vertical face it hangs on.
+- **Rows of seats give the slope.** Fitting many rows together, with their direction free, gave 1.0 px and a rake of 0.192; station lines from the plan gave wrong rakes.
+- **Two photographs beat one**: the light banks come from 2012 and June 2022 together.
+- **Seams**: `seam.py` turned the dark roof section's edges in several crops into places round the stand (0.410 and 0.583).
+- **Not usable**: the 1997 view (would not solve twice; only what is seen counts), the sides of the August 2018 panorama, the 1970 slide for the third-base side. The 1988 and 1995 cameras solve to heights that fit only if they stood nearer (about 135 and 85 ft): unproven, so the 1988 view cannot be compared.
+
+### Faults found on the way
+
+- **Gold stripe on heads.** Hair is lit a little past the edge of shade, but the shadow was looked up only on the sunlit side. `SUN_EDGE` in `light.ts` and `humans.ts` now sets both.
+- **Sun leaks**: `scripts/sunleak.mjs <year>` looks for sunlit slivers. Eight years checked: 0.1-0.3 ft at a wall joint and some deck ends. No fix needed.
+- **No daylight behind the lower stand**: a two-sided sheet filled the back up to the wall's top. Opening it showed the wall's top beam had only one face; it now has an inside one.
+- **A sign cut short or blank**: (1) the deck depth is stored per station, so a station made in between must be given its depth or the piece slides behind the rim; (2) a texture that does not repeat needs coordinates within 0 to 1.
+- **A face colour that would not take**: buildings dated 1990 or later were styled before the `LOOK` table was read. The table now wins.
+- **`holes.mjs` since the back was opened** reports the facade's dark back wall (`facade.ts`, colour 141a19) and `back16`. Those are the daylight openings. "Floating" pieces at u -329 or 488 are the edge of its grid. Run on 1925, 1970, 1997, 2007, 2012, 2022 and 2025: nothing else but 65 px at the edge of the 1970 scoreboard.
+
+The haze hides whether Hawthorne House stands beside the clubs in the 2012 photograph, so it is kept.

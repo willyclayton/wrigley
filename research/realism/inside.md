@@ -93,10 +93,10 @@ The 2024 view on this branch went from 1,444 to 1,488 calls when the last `reali
 
 ## Seen in photographs, not changed
 
-- On-deck circles: 1970 and 1995 put them near (24, -11) and (-12.5, 23.5), 4 to 4.7 ft in radius. The model has (37, -22) and (-22, 37), 2.6 ft. See the request below.
+- (Done 28 December 2026, see the last section.) On-deck circles: 1970 and 1995 put them near (24, -11) and (-12.5, 23.5), 4 to 4.7 ft in radius. The model has (37, -22) and (-22, 37), 2.6 ft. See the request below.
 - 1970 coaches' boxes: first base u 68-87, 13 ft out; third base v 69.7-89.2, 18-22 ft out.
 - 1970 bullpen rubbers lie further from the foul line than the model's. White gates beside the 1970 dugout are not modelled. The first-base wall may stand several feet too far out near u = 105-130.
-- 2022 wall near home: about 33-35 ft from the line on the third-base side (model 52-55) and about 41 ft on the first-base side (model 47-49). Moving it moves the lower seats, which belong to the lead.
+- (Done, same section.) 2022 wall near home: about 33-35 ft from the line on the third-base side (model 52-55) and about 41 ft on the first-base side (model 47-49). Moving it moves the lower seats, which belong to the lead.
 - 2005 shows a second, fainter set of mowing bands.
 - The 2022 aerials show an empty park. The model shows a game day on purpose.
 
@@ -113,3 +113,62 @@ The 2024 view on this branch went from 1,444 to 1,488 calls when the last `reali
 - `src/scene/plays.ts` (about lines 847, 893 and 1019) and `src/scene/players.ts` (line 31): the on-deck batter stands by the old circle. Move them together with the circle in `textures.ts`.
 - `src/scene/park.ts`, for the lead: in 1970 pale triangular sheets show under the upper deck, and in 1995 a short grey wall behind the bleachers ends abruptly. Both are in the old build too.
 - `src/scene/park.ts` on `realism`: the inner wall under the bleacher seats rises over the terrace from 2015, and the two-sided drawing makes it visible. It is fixed here and comes with the merge.
+
+## The stand measured from solved photographs (28 December 2026)
+
+Distances in feet, home plate at the origin, +u toward right field, +v toward left. Cameras are in `tools/solved.json`; how they were solved is in `rendering.md`. "Held" marks a year with no photograph: an assumption.
+
+### Foul ground, front wall and dugouts
+
+- **First-base wall before 2018**, from the May 1970 slide: foot at (44.3,-52.8), (69.9,-50.2), (76.3,-47.5), (124.2,-37.9), (163.5,-27.8), (195.3,-20.7), (223.4,-13.8), (274.1,-6.8), (341.7,-0.4). Mirrored for third base and held 1923-2017.
+- **From 2018**, from the 17 June 2022 aerial: `NOW` in `src/scene/foul.ts`; backstop about 40 ft (±3) from the plate; track 7.5-10 ft wide at the wall. The third-base rail is a mirror.
+- **Behind home**: three rows after 2003 (8 ft 8 in closer), about 3 ft more by 2013. How far round those rows ran is an assumption.
+- **Visitors' dugout, 2012**: roof u 21.4-92.6; an unroofed bench area with a green rail u 93-105 (not drawn); wall 105-118; rolled tarp u 118.6-171.4, 3 ft thick, "Invesco" four times on its cover; green box post at the home end u 24-27; a white panel with a purple cross u 14-24, its text mostly unreadable (not drawn). The span [22, 93] is held 1978-2017 and mirrored.
+- **Circles and boxes**: 1970 on-deck circles and dirt coaches' boxes; home circle radius 16.5 ft to 2014, 14.3 ft in 2018. When the dirt went (circles 1997-2004, boxes 1970-97) is not known.
+
+### Lower bowl
+
+- `first-base-grandstand-2012.jpg`: rows run at 13.7°, parallel to the wall. Boxes rise 0.17-0.19, terrace 0.33. Seat tops at the cross-aisle are 18 ft up at 73 ft from the wall, 29.8 at 109, about 34 at 112; the floor is 1.6-2 ft lower. The old straight section was 4-5.5 ft too high through the middle.
+- The cross-aisle keeps almost the same place on the ground in every year, measured from the OLD front line. Only its height and the slope of the boxes change.
+- From 2018 (June 2022 aerial): aisle front about 39 ft from the new wall, about 9.2 ft up; boxes 0.15, then 0.19.
+- The 2012 section is held 1923-2017 all round. Whether it is shallower behind home is not known.
+
+### Upper deck, roof and street wall
+
+- Street wall 48.1 ft to the top of the green rim (2007 photograph 47.5-48.8; free fit of the 2022 aerial 48.0), top chord's lower edge 43.0, mezzanine beam 25.0-26.9. The model had 45.8.
+- The roof sags 4-6 ft near home: ridge 91.3-92.8 there, 95.5-97 at the right-field end (`aerial-from-center-field-2022.jpg`). Rear eave behind home 79-81 (2007) and about 84 (2022, longer reach).
+- Rake 0.55 on the wings (last-row seat tops 84-84.5 in 2012). The 0.475 behind home is inferred from eave and ridge, not read.
+- Columns 38.4 ft apart, halfway up the deck, none at its front.
+- **Daylight.** From 1923 the back of the stand is open above the last lower row (1997, 2012, 2025), and so is the right-field end above about 25 ft (2012). The model had a closed sheet at the back and 42 ft end walls. The left-field end and the years before 2012 are assumptions. The chain-link rail at the end is not drawn.
+
+### Light banks
+
+Six banks, from the 2012 photograph and the June 2022 aerial triangulated together, good to about 3 ft along the roof and 2 ft in height. Tops 125-128 ft, post feet 97.7-101 on the first-base side and 93-97 on the third-base side; posts 18.5-19.3 ft apart. The 2007 photograph gives tops of about 121: open.
+
+Lamps: even rows of white round shells to 2022. In the 2025 photograph, three rows of black discs with pale rims, fanned, four to a bay in the two banks nearer home and five in the end bank. LED is drawn from 2023: the June 2022 aerials show the old lamps and the first light show was on 10 April 2023. The right-field side is taken to match.
+
+### Mezzanine
+
+Open boxes, t 0.12 to 0.88 of the way round (in 2012 they stop between the columns at u 269.6 and 232.5).
+
+| Years | Photograph | What it shows |
+|---|---|---|
+| 1989-2011 | `grandstand-from-right-1997.jpg` | pale grey rim, cream wall with dark doorways, boxes full |
+| 2012-24 | `first-base-grandstand-2012.jpg` | green rim 38.7-41.1 ft up, windows from 46-47 to 49 ft, three small ones every 9.6 ft between cream piers; an Audi sign on the rim, one line unread |
+| 2025 | `grandstand-after-game-2025.jpg` | dark rim, wide panes that reflect the sky |
+
+The change years between photographs are assumptions.
+
+### Boards, flags and the clubs behind right field
+
+- **2012 deck front, right field** (held to 2014): StubHub u 307-277; black score strip 277-208 with eight roundels; Liberty Mutual 207-170; 48-52 ft up. The score's second line cannot be read and is left out.
+- **Roof flags**: blue in 2012 (to 2015); red, navy, white and green in 1997.
+- **3617 and 3619 N Sheffield**: pale stone fronts, brick sides, dark green seats, no trees before them (2012 and June 2022). In 2012 a green box lettered "wrigleyrooftops.com" stands over each stand; June 2022 shows none and two stairs. The change is put at 2017, the midpoint.
+
+### Still different
+
+- 2012: dugout roof too white and unlettered; full crowd against an empty stand after the game.
+- 2022: dormers near first base are plain sheds, ours have arched ends; the open strip under the eave should be taller and paler; the works crane's boom is up in ours and not in the north-east aerial.
+- 1951: dormers have flat white sides and more arches; ours shows red awnings where none can be seen.
+- 2007: green shed on the terrace missing; mezzanine windows should be pale in white frames.
+- Not yet compared in a render: the seat, stair and aisle views of 1930, 2012 and 2025, and the press box.

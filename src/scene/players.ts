@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onDeck } from './foul';
 import { V, hash } from './geom';
 import { gearFor } from './uniforms';
 import { ActorState, BOX, Frame, Game, PlaysFile, SPOTS, THROWN, faceDir, mound, pitchTo, throwFace } from './plays';
@@ -28,7 +29,7 @@ function loopFrame(t: number, pseed: number, bseed: number, year: number): Frame
     rel > 1.75 && rel < 3.3 ? at('h2', 1, 'throw', ...SPOTS[2], faceDir(throwFace([1, 1], false)), false, { pos: 2, rel: rel - THROWN }) : at('h2', 1, rel > -3 && rel < 1.2 || rel > 4 ? 'catcher' : 'stand', ...SPOTS[2], faceAt(-3.3, -3.3, 60, 60), false, { pos: 2 }),
     ...[3, 4, 5, 6, 7, 8, 9].map(p => at('h' + p, 1, set ? 'readySet' : p >= 7 ? 'outfield' : 'ready', ...SPOTS[p], faceAt(...SPOTS[p], 0.6, 0.6), false, { pos: p, how: 'wait' })),
     at('v1', 0, 'bat', 0.7 - BOX * s, 0.7 + BOX * s, faceAt(0.7 - BOX * s, 0.7 + BOX * s, 0.7, 0.7), bl, { rel, how: 'take' }),
-    at('v2', 0, 'ondeck', 37, -22, faceAt(37, -22, 0, 0)),
+    at('v2', 0, 'ondeck', ...onDeck(year, 0), faceAt(...onDeck(year, 0), 0, 0)),
   ];
   const res = { actors, ball: null, cheer: 0, line: [[], []], rel, hud: { inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, score: [0, 0], bases: [null, null, null, null], batter: '', pitcher: '', text: '', reconstructed: false, phase: 'pre' }, strike: rel > 0.62 && rel < 1.7, wait: { since: rel < 0 ? rel + 10 : rel, next: rel < 0 ? -rel : 10 - rel, n: 1 } } as unknown as Frame;
   pitchTo(res, 'h1', 'h2', 'C', rel, year); return res;
@@ -66,7 +67,7 @@ export function buildPlayers(year: number, lu: Lineup | null, bench: number[][] 
   const extras: { [k in 'plate' | 'umps' | 'coaches' | 'homeCoaches' | 'bench' | 'pens']: Extra[] } = { plate: [], umps: [], coaches: [], homeCoaches: [], bench: [], pens: [] };
   let n = 0;
   const extra = (u: number, v: number, pose: string, home: boolean, fu: number, fv: number, role: Role, as: string, y = 0): Extra => { n++; const seed = 300 + n + year; return { a: { id: 'x' + n, team: home ? 1 : 0, pose, u, v, face: faceAt(u, v, fu, fv), lefty: isLefty(pose, seed) }, role, seed, player: { who: '', role: as, team: teams[home ? 1 : 0] }, y }; };
-  for (const home of [false, true]) extras[home ? 'homeCoaches' : 'coaches'].push(extra(85, -19, 'coach', home, 20, 20, 'coach', 'First-base coach'), extra(-19, 85, 'coach', home, 20, 20, 'coach', 'Third-base coach'));
+  for (const home of [false, true]) extras[home ? 'homeCoaches' : 'coaches'].push(extra(82, -18.5, 'coach', home, 20, 20, 'coach', 'First-base coach'), extra(-18.5, 82, 'coach', home, 20, 20, 'coach', 'Third-base coach'));
   // umpires: two-man crews into the early 1930s, three until 1952, four since
   extras.plate.push(extra(-6.1, year < 1921 ? -6.1 : -5.6, 'umpire', true, 60, 60, 'plate', 'Home-plate umpire'));
   extras.umps.push(extra(99, -7, 'umpStand', true, 40, 40, 'ump', year < 1933 ? 'Base umpire' : 'First-base umpire'));

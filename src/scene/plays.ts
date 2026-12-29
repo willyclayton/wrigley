@@ -1,6 +1,14 @@
 /** The same hash as geom.ts, kept here so this file has no imports (node can run it for checks). */
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
+/** The next batter's mat, first-base side then third. In 1988 the Cubs' stood at (-43.5, 4.5), on the edge of the dirt under the wall
+ *  (public/photos/sandberg-at-bat-1988.jpg, fitted camera); it has come in with the wall since, on the dirt in front of it (2018 and 2022
+ *  photographs). The visitors' is held to mirror it. */
+export function onDeck(year: number, side: 0 | 1): [number, number] {
+  if (year < 1923) return side === 0 ? [37, -22] : [-22, 37];
+  const [d, o] = year >= 2018 ? [18, 30] : year >= 2013 ? [5, 33.5] : year >= 2004 ? [5, 36] : [4.5, 43.5];
+  return side === 0 ? [d, -o] : [-o, d];
+}
 // ---------------------------------------------------------------------------------------------
 // The featured game, play by play, from Retrosheet's event files (scripts/build-plays.mjs writes public/data/plays/<year>.json).
 // The information used here was obtained free of charge from and is copyrighted by Retrosheet (www.retrosheet.org).
@@ -844,7 +852,7 @@ export class Game {
         if (k >= 1) this.pitched(res, 1, 'C', rel, Math.floor((t - first.t0 + 150) / 13), t);
       }
       if (t >= first.t0 - 40) {   // the first batter out of the dugout to the on-deck circle
-        const od: P2 = first.half === 0 ? [37, -22] : [-22, 37], from = this.dugout(first.half), k = (t - first.t0 + 40) / (dist(from, od) / 5), q = lerp(from, od, ramp(k, 10));
+        const od: P2 = onDeck(this.year, first.half === 0 ? 0 : 1), from = this.dugout(first.half), k = (t - first.t0 + 40) / (dist(from, od) / 5), q = lerp(from, od, ramp(k, 10));
         push({ id: first.batter, team: first.half, pose: k < 1 ? 'walk' : 'ondeck', u: q[0], v: q[1], face: k < 1 ? faceTo(from, od) : faceTo(od, [0, 0]), lefty: this.batsLeft(first.batter, this.fielder(1, 1, 0)) });
       }
       res.line = [[], []]; hud.score = [0, 0]; return res;
@@ -890,7 +898,7 @@ export class Game {
       // everyone leaves from where he stood at the last out; the next half's first batter to the on-deck circle, out of the
       // dugout if he was not on the field (a pinch hitter, a designated hitter). He was drawn there from the start, so a
       // fielder who led off the next half stood in two places at once.
-      const od: P2 = next?.half === 0 ? [37, -22] : [-22, 37], lefty = next ? this.batsLeft(next.batter, newP) : false;
+      const od: P2 = onDeck(this.year, next?.half === 0 ? 0 : 1), lefty = next ? this.batsLeft(next.batter, newP) : false;
       // the other side runs out, each man at a run once the first is off (sooner in a short break, so all are out four
       // seconds before the first pitch); the pitcher throws his warm-ups once he and the catcher are in place. One of them
       // still out at the last out (a runner left on base) goes in first, and out once he is in, if there is time; if not,
@@ -1016,7 +1024,7 @@ export class Game {
     // the batter: walks up from the on-deck circle, bats, then runs, walks or trots off (his track: a play's, or the trail
     // of a walk or a strikeout)
     const bat = pa.batter, bl = this.batsLeft(bat, pitcher), side = bl ? -1 : 1, box: P2 = [0.7 - BOX * side, 0.7 + BOX * side];
-    const od: P2 = half === 0 ? [37, -22] : [-22, 37], fin = pa.events[pa.events.length - 1], finDone = fin.ev.pa && t >= fin.tSettled;
+    const od: P2 = onDeck(this.year, half === 0 ? 0 : 1), fin = pa.events[pa.events.length - 1], finDone = fin.ev.pa && t >= fin.tSettled;
     // (the batter is marked shown only when drawn here: one who has reached base is drawn with the runners once his track
     // ends; marked from the start, he vanished from the bag until the next man came up)
     const shown = new Set<string>();

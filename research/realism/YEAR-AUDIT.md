@@ -169,9 +169,9 @@ Pixel positions are in the photo as shown in the pair (1280 wide unless noted). 
 - **D20. Roof signs beyond left field (1951).** 1951 aerial (365,178 of 1024): two pale boards on the roof of the turreted house at Waveland and Kenmore. Model: missing. The wording cannot be read. `context.ts` roof boards.
 - **D21. 1914 house beyond left field.** w14 (900,440): brown brick with square-headed windows and wide shed dormers, and two white boards, "UNIVERSAL PORTLAND CEMENT / USED IN FEDERAL BALL PARK" and "BLOME SINEK CO. / BUILDING CONSTRUCTION". Model: bright red brick, arched windows, small gabled dormers, no boards. `houses.ts`, `earlyOutside.ts`.
 - **D22. 1914 left-field foul pole and dirt.** w14: no white pole in front of the house, and grass right up to the stand with no dirt strip or warm-up circle. Model: has all three. `parkEarly.ts`.
-- **D23. Sheffield row (1970).** c70: dark red-brown bay fronts with a gap and a tree at (570,300). Model: an unbroken pale grey row and a conical turret at the left. `houses.ts`, `context.ts`.
-- **D24. Foul ground in right field (1970).** c70 (900,470): grass runs to the foot of the wall; the dugout roof is level with the first row. Model: a dirt strip along the wall and a dugout that stands out on the field under a white roof. `park.ts` diamond.
-- **D25. Columns and daylight under the roofs (1970, 2004, 2012, 2025).** Photos: pale columns, and a strip of daylight behind the last row on both decks. Model: dark columns, closed and black at the back. `park.ts`.
+- **D23. Sheffield row (1970).** c70: dark red-brown bay fronts with a gap and a tree at (570,300). Model: an unbroken pale grey row and a conical turret at the left. `houses.ts`, `context.ts`. **Done 28 December 2026, dated to the slide; left: brick a little too red, trees too sparse.**
+- **D24. Foul ground in right field (1970).** c70 (900,470): grass runs to the foot of the wall; the dugout roof is level with the first row. Model: a dirt strip along the wall and a dugout that stands out on the field under a white roof. `park.ts` diamond. **Done for all years (`foul.ts`); left: the gates in the wall and the unroofed bench area.**
+- **D25. Columns and daylight under the roofs (1970, 2004, 2012, 2025).** Photos: pale columns, and a strip of daylight behind the last row on both decks. Model: dark columns, closed and black at the back. `park.ts`. **Done, agrees with 2012 and 2025 in renders.**
 - **D26. Angled flagpole passes through the marquee (2015-25).** c19 (fitted) (575,1390 of the pair), c25: a pole tip shows on the lettering; the poles are more and steeper than the photo's two pairs. `upperRear.ts` angledPoles.
 - **D27. Gallagher Way pylon (2018-25).** w24 (165,340) and the 2018 plaza photo. Model: not in the view. `plaza.ts`.
 - **D28. Plaza paving (2017-25).** c25, 8465, 8506: dark and buff bands in a grid, herringbone fields, a curved drain between two concrete curbs. Model: one even brick field. `plaza.ts`, `context.ts`.
@@ -242,3 +242,11 @@ Changed on the local branch `realism`, not published. Evidence is in `rendering.
 - **Seen, not done**: the crop list at the end of `rendering.md`.
 - **Not settled**: wall about 5 ft inside the real one at bays 43 to 48; west piers 6 to 9 ft north of the real ones at bays 13 to 18; cornice overhang (about 4 ft in the photograph, 1.2 to 1.3 in the model); a dormer at bay 1 in 2022.
 - **Side views rendered without regressions**: 1951, 2012 by day and night, 2018, 2024. Other years were not rendered after these changes.
+
+### Second batch, 28 December 2026 (local branch, not published)
+
+- **Done, checked in renders**: D25; lower bowl section, dugouts, tarp, deck boards and flags of 2012; the clubs at 3617-19 N Sheffield; street wall, roof and lamp banks; the red-orange message of 2007.
+- **Done, only partly checked**: D23, D24; mezzanine; LED lamps from 2023.
+- **Loaded without page errors**: 1925, 1997, 2012, 2022, 2025.
+- **Still different**: the list at the end of `inside.md`.
+- **Limit**: 49 of the 112 years have no photograph. They hold the last state seen, marked as an assumption.
