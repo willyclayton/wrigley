@@ -48,9 +48,9 @@ const corner: P3[] = [[-206, -206, 5.8], [-199, -199, 5.8], [-174, -176.5, 5.8],
 const ROUTES: Record<'early' | 'cut' | 'booths' | 'main' | 'now' | 'now18', { gate: P3; pts: P3[] }> = {
   // 1914-22: through the open steel frame at the back of the stand, straight on to the stairs behind the old plate
   early: { gate: [-86.1, -108.8, 5.4], pts: [
-    [-130.5, -168.1, 5.4], [-117.3, -150.5, 5.4], [-102.3, -130.4, 5.4], [-86.1, -108.8, 5.4], [-75.4, -94.3, 5.4], [-66.4, -82.2, 5.4],
-    [-60.4, -74.3, 5.4], // foot of the stairs
-    [-58.9, -72.3, 6], [-54.3, -66.3, 9.8], [-50.3, -60.6, 13.6], [-48.5, -58.2, 14.6], [-47.6, -56.4, 14.6], // cross-aisle
+    [-130.5, -168.1, 5.4], [-117.3, -150.5, 5.4], [-102.3, -130.4, 5.4], [-86.1, -108.8, 5.4], [-75, -94.6, 5.4], [-65.4, -83, 5.4],
+    [-59.4, -75.1, 5.4], // foot of the stairs
+    [-57.9, -73.1, 6], [-53.3, -67.1, 9.8], [-49.3, -61.4, 13.6], [-47.6, -58.8, 14.6], [-47, -56.6, 14.6], // cross-aisle
     [-49.8, -53.5, 14.6], [-48, -49.9, 14.1], [-46.3, -47.6, 13.7], [-48.2, -45.1, 13.45], seatEarly] },
   // 1927-59: the bay under the middle of the marquee is a wall with ticket booths, so in by the open bay west of it
   booths: { gate: [-169.7, -144.9, 5.8], pts: [

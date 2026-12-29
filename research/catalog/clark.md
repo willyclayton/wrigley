@@ -235,6 +235,28 @@ Cornelia meets Clark at s≈-683.
 - Behind Sports World: Addison & Clark (7-8 storeys, masonry base) running 375 ft down the left side.
 - No street trees near the corner.
 
+## The storage warehouse and what stood round it, 1951 (29 December 2026)
+Read off the 1951 aerial with the camera fitted to the whole picture: position (-2429.8, -3772.3, 2065.4) in field feet, hfov 9.94 deg,
+roll -1.64 deg. Good to about 6 ft where the foot of a wall shows. Grid e, n, ft. All of it is in `LOST` in `context.ts`.
+
+| Building | Grid e, n | Height | Notes |
+| --- | --- | --- | --- |
+| Cubs Park Storage | -9,-512 / 73,-505 / 68,-462 / -37,-457 | 5 floors, 58 ft | mid-grey common brick, lighter than the flats; pale roof |
+| Its painted sign | west wall, 27 to 52 ft up | | CUBS PARK / STORAGE CO. on the brick, then a pale panel MOVING / STORAGE; a further line cannot be read |
+| Against its north corner | e -38 to 19, n -455 to -427 | 28 ft | pale roof, low pale front on Clark |
+| South of it | e -8 to 150, n -556 to -489 | about 20 ft | wide pale roof; runs out of the picture |
+| East of it, two sheds | e 109-156, n -490 to -456; e 164-211, n -510 to -449 | about 14 and 18 ft | pale roofs |
+| West of Clark | e -409 to -382, n -193 to -156 | one storey | corner store, pale trim round the parapet |
+| Block at e 119, west wall | n -319 to -293 | 18.5 to 34 ft up | white panel, words not legible, left blank |
+
+- The open lots at the corner are near white, so they are gravel, not cinder. Clark has no street trees from the park to the warehouse.
+- Houses west of Clark on Addison (210328673, 210328679) have dark gabled roofs.
+- **Assumptions**: everything is held from 1914 to 1977-80 unless another year is given; the trees' gap 1930-69, the pale lots 1930-59, the
+  white panel 1938-59, the corner store to 1960.
+- **Seen, not drawn**: a lower pale roof strip behind the stuccoed front (e -47 to -5, n -420 to -401, 20 ft up); the stepped street parapet
+  of the block at e 119.
+- This replaces rows 1, 4 and 6 and E1/E2 above where they put the warehouse further north or a store on the corner itself.
+
 ## Unknown
 
 - The 1923 and 1950 Sanborn sheets have not been obtained (not digitised). Without them, building years for W8-W16 and E1-E4, lot lines and storey counts before 1951 remain UNKNOWN.

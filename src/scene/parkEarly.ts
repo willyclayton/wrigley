@@ -92,15 +92,15 @@ export function buildEarlyPark(year: number, o: ParkOpts): THREE.Group {
   // 1914 construction photograph (research/img/p2/early/1914_grandstand_wp1914png.png; research/catalog/early.md 1.1). Their
   // depth, four rows, is scaled from the same picture (3 to 5). The same spacing round the curve and down the first-base wing,
   // the steps, side walls and rails are assumptions.
-  const HOLE = KNEE, STEPS = 16, RUN = 1.1, FLOOR = BOXY - 0.12, FOOT = AISLE + STEPS * RUN;
+  const CLEAR = 1.3, HOLE = KNEE, STEPS = 16, RUN = 1.1, FLOOR = BOXY - 0.12, FOOT = AISLE + STEPS * RUN;
   const wide = (i: number, j: number) => 9 / dist(at2(st[i], 42), at2(st[j], 42)); // 9 ft, as a share of the bay, at the front of the seats
   const sta: Station[] = [], opens = new Set<number>(), radial = new Set<number>(); // the stations again, with one more at the far side of each opening
   st.forEach((s, i) => {
-    const mid = (j: number): Station => { const f = wide(i, j), q = st[j]; return { a: lerp2(s.a, q.a, f), b: lerp2(s.b, q.b, f), t: s.t + (q.t - s.t) * f }; };
+    const mid = (j: number, ft = 9 + CLEAR): Station => { const f = wide(i, j) * ft / 9, q = st[j]; return { a: lerp2(s.a, q.a, f), b: lerp2(s.b, q.b, f), t: s.t + (q.t - s.t) * f }; };
     const open = i % 2 === 0 && i > 0 && i < st.length - 1;
     if (open && i > 10) { opens.add(sta.length); sta.push(mid(i - 1)); }
     if (i % 3 === 1) radial.add(sta.length);
-    sta.push(s);
+    sta.push(open ? mid(i > 10 ? i - 1 : i + 1, CLEAR) : s); // the near side of an opening stands clear of the column
     if (open && i <= 10) { opens.add(sta.length - 1); sta.push(mid(i + 1)); }
   });
   const spans = (keep: boolean) => { const out: Station[][] = []; for (let i = 0; i < sta.length - 1; i++) { if (opens.has(i) !== keep) continue; const last = out[out.length - 1]; if (last && last[last.length - 1] === sta[i]) last.push(sta[i + 1]); else out.push([sta[i], sta[i + 1]]); } return out; };

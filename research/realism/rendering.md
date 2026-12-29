@@ -302,3 +302,9 @@ Mean colours, photograph against model, June 2022 aerial (R G B, 0-255; green an
 | Left | 99 103 104, 9% green, 18% pale | 80 84 79, 25%, 8% |
 
 Still too green and too few pale roofs in the middle and left bands, and the horizon lacks blue.
+
+### Checks across the years after the shared changes (29 December 2026)
+Stand interiors and street fronts of 1930, 1951, 1970, 1988 and 2012 rendered in sun: no sky through solid walls, no floating pieces, steady
+shadows. 1914, 1922, 1939, 1951, 1970, 2012 and 2022 load without a page error. A pale curved shape under the upper deck before the
+suites is the inside of a roof dormer lit through its arch, not a fault. In 1914-22 the stair openings started exactly on the column lines,
+so half a column stuck through the stair wall; they now start 1.3 ft clear of it.

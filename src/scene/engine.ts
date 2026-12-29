@@ -461,7 +461,7 @@ export class Engine {
   /** Go to a named view as it stands in `year` (the shown year by default). False when the view has no station that year. */
   setView(id: string, instant = false, year = this.viewYear): boolean {
     const v = viewAt(id, year); if (!v) return false;
-    // field-relative views follow the diamond, which sat about 60 ft east and square to the streets before 1923
+    // field-relative views follow the diamond, which sat about 42 ft east and square to the streets before 1923
     const tf = (p: [number, number, number]) => { const q = V(...p); return v.early ? fromEarly(q) : q; };
     const P = tf(v.tall && this.camera.aspect < 1 ? v.tall : v.pos), Lk = tf(v.look);
     if (v.orbit && this.camera.aspect < 1) P.sub(Lk).multiplyScalar(1.3).add(Lk); // step back on a tall screen
