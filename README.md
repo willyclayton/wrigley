@@ -66,6 +66,7 @@ Coordinates are in feet with home plate at the origin, `+u` along the right-fiel
 ## Data and credits
 
 - Map outlines: © OpenStreetMap contributors, ODbL.
+- Building footprints, build years and street center lines round the ballpark: City of Chicago Data Portal (`syp8-uezg`, `pr57-gg9e`), under the city's terms of use. `scripts/build-city.py` makes `public/data/city.json` from them, with OpenStreetMap's alleys, parks and trees.
 - Schedules, results, line-ups, play by play, first pitches and the weather at each game: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 - Photographs: public domain or Creative Commons, credited individually in `public/data/photos.json`.
 - People: made from MakeHuman's body, clothes and hair data, released under CC0 by the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier) and by its community (Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg). The baseball cap, the straw boater and the cup are our own. `scripts/people/build.py` shapes, dresses and poses them, and meshoptimizer (MIT) thins them. No face is meant to be a real person's.

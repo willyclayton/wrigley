@@ -6,13 +6,15 @@ import { DAY } from './daylight';
 import { EXPOSURE, TO_SCENE } from './light';
 import { TOWERS } from '../data/towers';
 import { season } from './trees';
+import { busyAt, city, lots, mask, within } from './lowcity';
 
 // The city beyond the modelled blocks, out to the haze: the land with its street grid, Lincoln Park and the lake; the
 // two- and three-flats, courtyard buildings, shops and garages of Lake View block by block, with their trees; the 'L'
 // embankment; the towers along the lake; and the downtown skyline five miles to the south-south-east.
-// The low city is not modelled building by building. It follows the street grid (Sheffield, Addison and the 323.5 ft by
-// 656 ft blocks round the park) and the Lake View building stock (25 ft lots, brick two- and three-flats, frame cottages,
-// courtyard apartments of the 1910s and '20s, shops along the arterials). The high-rises are real: footprints and heights
+// To 5,900 ft every building stands on its own footprint with its storeys and year from the City of Chicago's survey (lowcity.ts,
+// scripts/build-city.py); brick, roofs, windows and gables are made up in the manner of the 2022 aerials. Past that the low
+// city is repeated blocks: the street grid (Sheffield, Addison and the 323.5 ft by 656 ft blocks round the park) and the Lake
+// View building stock (25 ft lots, brick two- and three-flats, frame cottages, courtyard apartments, shops along the arterials). The high-rises are real: footprints and heights
 // from OpenStreetMap, dates and colours from documents and photographs (src/data/towers.ts, research/catalog/towers.md).
 // Everything here uses its own shader: the renderer's model-edge clipping does not apply to a ShaderMaterial, and the
 // far city must not be cut away there.
@@ -47,6 +49,9 @@ const common = /* glsl */`
   uniform vec3 sun; uniform vec3 haze, hazeL; uniform float fogD; uniform float dayAmb, sunK, night; uniform vec3 sunCol;
   float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+  float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   ${TO_SCENE}
   /** A colour painted for the screen, with the haze over it, as light. */
   vec4 finish(vec3 c, vec3 w) { vec3 r = w - cameraPosition; float f = 1.0 - exp(-length(r) * fogD), s = max(dot(normalize(r), sun), 0.0);
@@ -75,12 +80,11 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
         vec3 n = normalize(vN), c = vC, lamp = vec3(1.0,0.78,0.48); float glow = 0.0; bool rib = abs(vWall.z) < 0.5 && vWall.y < -8.0, high = vWall.z > 2.5 || rib; bool tree = ${kind === 'tree' ? 'true' : 'vWall.z < -0.5'};
         if (tree) { // leaves: clumps of light and dark at three sizes, each fading out where it gets too small to see
           float px = length(fwidth(vW)), f1 = 1.0 - smoothstep(0.5, 1.6, px), f2 = 1.0 - smoothstep(1.6, 5.0, px), f3 = 1.0 - smoothstep(5.0, 16.0, px);
-          vec2 qa = vW.xz * 0.9 + vec2(vW.y * 0.77, -vW.y * 0.61), qb = vW.zx * 0.31 + vec2(-vW.y * 0.27, vW.y * 0.23), qc = vW.xz * 0.115 + vW.y * 0.09;
-          float a = mix(0.5, vn(qa), f1), b = mix(0.5, vn(qb), f2), d = mix(0.5, vn(qc), f3);
+          float a = f1 > 0.0 ? mix(0.5, vn3(vW * 1.15), f1) : 0.5, b = f2 > 0.0 ? mix(0.5, vn3(vW.zxy * 0.42), f2) : 0.5, d = mix(0.5, vn3(vW * 0.14), f3), b2 = f2 > 0.0 ? vn3(vW.zxy * 0.42 + 9.0) : 0.5;
           ${kind === 'tree' ? `// the edge of a crown is ragged and lets the sky through: past the noise nothing is drawn (2022 aerial)
-          float rim = dot(n, normalize(cameraPosition - vW)); if (rim < (0.62 * b + 0.42 * a - 0.12) * (0.25 + 0.75 * f2) * (0.55 + thin) || a * 0.45 + b * 0.55 < thin * 0.55) discard;` : ''}
-          float deep = a * 0.3 + b * 0.45 + d * 0.25; c *= (0.62 + 0.84 * smoothstep(0.16, 0.8, deep)) * mix(vec3(0.90, 0.96, 1.06), vec3(1.06, 1.02, 0.94), smoothstep(0.2, 0.75, deep));
-          n = normalize(n + (vec3(b, d, vn(qb + 9.0)) - 0.5) * 1.5 * f2);
+          float rim = dot(n, normalize(cameraPosition - vW)); if (rim < (0.60 * b + 0.62 * a - 0.12) * (0.25 + 0.75 * f2) * (0.55 + thin) || a * 0.45 + b * 0.55 < thin * 0.55) discard;` : ''}
+          float deep = a * 0.46 + b * 0.32 + d * 0.22; c *= 1.52 * (0.50 + 0.86 * smoothstep(0.16, 0.8, deep)) * mix(vec3(0.93, 0.97, 1.08), vec3(1.04, 1.01, 1.02), smoothstep(0.2, 0.75, deep));
+          n = normalize(n + (vec3(b, d, b2) - 0.5) * 1.9 * f2 + (a - 0.5) * 0.7 * f1);
         } else if (vWall.z < 0.5 && n.y > 0.9) { // flat roofs: patches, ponding and seams
           float fine = 1.0 - smoothstep(2.0, 9.0, length(fwidth(vW)));
           c *= 0.92 + 0.28 * mix(0.5, vn(vW.xz / 13.0) * 0.65 + vn(vW.xz / 3.7) * 0.35, fine);
@@ -98,17 +102,24 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
           vec2 q = vWall.xy, w = max(fwidth(q), vec2(0.01)); float y = mod(q.y - 3.0, 10.5), x = mod(q.x + 0.4, 9.0), bar = clamp((0.45 - min(y, 10.5 - y)) / w.y + 0.5, 0.0, 1.0), post = clamp((0.35 - min(x, 9.0 - x)) / w.x + 0.5, 0.0, 1.0), rail = step(y, 3.6) * 0.45;
           float f = smoothstep(2.0, 6.0, max(w.x, w.y)); c = mix(c * 0.22, c, mix(max(max(bar, post), rail), 0.42, f)); }
         else if (vWall.z > 0.5) {
-          vec2 q = vWall.xy; bool tower = vWall.z > 2.5;
+          vec2 q = vWall.xy; bool side = vWall.z > 1.3 && vWall.z < 1.5; float kindOf = mod(floor(q.x / 1000.0), 3.0); bool tower = vWall.z > 2.5;
           // the faces of the high-rises: 0 wide windows between slabs, 1 windows punched in masonry, 2 ribbons, 3 a skin of glass, 4 bays of balconies
           float ty = tower ? floor((vWall.z - 3.0) * 10.0 + 0.5) : 0.0;
-          vec2 cell = !tower ? vec2(8.5, 10.5) : ty == 1.0 ? vec2(9.5, 10.4) : ty == 2.0 ? vec2(20.0, 9.8) : ty == 3.0 ? vec2(5.0, 12.4) : vec2(8.0, 9.6), pn = ty == 1.0 ? vec2(0.23, 0.29) : ty == 2.0 ? vec2(0.485, 0.27) : ty == 3.0 ? vec2(0.45, 0.42) : vec2(0.40, 0.32);
+          vec2 cell = !tower ? vec2(side ? 9.5 : kindOf < 0.5 ? 8.5 : kindOf < 1.5 ? 6.6 : 11.0, 10.8) : ty == 1.0 ? vec2(9.5, 10.4) : ty == 2.0 ? vec2(20.0, 9.8) : ty == 3.0 ? vec2(5.0, 12.4) : vec2(8.0, 9.6), pn = ty == 1.0 ? vec2(0.23, 0.29) : ty == 2.0 ? vec2(0.485, 0.27) : ty == 3.0 ? vec2(0.45, 0.42) : vec2(0.40, 0.32);
           vec2 f = fract(q / cell); vec2 fw = fwidth(q / cell);
           float wx = smoothstep(0.26 - fw.x, 0.26 + fw.x, f.x) * (1.0 - smoothstep(0.74 - fw.x, 0.74 + fw.x, f.x));
           float wy = smoothstep(0.34 - fw.y, 0.34 + fw.y, f.y) * (1.0 - smoothstep(0.8 - fw.y, 0.8 + fw.y, f.y));
           if (tower) wx = smoothstep(0.06 - fw.x, 0.06 + fw.x, f.x) * (1.0 - smoothstep(0.94 - fw.x, 0.94 + fw.x, f.x));
           float win = wx * wy * step(${kind === 'sky' ? '-1.0' : '3.5'}, q.y);
           if (vWall.z > 1.5 && vWall.z < 2.5 && q.y < 11.0) win = wx * smoothstep(1.5, 2.5, q.y) * (1.0 - smoothstep(9.0, 10.0, q.y)) * 1.2;
+          float some = 1.0; if (side) { some = step(0.48, hh(floor(q / cell) * vec2(1.0, 0.37) + 3.0)); win *= some; } // a side wall has a few windows, a party wall none
           float far = smoothstep(0.25, 0.6, max(fw.x, fw.y));
+          if (!tower) { // masonry seen from the stand: stained and patched courses, a pale sill and lintel at each window, soot below the coping
+            float px = max(fwidth(q.x), fwidth(q.y)), nr = 1.0 - smoothstep(0.5, 2.2, px), co = 1.0 - smoothstep(0.12, 0.4, px);
+            c *= 1.0 + nr * (0.34 * (vn(q * vec2(0.09, 0.05)) - 0.5) + 0.20 * (vn(q * vec2(0.7, 1.9)) - 0.5)) + co * 0.16 * (hh(floor(vec2(q.x * 1.4 + 0.5 * mod(floor(q.y * 3.0), 2.0), q.y * 3.0))) - 0.5);
+            float sill = smoothstep(0.27, 0.29, f.y) * (1.0 - smoothstep(0.33, 0.35, f.y)) + smoothstep(0.79, 0.81, f.y) * (1.0 - smoothstep(0.86, 0.88, f.y));
+            c = mix(c, vec3(0.50, 0.47, 0.42), sill * step(abs(f.x - 0.5), 0.29) * some * step(3.5, q.y) * nr * 0.6 * (1.0 - far));
+          }
           // On a foreshortened face the vertical bays can disappear while the floors are
           // still distinct. Filter the two axes independently instead of flattening both.
           if (tower) {
@@ -125,8 +136,8 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
               float bay = step(mod(floor(q.x / 8.0), 3.0), 0.5), slab = 1.0 - smoothstep(0.10 - fw.y, 0.10 + fw.y, f.y), rail = 1.0 - smoothstep(0.42 - fw.y, 0.42 + fw.y, f.y); vec3 o = mix(mix(glass * 0.55, c * 0.55, rail), c * 1.18, slab); o = mix(o, c * 0.6, smoothstep(0.52, 1.1, fw.y)); glass = mix(glass, o, bay); win = mix(win, 1.0, bay * smoothstep(1.2, 0.5, fw.x)); }
             c = mix(c, glass, win);
           } else {
-          win = mix(win, 0.24, far);
-          c = mix(c, vec3(0.13, 0.15, 0.18) + 0.12 * max(n.y, 0.0), clamp(win, 0.0, 1.0) * 0.8);
+          win = mix(win, side ? 0.08 : 0.24, far);
+          c = mix(c, vec3(0.085, 0.09, 0.095) + 0.12 * max(n.y, 0.0), clamp(win, 0.0, 1.0) * 0.8);
           }
           // after dark about a third of the windows are lit; from far off, an even glow
           float on = step(0.64, hh(floor(q / cell) + floor(vW.xz / 97.0)));
@@ -146,7 +157,7 @@ function farMaterial(kind: 'bld' | 'tree' | 'sky' | 'block'): THREE.ShaderMateri
         }` : ''}
         float sunL = max(dot(n, sun), 0.0);
         float amb = tree ? 0.92 + 0.22 * n.y : high ? 0.60 + 0.10 * n.y : 0.82 - 0.06 * n.y; // the flats' shaded walls against the 17 June 2022 aerial
-        c *= amb * dayAmb * (high ? vec3(1.0) : tree ? vec3(0.98, 1.0, 1.12) : vec3(0.92, 1.0, 1.22)) + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
+        c *= amb * dayAmb * (high ? vec3(1.0) : tree ? vec3(1.06, 1.0, 1.34) : vec3(0.97, 1.0, 1.07)) + (tree ? 0.62 + 0.38 * n.y : 1.0) * 0.82 * sunL * sunK * sunCol;
         ${kind === 'bld' || kind === 'block' ? 'c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, tree ? 0.70 : 0.7); if (tree) c *= mix(1.0, 1.2, sunK); else c *= mix(1.0, n.y > 0.9 && vWall.z < 0.5 ? 1.25 : high ? 1.35 : 1.8, sunK); // under a bright sky the walls and roofs light one another' : ''}
         c += lamp * glow * night * ${kind === 'sky' ? '0.55' : '0.62'};
         ${kind === 'bld' || kind === 'block' ? 'c *= 0.82 + 0.18 * smoothstep(-1.0, 14.0, vW.y);' : ''}
@@ -198,6 +209,12 @@ class FB {
       this.quad(corner(-1, 1, h), corner(-1, -1, h), ridge(-1), ridge(1), roofK, 0, 0, 0, 0, 0);
       this.tri(corner(-1, -1, h), corner(1, -1, h), ridge(-1), wallK); this.tri(corner(1, 1, h), corner(-1, 1, h), ridge(1), wallK);
     }
+  }
+  /** A gable roof over a rectangle, its front (a, b) and back (c, d) corners on the grid; the ridge runs from front to back. */
+  gable(a: number[], b: number[], c: number[], d: number[], h: number, rise: number, roofK: THREE.Color, wallK: THREE.Color) {
+    const q = (p: number[], y: number) => P(p[0], p[1], y), f = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2], y = h - 0.4;
+    this.quad(q(b, y), q(c, y), q(r, y + rise), q(f, y + rise), roofK, 0, 0, 0, 0, 0); this.quad(q(d, y), q(a, y), q(f, y + rise), q(r, y + rise), roofK, 0, 0, 0, 0, 0);
+    this.tri(q(a, y), q(b, y), q(f, y + rise), wallK); this.tri(q(c, y), q(d, y), q(r, y + rise), wallK);
   }
   /** A block on a footprint (grid e,n pairs, counter-clockwise) from y0 to y1, with a flat roof. */
   prism(p: number[], y0: number, y1: number, wallK: THREE.Color, roofK: THREE.Color, kind: number) {
@@ -251,6 +268,24 @@ class FB {
     if (!this.idx.length) return null;
     const me = new THREE.Mesh(this.geo(), m); me.raycast = () => {}; me.matrixAutoUpdate = false; return me;
   }
+  /** A building on its own footprint (grid e,n, counter-clockwise): shops or flats on the front wall, few windows on the others. `rim`: a parapet with its coping. */
+  lot(p: number[], h: number, front: number, frontKind: number, wallK: THREE.Color, sideK: THREE.Color, roofK: THREE.Color, rim: number, u: number, all = false) {
+    const m = p.length / 2, y0 = -1.5, top = h + rim, pts: THREE.Vector2[] = [];
+    for (let i = 0; i < m; i++) pts.push(new THREE.Vector2(p[2 * i], p[2 * i + 1]));
+    const inn = rim ? pts.map((b, i) => { // a foot in from each corner, square to both its walls
+      const a = pts[(i + m - 1) % m], c = pts[(i + 1) % m], l1 = b.distanceTo(a) || 1, l2 = c.distanceTo(b) || 1, n1 = [-(b.y - a.y) / l1, (b.x - a.x) / l1], n2 = [-(c.y - b.y) / l2, (c.x - b.x) / l2], d = Math.max(0.35, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+      return new THREE.Vector2(b.x + (n1[0] + n2[0]) / d, b.y + (n1[1] + n2[1]) / d); }) : pts;
+    let s = 1000 * (u % 3) + 19 * (u % 41);
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m, a = pts[i], b = pts[j], len = a.distanceTo(b), f = i === front;
+      this.quad(P(a.x, a.y, y0), P(b.x, b.y, y0), P(b.x, b.y, top), P(a.x, a.y, top), f ? wallK : sideK, f ? s - (s % 1000) : s, (f ? s - (s % 1000) : s) + len, 0, top + 1.5, f ? frontKind : len > 9 ? (all ? 1 : 1.4) : 0);
+      if (rim) { const c = inn[i], d = inn[j];
+        this.quad(P(a.x, a.y, top), P(b.x, b.y, top), P(d.x, d.y, top), P(c.x, c.y, top), COPING, 0, 0, 0, 0, 0); this.quad(P(c.x, c.y, top), P(d.x, d.y, top), P(d.x, d.y, h), P(c.x, c.y, h), sideK, 0, 0, 0, 0, 0); }
+      s += len;
+    }
+    if (m === 4) { const q = inn.map(v => P(v.x, v.y, h)); this.quad(q[0], q[1], q[2], q[3], roofK, 0, 0, 0, 0, 0); return; }
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(inn, [])) this.tri(P(inn[a].x, inn[a].y, h), P(inn[b].x, inn[b].y, h), P(inn[c].x, inn[c].y, h), roofK);
+  }
   geo(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(); if (this.ctr.length) g.setAttribute('ctr', new THREE.Float32BufferAttribute(this.ctr, 2));
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
@@ -263,17 +298,19 @@ const BLOB = (() => { const g = new THREE.IcosahedronGeometry(1, 0); g.deleteAtt
 
 const C = (h: number) => new THREE.Color(h);
 const BRICK = [0x84503f, 0x774638, 0x8f5d4a, 0x6c4a3c, 0x996a52, 0x805643, 0xb39a78, 0xc2ab86, 0x9e8b6c, 0xa9a394].map(C);
-const FRAME = [0xd9d6cc, 0xb8bfb6, 0xc9c2a8, 0x9aa7a6, 0xd2c6b0].map(C);
+// new flats and houses since the 1980s: dark red, buff, grey and cream (aerial-from-center-field-2022.jpg)
+const BRICK_NOW = [0x6f4038, 0x7d5145, 0xb5a78f, 0x8f8a83, 0xc9c0ac, 0x5f4a42, 0xa79a88].map(C);
+const FRAME = [0xc9c6bd, 0xa3aaa2, 0xb8b098, 0x8a9594, 0xbfb4a0].map(C);
 // Flat roofs. 1951 aerial (research/img/neighborhood/loc_1951_aerial_grogan_full.jpg): about two in three of the flats' roofs are
 // pale gravel, near white in the sun, the rest dark tar; every one has a brick parapet with a lighter coping, and chimneys along
 // the party walls. 2022 aerials (public/photos/aerial-from-center-field-2022.jpg): white and silver membranes, pale gravel, some
 // still dark. The change is spread from 1975, an assumption; before 1951 the same mix is held.
-const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x454341, 0x9b968e].map(C), ROOF_NEW = [0x8f8d88, 0xa3a4a1, 0x504e4c, 0x85837e, 0xabacaa, 0x63615d, 0x979692, 0x787570].map(C), ROOF_NOW = [0xaeaca4, 0x9b9890, 0x68645f, 0xa5a198, 0xbab8b0, 0x77736c, 0xcac8c1, 0x8a867d, 0xaba79d, 0xc2c0b8].map(C), COPING = C(0x9c958a), COMMON = [0xa08a70, 0x937c63, 0xab967c, 0x8a7560].map(C);
+const ROOF_OLD = [0x96918a, 0x4e4b48, 0x8a857d, 0xa19c93, 0x5c5853, 0x807b74, 0x454341, 0x9b968e].map(C), ROOF_NEW = [0x8f8d88, 0xa3a4a1, 0x504e4c, 0x85837e, 0xabacaa, 0x63615d, 0x979692, 0x787570].map(C), ROOF_NOW = [0xaeaca4, 0x9b9890, 0x68645f, 0xa5a198, 0xbab8b0, 0x77736c, 0xcac8c1, 0x8a867d, 0xaba79d, 0xc2c0b8].map(C), COPING = C(0x9c958a), COMMON = [0x9c8a76, 0x8d7b69, 0xaa9a85, 0x867769, 0x74594d, 0xb5a994].map(C);
 /** How far the low city is built: every lot to here, then repeated blocks, then blocks in outline; beyond, painted. */
 const OUTER = LITE ? 9500 : 13500, MIDDLE = LITE ? 5500 : 8200;
 let ROOF = ROOF_OLD; const SHINGLE = [0x4f4a46, 0x5c544d, 0x6a5a50, 0x4a4d50].map(C);
 // dark olive, some bluer, some yellower (public/photos/aerial-clark-addison-2022.jpg)
-const GREEN = [0x647e45, 0x748746, 0x587239, 0x7e8b4d, 0x617d4a, 0x747f49].map(C); let LEAF = GREEN;
+const GREEN = [0x596b41, 0x62703f, 0x4f6236, 0x6b7444, 0x566a42, 0x646c42].map(C); let LEAF = GREEN;
 
 /** The far city for one year. */
 export function buildFar(year: number, date?: string): THREE.Group {
@@ -281,7 +318,7 @@ export function buildFar(year: number, date?: string): THREE.Group {
   const when = season(date), bareK = C(0x64594a), goldK = C(0x9a8236), freshK = C(0x8a9a4c); // the leaves suit the day of the game
   LEAF = GREEN.map((k, i) => k.clone().lerp(freshK, when.fresh * 0.6).lerp(goldK, Math.min(1, when.turn * (0.5 + 0.25 * (i % 4)))).lerp(bareK, 1 - when.full));
   g.add(land(year)); ROOF = year >= 2008 ? ROOF_NOW : year >= 1975 ? ROOF_NEW : ROOF_OLD; // white membranes on about half by the 2022 aerial; from 2008 is an assumption
-  const bld = new FB(), trees = new FB(), hi = new FB(), R = LITE ? 3300 : 4800;
+  const bld = new FB(), trees = new FB(), hi = new FB(), R = LITE ? 3300 : city() ? 5880 : 4800;
   const inNear = (e: number, n: number, pad: number) => e > NEAR.e0 - pad && e < NEAR.e1 + pad && n > NEAR.n0 - pad && n < NEAR.n1 + pad;
   const clark = (e: number, n: number) => Math.abs(e - clarkE(n)) * CLARK_K;
   const r2 = (e: number, n: number) => Math.hypot(e - PARK_C[0], n - PARK_C[1]);
@@ -292,10 +329,10 @@ export function buildFar(year: number, date?: string): THREE.Group {
   const trunkK = C(0x3d342c);
   const tree = (e: number, n: number, s: number, sd: number, to = trees, bare = false, fine = false) => {
     const p = P(e, n, 0), sc = s * tS * (0.5 + 0.95 * hash(sd * 1.7) ** 1.3), h = (elm ? 28 : 24) * sc, rx = (elm ? 19 : 15) * sc * (0.82 + 0.36 * hash(sd * 3.9)), k = LEAF[Math.floor(hash(sd * 2.3) * LEAF.length)];
-    if (!bare) to.trunk(p.x, p.z, h * 0.8, 0.9 * sc, trunkK); // well into the crown, or it floats
-    if (!fine) { to.blob(p.x, h, p.z, rx, rx * (elm ? 0.62 : 0.8), k, sd); return; }
+    if (!bare) to.trunk(p.x, p.z, h * 0.7, 0.8 * sc, trunkK); // well into the crown, or it floats
+    if (!fine) { to.blob(p.x, h * 0.86, p.z, rx * 1.08, rx * (elm ? 0.74 : 0.98), k, sd); return; }
     // near the park a crown is several masses of leaves, not one ball
-    for (let i = 0; i < 4; i++) { const a = i * 2.1 + hash(sd * 5.3) * 6, q = i ? 0.52 * rx : 0; to.blob(p.x + Math.cos(a) * q, h + (i ? (hash(sd * 7.1 + i) - 0.6) * rx * 0.5 : rx * 0.18), p.z + Math.sin(a) * q, rx * (i ? 0.58 : 0.66), rx * (elm ? 0.44 : 0.52), k, sd + i * 13); }
+    for (let i = 0; i < (LITE ? 3 : 5); i++) { const a = i * 1.57 + hash(sd * 5.3) * 6, q = i ? 0.55 * rx : 0; to.blob(p.x + Math.cos(a) * q, h * 0.9 + (i ? (hash(sd * 7.1 + i) - 0.75) * rx * 0.7 : rx * 0.24), p.z + Math.sin(a) * q, rx * (i ? 0.62 : 0.72), rx * (elm ? 0.52 : 0.64), k, sd + i * 13); }
   };
   // the high-rises standing this year (src/data/towers.ts), hashed by 400 ft cells so the flats keep off their lots
   const tall = TOWERS.filter(t => year >= t.from && (t.to === undefined || year <= t.to)), cells = new Map<string, [number, number, number][]>();
@@ -369,9 +406,64 @@ export function buildFar(year: number, date?: string): THREE.Group {
       }
     });
   };
+  /** Every building within R where it stands. One the survey dates later than this year is not there yet: before 1930 its lot is empty, and after
+   *  that an older building of two or three storeys stands on the same ground (an assumption: the district was built out by then). */
+  const real = () => {
+    const M = mask(6400, LITE ? 1024 : 1536)!, RICHR = LITE ? 1500 : 2600;
+    lots().forEach((l, i) => {
+      const u = i + 1, r = r2(l.e, l.n); if (r > R) return;
+      const h1 = hash(u * 1.913), h2 = hash(u * 4.31), h3 = hash(u * 5.17), h4 = hash(u * 6.93), h5 = hash(u * 8.37), near = r < RICHR;
+      if (l.kind === 1) { // garages: from 1916, most by 1940 (assumed)
+        if (year < 1916 + h1 * 24) return;
+        const k = (h2 < 0.45 ? FRAME[Math.floor(h3 * FRAME.length)] : COMMON[Math.floor(h3 * COMMON.length)]).clone().multiplyScalar(0.7 + 0.35 * h4), rk = (h5 < 0.4 ? SHINGLE[u % SHINGLE.length] : ROOF[Math.floor(h4 * ROOF.length)]);
+        bld.lot(l.p, 9.5 + 2 * h5, -1, 0, k, k, rk, 0, u); return;
+      }
+      let { st, yr, kind } = l; const old = yr === 0 ? 1895 + Math.floor(h1 * 30) : yr;
+      if (year < old) { if (old < 1930) return; st = kind === 3 ? 2 : 2 + (h2 < 0.5 ? 1 : 0); yr = 1905; } else yr = old;
+      const gable = kind === 4 && (l.yr ? yr < 1900 || year < l.yr ? h3 < 0.92 : yr < 1925 && h3 < (st === 1 ? 0.6 : 0.1) : yr < 1925 && h3 < (st === 1 ? 0.8 : 0.5)); // by the build year, as the 1951 aerial has it (survey.ts)
+      const h = gable ? (st === 1 ? 12 + 3 * h1 : 20 + 4 * h1) : kind === 3 && st === 1 ? 18 + 6 * h1 : st === 1 ? 13 + 3 * h1 : st === 2 ? 24 + 5 * h1 : st === 3 ? 35 + 5 * h1 : 5 + 10.7 * st;
+      const frame = gable || (kind === 4 && h3 > 0.86), tone = 0.78 + 0.55 * h4, wallK = (frame ? FRAME[Math.floor(h2 * FRAME.length)] : (yr >= 1985 ? BRICK_NOW : BRICK)[Math.floor(h2 * (yr >= 1985 ? BRICK_NOW : BRICK).length)]).clone().multiplyScalar(tone), sideK = frame ? wallK : yr >= 1985 && h5 < 0.6 ? wallK : COMMON[Math.floor(h5 * COMMON.length)].clone().multiplyScalar(0.72 + 0.5 * h3);
+      const roofK = gable ? SHINGLE[Math.floor(h5 * SHINGLE.length)] : ROOF[Math.floor(hash(u * 6.9) * ROOF.length)].clone().multiplyScalar(0.95 + 0.4 * h1), m = l.p.length / 2, f = l.front, rim = gable || !near ? 0 : 0.9 + h2;
+      if (kind === 3 && st >= 8) { // an outline over the whole lot with the tower's count: two storeys and one slab, as in build-towers.py
+        const xs = l.p.filter((_, j) => !(j % 2)), ys = l.p.filter((_, j) => j % 2), a = Math.max(...xs) - Math.min(...xs), b = Math.max(...ys) - Math.min(...ys);
+        bld.lot(l.p, 24, f, 1, wallK, wallK, roofK, rim, u, true); bld.box(l.e, l.n, a > b ? a * 0.8 : 75, a > b ? 75 : b * 0.8, h, 0, wallK, roofK, 1); return;
+      }
+      bld.lot(l.p, h, f, kind === 2 ? 2 : 1, wallK, kind === 3 && h5 < 0.6 ? wallK : sideK, roofK, rim, u, kind === 3 || st > 4);
+      if (f < 0) return;
+      const ax = l.p[2 * f], ay = l.p[2 * f + 1], bx = l.p[2 * ((f + 1) % m)], by = l.p[2 * ((f + 1) % m) + 1], len = Math.hypot(bx - ax, by - ay) || 1, tx = (bx - ax) / len, ty = (by - ay) / len, nx = ty, ny = -tx, rot = Math.atan2(ty, tx); // n points to the street
+      let back = 0, lo = 1e9, hi = -1e9; for (let k = 0; k < m; k++) { const x = l.p[2 * k] - ax, y = l.p[2 * k + 1] - ay; back = Math.max(back, -(x * nx + y * ny)); lo = Math.min(lo, x * tx + y * ty); hi = Math.max(hi, x * tx + y * ty); }
+      const at = (along: number, deep: number): [number, number] => [ax + tx * along - nx * deep, ay + ty * along - ny * deep], w = hi - lo, mid = (lo + hi) / 2;
+      if (gable) { bld.gable(at(lo - 0.8, -0.8), at(hi + 0.8, -0.8), at(hi + 0.8, back + 0.8), at(lo - 0.8, back + 0.8), h, 0.42 * w, roofK, wallK); }
+      else if (near) {
+        const put = (along: number, deep: number, a: number, d: number, y: number, k: number, rk: number) => { const [e, n] = at(along, deep); if (within(l.p, e, n)) bld.box(e, n, a, d, h + y, rot, C(k), C(rk), 0, 0, -1, 0, h); };
+        if (yr < 1950) for (let k = 0; k < (back > 45 ? 2 : 1); k++) { const [e, n] = at(h4 < 0.5 ? lo + 2.4 : hi - 2.4, back * (0.25 + 0.5 * k + 0.1 * h1)); if (within(l.p, e, n)) bld.box(e, n, 2.4, 3.6, h + 5 + 2 * h2, rot, sideK, trunkK, 0, 0, -1, 0, h); }
+        if (h5 < 0.7) put(mid + (h1 - 0.5) * w * 0.3, back * (0.35 + 0.4 * h3), 3.4, 4.6, 1.6, 0x8f9698, 0x7d8a90);
+        if (year >= 1975) for (let k = 0, c = kind === 3 ? 9 : year >= 2000 ? 1 + Math.floor(h3 * 3) : h3 < 0.3 ? 1 : 0; k < c; k++) { const a = hash(u * 3.3 + k), b = hash(u * 7.1 + k), z = kind === 3 ? 6 + 7 * a : 3.2; put(lo + w * (0.15 + 0.7 * a), back * (0.12 + 0.76 * b), z, z, kind === 3 ? 5 : 3.6, 0x8b9091, 0x9da1a1); }
+        if (year >= 2005 && st >= 3 && kind !== 3 && h2 > 0.86) { put(mid, back * 0.72, w * 0.6, 12, 9, 0x8c8378, 0x9b9890); } // stair heads of roof decks (2022 aerials)
+      }
+      // grey timber porches up the back of the flats (1951 and 2022 aerials)
+      if (kind !== 3 && !gable && st > 1 && st < 5 && yr < 1945 && w > 17 && h4 < 0.8 && r < (LITE ? 1500 : 3600)) { const [e, n] = at(mid, back + 3.4); if (busyAt(M, e - nx * 5, n - ny * 5, 0) !== 1) bld.box(e, n, w * (0.5 + 0.35 * h1), 6.8, h - 2, rot, C([0x8f8779, 0x7a7468, 0x9aa09c, 0x6f5c4a][u % 4]), C(0x5a5650), 1.2); }
+      // a tree in the yard behind
+      if (kind !== 3 && hash(u * 6.1) < tD * (year >= 1992 ? 0.62 : 0.42)) { const [e, n] = at(mid + (h2 - 0.5) * w, back + 14 + 10 * h3); if (!busyAt(M, e, n, 5) && !inNear(e, n, 0)) tree(e, n, 0.85, u + 11, trees, r > 3000, near); }
+    });
+    // the parkways: a tree about every 30 ft on both sides of the residential streets, fewer on the arterials
+    let q = 0; const free = (e: number, n: number) => r2(e, n) < R && !inNear(e, n, 4) && !busyAt(M, e, n, 3) && !nearTall(e, n, 4);
+    for (const s of city()!.s) { const hw = s[0]; if (hw === 8 || hw > 30) continue;
+      for (let k = 1; k + 3 < s.length; k += 2) { const dx = s[k + 2] - s[k], dy = s[k + 3] - s[k + 1], L = Math.hypot(dx, dy); if (L < 30) continue;
+        for (const side of [-1, 1]) for (let t = 26; t < L - 20; t += 29) { q++; if (hash(q * 3.3) > tD * (hw > 24 ? 0.3 : hw > 16 ? 0.6 : 0.95)) continue;
+          const x = t + 8 * (hash(q * 1.7) - 0.5), o = side * (hw + 7), e = s[k] + dx / L * x - dy / L * o, n = s[k + 1] + dy / L * x + dx / L * o, r = r2(e, n); if (free(e, n)) tree(e, n, 1, q + 7, trees, r > 3000, r < RICHR); } } }
+    for (const g of city()!.g) { if (g[0] === 2) continue; const p = g.slice(1), xs = p.filter((_, i) => !(i % 2)), ys = p.filter((_, i) => i % 2), step = g[0] ? 62 : 48; // the cemeteries are wooded, the parks open with trees about them (2022 aerials)
+      for (let x = Math.min(...xs); x < Math.max(...xs); x += step) for (let y = Math.min(...ys); y < Math.max(...ys); y += step) { q++; const e = x + step * hash(q * 2.9), n = y + step * hash(q * 4.7); if (hash(q * 1.3) < (g[0] ? 0.4 : 0.72) && e < parkE(n) && within(p, e, n) && free(e, n)) tree(e, n, 1.15, q + 5, trees, true, r2(e, n) < RICHR); } }
+    const T = city()!.t; for (let i = 0; i < T.length; i += 2) if (free(T[i], T[i + 1])) tree(T[i], T[i + 1], 0.9, i + 3, trees, r2(T[i], T[i + 1]) > 3000, r2(T[i], T[i + 1]) < RICHR);
+    // the 'L' on its line, the Ravenswood branch from 1907
+    city()!.l.forEach((s, j) => { if (j && year < 1907) return; for (let k = 0; k + 3 < s.length; k += 2) { const dx = s[k + 2] - s[k], dy = s[k + 3] - s[k + 1], L = Math.hypot(dx, dy), N = Math.ceil(L / 200);
+      for (let i = 0; i < N; i++) { const e = s[k] + dx * (i + 0.5) / N, n = s[k + 1] + dy * (i + 0.5) / N; if (r2(e, n) > R || (Math.abs(e - L_E) < 60 && n > NEAR.n0 - 100 && n < NEAR.n1 + 100)) continue;
+        const rot = Math.atan2(-dx, dy), w = j ? 27 : 50; bld.box(e, n, w, L / N + 3, 17, rot, C(0x6c6258), C(0x4e4a44), 0); bld.box(e, n, w - 4, L / N + 3, 19.5, rot, C(0x3b3d3c), C(0x4a4642), 0); } } });
+    for (const [a, b] of [[NEAR.n0 - 100, NEAR.n0 - 2], [NEAR.n1 + 2, NEAR.n1 + 100]]) { bld.box(L_E, (a + b) / 2, 34, b - a, 17, 0, C(0x6c6258), C(0x4e4a44), 0); bld.box(L_E, (a + b) / 2, 30, b - a, 19.5, 0, C(0x3b3d3c), C(0x3a3836), 0); }
+  };
   const RICH = LITE ? 1500 : 2600, rich = (e: number, n: number) => r2(e, n) < RICH, arts = (k: number, j: number) => [ART_E.has(k), ART_E.has(k + 1), ART_N.has(j), ART_N.has(j + 1)];
-  const inR = (k: number, j: number) => r2(SHEFFIELD_E + (k + 0.5) * BLOCK_E, ADDISON_N + (j + 0.5) * BLOCK_N) <= R;
-  for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) if (inR(k, j)) fill(bld, trees, SHEFFIELD_E + k * BLOCK_E, ADDISON_N + j * BLOCK_N, arts(k, j), (e, n, rad) => !blocked(e, n, rad), 0, rich);
+  const inR = (k: number, j: number) => r2(SHEFFIELD_E + (k + 0.5) * BLOCK_E, ADDISON_N + (j + 0.5) * BLOCK_N) <= R + (city() ? 190 : 0);
+  if (city()) real(); else for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) if (inR(k, j)) fill(bld, trees, SHEFFIELD_E + k * BLOCK_E, ADDISON_N + j * BLOCK_N, arts(k, j), (e, n, rad) => !blocked(e, n, rad), 0, rich);
 
   // The outer city, to two and a half miles: a few blocks of the same stock, each drawn many times over (the 2022 aerials show
   // it running to the horizon). It is seen only from high up (engine.ts hides it from eye level); past it the land is painted.
@@ -393,13 +485,13 @@ export function buildFar(year: number, date?: string): THREE.Group {
   }
   // shops along Clark, both sides, turned to the street
   const ang = Math.atan2(1, -0.569); // the street's direction measured from grid east: the shops' fronts run along it
-  for (let n = -4600; n < 4600; n += 30) for (const s of [-1, 1]) {
+  if (!city()) for (let n = -4600; n < 4600; n += 30) for (const s of [-1, 1]) {
     sd++; const off = s * (40 + 35), e = clarkE(n) + off / CLARK_K, h = 22 + Math.floor(hash(sd * 4.4) * 3) * 11;
     if (inNear(e, n, 60) || r2(e, n) > R || Math.abs(e - L_E) < 70 || hash(sd * 2.9) < 0.08 || nearTall(e, n, 35)) continue;
     bld.box(e, n, 30, 70, h, ang, BRICK[Math.floor(hash(sd * 5.5) * BRICK.length)], ROOF[Math.floor(hash(sd * 6.9) * ROOF.length)], 2, 0, s > 0 ? 2 : 0, rich(e, n) ? 2.4 : 0);
   }
   // the 'L': an embankment with retaining walls, later the steel structure, past the modelled blocks
-  for (const [a, b] of [[-4800, NEAR.n0 - 2], [NEAR.n1 + 2, 4800]]) {
+  if (!city()) for (const [a, b] of [[-4800, NEAR.n0 - 2], [NEAR.n1 + 2, 4800]]) {
     for (let n = a; n < b; n += 200) { const n2 = Math.min(b, n + 200), c = (n + n2) / 2; if (r2(L_E, c) > R) continue; bld.box(L_E, c, 34, n2 - n, 17, 0, C(0x6c6258), C(0x4e4a44), 0); bld.box(L_E, c, 30, n2 - n, 19.5, 0, C(0x3b3d3c), C(0x3a3836), 0); }
   }
   // the high-rises, each where it stands.
@@ -489,10 +581,10 @@ function land(year: number): THREE.Mesh {
   for (let i = 0; i < gp.count; i++) { const l = Math.hypot(gp.getX(i), gp.getY(i)), r = RINGS[Math.round(l)]; gp.setXYZ(i, l ? gp.getX(i) / l * r : 0, 0, l ? -gp.getY(i) / l * r : 0); }
   g.computeBoundingSphere();
   const m = new THREE.ShaderMaterial({
-    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, haze: DAY.haze, fogD: DAY.fogD, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 }, treed: { value: year < 1920 ? -0.12 : year < 1968 ? 0.06 : year < 1992 ? -0.05 : 0.03 } },
+    uniforms: { sceneExposure: EXPOSURE, hazeL: DAY.hazeL, haze: DAY.haze, fogD: DAY.fogD, sun: DAY.sun, early: { value: year < 1930 ? 1 : 0 }, dayAmb: DAY.amb, sunK: DAY.sunK, night: DAY.night, sunCol: DAY.sunCol, lamps: { value: year < 1956 ? 0.6 : 1 }, real: { value: city() ? 1 : 0 }, plan: { value: mask(6400, LITE ? 1024 : 1536)?.tex ?? null }, treed: { value: year < 1920 ? -0.12 : year < 1968 ? 0.06 : year < 1992 ? -0.05 : 0.03 } },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: common + /* glsl */`
-      varying vec3 w; uniform float early, lamps, treed;
+      varying vec3 w; uniform float early, lamps, treed, real; uniform sampler2D plan;
       const vec4 LK[${LAKE.length}] = vec4[${LAKE.length}](${LAKE.map(q => 'vec4(' + q.map(v => v.toFixed(1)).join(',') + ')').join(', ')});
       /** The shore, the Drive and the park's west edge at a grid north. */
       vec3 lake(float n) { vec3 r = LK[0].yzw; for (int i = 0; i < ${LAKE.length - 1}; i++) if (n >= LK[i].x) r = mix(LK[i].yzw, LK[i + 1].yzw, clamp((n - LK[i].x) / (LK[i + 1].x - LK[i].x), 0.0, 1.0)); return r; }
@@ -518,6 +610,13 @@ function land(year: number): THREE.Mesh {
         c = mix(c, alley, band(dAl, 8.0, fwE));
         float road = max(max(band(de, 16.0, fwE), band(dn, 16.0, fwN)), band(dCl, 26.0, max(fwE, fwN)));
         c = mix(c, asphalt * (0.95 + 0.08 * n2(f / 30.0)), road);
+        // to 5,900 ft the streets, alleys, parks and paved lots are the real ones (lowcity.ts)
+        vec4 pl = texture2D(plan, (vec2(e, n) - 150.0) / 12800.0 + 0.5); float fwP = max(fwidth(e) + fwidth(n), 0.5) * 0.7, dR = (0.5 - pl.r) * 80.0, dA = (0.5 - pl.g) * 80.0, inn = real * (1.0 - step(${(LITE ? 3400 : 5950).toFixed(1)}, length(vec2(e, n) - 150.0)));
+        if (inn > 0.5) {
+          c = mix(vec3(0.40, 0.45, 0.35), vec3(0.47, 0.47, 0.40), n2(f / 40.0)) * (0.92 + 0.12 * n2(f / 9.0));
+          c = mix(c, vec3(0.33, 0.44, 0.25) * (0.88 + 0.24 * n2(f / 60.0)), pl.b); c = mix(c, vec3(0.42, 0.42, 0.41) * (0.94 + 0.1 * n2(f / 25.0)), pl.a);
+          c = mix(c, alley, 1.0 - smoothstep(-fwP, fwP, dA)); c = mix(c, walk, (1.0 - smoothstep(-fwP, fwP, abs(dR - 13.0) - 2.7)) * (1.0 - pl.b));
+          c = mix(c, asphalt * (0.95 + 0.08 * n2(f / 30.0)), 1.0 - smoothstep(-fwP, fwP, dR)); }
         // beyond the last blocks: roofs, walls and trees too small to tell apart, in patches; each scale of patch fades out
         // as it shrinks below a pixel
         float carpet = smoothstep(${(OUTER - 700).toFixed(1)}, ${(OUTER + 200).toFixed(1)}, r), px = max(length(dFdx(f)), length(dFdy(f)));
@@ -528,7 +627,7 @@ function land(year: number): THREE.Mesh {
         // Lake Shore Drive, Lincoln Park, the shore and the lake
         vec3 L = lake(n); float shore = L.x + 60.0 * sin(n / 610.0);
         c = mix(c, mix(vec3(0.36, 0.47, 0.27), vec3(0.24, 0.34, 0.18), smoothstep(0.35, 0.7, n2(f / 120.0) * 0.6 + n2(f / 34.0) * 0.4)), step(L.z, e));
-        c = mix(c, asphalt, band(e - L.y, 50.0, fwE) * step(n, 13600.0));
+        c = mix(c, asphalt, inn > 0.5 ? 1.0 - smoothstep(-fwP, fwP, dR) : band(e - L.y, 50.0, fwE) * step(n, 13600.0));
         // sand and water by how much of the pixel each covers: from the air the beach is thinner than one, and a hard edge broke into dashes
         float ew = max(fwidth(e), 4.0), inSand = clamp((e - shore + 60.0) / ew + 0.5, 0.0, 1.0), inLake = clamp((e - shore) / ew + 0.5, 0.0, 1.0);
         c = mix(mix(c, vec3(0.78, 0.74, 0.62), inSand), mix(vec3(0.38, 0.60, 0.70), vec3(0.22, 0.46, 0.68), smoothstep(0.0, 2600.0, e - shore)) + 0.04 * n2(f / 400.0), inLake);
@@ -539,7 +638,7 @@ function land(year: number): THREE.Mesh {
         // pools under the lamps, about 130 ft apart, that run together with distance
         vec2 lp = vec2(mod(e, 130.0), mod(n, 130.0)) - 65.0; float run = smoothstep(20.0, 90.0, px);
         float pool = max(band(dn, 40.0, fwN) * mix(exp(-lp.x * lp.x / 900.0), 0.42, run), band(de, 40.0, fwE) * mix(exp(-lp.y * lp.y / 900.0), 0.42, run));
-        pool = max(pool, band(dCl, 40.0, max(fwE, fwN)) * 0.6) * (1.0 - carpet);
+        pool = max(pool, band(dCl, 40.0, max(fwE, fwN)) * 0.6) * (1.0 - carpet); if (inn > 0.5) { pool = 0.42 * (1.0 - smoothstep(0.0, 26.0, dR)); de = dn = max(dR + 16.0, 0.0); }
         c += lampC * night * (pool * (0.12 + 0.26 * (1.0 - smoothstep(14.0, 38.0, min(min(de, dn), abs(dCl))))) + carpet * 0.16 * (0.5 + 0.7 * h2(floor(f / vec2(210.0, 180.0))) * (1.0 - smoothstep(150.0, 600.0, px)))) * (1.0 - step(L.z, e));
         c = mix(c, haze, smoothstep(26000.0, 60000.0, r));
         gl_FragColor = finish(c, w); }`,

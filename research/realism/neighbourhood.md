@@ -79,3 +79,47 @@ aerial's own view (g51) and the wide 1951 view (n51). The 1958 aerial was looked
 - `src/data/features.ts`: notes and sources for the feature keys touched here (`blockOld`, `sheffieldFlats`, `rooftops`, `parking`, `newBuild`), from the first table.
 - Park code: check the gate pavilion north of the sportsbook against the 2025 corner photograph.
 - `research/LEARNINGS.md`: `cast` is reserved in GLSL. The page still loads when the far shader fails, so read the console as well as the picture.
+
+## The real city beyond the park (28 December 2026)
+
+Before: `far.ts` invented a grid of houses out to 4,800 ft. Now every building within about 5,900 ft stands on its surveyed outline.
+
+**Sources.** City of Chicago Data Portal, *Building Footprints* (`syp8-uezg`: outline, storeys, build year; drawn from the 1998 aerials, kept up to about
+2015) and *Street Center Lines* (`pr57-gg9e`); OpenStreetMap for alleys, parks, cemetery, parking, mapped trees and the 'L'. `scripts/build-city.py` turns them
+into `public/data/city.json` (835 KB, 270 KB gzipped): 14,767 buildings, of them 5,301 garages, and 1,644 streets and alleys. `src/scene/lowcity.ts` reads it.
+
+**What the survey settled.**
+- Large buildings land where the June 2022 aerial has them: the buff school at the top of crop `rf3`, the wide pale roof at the right of `rf1`.
+- **Gables follow the build year.** Laid over the 1951 aerial (Grogan), the houses on Kenmore and by the 'L' dated 1891-1898 have gables; those dated
+  from 1900 are flat-roofed flats. The model had flat brick blocks there in every year. `src/data/survey.ts` now carries the year for the near blocks and
+  `far.ts` uses the same rule. The camera is about 40 px out in that corner (at 2,000 px wide), so this rests on the order of the houses, not on exact overlap.
+- Three lots on Kenmore were rebuilt (survey years 1998, 2006 and 2008): 210330053, 210330085, 210330035. Before that a gabled house is drawn on today's outline.
+- The survey's 1998 for 1038, 1044, 1048 and 1050 W Waveland is its base survey, not a build year: datestones and photographs give 1996-2005. Read "1998" as
+  "by 1998".
+
+**Assumptions.** Buildings with no year get one between 1895 and 1924. A lot whose building is younger than the year shown is empty before 1930, and holds an older
+two- or three-storey building after. Garages come in between 1916 and 1940. Buildings pulled down before 1998 are unknown. Buildings put up after about 2015 are
+missing. Wall and roof materials, windows, porches and yard trees are made up. An outline of eight storeys or more is drawn as a two-storey base and one slab,
+because the survey gives the whole lot.
+
+**Colour against the June 2022 aerial** (sRGB means, photograph then model; `field`, `rf3`, `city`, `rf1` are the crops in `rendering.md`):
+
+| Crop | Trees | Walls and roofs |
+|---|---|---|
+| city | 69 80 54 / 62 78 45 | 124 118 111 / 113 106 95 |
+| rf1 | 67 78 50 / 60 73 37 | 123 121 115 / 97 88 80 |
+| rf3 | 66 77 49 / 60 77 41 | 120 112 103 / 122 114 104 |
+| field | 65 79 47 / 58 75 41 | 125 121 114 / 119 109 97 |
+
+`rf1` is still too dark. (Measured before the ring below was filled in.)
+
+**Mistakes made on the way.**
+- The first `city.json` left out every building in `context.json`, but `context.ts` draws only those inside its own blocks. A ring some 250 ft wide stayed empty and
+  showed as lawns in the 1951 view. The test must be the line the other file really draws to.
+- A sky tint of 1.22 on blue made shaded brick lilac; 1.07 is used.
+- Side walls need sills, stains and more windows to read as buildings within 1,000 ft; from farther off this fades out.
+
+**Cost.** Triangles in the scene, live build then this one: 1951 4.98 to 5.27 million, 2022 5.90 to 6.04 million. Load times did not change beyond their usual spread.
+
+**Still different.** 1951: the houses had cross-gabled dormers and pale or dark sidings in a known order; the trees were bare; the ground was pale. 2022: skyline block at
+the right, too few pale roofs in `rf1`.

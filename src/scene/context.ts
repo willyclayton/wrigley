@@ -1,3 +1,4 @@
+import { SURVEY } from '../data/survey';
 import { boardAt, CLOCKS, gallagherOffice, railGlass, type OfficeSign } from './office';
 import { MIRROR, modernMat, PANE, SKIN } from './modern';
 import { AC_ARM, AC_ARM_TOP, AC_FOOT, AC_POD, AC_TOP, AC_UP, addisonClark, sportsbook, steelFrame, type Kit } from './blocks';
@@ -774,7 +775,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const o = obb(p0);
     if (s.style === 'frame' || s.hip || s.gable) {
       // 210329942's slopes are grey in the 2022 centre-field aerial; held for the earlier years, an assumption
-      const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.id === 210329942 ? 0x77736c : s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
+      const rise = s.hip ? o.hs * (s.pitch ?? 0.62) : s.gable ? o.hs * 1.35 : o.hs * 0.95, inset = s.hip ? o.hs : 0, sk = K(s.roofK ?? (s.id === 210329942 ? 0x77736c : s.hip && s.style !== 'frame' ? [0x6a3f33, 0x4a4744][s.id % 2] : SURVEY[s.id] ? [0x7d7a74, 0x6a655f, 0x8c8983, 0x5d5852][Math.floor(h2 * 4)] /* grey shingles, mid to pale, in the 1951 and 2022 aerials */ : [0x4a4744, 0x5a4a3c, 0x3d4a42, 0x55524e][Math.floor(h2 * 4)]));
       const P = (ka: number, kb: number, y: number) => [o.c[0] + o.ax[0] * ka + o.bx[0] * kb, y, o.c[1] + o.ax[1] * ka + o.bx[1] * kb];
       const T3 = (q: number[]) => [q[0], q[1], -q[2]], ov = 1.2, sg = B(s.feat, 'shingle'), r1 = P(-(o.hl - inset), 0, h + rise), r2 = P(o.hl - inset, 0, h + rise), L2 = (o.hl * 2) / 12;
       const c00 = P(-o.hl - ov, -o.hs - ov, h - 0.6), c01 = P(-o.hl - ov, o.hs + ov, h - 0.6), c10 = P(o.hl + ov, -o.hs - ov, h - 0.6), c11 = P(o.hl + ov, o.hs + ov, h - 0.6);
@@ -874,6 +875,11 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     if (b.id === 31136054 && year < 1985) lv = 1; // the corner tavern is one storey in the 1951 aerial; the upper floor and deck came later
     if (b.id === 31136054 && year >= 2007) lv = 3; // three storeys of buff brick on Waveland in the 2007 and 2018 photographs (research/catalog/bars.md)
     const hh = hash(b.id * 2.3 + 1), o = obb(A.p), boxy = A.area > o.rect * 0.82;
+    // The city's build year, for a building no photograph has dated. Before it, from 1930, an older house or a two-storey block is held on the lot;
+    // before 1930 the lot is empty. What stood there is not known: an assumption, the same as in far.ts.
+    const sv = LOOK[b.id] || BUILT[b.id] || STOREYS[b.id] || b.name ? undefined : SURVEY[b.id], early = !!sv && year < sv[0];
+    if (early && sv[0] >= 1912 && year < 1930) continue;
+    if (early && sv[0] >= 1912) lv = 2;
     let style: Style, face: Spec['face'] = hh < 0.34 ? 'red' : hh < 0.56 ? 'brown' : hh < 0.82 ? 'stone' : 'buff', hip = false, gable = false, color: number | undefined, paint: number | undefined;
     if (feat === 'hotel') style = 'nbrick';
     else if (feat === 'newBuild') style = b.id % 2 ? 'panel' : 'glass'; // Addison & Clark and the sportsbook are built in blocks.ts
@@ -883,10 +889,13 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     else if (b.id === 210328543) { style = 'inst'; face = 'brown'; } // the firehouse: two storeys of dark tan-brown brick with limestone trim under a flat roof (2017 photograph research/img/p2/outfield/ov_34097114982.jpg)
     else if (LOOK[b.id]) { const k = LOOK[b.id]; style = k.style ?? 'flat'; face = k.face ?? face; hip = !!k.hip; gable = !!k.gable; }
     else if (b.id === 210331414) { style = 'ware'; } // the 'L' station house
+    else if (early && sv[0] >= 1952 && a < 2500) style = 'frame'; // the houses the 1951 aerial shows along Kenmore, on today's outlines
+    else if (sv && !early && sv[0] >= 1990) style = 'nbrick';
+    else if (sv && sv[0] < 1900 && !A.shop && A.front >= 0 && a < 2000 && lv <= 3 && boxy && !/retail|commercial/.test(b.kind)) { style = 'frame'; lv = Math.min(lv, 2); } // two floors, and the third under the gable (1951, 2022 aerials)
     else if (lv >= 5) style = 'ware';
     else if (a < 520 || A.front < 0) { style = 'plain'; color = year < 1925 ? [0x6b5d4c, 0x7a6a56, 0x5a5046][b.id % 3] : [0x8f6a55, 0xa39a8a, 0x77695a, 0xb0a898, 0x96735c][b.id % 5]; }
     else if (A.shop || /retail|commercial/.test(b.kind) || (b.name && lv <= 3 && A.front >= 0)) { style = 'shop'; if (face === 'stone') face = 'buff'; }
-    else if (a < 1500 && lv <= 2 && boxy && hash(b.id * 0.77) < 0.6) style = 'frame';
+    else if (!sv && a < 1500 && lv <= 2 && boxy && hash(b.id * 0.77) < 0.6) style = 'frame';
     else style = 'flat';
     if (b.id === W2_ID && year >= 2006) { style = 'frame'; hip = true; paint = W2_SIDING; } // sided from 2006 (2006-08, 2022 photographs)
     if (b.id === 31136054 && year >= 2007) face = 'buff'; // Murphy's: buff brick on Waveland (2007, 2018 photographs)

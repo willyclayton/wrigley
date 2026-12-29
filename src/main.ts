@@ -2,6 +2,7 @@ import { setupWin } from './ui/win';
 import { setupTest } from './ui/test';
 import { device } from './scene/device';
 import { spotAt, spotWords } from './scene/sections';
+import { setCity, type CityData } from './scene/lowcity';
 import { setupSound } from './ui/sound';
 import { seatEarly, seatOf, Walk, walkFor } from './scene/arrival';
 import { fareFor, fareNote, fareWords } from './data/tickets';
@@ -64,8 +65,9 @@ interface Logo { from: number; to: number; file: string; title: string; license:
 interface SeasonSum { team: string; w: number; l: number; t?: number; finish: string | null; gb: number | string | null; manager: string | null; postseason: string | null; awards?: string[];
   hitter: { name: string; avg: string | null; hr: number | null; rbi: number | null; obp?: string | null; slg?: string | null; ops?: string | null; sb?: number | null; g?: number | null; pos?: string | null; num?: number | null } | null;
   pitcher: { name: string; w: number | null; l: number | null; era: string | null; so?: number | null } | null }
-const [ctxData, photos, logos, sums] = await Promise.all([json<any>(BASE + 'data/context.json', null), json<Photo[]>(BASE + 'data/photos.json', []).then(a => a.map(p => ({ ...p, file: BASE + p.file, thumb: BASE + p.thumb }))),
+const [cityData, ctxData, photos, logos, sums] = await Promise.all([json<CityData | null>(BASE + 'data/city.json', null), json<any>(BASE + 'data/context.json', null), json<Photo[]>(BASE + 'data/photos.json', []).then(a => a.map(p => ({ ...p, file: BASE + p.file, thumb: BASE + p.thumb }))),
   json<Logo[]>(BASE + 'data/logos.json', []), json<Record<string, SeasonSum>>(BASE + 'data/seasons.json', {})]);
+setCity(cityData);
 if (!ctxData) throw new Error('The map of the park did not load'); // app.html shows the visitor a way to try again
 /** The club's logo in use in a year, from the documented ranges in logos.json (none where no free file exists). */
 const logoFor = (y: number) => logos.find(l => y >= l.from && y <= l.to) ?? null;
@@ -385,7 +387,7 @@ function renderPanel() {
       <li>Seasons, schedules and line-ups come from Retrosheet and Wikipedia; photos are public domain or Creative Commons.</li>
       <li>The crowd, street and train sounds are public-domain field recordings from other places, not from Wrigley. The announcer is a computer voice, not a recording or an imitation of anyone who has had the job, and the organ is played by the computer from tunes long out of copyright (1850 to 1908). The players calling to each other are from “Baseball Game”, recorded at Nickajack Park in Mableton, Georgia by SoundHunter (<a href="https://archive.org/details/aporee_51739_59094" target="_blank" rel="noopener">Radio Aporee</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>), cut into single calls and filtered.</li>
       <li>The ticket on the walk in carries the price a guide, scorecard or stub gives for that class of seat; from 2016 only averages or starting prices were found, so no price is printed on it. Its row and seat are made up, and a year with no ticket of its own to copy borrows the nearest one’s design.</li></ul>
-      <p class="credits">Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. An independent project, not affiliated with the Chicago Cubs or Major League Baseball.</p>`;
+      <p class="credits">Schedules, results and line-ups: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org" target="_blank" rel="noopener">www.retrosheet.org</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. Building footprints, build years and street center lines beyond the ballpark: <a href="https://data.cityofchicago.org" target="_blank" rel="noopener">City of Chicago Data Portal</a>. An independent project, not affiliated with the Chicago Cubs or Major League Baseball.</p>`;
   }
 }
 
