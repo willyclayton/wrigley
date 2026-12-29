@@ -46,11 +46,11 @@ const AW = 2048, AH = 1024, BW = 200, BH = 400;
 export const R = {
   boardsA: [0, 420, 840, 240], boardsB: [0, 680, 840, 180], restroom: [860, 420, 420, 110], firstAid: [860, 550, 420, 96],
   soda: [860, 670, 420, 60], plaque: [1300, 420, 84, 126], screen: [1400, 420, 256, 150], dark: [1700, 430, 40, 40],
-  women: [1300, 600, 240, 64], restroom16: [860, 760, 420, 110],
+  women: [1300, 600, 240, 64], programs: [1300, 760, 640, 150], restroom16: [860, 760, 420, 110],
 } as const;
 
 function art(orange: boolean): THREE.CanvasTexture {
-  return T.canvasTex('concOldArt2' + orange, AW, AH, (c) => {
+  return T.canvasTex('concOldArt3' + orange, AW, AH, (c) => {
     c.fillStyle = '#16201b'; c.fillRect(0, 0, AW, AH);
     const serif = (px: number, wt = 700) => `${wt} ${px}px Georgia, "Times New Roman", serif`;
     const cond = (px: number, wt = 800) => `${wt} ${px}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`;
@@ -120,6 +120,13 @@ function art(orange: boolean): THREE.CanvasTexture {
     // the small plate by the restroom's door: WOMEN in pale capitals on black (10 August 2016, Commons IMG 2353)
     { const [x, y, w, h] = R.women; c.fillStyle = '#0d0f10'; c.fillRect(x, y, w, h); c.strokeStyle = '#8f9290'; c.lineWidth = 3; c.strokeRect(x + 3, y + 3, w - 6, h - 6);
       c.fillStyle = '#d6d7d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif(38, 600); c.fillText('WOMEN', x + w / 2, y + h / 2 + 2, w - 28); }
+    // the price board of the programme stand, about 1988 (research/img/concourse-old/v9.17.04.png): blue-green on white
+    { const [x, y, w, h] = R.programs; c.fillStyle = '#eceee8'; c.fillRect(x, y, w, h); c.fillStyle = c.strokeStyle = '#3d7f92'; c.lineWidth = 3; c.textBaseline = 'middle';
+      const t = (s: string, cx: number, cy: number, px: number, max: number) => { c.font = cond(px, 700); c.textAlign = 'center'; c.fillText(s, x + cx, y + cy, max); };
+      t('PROGRAM', 92, 48, 48, 160); t('SCORECARD', 92, 106, 48, 160); t('$2.00', 228, 78, 84, 100);
+      t('YEARBOOK', 356, 48, 46, 124); t('$5.00', 464, 44, 40, 72); t('SCORECARD', 356, 106, 46, 124); t('50\u00a2', 464, 106, 46, 60);
+      t('PENCIL', 574, 48, 46, 110); t('25\u00a2', 574, 106, 46, 70);
+      for (const lx of [286, 510]) { c.beginPath(); c.moveTo(x + lx, y + 22); c.lineTo(x + lx, y + 130); c.stroke(); } }
   }, false);
 }
 
@@ -228,6 +235,17 @@ export class OldConcourse {
     this.box(at(6.6), n, 4.4, 0.5, 2.8, 0x2f3f7a);
     const [, , pw, ph] = R.soda; this.panel(at(6.6).addScaledVector(n, 1.41), n, 4.2, 4.2 * ph / pw, R.soda); this.panel(at(6.6).addScaledVector(n, -1.41), n.clone().negate(), 4.2, 4.2 * ph / pw, R.soda);
     const roof = new THREE.CylinderGeometry(0.02, 2.6, 1.3, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(1, 1, 0.66); roof.rotateY(Math.atan2(n.x, n.z)); roof.translate(p.x, p.y + 7.5, p.z); this.tint(roof, BLUE);
+  }
+
+  /** The programme stand of about 1988: a half-round counter of painted sheet metal, two posts, the price board across them, stacks of programmes. */
+  programs(p: THREE.Vector3, n: THREE.Vector3) {
+    const TEAL = 0x3f8296, side = new THREE.Vector3(n.z, 0, -n.x), at = (s: number, y: number, d: number) => p.clone().addScaledVector(side, s).addScaledVector(n, d).setY(p.y + y);
+    const drum = (r: number, y0: number, h: number, hex: number) => { const g = new THREE.CylinderGeometry(r, r, h, 24, 1, false, -Math.PI / 2, Math.PI); g.rotateY(Math.atan2(n.x, n.z)); g.translate(p.x, p.y + y0 + h / 2, p.z); this.tint(g, hex); };
+    drum(1.9, 0, 3.1, TEAL); drum(2, 3.1, 0.08, TEAL); this.box(at(0, 1.55, -0.05), n, 3.8, 3.1, 0.1, TEAL);
+    for (const s of [-1, 1]) this.box(at(s * 1.95, 3.9, 0), n, 0.2, 7.8, 0.2, TEAL);
+    for (const y of [6.1, 7.7]) this.box(at(0, y, 0), n, 4.1, 0.2, 0.2, TEAL);
+    const [, , pw, ph] = R.programs, w = 3.7; this.box(at(0, 6.9, 0), n, 3.7, 1.4, 0.1, 0xeceee8); this.panel(at(0, 6.9, 0.07), n, w, w * ph / pw, R.programs); this.panel(at(0, 6.9, -0.07), n.clone().negate(), w, w * ph / pw, R.programs);
+    [[-1.15, 0.45, 0.95], [-0.35, 0.75, 1.1], [0.5, 0.6, 0.7], [0.2, 1.3, 0.5]].forEach(([s, d, h], i) => { for (let j = 0; j < 6; j++) this.box(at(s + 0.04 * Math.sin(j * 5 + i), 3.18 + h * (j + 0.5) / 6, d + 0.03 * Math.cos(j * 3 + i)), n, 0.7, h / 6 - 0.012, 0.9, j % 2 ? 0xe9e7df : 0xd2cfc6); });
   }
 
   flush(add: (g: THREE.BufferGeometry, m: THREE.Material) => void) {

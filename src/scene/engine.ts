@@ -1,3 +1,4 @@
+import { tapSpot } from './standing';
 import { EXPOSURE, HDR } from './light'; // first: it changes three.js's shader chunks before any material is made
 import { walkFor } from './arrival';
 import { TicketHand } from './ticket';
@@ -503,29 +504,11 @@ export class Engine {
     const tw = this.tween; this.dirty = true; if (!tw) { this.pitch -= a; return; }
     tw.pitch1 -= a; const c = Math.cos(tw.pitch1); tw.q1 = new THREE.Vector3(-Math.sin(tw.yaw1) * c, Math.sin(tw.pitch1), -Math.cos(tw.yaw1) * c).multiplyScalar(80).add(tw.p1);
   }
-  /** Eye position for standing on (or just in front of) whatever was tapped. */
-  private standPos(h: THREE.Intersection, toward: THREE.Vector3): THREE.Vector3 | null {
-    const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-    const p = h.point.clone();
-    if (n.y < 0.45) { n.y = 0; if (n.lengthSq() < 1e-6) return null; n.normalize(); if (n.dot(toward) > 0) n.negate(); p.addScaledVector(n, 7); p.y = this.groundAt(p.x, p.z, h.point.y + 1); }
-    p.y += 5.6; return p;
-  }
   private goTo(hits: THREE.Intersection[]) {
-    const w = this.worlds.get(this.yearA)!, solid = w.root.children.filter(c => c.name !== 'pins'), centre = V(150, 150, 4);
-    const toward = this.ray.ray.direction.clone(); void solid; void centre;
-    const up = (h: THREE.Intersection) => !h.face || h.face.normal.clone().transformDirection(h.object.matrixWorld).y >= 0.45;
-    const feat = (h: THREE.Intersection) => { let o: THREE.Object3D | null = h.object; while (o) { if (o.userData.feature) return o.userData.feature as string; o = o.parent; } return ''; };
-    // a tap that lands on a deck, terrace or walkway above seats means the seats: stand among them
-    let pick = hits[0];
-    // when walking, a tap on a wall close by means the far side of it: the nearest floor behind the wall
-    if (this.walking && !up(pick) && pick.distance < 40) pick = hits.find(h => h.distance > pick.distance + 1 && up(h)) ?? pick;
-    const seat = (h: THREE.Intersection) => !!FEATURES[feat(h)]?.seating;
-    if (up(pick) ? !seat(pick) && feat(pick) !== 'field' && feat(pick) !== 'streets' : seat(pick)) pick = hits.slice(1, 10).find(h => FEATURES[feat(h)]?.seating && up(h)) ?? pick;
-    const best = this.standPos(pick, toward);
-    if (!best) return; const p = best;
-    const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir); dir.y = 0;
-    const far = Math.hypot(p.x - 150, p.z + 150) > 170;
-    const look = !this.walking && far ? V(150, 150, 8) : p.clone().addScaledVector(dir.lengthSq() > 1e-4 ? dir.normalize() : new THREE.Vector3(0.7, 0, -0.7), 80).setY(p.y - (this.walking ? 0 : 4));
+    const w = this.worlds.get(this.yearA)!, dir = this.camera.getWorldDirection(new THREE.Vector3());
+    const to = tapSpot([w.root.children[0], w.root.children[1]], hits, this.camera.position, this.ray.ray.direction.clone(), dir, this.walking, (x, z, from) => this.groundAt(x, z, from));
+    if (!to) return; const p = to.pos, far = Math.hypot(p.x - 150, p.z + 150) > 170;
+    const look = !this.walking && far ? V(150, 150, 8) : p.clone().addScaledVector(to.dir, 80).setY(p.y - (this.walking ? 0 : 4));
     this.flyTo(p, look, matchMedia('(prefers-reduced-motion: reduce)').matches, true); this.onGo();
   }
   /** Back to the orbiting overview from a standing viewpoint, without jumping. */
@@ -611,7 +594,7 @@ export class Engine {
         this.dirty = true;
         this.headYaw += (e.clientX - lx) * speed;
         this.headPitch = THREE.MathUtils.clamp(this.headPitch + (e.clientY - ly) * speed, -1.3, 1.3);
-      } else if (!this.guide && this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.0075 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
+      } else if (!this.guide && this.walking && (e.buttons || e.pointerType === 'touch')) { const k = (e.pointerType === 'touch' ? 0.005 : 0.0045) / this.zoomK; this.yaw += (e.clientX - lx) * k; this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - ly) * k, -1.3, 1.3); this.dirty = true; }
       lx = e.clientX; ly = e.clientY;
     });
     cv.addEventListener('pointerup', e => { const tap = e.button === 0 && !!down && e.pointerId === down.id && !drag && performance.now() - down.t < 600;

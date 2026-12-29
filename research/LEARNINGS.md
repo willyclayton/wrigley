@@ -354,6 +354,7 @@ python3 -I scripts/buildings.py public/data/context.json --box 440 560 -100 330 
 BASE=http://127.0.0.1:5181/app.html node scripts/ui-check.cjs 'year|compare'   # the controls in awkward moments, by name pattern
 npx vite build --ssr scripts/field-check.ts --outDir node_modules/.check --logLevel error && node node_modules/.check/assets/app.js 1939 2025   # fielders: through the wall, to a base, two on a spot
 LAYOUT_ONLY=1 BASE=http://127.0.0.1:5181/app.html node scripts/tour-playback.cjs   # the tour played through, with gestures; with real drawing on software WebGL (5 frames a second) its grab of the divider misses the one-second lead-in
+node scripts/taps.mjs 1914 1970 2025                           # taps all over every view: nobody lands under a stand or against a wall (no browser)
 node scripts/views.mjs 1914 1950 2025                          # every view button: a floor underfoot, no roof overhead, nothing against the lens (no browser; all years: $(seq 1914 2025))
 npx tsc --noEmit
 npm run deploy                                # builds, copies to index.html + assets/ (committed for Pages), stamps the bundle's address

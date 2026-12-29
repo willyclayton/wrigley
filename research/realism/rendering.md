@@ -353,6 +353,19 @@ The user opened the live site on a telephone, pressed Rooftop in 2025 and saw th
 - **Near fans.** A cheering fan with arms up a few feet from the lens fills the picture. Within 16 ft of the viewer nobody stands to cheer, and by 34 ft all do (`cheerUp`, `humans.ts` and `seating.ts`).
 - **Dark fans in the deck's shade are right.** `upper-deck-panorama-2018.jpg`, people nearest the camera: navy back 2 2 6, shaded white shirts 51 54 73 and 82 90 122, hair 7 6 6. Model, 2012: white shirt 73 77 84, hair 1 1 1. Only the hair was lifted. Brightening the fans would have made it worse.
 
+### Where a tap puts the visitor (29 December 2026)
+
+- Tapping a spot moves the visitor there. Taps on the back of the bleachers put them in the dark under the benches; taps on a ledge from below turned them a random way. The rule now lives in `src/scene/standing.ts` and is shared by the site and its test.
+- The rule: undersides are ignored; a tap on a wall means 7 ft in front of it; there must be headroom; a spot in front of a wall with seats overhead is refused; the visitor faces the side with 12 ft of open view. When no spot qualifies, the visitor stays put.
+- **`node scripts/taps.mjs [years]`** taps a grid over every view and exits 1 on a fault (V=1 lists every tap, ONLY=waveland,seat limits the views). No faults in 1914, 1938, 1970 and 2025 on 29 December 2026. Other years are not tried.
+
+### The concourse before 2006 (29 December 2026)
+
+- A search found one photograph: page `v9.17.04.png` in a review of "Wrigley Field's Amazing Vendors" (borg.com, 6 September 2024). It shows a blue-green programme stand, a column painted white, and dark hanging boards. No date is given; the commemorative Wrigley Field programme on sale suggests about 1988.
+- So the white walk starts in 1988, not 1990, and the stand is drawn to 1990 with its prices as read (PROGRAM SCORECARD $2.00, YEARBOOK $5.00 SCORECARD 50¢, PENCIL 25¢). The board above it is cut off in the picture and is left out.
+- Tubes hung in the walk from 1923. They were first sold in 1938. To 1945 the lamps are shaded bulbs, an assumption.
+- Still bare from 1923 to 1987, for want of evidence. An eBay listing (176768303876, "Concessions 1970's") would help; the site refused the request.
+
 ### Things that read as unfinished
 
 - **The 2018 tower crane was never there.** `42488204465.jpg` shows a scaffold frame of three lifts with a short boom on the roof of Addison & Clark. The note had read it as a tower crane. Corrected in the model, the feature note and `clark.md`. The plain yellow block now has board joints, print marks and window openings (the openings are an assumption: the one corner in the photograph has none).

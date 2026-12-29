@@ -124,7 +124,7 @@ export class TicketHand {
     if (!this.sheet) return false; const goal = this.up ? 1 : 0, was = this.k;
     this.k = still ? goal : this.up ? Math.min(1, this.k + dt / 0.95) : Math.max(0, this.k - dt / 0.7); this.group.visible = this.k > 0; if (!this.group.visible) return was !== this.k;
     this.t += dt; const e = this.k * this.k * (3 - 2 * this.k), D = 2.15, P = camera.projectionMatrix.elements, tall = 2 * D / P[5], wide = 2 * D / P[0], portrait = wide < tall;
-    const [w, h] = this.size, share = this.look === 'phone' ? 0.6 : this.look === 'tall' ? 0.6 : 0.52, s = Math.min(share * tall * (portrait ? 0.78 : 1) / h, (portrait ? 0.62 : 0.3) * wide / w);
+    const [w, h] = this.size, share = this.look === 'phone' ? 0.6 : this.look === 'tall' ? 0.6 : 0.52, s = Math.min(share * tall * (portrait ? 0.66 : 1) / h, (portrait ? 0.52 : 0.3) * wide / w);
     // where the middle of the ticket stands in the picture, then where the thumb must be for that; the lens may be off centre (engine.ts setPad)
     const at = (x: number, y: number, into: THREE.Vector3) => into.set((x + P[8]) / P[0] * D, (y + P[9]) / P[5] * D, -D);
     at(portrait ? 0.02 : 0.42, portrait ? 0.12 : 0.1, rest); rest.x += s * ASIDE[this.look]; rest.y -= s * h * (0.5 - BELOW[this.look]); low.copy(rest); low.y -= tall * 1.25; low.x += 0.5; low.z += 0.25;

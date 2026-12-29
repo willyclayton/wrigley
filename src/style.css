@@ -906,6 +906,11 @@ body:is(.arriving,.showcase,.winning,.cmp) #spot, body:has(#timebox:not([hidden]
 #head .ystep:hover:not(:disabled) { color:var(--gold); border-color:#ffd98a66 }
 #head .ystep:disabled { opacity:.35; cursor:default }
 @media(max-width:480px) { #head .ystep { width:40px } #head #year::before { content:none } #head #year { padding:0 10px } }
+@media(max-width:374px) { #head .yearrow { gap:2px } #head .ystep { width:34px } #head #year { padding:0 8px; font-size:17px } #top > button { padding:0 10px } #top .sound { width:38px !important } }
+@media(max-width:340px) { #head .yearrow { gap:0 } #head .ystep { width:30px } #head #year { padding:0 5px } #top > button { padding:0 8px } #top .sound { width:34px !important } }
+/* on a telephone held sideways the open sheet leaves no room beside the year: the sound switch waits until it is closed */
+@media(max-width:900px) and (max-height:480px) { body.panel-open #top .sound { display:none } }
+html.by-touch :is(button,summary,a,[tabindex]):focus-visible { outline:none !important }
 /* "What changed" stays at the end of the row of views however far the row is scrolled: at 960 px, and on any telephone, it lay beyond
    the edge. The row fades under it there, so its own fade at that end is not needed. */
 #views #rewind { position:sticky; right:0; z-index:1; background:#123a33; margin-left:8px }
@@ -913,7 +918,7 @@ body:is(.arriving,.showcase,.winning,.cmp) #spot, body:has(#timebox:not([hidden]
 #views #rewind svg { display:none; width:20px; height:20px }
 #views #rewind :is(svg,span) { pointer-events:none }
 /* On a telephone the words covered the next two views: a clock in their place, the words kept for a screen reader. */
-@media(max-width:560px) {
+@media(max-width:560px),(max-height:480px) {
   #views #rewind { width:44px; padding:0; display:grid; place-items:center }
   #views #rewind svg { display:block }
   #views #rewind span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }

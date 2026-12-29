@@ -673,7 +673,9 @@ $('#t-score').onclick = () => {
   $('#t-score').classList.toggle('on', active);
   $('#t-score').setAttribute('aria-pressed', String(active));
   closeMenu(); placeGameBar();
-  if (active && $('#gamebar').hidden) toast('No play-by-play available at this time.');
+  if (active && $('#gamebar').hidden) { // nothing to show: the switch does not stay on over an empty picture
+    document.body.classList.remove('score-open'); $('#t-score').classList.remove('on'); $('#t-score').setAttribute('aria-pressed', 'false'); toast('There is no score to show right now.');
+  }
 };
 
 // ---- era pictures: one stitched photograph per structural era ----
@@ -1554,6 +1556,8 @@ for (const s of COVERS) new MutationObserver(holdBack).observe($(s), { attribute
     [from[s], ...document.querySelectorAll<HTMLElement>(homes[s])].find(seen)?.focus({ preventScroll: true });
   }).observe($(s), { attributeFilter: ['hidden'] });
 }
+// the gold ring marks the place for a keyboard: after a finger it stayed on the menu button, or on Pause in the tour
+addEventListener('pointerdown', e => document.documentElement.classList.toggle('by-touch', e.pointerType === 'touch'), true); addEventListener('keydown', () => document.documentElement.classList.remove('by-touch'), true);
 $('#gl').addEventListener('webglcontextlost', () => toast('The picture was lost for a moment. It is being redrawn, a little more simply.', 6000));
 requestAnimationFrame(() => {
   $('#loading').classList.add('done');

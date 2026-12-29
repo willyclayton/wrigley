@@ -1414,11 +1414,13 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // (Counted from 30% of the depth of the stand, where the cross-aisle was drawn when these were measured.)
     const f0 = (D: number, s: Station) => lowL(D, s) * 0.3 + AISLE + BLK, colD = (D: number, s: Station) => (f0(D, s) + lowL(D, s)) / 2, half = (D: number, s: Station) => Math.min(15.5, (lowL(D, s) - f0(D, s)) / 2);
     const fB = (D: number, s: Station) => colD(D, s) - half(D, s), wS = (D: number, s: Station) => colD(D, s) + half(D, s);
-    const cEra = year >= 2024 ? 3 : year >= 2016 ? 2 : year >= 1990 ? 1 : 0;
+    const cEra = year >= 2024 ? 3 : year >= 2016 ? 2 : year >= 1988 ? 1 : 0;
     // 1990-2015, as photographed in 2006, 2008, August 2009 and 2010 (the list is in concourseOld.ts): a floor of dark brick
     // pavers laid herringbone, the block walls, the steel and the underside of the seats all painted white, blue awnings and
-    // green trim at the stands. Held back to 1990 and on to 2015 as an assumption: no dated photograph of the walk before
-    // 2006 or in 2011-15 has been found.
+    // green trim at the stands. Held back to 1988 and on to 2015 as an assumption. A colour photograph of a programme stand
+    // in the walk (research/img/concourse-old/v9.17.04.png, from "Wrigley Field's Amazing Vendors"; undated, put at about 1988
+    // by the commemorative Wrigley Field programme on sale) has a column painted white; it shows no floor or walls clearly.
+    // No dated photograph of the walk before 2006 or in 2011-15 has been found.
     const oldC = cEra === 1;
     // 2016-2023, as photographed on 10 August 2016 behind third base (research/img/p2/concourse/2016_main-concourse-crowd_IMG2353.jpg,
     // Wikimedia Commons, SecretName101) and again on 29 October 2016 (2016-10-29_concourse-crowd_IMG4496..4499, 4502): a plain
@@ -1591,7 +1593,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const { dir } = sdir(s), A = V(s.a[0] + dir[0] * d0, s.a[1] + dir[1] * d0, y0), B = V(s.a[0] + dir[0] * d1, s.a[1] + dir[1] * d1, y1);
       const g = new THREE.BoxGeometry(w, h, A.distanceTo(B)), m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0)); m.setPosition(A.clone().add(B).multiplyScalar(0.5)); g.applyMatrix4(m); return g;
     };
-    const cols2: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [], colAt: number[] = [];
+    const cols2: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [], shades: THREE.BufferGeometry[] = [], colAt: number[] = [];
 
     if (litC) {
       // Sample the base of walls at one-foot intervals for contact shading.
@@ -1654,17 +1656,23 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       if (!litC && i % 2 === 1) for (const d of [b + 7, L - 7]) {
         const q = at(d), y = yLow(d, s) - .62;
         const angle = Math.atan2(-dir[0], dir[1]) + Math.PI / 2;
-        lights.push(new THREE.BoxGeometry(5,.2,.7).rotateY(angle).translate(q[0],y,-q[1]));
+        // Which lamps hung here is not known before 2006. Fluorescent tubes were first sold in 1938, so to 1945 the lamps are
+        // bulbs in enamelled shades, the common sort for such a place, and tubes after that: both assumptions.
+        if (year < 1946) {
+          const shade = new THREE.CylinderGeometry(.16,.8,.55,16,1,true).translate(q[0],y-1.1,-q[1]), rod = new THREE.CylinderGeometry(.05,.05,1.5,6).translate(q[0],y-.1,-q[1]);
+          shades.push(shade, rod); lights.push(new THREE.SphereGeometry(.24,10,8).translate(q[0],y-1.2,-q[1]));
+        } else lights.push(new THREE.BoxGeometry(5,.2,.7).rotateY(angle).translate(q[0],y,-q[1]));
         spot(q[0], -q[1], 19, true);
       }
     });
+    if (shades.length) add('concourse', mergeGeometries(shades)!, sharedMat('concShade', () => mat({ color: 0x2c4a3a, roughness: 0.45, emissive: 0x2a2a20, side: THREE.DoubleSide })), { cast: false });
     if (cols2.length) add('concourse', mergeGeometries(cols2)!, cSteel, { cast: false });
     add('concourse', ribbon(st, (D, s) => { const c = colD(D, s), y = yLow(c, s) - 0.5; return [[c - 0.55, y - 1.3], [c - 0.55, y], [c + 0.55, y], [c + 0.55, y - 1.3], [c - 0.55, y - 1.3]]; }, [10, 10]), cSteel, { cast: false });
-    // Where the stands are. From 1990 they are in the rooms on the street side of the walk, as in August 2009 (Flickr
+    // Where the stands are. From 1988 they are in the rooms on the street side of the walk, as in August 2009 (Flickr
     // 3783360329: shutters under blue awnings on the street side; 3784151016: a stand and doors on the street side, stairs up
     // to the seats and a shelf on a block wall on the field side; 3784169482: doors in the street-side wall) and on 10 August
     // 2016, when the Cubhouse stand of 2009 is still there under its awning, across the walk from a block wall with the
-    // restrooms. Before 1990 they are under the low end of the seats, an older guess with no photograph behind it.
+    // restrooms. Before 1988 they are under the low end of the seats, an older guess with no photograph behind it.
     const standSkip = (i: number) => photoC ? gateSeg(i) || gateSeg(i - 1) || gateSeg(i + 1) : tunnels.has(i) || tunnels.has(i - 1) || tunnels.has(i + 1);
     const sd = (D: number, s: Station, off: number) => photoC ? wS(D, s) - off : fB(D, s) + off; // `off` ft out from the stands' wall
     // places along the walk for what hangs in it: `d` ft out from station k's inner end, `y` up
@@ -1678,7 +1686,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (oldC) {
       // What hung in the walk and stood on its floor in 2006-2010 (concourseOld.ts lists the photographs): the cable tray along
       // the columns, drum lights, the banners of former players (2006-2009 photographs; shown 2005-2015, the years outside
-      // those photographed an assumption), the aisle boards, television sets, plaques on the columns, drinks carts.
+      // those photographed an assumption), the aisle boards, television sets (flat ones, so from 2005 like the banners), plaques on the columns, drinks carts.
       const kit = new OldConcourse(year <= 2007);
       let prev: THREE.Vector3 | undefined, nb = 0, ntv = 0;
       // the aisle boards: the third-base set where the walk runs behind third base, the first-base set behind first
@@ -1689,7 +1697,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         if (colAt.includes(k)) { // carried off the column on a bracket; a plaque on the column's two faces along the walk
           kit.tray(P(k, m.c, t.y - 0.25), P(k, dT + 0.75, t.y - 0.25));
           for (const sg of [-1, 1]) kit.plaque(P(k, m.c, 6.9).addScaledVector(al, sg * 0.5), al.clone().multiplyScalar(sg));
-          if (ntv++ % 2 === 0) kit.tv(P(k, dT, t.y - 1.5).addScaledVector(al, ntv % 4 === 1 ? 0.9 : -0.9), al.clone().multiplyScalar(ntv % 4 === 1 ? 1 : -1), t.y);
+          if (year >= 2005 && ntv++ % 2 === 0) kit.tv(P(k, dT, t.y - 1.5).addScaledVector(al, ntv % 4 === 1 ? 0.9 : -0.9), al.clone().multiplyScalar(ntv % 4 === 1 ? 1 : -1), t.y);
         } else kit.hanger(t.clone().setY(t.y + 0.17), ceil(dT, k));
         if (k % 2 === 0) for (const d of [m.c - 7.5, m.c + 8]) {
           if (tunnels.has(k) && d < m.b + 12) continue;
@@ -1700,6 +1708,8 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         if (k === boardB) kit.boards(P(k, m.c - 7, 12.6), al, 'B', ceil(m.c - 7, k), true);
         if (k % 12 === 4 && !tunnels.has(k) && !tunnels.has(k - 1)) kit.cart(P(k, m.b + 3, F), V(m.dir[0], m.dir[1], 0));
       });
+      // the programme stand of about 1988, kept to the years its prices fit (1988-90, an assumption); where it stood is not known
+      if (year <= 1990) { const k = nearest(-118, 52), al = along(k, M[k].c), q = P(k, M[k].c + 5.5, F).addScaledVector(al, 5); kit.programs(q, al.clone().negate()); crowd.avoid.push(q); }
       // "First Aid" over the first pair of doors in the street-side wall (the sign from 13 July 2008; which door it marked is not known)
       // and two gooseneck lamps over each stand, above its awning (the stands are found as the loop below finds them)
       let fd = -1; for (let i = 2, n2 = 0; i < st.length - 3; i += 3) {
