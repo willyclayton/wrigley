@@ -132,7 +132,7 @@ export const streetLines = (year: number) => ({ W0: year >= 2015 ? 390.4 : year 
 
 /** Brick of the bleacher street walls by era (research/catalog/streetwalls.md): 0 to 2005, 1 for 2006-14, 2 from 2015. */
 function bleacherBrick(wallEra: number): THREE.Material {
-  return sharedMat('blBrick' + wallEra, () => mat({ map: brickBond('bl' + wallEra, wallEra === 2 ? { lo: '#824a3c', hi: '#9f614e', mortar: '#a39b8e', bond: 'running', dark: 0.1 } : wallEra === 1 ? { lo: '#8a4a3a', hi: '#a36552', mortar: '#b9b0a0', bond: 'running', dark: 0.05 } : { lo: '#643b30', hi: '#7c4b3c', mortar: '#6e6258', bond: 'common', dark: 0.14, grime: 0.6 }), normalMap: brickBondNormal(wallEra ? 'running' : 'common'), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.93 }));
+  return sharedMat('blBrick' + wallEra, () => mat({ map: brickBond('bl' + wallEra, wallEra === 2 ? { lo: '#a5705f', hi: '#bd8672', mortar: '#b5ada0', bond: 'running', dark: 0.1 } : wallEra === 1 ? { lo: '#8a4a3a', hi: '#a36552', mortar: '#b9b0a0', bond: 'running', dark: 0.05 } : { lo: '#643b30', hi: '#7c4b3c', mortar: '#6e6258', bond: 'common', dark: 0.14, grime: 0.6 }), normalMap: brickBondNormal(wallEra ? 'running' : 'common'), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.93 }));
 }
 
 /** 2006-14: the deck edge is on the street line above, but the brick wall at the sidewalk stays about 1 ft outside the
@@ -471,7 +471,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
       const hB = Math.min(hM + (50 - hM) * k, hM + Math.max(0, Ds - 4 - dM) * 0.62), two = !(Ds - 4 - dM < 6 || hB - hM < 1.5) && (year < 2015 || isCF(s));
       return { Ds, dM, hM, hB, two, uD: Ds, full: two && (year < 2015 || upT(s) > 0.97) };
     };
-    const prof = (D: number, s: Station): P2[] => {
+    const prof = (D: number, s: Station, low = false, flat = false): P2[] => {
       // (every station of one era has the same number of points: the underside is swept over all of them together)
       if (!seated(s)) return [[1.2, 8.5], [1.3, 8.5], ...(year < 2006 ? [[1.4, 8.5], [1.5, 8.5], [1.6, 8.5]] as P2[] : []), [D - 1.1, 8.5], [D - 1, 8.5]];
       const { Ds, dM, hM, hB, two, uD, full } = tiers(D, s);
@@ -480,9 +480,9 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         return two ? [[1.2, h0], [dM, hM], [q, hM], [q, F0], [uD, hB], [uD + 0.1, out], [Ds, out]] : [[1.2, h0], [dM, hM], [q, hM], [q, hM], [q, hM], [q, hM], [Ds, hM]];
       }
       if (year >= 2015) { // the upper stand's floor ends at the parapet up each of its sides; behind that, only the level top of the main rows (2022 aerials, video-board-and-ivy-2024.jpg)
-        if (!two) return [[1.2, h0], [dM, hM], [dM + 0.1, hM], [dM + 0.2, hM], [Ds - 0.1, hM], [Ds, hM]];
-        const u = upD(D, s), q = Math.min(dM + 4, Ds - 1), e = THREE.MathUtils.clamp(u.d + 0.8, q + 0.1, Ds - 0.2), out = full ? hB : hM;
-        return [[1.2, h0], [dM, hM], [q, hM], [e, full ? lerp(hM, hB, (e - q) / (Ds - q)) : Math.max(hM, u.y - 0.3)], [e + 0.1, out], [Ds, out]];
+        if (!two || flat) return [[1.2, h0], [dM, hM], [dM + 0.1, hM], [dM + 0.2, hM], [Ds - 0.1, hM], [Ds, hM]];
+        const u = upD(D, s), q = Math.min(dM + 4, Ds - 1, Math.max(dM + 0.1, u.d + 0.6)) /* never out past the side wall */, e = THREE.MathUtils.clamp(u.d + 0.8, q + 0.1, Ds - 0.2), out = full && !low ? hB : hM;
+        return [[1.2, h0], [dM, hM], [q, hM], [e, full ? lerp(hM, hB, (e - q) / (Ds - q)) : u.d + 0.8 < q + 0.1 ? hM : Math.max(hM, u.y - 0.3)], [e + 0.1, out], [Ds, out]];
       }
       if (!two) return [[1.2, h0], [dM, hM], [dM + 0.1, hM], [Ds, hM]];
       return [[1.2, h0], [dM, hM], [dM + 4, hM], [Ds, hB]];
@@ -493,14 +493,24 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     /** 2006-14: the cantilevered walkway behind the top row, its fascia bottom about 16.5 ft over the sidewalk (2006, 2007
      *  photographs); it follows the top row down toward the ends, where it steps down in a stair. */
     const SET = wallSetback(year), WKs = (D: number, s: Station) => THREE.MathUtils.clamp(topH(D, s), 17.5, 20);
-    const deckM = concreteMat('#a9a497');
-    for (const run of splitRuns(bl, seated)) add('bleachers', ribbon(run, (D, s) => lower(prof(D, s)), [10, 10]), deckM);
-    for (const run of splitRuns(bl, s => !seated(s))) add('bleachers', ribbon(run, prof, [10, 10]), concreteMat('#b8b3a7'));
+    const deckM = concreteMat(year >= 2015 ? '#c3cbd1' /* cool and pale in the June 2022 aerial and from across Sheffield, 2024 */ : '#a9a497');
+    // Since 2015 the top of the main rows runs level behind the upper stand's side walls. Where the upper rows reach their full height the
+    // floor is drawn as a run of its own: one slab from the low edge to the high one came through the wall as a pale wedge
+    // (rooftop-view-sheffield-2024.jpg shows the wall whole).
+    const tall = (s: Station) => tiers(sdir(s).D, s).full;
+    /** The floor in stretches: level where there are no upper rows, then under them as they widen, then at full height. */
+    const floors = (st: Station[]): [Station[], boolean, boolean][] => { const two = (s: Station) => tiers(sdir(s).D, s).two;
+      return [...splitRuns(st, s => !two(s)).map(r => [r, false, true] as [Station[], boolean, boolean]), ...tallRuns(st, true).map(r => [r.filter(two), true, false] as [Station[], boolean, boolean]).filter(r => r[0].length > 1), ...tallRuns(st, false).map(r => [r, false, false] as [Station[], boolean, boolean])]; };
+    /** The stretches at full height by themselves, or (low) all the rest, running on to where those begin. */
+    const tallRuns = (st: Station[], low: boolean) => low ? splitRuns(st, s => !tall(s)) : splitRuns(st, tall).map(r => r.filter(tall)).filter(r => r.length > 1);
+    if (year >= 2015) for (const part of splitRuns(bl, seated)) for (const [run, low, flat] of floors(part)) add('bleachers', ribbon(run, (D, s) => lower(prof(D, s, low, flat)), [10, 10]), deckM);
+    else for (const run of splitRuns(bl, seated)) add('bleachers', ribbon(run, (D, s) => lower(prof(D, s)), [10, 10]), deckM);
+    for (const run of splitRuns(bl, s => !seated(s))) add('bleachers', ribbon(run, (D, s) => prof(D, s), [10, 10]), concreteMat('#b8b3a7'));
     // Under the stands (seen when walking the old sidewalk line in a later year): the underside of the rake, a dark inner face
     // behind the street wall and a concrete floor over the grass, so the space under the seats reads as a closed concourse.
     {
       const underM = sharedMat('blUnder', () => new THREE.MeshStandardMaterial({ color: 0x5d5c57, map: T.concreteDetail('#d8d6cf', 'soffit'), roughness: 0.95 }));
-      add('bleachers', ribbon(bl, (D, s) => prof(D, s).map(q => [q[0], q[1] - 0.9] as P2).reverse(), [10, 10]), underM, { cast: false });
+      for (const [run, low, flat] of year >= 2015 ? floors(bl) : [[bl, false, false]] as [Station[], boolean, boolean][]) add('bleachers', ribbon(run, (D, s) => prof(D, s, low, flat).map(q => [q[0], q[1] - 0.9] as P2).reverse(), [10, 10]), underM, { cast: false });
       // (1937-2005 it stops at the wall top: above it the stand is open to the street, see the street-side wall below)
       // (from 2015 it stops under the floor of the terrace, which is open behind the seats: 2022 aerials)
       add('bleachers', ribbon(bl, (D, s) => { const t = Math.max(topH(D, s), prof(D, s).at(-1)![1]) - 0.5; return [[D - 1.3 - SET, 0], [D - 1.3 - SET, deckW ? (SET ? WKs(D, s) - 1.2 : year >= 2015 ? topH(D, s) - 1.2 : t) : Math.min(t, BRK)]]; }, [10, 10]), underM, { cast: false });
@@ -630,7 +640,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
           // the floor under and beside the upper rows is as dark a green as the parapets, not bare concrete (2024 photograph)
           add('battersEye', ribbon(run, (D, q) => prof(D, q).slice(2, 5).map(p => [p[0], p[1] + 0.05] as P2), [8, 8]), parM, { cast: false });
           // green parapets up both sides of the upper section, along the edge of the rows (2022 aerial, 2024)
-          add('battersEye', ribbon(run, (D, q) => { const u = upD(D, q), t = tiers(D, q), y1 = u.y + (upT(q) < 0.97 ? 2.8 : 0.2), y0 = t.full ? y1 - 2.4 /* behind the board, a green band with the pale girder and the open deck below (2022 aerial, photograph from the gate) */ : Math.min(t.hM, RIB0) - 1; return [[u.d + 0.5, y0], [u.d + 0.5, y1], [u.d + 1.1, y1], [u.d + 1.1, y0]]; }, [8, 8]), parM);
+          for (const low of [false, true]) for (const part of tallRuns(run, low)) add('battersEye', ribbon(part, (D, q) => { const u = upD(D, q), t = tiers(D, q), y1 = u.y + (upT(q) < 0.97 ? 2.8 : 0.2), y0 = t.full && !low ? y1 - 2.4 /* behind the board, a green band with the pale girder and the open deck below (2022 aerial, photograph from the gate) */ : Math.min(t.hM, RIB0) - 1; return [[u.d + 0.5, y0], [u.d + 0.5, y1], [u.d + 1.1, y1], [u.d + 1.1, y0]]; }, [8, 8]), sharedMat('eyeWall', () => mat({ color: 0x4c6b62 /* lighter than the box itself (rooftop-view-sheffield-2024.jpg) */, roughness: 0.75, side: THREE.DoubleSide })));
         }
         const hedge: number[] = [];
         // a clipped hedge in the tops of those side walls, in steps (2022 aerials, 2024 photograph across Sheffield)
@@ -747,7 +757,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     const seatTop = (D: number, s: Station) => { const t = tiers(D, s); return !seated(s) ? 8.5 : t.full ? t.hB : t.hM; };
     const soffitM = sharedMat('blSoffit', () => new THREE.MeshStandardMaterial({ color: 0xcfc8b4, map: T.concreteDetail('#f1efe8', 'soffit'), roughness: 0.95, side: THREE.DoubleSide }));
     const girder15 = () => sharedMat('blGirder15', () => mat({ map: T.canvasTex('girder15', 256, 64, (c, w, h) => {
-      c.fillStyle = '#4a7561'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(0, 0, w, 6); c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(0, h - 7, w, 7); c.fillRect(0, 7, w, 3);
+      c.fillStyle = '#8ca393'; /* a greyed green, paler than the seats (rooftop-view-sheffield-2024.jpg) */ c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(0, 0, w, 6); c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(0, h - 7, w, 7); c.fillRect(0, 7, w, 3);
       for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(0,0,0,0.26)'; c.fillRect(i * 64 + 58, 0, 3, h); c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(i * 64 + 61, 0, 3, h); }
     }), roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide }));
     /** Height of the rows (their top face) at a distance x from the outfield wall. */
@@ -757,7 +767,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     if (deckW) {
       if (SET) add('bleachers', ribbon(bl, (D, s) => [[D - deckAt(s) + 0.2, WKs(D, s) - 0.12], [D + 0.2, WKs(D, s) - 0.12]], [10, 10]), concreteMat('#b4b0a5'));
       else {
-        add('bleachers', ribbon(bl, (D, s) => [[innerAt(D, s), topH(D, s) - 0.12], [D - 1, topH(D, s) - 0.12]], [10, 10]), concreteMat('#b9bab7'));
+        add('bleachers', ribbon(bl, (D, s) => [[innerAt(D, s), topH(D, s) - 0.12], [D - 1, topH(D, s) - 0.12]], [10, 10]), concreteMat('#c3cbd1'));
         // its underside (its gray and depth an assumption): without it the deck cast no shade and vanished from below
         add('bleachers', ribbon(bl, (D, s) => [[D - 1, topH(D, s) - 1.1], [innerAt(D, s), topH(D, s) - 1.1]], [10, 10]), concreteMat('#8d9089'));
       }
@@ -766,16 +776,17 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
         const fb = (D: number, s: Station) => Math.max(14.2, topH(D, s) - 2.6);
         for (const run of walled) {
           add('bleachers', ribbon(run, D => [[D - 1.8, 13.2], [D - 0.5, 13.2], [D - 0.5, 0]], [8, 8]), outerMat);
-          add('bleachers', ribbon(run, D => [[D - 1.9, 13.2], [D - 1.15, 13.8], [D - 0.3, 13.2], [D - 0.3, 12.9]], [3, 3]), sharedMat('blCoping', () => mat({ map: T.tileTexture('#a8492f'), roughness: 0.8 })));
+          add('bleachers', ribbon(run, D => [[D - 1.9, 13.2], [D - 1.15, 13.8], [D - 0.3, 13.2], [D - 0.3, 12.9]], [3, 3]), sharedMat('blCoping', () => mat({ map: T.tileTexture('#6e4a40' /* dull brown from the roofs across Sheffield, 2024 */), roughness: 0.8 })));
           add('bleachers', ribbon(run, D => [[D - 0.5, 0], [D - 0.35, 0], [D - 0.35, 1.5], [D - 0.5, 1.5]], [8, 8], true), concreteMat('#c9c3b4'), { cast: false });
         }
         add('bleachers', ribbon(bl, (D, s) => [[D - 2.4, 13.2], [D - 2.4, fb(D, s)]], [10, 10]), sharedMat('blDarkIn', () => new THREE.MeshStandardMaterial({ color: 0x1a2020, roughness: 1, side: THREE.DoubleSide })), { cast: false });
-        add('bleachers', ribbon(bl, (D, s) => [[D - 1.2, topH(D, s) - 0.12], [D - 1.2, topH(D, s) + 1], [D, topH(D, s) + 1], [D, fb(D, s)], [D - 2.4, fb(D, s)]], [16, 4]), girder15());
+        // the deck's floor runs out level to the girder's top edge, with no curb (rooftop-view-sheffield-2024.jpg)
+        add('bleachers', ribbon(bl, (D, s) => [[D - 1, topH(D, s) - 0.12], [D, topH(D, s) - 0.12], [D, fb(D, s)], [D - 2.4, fb(D, s)]], [16, 4]), girder15());
         // The rail over the fascia is filled with a woven steel mesh between posts about 4-5 ft apart, and the overhang's
         // underside carries round downlights about every 20 ft (2016 Waveland photograph,
         // research/img/p2/streetwalls/2016_waveland_wall_lf_videoboard_IMG2281.jpg; 2018 Sheffield photograph,
         // 2018_sheffield_cantilever_rf_board_back.jpg)
-        add('bleachers', ribbon(bl, (D, s) => [[D - 0.6, topH(D, s) + 1], [D - 0.6, topH(D, s) + 4.2]], [4.5, 3.2]), alphaMat('rail-gm', T.meshRailTexture('#27503b')), { cast: false });
+        add('bleachers', ribbon(bl, (D, s) => [[D - 0.2, topH(D, s) - 0.1], [D - 0.2, topH(D, s) + 3.6]], [4.5, 3.7]), alphaMat('rail-gm', T.meshRailTexture('#4c6a60')), { cast: false });
         const dl: THREE.BufferGeometry[] = [];
         for (const run of walled) {
           let next = 8, acc = 0;
@@ -814,7 +825,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
        *  aerial; 2024 photograph across Sheffield; 2021 photograph of the gate at dusk). */
       const girderM = girder15();
       const backs2015 = (run: Station[]) => {
-        const Ds = (D: number, s: Station) => tiers(D, s).Ds, pale = steelMat(0xc6c6bd), meshM = alphaMat('rail-gm', T.meshRailTexture('#27503b'));
+        const Ds = (D: number, s: Station) => tiers(D, s).Ds, pale = steelMat(0xc6c6bd), meshM = alphaMat('rail-gm', T.meshRailTexture('#4c6a60'));
         // chain-link on green posts round the top of the center stand, dense enough to read as a green veil from the air (2022 aerial; undated later photograph from the gate)
         const screenM = alphaMat('rail-screen', T.canvasTex('railScreen', 256, 340, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(30,70,52,0.34)'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(34,78,58,0.6)'; c.lineWidth = 1.5; for (let k = -h; k < w + h; k += 14) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.moveTo(k, h); c.lineTo(k + h, 0); c.stroke(); } c.fillStyle = '#2f5a45'; c.fillRect(0, 0, w, 9); c.fillRect(0, h - 8, w, 8); c.fillRect(0, 0, 10, h); }), { alphaTest: 0.02 });
         add('bleachers', ribbon(run, (D, s) => [[innerAt(D, s), rowsAt(D, s, innerAt(D, s)) - 0.2], [innerAt(D, s), topH(D, s) - 0.2]], [12, 12]), sharedMat('blVoid', () => new THREE.MeshStandardMaterial({ color: 0x8d9089, map: T.concreteDetail('#d8d6cf', 'soffit'), roughness: 0.95, side: THREE.DoubleSide })));
@@ -836,7 +847,7 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
               if (y2 - y0 > 6) beam(at(d2, 0, y0), at(d2, 0, y2), 1.1);
             }
           }
-          if (posts.length) add('bleachers', mergeGeometries(posts)!, round ? pale : steelMat(0x4a7561));
+          if (posts.length) add('bleachers', mergeGeometries(posts)!, round ? pale : steelMat(0x8ca393));
         }
       };
       for (const run of splitRuns(bl, s => seated(s) && seatTop(dist(s.a, s.b), s) > topH(dist(s.a, s.b), s) + 1)) {

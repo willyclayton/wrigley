@@ -308,3 +308,32 @@ Stand interiors and street fronts of 1930, 1951, 1970, 1988 and 2012 rendered in
 shadows. 1914, 1922, 1939, 1951, 1970, 2012 and 2022 load without a page error. A pale curved shape under the upper deck before the
 suites is the inside of a roof dormer lit through its arch, not a fault. In 1914-22 the stair openings started exactly on the column lines,
 so half a column stuck through the stair wall; they now start 1.3 ft clear of it.
+
+### Sheffield from the air in June 2022 and from a roof in 2024 (29 December 2026)
+Photographs: `public/photos/aerial-from-center-field-2022.jpg` and `rooftop-view-sheffield-2024.jpg`. Views `g22` and `r24`: field
+coordinates, look point, field of view and roll are g22 (602.45, 610.26, 255.4) to (-66.51, -65.96, -53.18), 65.8, 0.89 and r24
+(457.82, 170.96, 42.74) to (361.40, 196.09, 34.29), 68.07, 1.15. r24 is fitted with the wall some 14 ft too near the field, so girders sit
+30-70 px (of 1280) low; refit it with the wall at grid e 387 before measuring heights from it.
+
+**Depth bias drew the road over the walks, in every year.** `groundMat` pulled each ground layer forward by a whole
+`polygonOffsetFactor` step. The factor multiplies the depth slope, so from the air one step is worth more than the half foot between
+roadway and curb: the road (2) and its wear (3) won over the walk (1) and the curb (0). It showed as brick fading into asphalt toward
+Addison and as curbs missing altogether. Steps are now 0.3, the wear layer moves in step, and since 2015 the wear stops at the new curb.
+Checked in 2022 from the air and at eye level, and in 1960 the same way. A ray cast down (which knows nothing of the bias) gave the
+right order, so when a ray and a render disagree about ground, look at the offsets.
+
+**A floor that climbs through a wall.** `ribbon()` joins neighbouring stations point by point. Where a cross-section changes kind from
+one station to the next (no upper rows, upper rows, upper rows at full height) the join is a slab 12 ft high, seen as pale triangles in
+the green wall beside the batter's eye, 2015 on. `floors()` in `park.ts` now draws each kind as its own run. Look for the same fault
+wherever a profile function returns early for some stations.
+
+Colors in r24, photograph / model before / now: deck floor 179 192 198 / 180 179 170 / 189 194 199; girders 74 98 92 / 24 64 55 / 72 97 93;
+columns 64 85 80 / 23 60 52 / 67 92 88; wall beside the batter's eye 42-55 76-91 71-88 / 18 44 33 / 48 80 75; wall brick 122 89 84 /
+73 42 35 / 87 58 53, still too dark. In g22 Sheffield's brick walk was 198-207 164 140 / 159-168 133-146 118-130; redder now, not measured again.
+
+Far city in g22, photograph then model: far 110 120 122 / 112 123 119; middle 111 116 109 / 97 103 94; left 99 103 104 / 83 86 81.
+
+Still different: the dark green box tower and the canopied bar on the corner terrace, the open stair with mesh rails beside the wall,
+planters on the rail; people and stands on the lower deck; the gate has no pale strip or Budweiser panel in June 2022; the billboard
+truss at 3631 is white with a blue top edge; the terraces, umbrellas and roof garden of 3621 to 3651, and the shingle slope at the back
+of 3649; a concrete slab across the walk by the right-field board; the siren stack on Waveland; trees paler than the photograph's.

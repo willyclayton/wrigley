@@ -58,7 +58,7 @@ function wearTex(): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return (sheet = t);
 }
 let wearV: THREE.MeshStandardMaterial | null = null;
-export const wearMat = () => wearV ??= new THREE.MeshStandardMaterial({ map: wearTex(), transparent: true, depthWrite: false, roughness: 0.78, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+export const wearMat = () => wearV ??= new THREE.MeshStandardMaterial({ map: wearTex(), transparent: true, depthWrite: false, roughness: 0.78, polygonOffset: true, polygonOffsetFactor: -0.9 /* in step with groundMat */, polygonOffsetUnits: -3 });
 
 type V2 = readonly [number, number];
 export interface Stretch { a: V2; b: V2; m: V2; n: V2; t: V2; s: number; r: { hw: number; name: string }; open: readonly [boolean, boolean] }

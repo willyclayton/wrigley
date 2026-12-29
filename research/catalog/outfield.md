@@ -219,3 +219,16 @@ W6's entrance, W3's ground floor and the doors behind W8's porches are guesses; 
 - `early.md` line 188 ("ATLAS SPECIAL" on Waveland roofs) should read Sheffield, on 3631.
 - `ov_3614953812` is titled "Waveland Ave." on Flickr but shows Sheffield.
 - `ov_13503760654` is 2011 (counter AC0265102), not 2010.
+
+## Sheffield's roofs in June 2022 (`public/photos/aerial-from-center-field-2022.jpg`), south to north
+| Building | On the roof | In the model |
+|---|---|---|
+| 3617-19 | silver benches on dark green steel, two aisles | from 2017, assumed |
+| 3621-25 | silver benches in two blocks on dark decking, behind a furnished front terrace | stand from 2017, assumed; terrace not drawn |
+| 3627 | folding chairs in blue, white and orange blocks on pale decking | from 2017, assumed |
+| 3631 | no stand; back of the billboard is a white lattice with a blue top edge | truss still dark |
+| 3633, 3637, 3639 | dark green benches on tan decks | from 2017, assumed (blue in 2008-11) |
+| 3643-45 | flat roof, about 3.1 storeys; one large silver stand, pergola, umbrella | building and stand from 2016, assumed (low hipped roof in 2010) |
+| 3649 | brick, flat front, about 3.6 storeys; small silver stand; grey shingle slope at the back | from 2016, assumed (white frame house in 2010); slope not drawn |
+| 3651 | white membrane, small roof garden, orange tile coping; no stand | white roof only |
+| corner of Kenmore and Waveland | wide, nearly flat platform with blue benches and black chairs, over a grey roof with a fire pit | platform from 2017, assumed |

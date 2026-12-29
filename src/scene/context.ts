@@ -155,6 +155,8 @@ const KNOWN: Record<number, (year: number, south: boolean) => { floors: Row[]; l
     [[2.4, OPEN.none], [9, OPEN.two], [13, OPEN.wide], [9, OPEN.door], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.door], [8, OPEN.wide], [6, OPEN.one], [3.1, OPEN.none]],
     [[2.4, OPEN.none], [9, OPEN.porch], [13, OPEN.wide], [9, OPEN.one], [13.5, OPEN.wide], [6.5, OPEN.none], [8, OPEN.porch], [8, OPEN.wide], [6, OPEN.porch], [3.1, OPEN.none]]], low: [OPEN.cellar, WALL.base] },
 };
+/** Roofs as the June 2022 aerial shows them (aerial-from-center-field-2022.jpg): white membranes, pale grey shingles on Kenmore. Held back to 2010, an assumption. */
+const ROOF_2022: Record<number, number> = { 210329985: 0xf4f4f1, 210329962: 0xf0f0ec, 210330002: 0xffffff, 210329979: 0xeeeeec, 210329988: 0xd4d6d8 };
 const FLAT_FRONT = new Set([826048746, 8260487461, 8260487462, 210329839, 210329869, 1265761908, 210329877, 210329976, 210330000, 1058679139, 1058679140]);
 const WAVE_RED = new Set([210328617, 210328647, 158622288]);
 /** Bricks of their own, sampled in the 2012 photograph: the salmon of the rooftop buildings of the 1990s, the brown-red of 1040-42. */
@@ -560,7 +562,9 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       ring(rd(s.r), [[a[0] - ty * w, y, -(a[1] + tx * w)], [b[0] - ty * w, y, -(b[1] + tx * w)], [b[0] + ty * w, y, -(b[1] - tx * w)], [a[0] + ty * w, y, -(a[1] - tx * w)]], /Addison/.test(s.r.name) ? addK : WHITE, 64);
     }
     // oil, cracks, patches and gutter grime on the asphalt (streetwear.ts); none on brick or macadam
-    if (year >= 1930) { const w = B('streets', 'wear', wearMat(), false); for (const pc of net.pieces) if (!pc.r.service && pc.inNear && inNear(pc.m, 0) && !(clarkCars && /Clark/.test(pc.r.name))) wear(w, pc, Y_ROAD + 0.012, year >= 2018 && /Clark|Addison/.test(pc.r.name)); } // both read as one even pale surface with a few manholes in June 2022
+    /** Beside the park since 2015 the roadway ends at the new curb: the wear stops there too, or it shows through the walk from the air. */
+    const toCurb = (pc: typeof net.pieces[number]) => { for (const sg of [1, -1]) { const o = parkCurb(year, pc, sg); if (o == null) continue; const k = -sg * (pc.r.hw - o) / 2, mv = (q: P2): P2 => [q[0] + pc.n[0] * k, q[1] + pc.n[1] * k]; return { ...pc, a: mv(pc.a), b: mv(pc.b), r: { ...pc.r, hw: (pc.r.hw + o) / 2 } }; } return pc; };
+    if (year >= 1930) { const w = B('streets', 'wear', wearMat(), false); for (const pc of net.pieces) if (!pc.r.service && pc.inNear && inNear(pc.m, 0) && !(clarkCars && /Clark/.test(pc.r.name))) wear(w, toCurb(pc), Y_ROAD + 0.012, year >= 2018 && /Clark|Addison/.test(pc.r.name)); } // both read as one even pale surface with a few manholes in June 2022
     // Seminary Avenue beside the park's west wall, a street until it was vacated in 2014
     if (year <= 2014) B('streets', 'res', gRes, false).poly(gridBox(-306, -150, -226, 372), Y_ROAD, WHITE, flatUV(64));
 
@@ -568,6 +572,8 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // photographs), Clark and Addison from 2015 (handoff 3C.6; research/catalog/facade-old.md)
     const pavers = B('streets', 'walkBrick', CT.groundMat(year >= 2017 ? 'walkBrick17' : 'walkBrick', year >= 2017 ? CT.brickPavers17 : () => CT.brickPavers(), 1, 0.5), false);
     const parkSide = (pc: Piece, sg: number, d: number) => pointInPoly([pc.m[0] + pc.n[0] * sg * d, pc.m[1] + pc.n[1] * sg * d], PARK_BLOCK);
+    // Sheffield's and Waveland's walks are redder than the plaza's bricks, and paler in the sun (June 2022 aerial, 198-207 164 140)
+    const paversE = year >= 2017 ? B('streets', 'walkBrickE', CT.groundMat('walkBrick', () => CT.brickPavers(), 1, 0.5), false) : pavers, paverK = year >= 2017 ? new THREE.Color(1.5, 1.42, 1.34) : WHITE;
     /** Clark's east side along Gallagher Way, 2017 on: the plaza's own pavers up to the curb (plazaGround.ts). */
     const gwSide = (pc: Piece, sg: number) => { const [e, n] = toGrid(pc.m); return year >= 2017 && /Clark/.test(pc.r.name) && n > -138 && n < WAVE_S && toGrid([pc.m[0] + pc.n[0] * sg * 10, pc.m[1] + pc.n[1] * sg * 10])[0] > e; };
     const parkWalk = (pc: Piece, sg: number, d: number) => parkSide(pc, sg, d)
@@ -586,7 +592,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         const out = parkCurb(year, pc, sg), oa = out == null ? 0 : parkCurb(year, pc, sg, pc.a)! - out, ob = out == null ? 0 : parkCurb(year, pc, sg, pc.b)! - out; // the new curb is not parallel to the street everywhere
         const band = (gb: GB, d0: number, y0: number, d1: number, y1: number, k: THREE.Color, want = [0, 1, 0]) => { const f = (d: number, o: number) => (d < r.hw + r.walk ? d + o : d); ring(gb, [at(pc.a, f(d0, oa), y0), at(pc.b, f(d0, ob), y0), at(pc.b, f(d1, ob), y1), at(pc.a, f(d1, oa), y1)], k, 20, want); };
         const bare = year >= 1923 && /Waveland|Sheffield/.test(r.name) && (out != null || parkSide(pc, sg, r.hw + r.walk + 4)) || (year >= 2018 && /Waveland/.test(r.name) && paved(toGrid([pc.m[0] + pc.n[0] * sg * (r.hw + r.walk), pc.m[1] + pc.n[1] * sg * (r.hw + r.walk)])));
-        const gw = gwSide(pc, sg), pw = r.green && !bare && !gw ? Math.min(8, r.walk * 0.42) : 0, d0 = out ?? r.hw, d1 = d0 + 0.6, d2 = d1 + pw, d3 = r.hw + r.walk;
+        const gw = gwSide(pc, sg), pw = r.green && !bare && !gw ? Math.min(8, r.walk * 0.42) : 0, d0 = out ?? r.hw, d1 = d0 + (out != null ? 2.2 /* a broad pale curb (June 2022 aerial) */ : 0.6), d2 = d1 + pw, east = /Sheffield|Waveland/.test(r.name), pvG = east ? paversE : pavers, pvK = east ? paverK : WHITE, d3 = r.hw + r.walk;
         band(walk, d0, Y_ROAD, d0, 0, curbK, [-pc.n[0] * sg, 0.2, pc.n[1] * sg]); band(walk, d0, 0, d1, 0, curbK);
         if (pw) band(grass, d1, 0, d2, 0, green);
         // The verge on Sheffield's far side stands inside a low rail of dark pipe, knee high, along the curb and along the walk with a
@@ -596,10 +602,10 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
           const [e, n] = toGrid([pc.m[0] + pc.n[0] * sg * d1, pc.m[1] + pc.n[1] * sg * d1]);
           if (e > SHEFFIELD_E && n > ADDISON_N + 34 && n < 366) verge(B('streets', 'plain'), pc.a, pc.b, pc.n, sg, d1 + 0.5, d2 - 0.25);
         }
-        if (!gw) { if (out != null || parkWalk(pc, sg, d3 + 4)) band(pavers, d2, 0, d3, 0, WHITE); else band(walk, d2, 0, d3, 0, conc); }
+        if (!gw) { if (out != null || parkWalk(pc, sg, d3 + 4)) band(pvG, d2, 0, d3, 0, pvK); else band(walk, d2, 0, d3, 0, conc); }
         // the run-off beyond the sidewalk lies over the park's apron on the park side: brick with it from 2008
         if (gw) { const e = (q: P2, o: number): P2 => [q[0] + pc.n[0] * sg * (d3 + o), q[1] + pc.n[1] * sg * (d3 + o)], a = e(pc.a, 0), b = e(pc.b, 0); gwRim.push((pc.t[0] * pc.n[1] - pc.t[1] * pc.n[0]) * sg > 0 ? [b, a] : [a, b]); }
-        else if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pavers, d3, 0, d3 + 13, Y_BASE, WHITE);
+        else if (year >= 2008 && parkSide(pc, sg, d3 + 4)) band(pvG, d3, 0, d3 + 13, Y_BASE, pvK);
         else band(r.green && !bare ? grass : walk, d3, 0, d3 + 13, Y_BASE, r.green && !bare ? green : conc);
       }
     }
@@ -949,10 +955,14 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // three pale storeys under a white roof; held back to 2010, an assumption
     if (year >= 2010 && (b.id === 210330002 || b.id === 210330013)) { style = 'frame'; lv = 2.3; paint = 0xb4c0c6; }
     if (year >= 2010 && b.id === 210329985) { style = 'flat'; face = 'stone'; hip = gable = false; }
+    // By June 2022 3643-45 N Sheffield stands three storeys high under a flat roof, and 3649 is a brick building with a flat front
+    // (aerial-from-center-field-2022.jpg); both from 2016, midway from the 2010 photograph, an assumption
+    if (year >= 2016 && b.id === 210329942) { style = 'flat'; face = 'brown'; hip = gable = false; lv = 3.1; }
+    if (year >= 2016 && b.id === 210329956) { style = 'flat'; face = 'red'; hip = gable = false; lv = 3.6; }
     if (WAVE_RED.has(b.id)) face = 'red'; // 1038, 1048 and 1050 W Waveland are red brick (2012)
     // 1044 and, from 2010, 1050 W Waveland: the map's outline takes in their open porches, which are built below; the walls stand behind them
     const wp = b.id === 210328639 ? G(-110.6, 469, -88.3, 549.2) : b.id === 158622288 && year >= WAVELAND_FROM ? G(-159, 458.2, -137.5, 555.2) : b.p;
-    heights.set(b.id, emit({ key: 'b' + b.id + (wp === b.p ? '' : 'm') /* analyse() remembers outlines by key */, id: b.id, p: wp, storeys: lv, feat, style, face, hip, gable, color, paint, roofK: year >= 2010 && b.id === 210329985 ? 0xe2e1db : undefined }));
+    heights.set(b.id, emit({ key: 'b' + b.id + (wp === b.p ? '' : 'm') /* analyse() remembers outlines by key */, id: b.id, p: wp, storeys: lv, feat, style, face, hip, gable, color, paint, bare: year >= 2010 && b.id === 210329985 ? true : undefined, roofK: year >= 2010 ? ROOF_2022[b.id] : undefined }));
   }
   // ---- fronts of the buildings across Waveland and Sheffield (research/catalog/outfield.md B6, B12, B15) ----
   {
@@ -1068,7 +1078,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // caps (2009 photograph research/img/p2/outfield/ov_3614953812.jpg; tile-roofed bays in 1914, catalog B15). Tower tops about
     // 6 ft above the eaves and caps about 4 ft high are estimates.
     const s4 = bld(210329942);
-    if (s4) {
+    if (s4 && year < 2016) { // by June 2022 a flat roof with a terrace and a stand (aerial-from-center-field-2022.jpg); from 2016, midway, an assumption
       const pl = B(classify(s4), 'plain'), h = 1.7 * 11.5 + 3, yt = h + 5.5, brickK = K(0x6e3b2e).multiplyScalar(soot1), capK = K(0x4a3a32), winK = K(0x23262a);
       for (const [n0, n1] of [[201, 215], [241, 255]]) {
         const nm = (n0 + n1) / 2, e0 = 447, e1 = 459, c = fromGrid((e0 + e1) / 2, nm);
@@ -1860,7 +1870,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
 
   // ------------------------------------------------------------------ rooftop grandstands on Waveland and Sheffield
   if (year >= FEATURES.rooftops.from) {
-    const roofs: { p: P2[]; base: number; rows?: number; id?: number }[] = data.rooftops.filter(r => year >= (STAND_FROM[r.id] ?? 9999) && !(year >= WAVELAND_FROM && WAVELAND_ROOFS.has(r.id)))
+    const roofs: { p: P2[]; base: number; rows?: number; id?: number; /** its own seats: colors by block, then the floor and the stairs between blocks */ seats?: number[]; floor?: number; aisles?: number; rise?: number; deep?: number }[] = data.rooftops.filter(r => year >= (STAND_FROM[r.id] ?? 9999) && !(year >= WAVELAND_FROM && WAVELAND_ROOFS.has(r.id)))
       .map(r => ({ p: r.p, base: -1, id: r.id, rows: year <= (DECK_UNTIL[r.id] ?? 0) ? 0 : year <= (ROWS[r.id]?.[0] ?? 0) ? ROWS[r.id][1] : undefined }));
     // the outline over 3617 and 3619 is two stands, one on each house (first-base-grandstand-2012.jpg)
     { const i = roofs.findIndex(r => r.id === 451958290); if (i >= 0) { const [a, , , , , b, c, d] = roofs[i].p, cut = (f: number): [P2, P2] => [[a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], [d[0] + (c[0] - d[0]) * f, d[1] + (c[1] - d[1]) * f]], [n0, n1] = cut(0.475), [s0, s1] = cut(0.525);
@@ -1873,7 +1883,23 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     // (Wrigley_Field_left_field_rooftops_2012) or since. Ended at 2009, with the change of the rest of the row, an assumption
     const w5 = data.buildings.find(b => b.id === 826048746); if (w5 && year >= 2004 && year < WAVELAND_FROM) roofs.push({ p: w5.p, base: -1, rows: 7 });
     // Sheffield roofs the map has no outline for, all carrying stands or decks in the 2010 photograph
-    if (year >= 2005) for (const [e0, n0, e1, n1, id] of [[456, 263, 482, 283], [500, 204, 526, 252], [458, 173, 482, 198, 3639], [458, 140, 484, 168]]) roofs.push({ p: G(e0, n0, e1, n1), base: -1, id }); // 3639: S5
+    if (year >= 2005) for (const [e0, n0, e1, n1, id] of [year >= 2016 ? [468, 262, 492, 282, 3649] : [456, 263, 482, 283], year >= 2016 ? [475, 208, 512, 248, 3645] : [500, 204, 526, 252], [458, 173, 482, 198, 3639], [458, 140, 484, 168]]) roofs.push({ p: G(e0, n0, e1, n1), base: -1, id }); // 3639: S5
+    // What the June 2022 aerial (public/photos/aerial-from-center-field-2022.jpg) shows roof by roof: 3617-19 bare silver benches in three
+    // blocks; 3621-25 silver benches in two; 3627 folding chairs in blue, white and orange on a pale floor; 3633, 3637 and 3639 dark green
+    // benches on tan boards; 3643-45 and 3649 silver. The corner of Kenmore carries a wide, nearly flat platform with blue benches and black
+    // chairs. From 2017 (3643-45 and 3649 from 2016), midway between the photographs, an assumption.
+    if (year >= 2017) {
+      const silver = [0xd2d6d9], green = [0x2f4a40];
+      roofs.push({ p: G(458, -4, 490, 38), base: heights.get(210329877) ?? -1, id: 210329877, seats: silver, floor: 0x55595a, aisles: 1 });
+      for (const r of roofs) {
+        const n = toGrid(cen(r.p))[1], e = toGrid(cen(r.p))[0];
+        if (r.id === 451958290) Object.assign(r, { seats: silver, floor: 0x3d4a45, aisles: 2 });
+        else if (r.id === 3627) Object.assign(r, { seats: [0x2f55a0, 0xe6e6e2, 0xc8622c], floor: 0xb9b4a8, aisles: 2 });
+        else if (r.id === 3645 || r.id === 3649) Object.assign(r, { seats: silver, floor: 0x8f9496, aisles: 1 });
+        else if (e > 440 && n > 112 && n < 200) Object.assign(r, { seats: green, floor: 0xa08c70, aisles: 1 });
+        else if (r.id === 451958288) Object.assign(r, { p: G(239, 447, 296, 500), rows: 13, rise: 0.9, deep: 48, seats: [0x3d5f9a, 0x2b2d30, 0x3d5f9a], floor: 0x9a9d9c, aisles: 2 });
+      }
+    }
     const seatG = K(0x2c4a40); // dark green seats at 3617-19 (2012 and June 2022)
     const al = B('rooftops', 'bleacher'), tr = B('rooftops', 'truss'), rl = B('rooftops', 'railing'), pl = B('rooftops', 'plain');
     // seats: bare aluminium, blue from 2006 (2006-2024 photographs); frames grey, green-painted on Sheffield from 2008
@@ -1885,7 +1911,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
       const gc = toGrid(c), gp = toGrid(PARK), east = Math.abs(gc[0] - gp[0]) > Math.abs(gc[1] - gp[1]), sgn = Math.sign(east ? gc[0] - gp[0] : gc[1] - gp[1]) || 1;
       const dir: P2 = east ? [GE[0] * sgn, GE[1] * sgn] : [GN[0] * sgn, GN[1] * sgn], per: P2 = [-dir[1], dir[0]], steel = east ? steelS : steelW;
       const pd = r.p.map(q => q[0] * dir[0] + q[1] * dir[1]), pp = r.p.map(q => q[0] * per[0] + q[1] * per[1]);
-      const lo = Math.min(...pd), hi = Math.min(Math.max(...pd), lo + 34), q0 = Math.min(...pp), q1 = Math.max(...pp), wd = q1 - q0;
+      const lo = Math.min(...pd), hi = Math.min(Math.max(...pd), lo + (r.deep ?? 34)), q0 = Math.min(...pp), q1 = Math.max(...pp), wd = q1 - q0;
       const P = (d: number, q: number): P2 => [dir[0] * d + per[0] * q, dir[1] * d + per[1] * q], T = (d: number, q: number, y: number) => { const z = P(d, q); return [z[0], y, -z[1]]; };
       if (r.rows === 0) {
         // a railed deck: floor, rails on three sides, people standing and sitting in folding chairs near the front
@@ -1896,16 +1922,25 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
         roofRow(P(lo + 2.5, q0 + 2), P(lo + 2.5, q1 - 2), dk, [-dir[0], -dir[1]], ri * 5 + 1, 0.6, 2.2); roofRow(P(lo + 7, q0 + 3), P(lo + 7, q1 - 3), dk, [-dir[0], -dir[1]], ri * 5 + 2, 0.9, 3);
         return;
       }
-      const N = r.rows ?? Math.max(4, Math.min(11, Math.round((hi - lo - 4) / 2.7))), tread = Math.min(2.9, (hi - lo - 4) / N), rise = 1.45, deck = base + 1.6;
+      const N = r.rows ?? Math.max(4, Math.min(11, Math.round((hi - lo - 4) / 2.7))), tread = Math.min(2.9, (hi - lo - 4) / N), rise = r.rise ?? 1.45, deck = base + 1.6;
       ring(al, [T(lo, q0, deck), T(lo + 4, q0, deck), T(lo + 4, q1, deck), T(lo, q1, deck)], alu, 4);
       for (let i = 0; i < N; i++) {
         const d0 = lo + 4 + i * tread, d1 = d0 + tread, y = deck + (i + 1) * rise;
+        if (r.seats) { // boards to stand on, and on them a bench or a row of chairs to each block
+          const nb = (r.aisles ?? 0) + 1, bw = (wd - (nb - 1) * 3) / nb, yf = y - rise + 0.03, ys = yf + 1.4;
+          ring(pl, [T(d0, q0, yf), T(d1, q0, yf), T(d1, q1, yf), T(d0, q1, yf)], K(r.floor!), 4);
+          for (let j = 0; j < nb; j++) { const a = q0 + j * (bw + 3), b = a + bw, k = K(r.seats[(j + Math.floor(i / 4)) % r.seats.length]), s0 = d0 + tread * 0.42, s1 = s0 + 1;
+            ring(al, [T(s0, a, ys), T(s1, a, ys), T(s1, b, ys), T(s0, b, ys)], k, 4); ring(al, [T(s0, a, ys - 0.35), T(s0, b, ys - 0.35), T(s0, b, ys), T(s0, a, ys)], k, 4, [-dir[0], 0.01, dir[1]]);
+            roofRow(P(d0 + tread * 0.6, a + 0.6), P(d0 + tread * 0.6, b - 0.6), yf, [-dir[0], -dir[1]], ri * 17 + i * 1.3 + j * 3.1 + 40, 0); }
+          if (i) ring(al, [T(d0, q0, yf - rise), T(d0, q1, yf - rise), T(d0, q1, yf), T(d0, q0, yf)], K(0x8d9396), 4, [-dir[0], 0.01, dir[1]]);
+          continue;
+        }
         ring(al, [T(d0, q0, y), T(d1, q0, y), T(d1, q1, y), T(d0, q1, y)], r.id === 451958290 ? seatG : seatK, 4);
         ring(al, [T(d0, q0, y - rise), T(d0, q1, y - rise), T(d0, q1, y), T(d0, q0, y)], K(0x8d9396), 4, [-dir[0], 0.01, dir[1]]);
         roofRow(P(d0 + tread * 0.55, q0 + 1), P(d0 + tread * 0.55, q1 - 1), y - 1.4, [-dir[0], -dir[1]], ri * 17 + i * 1.3 + 40, 0);
       }
       const topY = deck + N * rise, hb = lo + 4 + N * tread;
-      if (r.id === 451958290 && year >= 2017) { // two stairs between three blocks and no boxes in June 2022 (Wrigley_Field_NE.jpg); from 2017, the midpoint, an assumption
+      if (r.seats) { /* the stairs are the gaps between the blocks */ } else if (r.id === 451958290 && year >= 2017) { // two stairs between three blocks and no boxes in June 2022 (Wrigley_Field_NE.jpg); from 2017, the midpoint, an assumption
         for (const f of [1 / 3, 2 / 3]) { const q = q0 + wd * f; for (let i = 0; i < N; i++) ring(pl, [T(lo + 4 + i * tread, q - 1.4, deck + (i + 1) * rise + 0.12), T(lo + 4 + (i + 1) * tread, q - 1.4, deck + (i + 1) * rise + 0.12), T(lo + 4 + (i + 1) * tread, q + 1.4, deck + (i + 1) * rise + 0.12), T(lo + 4 + i * tread, q + 1.4, deck + (i + 1) * rise + 0.12)], K(0xb3a486), 4); }
       } else if (r.id === 451958290) { // over the middle of the top row a flat-roofed box with a deep green fascia lettered along it, yellow stairs below (same photograph)
         const q = (q0 + q1) / 2, w = wd * 0.28, y = topY + 4.2, e0 = hb - 5, e1 = hb + 4, gr = K(0x35654f), pc = [P(e0, q - w), P(e0, q + w), P(e1, q + w), P(e1, q - w)];
@@ -2460,7 +2495,7 @@ export function buildContext(data: ContextData, year: number, game: GameOpts = {
     const known70: [number, number, number][] = year >= 1968 && year < 1980 ? [[440, 57, 51], [440, 1, 39], [540, 192, 50], [541, 213, 52], [538, 235, 50]] : [];
     // Street trees by the fitted camera of the June 2022 aerial (aerial-from-center-field-2022.jpg): grid feet and crown radius, good to about 6 ft;
     // a purple-leaved plum among them. Held from 2015 to 2025, an assumption
-    if (year >= 2015) for (const [e, n, r, plum] of [[433, 80, 27], [436, 150, 11, 1], [433, 220, 16], [441, 256, 13], [425, 257, 10], [440, 310, 19], [449, 312, 7], [141, 421, 18], [102, 430, 11], [-122, 417, 17], [57, 475, 26], [58, 532, 13], [22, 520, 13]]) { const q = fromGrid(e, n); treesAt.push(q); trees.push({ u: q[0], v: q[1], ang: n, s: r / 14.5, sy: 0.68 + 0.022 * r, y: -0.3, color: plum ? 0x7a4a58 : tk[1] }); }
+    if (year >= 2015) for (const [e, n, r, plum] of [[433, 80, 27], [436, 150, 11, 1], [433, 220, 18], [441, 256, 17], [425, 257, 12], [440, 310, 23], [434, -118, 15], [449, 312, 7], [141, 421, 18], [102, 430, 11], [-122, 417, 17], [57, 475, 26], [58, 532, 13], [22, 520, 13]]) { const q = fromGrid(e, n); treesAt.push(q); trees.push({ u: q[0], v: q[1], ang: n, s: r / 14.5, sy: 0.68 + 0.022 * r, y: -0.3, color: plum ? 0x7a4a58 : tk[1] }); }
     // four young trees in square pits in the open ground on Addison (1951 aerial, by the fitted camera); held 1946-57, an assumption
     if (year >= 1946 && year <= 1957) for (const [e, n] of [[199, -207], [235, -194], [270, -181], [283, -170]]) { const q = fromGrid(e, n); treesAt.push(q); trees.push({ u: q[0], v: q[1], ang: n, s: 0.42, y: -0.3, color: tk[1] }); B('streets', 'plain').box(q[0], q[1], -0.44, 5, 0.06, 5, ANG_E, K(0x4a4036)); }
     for (const [e, n, top] of known70) { const q = fromGrid(e, n); treesAt.push(q); trees.push({ u: q[0], v: q[1], ang: n, s: top / 40, y: -0.3, color: tk[1] }); }

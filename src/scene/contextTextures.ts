@@ -625,7 +625,7 @@ export function mat(key: MatKey): THREE.Material {
 export function groundMat(key: string, map: () => THREE.CanvasTexture, layer: number, bump = 0.8, rough = 1): THREE.Material {
   const k = 'g' + key + layer; const hit = mats.get(k); if (hit) return hit;
   const t = map();
-  const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: bump ? bumpOf(t) : null, bumpScale: bump, roughness: rough, vertexColors: true, polygonOffset: layer > 0, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer });
+  const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: bump ? bumpOf(t) : null, bumpScale: bump, roughness: rough, vertexColors: true, polygonOffset: layer > 0, polygonOffsetFactor: -layer * 0.3 /* a whole step a layer drew the roadway over the curbs and walks half a foot above it, seen from the air */, polygonOffsetUnits: -layer });
   mats.set(k, withPavementDetail(m, /^(yard|lot|dig|planterBrick)/.test(key) ? 0.4 : 1)); return m;
 }
 /** What a painted tile is too coarse for, in world feet: the stones in asphalt and the sand in concrete close to the eye, with
