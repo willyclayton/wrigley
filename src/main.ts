@@ -218,7 +218,7 @@ function renderHead() {
   const y = state.year, era = eraOf(y);
   $('#year').textContent = String(y);
   document.querySelectorAll<HTMLElement>('.jumps button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.y! === y)));
-  $('#parkname').innerHTML = `${parkName(y)}<small>${esc(era.name)} era, ${era.from}–${era.to === LAST_YEAR ? 'today' : era.to}</small>`;
+  $('#parkname').classList.toggle('usual', parkName(y) === 'Wrigley Field'); $('#parkname').innerHTML = `${parkName(y)}<small>${esc(era.name)} era, ${era.from}–${era.to === LAST_YEAR ? 'today' : era.to}</small>`;
   $('#year').setAttribute('aria-label', `Choose a year, currently ${y}`);
   ($('#year-prev') as HTMLButtonElement).disabled = y <= FIRST_YEAR; ($('#year-next') as HTMLButtonElement).disabled = y >= LAST_YEAR;
   document.title = `${y} · Wrigley Field Through Time`; // the tab, the history and a bookmark say which year
@@ -456,8 +456,8 @@ const BUILD_YEARS = new Map(EVENTS.filter(e => e.kind === 'build').map(e => [e.y
 function renderCompare() {
   const bar = $('#comparebar'), div = $('#divider'), on = state.compare !== null;
   $('#q-compare').setAttribute('aria-pressed',String(on));
-  $('#q-compare').classList.toggle('on', on); document.body.classList.toggle('cmp', on);
-  if (state.compare === null) { const had = bar.contains(document.activeElement); bar.hidden = true; div.hidden = true; engine.setCompare(null); renderViews(); if (had) $('#q-compare').focus({ preventScroll: true }); return; }
+  $('#q-compare').classList.toggle('on', on); $('#menu [data-press=q-compare]').classList.toggle('on', on); document.body.classList.toggle('cmp', on);
+  if (state.compare === null) { const had = bar.contains(document.activeElement); bar.hidden = true; div.hidden = true; engine.setCompare(null); renderViews(); if (had) focusOn('#q-compare'); return; }
   bar.hidden = false; div.hidden = false; renderViews();
   const had = bar.contains(document.activeElement) ? Object.entries((document.activeElement as HTMLElement).dataset)[0] : null;
   const side = (k:string, label:string, y:number) =>
@@ -625,7 +625,7 @@ const VIEW_KEY = (id: string) => { const i = VIEW_IDS.indexOf(id); return i < 9 
     `<div class="vgroup" role="group"${name ? ` aria-label="${name}"` : ''}>` + ids.map(id => `<button data-view="${id}" title="${esc(VIEWS[id].label)}${VIEW_KEY(id) ? ` (${VIEW_KEY(id)})` : ''}">${SHORT[id] ?? VIEWS[id].label}</button>`).join('') + `</div>`).join('') + '<button id="rewind" aria-expanded="false" aria-controls="memory" title="The years this view changed, one by one"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>What changed</span></button>';
 }
 /** Views of things that were not built yet (the concourse under the 1923 stand, the 1927 upper deck) are hidden in earlier years. */
-function renderViews() { const y = standYear(); document.querySelectorAll<HTMLElement>('#views button[data-view]').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); if (b.dataset.view === 'marquee') { b.textContent = y < MARQUEE ? 'Main entrance' : 'Marquee'; b.title = `${b.textContent} (Clark & Addison)${VIEW_KEY('marquee') ? `, ${VIEW_KEY('marquee')}` : ''}`; } }); rowEnds(); }
+function renderViews() { const y = standYear(''); document.querySelectorAll<HTMLElement>('#views button[data-view]').forEach(b => { b.hidden = !viewAt(b.dataset.view!, y); if (b.dataset.view === 'marquee') { b.textContent = y < MARQUEE ? 'Main entrance' : 'Marquee'; b.title = `${b.textContent} (Clark & Addison)${VIEW_KEY('marquee') ? `, ${VIEW_KEY('marquee')}` : ''}`; } }); rowEnds(); }
 function setView(id: string) { state.view = id; markView(id); updateDock(); writeHash(); }
 /** Light the view in the row, and bring it into sight. */
 function markView(id: string) {
@@ -638,10 +638,14 @@ function centreView(ease = true) {
 }
 /** Fly to a view as it stands in the year being shown (the model may still be catching up), or to the overview where it has none. */
 let station = ''; // the era of the view the camera was last sent to (viewAt's key)
-/** The year whose stations the camera uses. Side by side it is the earlier one: a seat of the 1914 stand looks right in both
- *  pictures, where today's seat behind the plate is underneath the old stand. */
-const standYear = () => Math.min(modelYear(state.year), state.compare ?? Infinity);
-function goView(id: string) { const y = standYear(); if (!engine.setView(id, REDUCED(), y)) { id = 'aerial'; engine.setView(id, false, y); } station = viewAt(id, y)!.key; setView(id); }
+/** The year whose stations the camera uses. Side by side it is the earlier one, but for the seats: the stands were raised and the
+ *  bleachers rebuilt, so an old seat is inside today's concrete, where today's seat is clear in both pictures. Only the seat
+ *  behind the plate before 1923 goes the other way: today's is underneath the old stand. */
+const standYear = (id = state.view) => {
+  const a = modelYear(state.year), b = state.compare ?? a, first = Math.min(a, b);
+  return id === 'bleachers' || (id === 'seat' && first >= 1923) ? Math.max(a, b) : first;
+};
+function goView(id: string) { let y = standYear(id); if (!engine.setView(id, REDUCED(), y)) { id = 'aerial'; y = standYear(id); engine.setView(id, false, y); } station = viewAt(id, y)!.key; setView(id); }
 /** Keep a standing view with the year: when the year moves to another era of the view (another stand, or the pre-1923 diamond),
  *  move to that era's station; where the view has no station, go back to the overview. Orbit and walking are left alone. */
 function followView() {
@@ -702,8 +706,13 @@ void json<EraPic[]>(BASE + 'data/eras.json', []).then(a => { eraPics = a; $('#t-
     cap.innerHTML = `<b>${esc(String(s.title))}</b> · ${esc(String(s.year))}<br><span>${esc(s.credit)} · ${s.sourceUrl ? `<a href="${esc(s.sourceUrl)}" target="_blank" rel="noopener">${esc(s.license)}</a>` : esc(s.license)}</span>`;
   });
 }
-const closeMenu = () => { $('#menu').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); };
+/** Back to the button something was opened from, or to the menu where that button is kept on a phone. */
+const focusOn = (id: string) => { const e = $(id); (e.offsetWidth ? e : $('#more')).focus({ preventScroll: true }); };
+const closeMenu = () => { $('#menu').hidden = true; $<HTMLDetailsElement>('#menu-rest').open = false; $('#more').setAttribute('aria-expanded', 'false'); };
 $('#more').addEventListener('click', () => { const m = $('#menu'); closeTime(); hideToast(); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', String(!m.hidden)); });
+// the menu of a phone holds what stands along the foot of a larger screen: each item presses that button
+$('#menu').addEventListener('click', e => { const id = (e.target as HTMLElement).dataset.press; if (id) { closeMenu(); $('#' + id).click(); } });
+$('#menu-rest').addEventListener('toggle', e => { const d = e.currentTarget as HTMLDetailsElement; if (d.open) d.scrollIntoView({ block: 'start', behavior: REDUCED() ? 'auto' : 'smooth' }); }); // on a low screen what it opened lay out of sight
 $('#gl').addEventListener('pointerdown', () => { closeMenu(); closeTime(); if (PHONE()) setPanel(false); });
 // Closing the menu or the picker brings the dock and the row of views back, perhaps right under the finger: the click that
 // ends the press must not land on them.
@@ -754,8 +763,6 @@ const shortcuts = [1914,1937,1970,1988,2016,2025];
 const jumpButtons = shortcuts.map(y => '<button data-y="'+y+'">'+y+'</button>').join('');
 $('#yearpick .jumps').innerHTML = jumpButtons;
 // at the start of the walk: the same park gate in another year, a tap away
-$('#walk-years .jumps').innerHTML = jumpButtons + '<button id="walk-any" aria-haspopup="dialog">All years</button>';
-$('#walk-any').onclick = () => $('#walk .year-launch').click();
 $('#dock').insertAdjacentHTML('afterbegin','<div class="jumps">'+jumpButtons+'</div>');
 let pickingRight = false;
 function jumpYear(y:number) {
@@ -820,7 +827,7 @@ $('#year-prev').onclick = () => setYear(state.year - 1); $('#year-next').onclick
 $('#yp-x').addEventListener('click', dismissYearPick);
 $('#yearpick form').onsubmit = e => { e.preventDefault(); jumpYear($<HTMLInputElement>('#yp-in').valueAsNumber); };
 $('#yp-in').addEventListener('input', e => { const v = +(e.target as HTMLInputElement).value; const b = $('#yp-grid').querySelector(`[data-y="${v}"]`) as HTMLElement | null; $('#yp-grid').querySelectorAll('.yp-row button.on').forEach(x => x.classList.remove('on')); if (b) { b.classList.add('on'); b.scrollIntoView({ block: 'nearest' }); } });
-document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick, #timeline') && !t.closest('#year,.year-launch,#walk-any')) dismissYearPick(); });
+document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (!$('#yearpick').hidden && !t.closest('#yearpick, #timeline') && !t.closest('#year,.year-launch')) dismissYearPick(); });
 /** The year of the history event before or after this one (Shift with an arrow). */
 function eventStep(dir: 1 | -1): number {
   const ys = [...new Set(EVENTS.map(e => e.year))].sort((a, b) => a - b);
@@ -844,7 +851,7 @@ window.addEventListener('keydown', e => {
     if (e.key === 'Escape') { dismissYearPick(); return; }
     if (e.target !== $('#timeline') || !e.key.startsWith('Arrow')) return; // the timeline under the picker still steps
   }
-  const numbered = !e.shiftKey && /^[0-9]$/.test(e.key) ? VIEW_IDS.find(v => VIEW_KEY(v) === e.key && viewAt(v, standYear())) : undefined;
+  const numbered = !e.shiftKey && /^[0-9]$/.test(e.key) ? VIEW_IDS.find(v => VIEW_KEY(v) === e.key && viewAt(v, standYear(v))) : undefined;
   if (walkingIn()) {
     if (e.key === 'Escape') finishWalk();
     else if (numbered) { finishWalk(false); goView(numbered); }
@@ -887,8 +894,8 @@ function openHelp(open: boolean) {
   const row = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
   const kb = (...ks: string[]) => ks.map(x => `<kbd>${x}</kbd>`).join('');
   $('#help-body').innerHTML = TOUCH
-    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('Walk in', 'From the street to a seat, in any year')}${row('The row of views', 'Fly straight to any of them')}${row('The W', 'The Cubs win: flag, song and lights')}${row('The speaker', 'Ballpark sound on or off')}</dl></section>` +
-      `<section><h4>Going through time</h4><dl>${row('Tap the year', 'Pick any season, or slide along the timeline')}${row('History', 'What changed, the season, photos')}${row('Compare', 'Two years side by side')}</dl></section>`
+    ? `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Pinch', 'Zoom in and out')}${row('Two-finger drag', 'Slide across the map')}${row('Tap the model', 'Stand there and look around')}${row('The row of views', 'Fly straight to any of them')}${row('The ⋯ menu', 'The tour, the walk in, Compare, sound and light')}</dl></section>` +
+      `<section><h4>Going through time</h4><dl>${row('Tap the year', 'Pick any season, or slide along the timeline')}${row('History', 'What changed, the season, photos')}</dl></section>`
     : `<section><h4>Moving around</h4><dl>${row('Drag', 'Turn around the park')}${row('Scroll', 'Zoom in and out')}${row('Right-drag', 'Slide across the map')}${row('Click the model', 'Stand there and look around')}${row(kb('W', 'A', 'S', 'D'), 'Walk, while standing')}${row(kb('Q') + ' ' + kb('E'), 'Turn, while standing')}${row(kb('Shift'), 'Run, with a walking key')}${row(kb('G'), 'Walk in, from the street to a seat')}${row(kb('1') + '–' + kb('0'), 'Viewpoints, also in the row at the foot')}${row('The W flag button', 'The Cubs win: flag, song and lights')}${row(kb('M'), 'Ballpark sound on or off')}${row(kb('←') + ' ' + kb('→'), 'Turn, while standing')}${row(kb('Space'), 'Pause the tour, or the walk in')}${row(kb('Esc'), 'Close what is open, then back to the overview')}</dl></section>` +
       `<section><h4>Going through time</h4><dl>${row(kb('←') + ' ' + kb('→'), 'Year before or after, from the overview; the arrows beside the year do it anywhere')}${row(kb('Shift') + ' ' + kb('←') + ' ' + kb('→'), 'Previous or next event in the history')}${row('Click the year', 'Pick any season')}${row(kb('H'), 'History, season, photos and sources')}${row(kb('C'), 'Compare two years side by side')}${row(kb('T'), 'Time of day and sky')}${row(kb('Shift') + ' ' + kb('F'), 'Frame rate and drawing quality')}${row(kb('?'), 'This list')}</dl></section>`;
   ($('#help .help-card') as HTMLElement).focus({ preventScroll: true });
@@ -949,13 +956,13 @@ const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y)
   tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); }, // where it is going: standing still, the camera has not moved yet
   moved: () => { circled = engine.viewpoint().pos.clone(); },
   // a seat among the fans while they celebrate (the ticket's own behind the plate, then the bleachers and the upper deck); the show again from it; whether the show still has the camera
-  sit: n => { const y = standYear(), ids = ['seat', 'bleachers', 'upper'].filter(id => viewAt(id, y)); if (!ids.length) return false; const id = ids[n % ids.length]; goView(id); if (engine.camera.aspect < 1 && id !== 'upper') engine.lookDown(0.2); return true; }, // on a tall screen half the picture was sky, and the fans were under the bar
+  sit: n => { const ids = ['seat', 'bleachers', 'upper'].filter(id => viewAt(id, standYear(id))); if (!ids.length) return false; const id = ids[n % ids.length]; goView(id); if (engine.camera.aspect < 1 && id !== 'upper') engine.lookDown(0.2); return true; }, // on a tall screen half the picture was sky, and the fans were under the bar
   show: () => { engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); },
   ours: () => !state.view && (engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1)),
   // back to where they were, unless they have since gone somewhere else of their own accord
   back: () => {
     const b = before; before = null; if (!b || state.view || !(engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1))) return;
-    if (b.id && b.year !== standYear()) goView(b.id); else { engine.flyTo(b.pos, b.look, REDUCED(), b.stand); if (b.id) setView(b.id); }
+    if (b.id && b.year !== standYear(b.id)) goView(b.id); else { engine.flyTo(b.pos, b.look, REDUCED(), b.stand); if (b.id) setView(b.id); }
   } });
 // the ballpark sound and its switch, on every screen that has a row at the top (ui/sound.ts); it listens to the game on the field
 const sound = setupSound({ engine, year: () => engine.yearA, share: y => { const g = featured(y); return (g && crowdShare(y, g.att)) ?? 0.7; }, toast });
@@ -1041,10 +1048,11 @@ $('#walk-ticket').onclick = () => { peek = !peek; if (peek) readyTicket(); syncT
 function syncWalk(fresh = false) {
   const left = way.length - distance;
   const next = left < 0.01 ? 4 : left < way.top - 3 ? 3 : left < way.foot + 2.5 ? 2 : distance > way.gate + 4 ? 1 : 0;
-  const changed = fresh || chapter !== next;
+  const gate = !playing && distance === 0, changed = fresh || chapter !== next || gate !== document.body.classList.contains('at-gate');
   if (changed) {
     chapter = next;
-    const [title, note] = walkText(chapter, state.year); $('#walk-title').innerHTML = esc(title).replace(/\(.*\)$/, '<span>$&</span>'); $('#walk-note').textContent = note;
+    const [title, note] = gate ? [parkName(state.year), ''] : walkText(chapter, state.year); // before setting off, the park's name is enough
+    $('#walk-title').innerHTML = esc(title).replace(/\(.*\)$/, '<span>$&</span>'); $('#walk-note').textContent = note;
     const g = featured(state.year); // the game on the field, from Retrosheet
     readyTicket();
     $('#walk-game').textContent = g ? `${fmtDate(g.date)}, ${state.year} · ${teamName(g.vis)} at ${teamName(g.home)}` : '';
@@ -1060,7 +1068,7 @@ function syncWalk(fresh = false) {
   $('#walk-skip').hidden = !playing && distance === 0;
   $('#walk-skip').textContent = chapter === 4 ? 'Start over' : 'Skip to seat';
   $('#walk-tour').hidden = playing || distance !== 0;
-  document.body.classList.toggle('in-motion', playing); document.body.classList.toggle('at-gate', !playing && distance === 0);
+  document.body.classList.toggle('in-motion', playing); document.body.classList.toggle('at-gate', gate); document.body.classList.toggle('at-seat', !playing && chapter === 4);
 }
 /** Feet per second at a distance from the seat: a brisk walk in, slower on the stairs, along the aisle and sitting down. */
 function paceAt(left: number) {
@@ -1116,7 +1124,7 @@ function startWalk(go = false) { win.stop();
 /** Said once in a browser, the first time the visitor is free to move. */
 function firstLook() { if (touring()) return;
   try { if (localStorage.getItem('wrigley-looked')) return; localStorage.setItem('wrigley-looked', '1'); } catch { return; }
-  toast(`Drag to look around · ${TOUCH ? 'tap' : 'click'} a spot to stand there${TOUCH ? '' : ' · Esc for the overview'}`, 8000);
+  toast(TOUCH ? 'Drag to look · tap a spot to stand there' : 'Drag to look around · click a spot to stand there · Esc for the overview', 8000);
 }
 function finishWalk(keep = true) {
   setPlaying(false);
@@ -1131,7 +1139,7 @@ function finishWalk(keep = true) {
   const view = chapter === 4 ? 'seat' : distance === 0 ? 'marquee' : '';
   station = viewAt(view, engine.viewYear)?.key ?? '';
   setView(view);
-  $('#walk-in').focus({preventScroll: true});
+  focusOn('#walk-in');
 }
 walkButton.onclick = () => {
   if (chapter === 4) return finishWalk();
@@ -1165,7 +1173,7 @@ const changeText = (y: number) => EVENTS.find(e => e.year === y && e.kind === 'b
 /** The change the year on screen comes after: the last one up to it, or the first of all. The year before a change belongs to that change while it is being compared. */
 function changeNow(list: number[]) { const y = state.year; if (memory && list.includes(memory.year) && (y === memory.year || y === memory.year - 1)) return memory.year; return [...list].reverse().find(c => c <= y) ?? list[0]; }
 function updateDock() {
-  const list = changesHere(), chip = $('#rewind'); chip.hidden = !list.length; rowEnds();
+  const list = changesHere(), chip = $('#rewind'); chip.hidden = $('#menu [data-press=rewind]').hidden = !list.length; rowEnds();
   if (!memory) return; if (!list.length) { clearMemory(); return; }
   const now = changeNow(list), i = list.indexOf(now), e = changeText(now), before = state.year === now - 1, first = now === FIRST_YEAR; memory.year = now;
   $('#mem-year').textContent = String(now); $('#memory h2').textContent = e.title; $('#memory p').textContent = e.text;
@@ -1179,9 +1187,9 @@ function updateDock() {
 }
 function clearMemory() { if (!memory) return; memory = null; $('#memory').hidden = true; $('#rewind').setAttribute('aria-expanded', 'false'); centreView(false); rowEnds(); }
 /** Put the list away and go back to the year it was opened in. */
-function leaveMemory() { if (!memory) return; const origin = memory.origin; clearMemory(); if (state.year !== origin) setYear(origin, 0); $('#rewind').focus({ preventScroll: true }); }
+function leaveMemory() { if (!memory) return; const origin = memory.origin; clearMemory(); if (state.year !== origin) setYear(origin, 0); focusOn('#rewind'); }
 $('#rewind').onclick = () => {
-  if (memory) { clearMemory(); $('#rewind').focus({ preventScroll: true }); return; }
+  if (memory) { clearMemory(); focusOn('#rewind'); return; }
   showCard(null); memory = { origin: state.year, year: 0 }; $('#memory').hidden = false; $('#rewind').setAttribute('aria-expanded', 'true'); updateDock();
   $('#mem-years [aria-pressed=true]').focus({ preventScroll: true });
 };
@@ -1190,7 +1198,7 @@ $('#mem-years').onclick = e => { const y = (e.target as HTMLElement).dataset.cha
 for (const [id, d] of [['#mem-prev', -1], ['#mem-next', 1]] as const) $(id).onclick = () => { const list = changesHere(), y = list[list.indexOf(changeNow(list)) + d]; if (y) goChange(y); };
 $('#alternate').onclick = () => { if (memory) { const y = memory.year; setYear(state.year === y ? y - 1 : y, 0); } };
 $('#return-year').onclick = leaveMemory;
-$('#mem-x').onclick = () => { clearMemory(); $('#rewind').focus({ preventScroll: true }); };
+$('#mem-x').onclick = () => { clearMemory(); focusOn('#rewind'); };
 new ResizeObserver(() => { if (memory) document.body.style.setProperty('--mem-h', `${$('#memory').offsetHeight}px`); }).observe($('#memory'));
 
 // The tour: one button, and everything on the site goes by in about two minutes, a line of words to each stop. It drives the
@@ -1320,7 +1328,7 @@ chapters.forEach((chapter,i) => {
   chapterList.querySelector('nav')!.append(row);
 });
 function pauseTour(pause:boolean) {
-  tourPaused = pause;
+  tourPaused = pause; $('#tour').classList.toggle('paused', pause);
   if (pause) $('#tour').classList.remove('clear-field');
   $('#tour-pause').textContent = pause ? 'Play' : 'Pause';
 }
@@ -1393,7 +1401,7 @@ async function tourStop(index:number) {
     $('#tour-title').textContent = chapter.title;
     $('#tour-note').textContent = chapter.note;
     $('#tour-count').textContent = 'Tour   /   '+(index+1)+' of '+chapters.length+'   ·   '+(chapter.compare?'Compare years':year);
-    $('#tour-pause').hidden = !!chapter.last;
+    $('#tour-pause').hidden = !!chapter.last; $('#tour').classList.toggle('last', !!chapter.last);
     $('#tour-next').textContent = chapter.last ? 'Start exploring' : 'Next';
     $('#tour-take').textContent = chapter.last ? 'Watch again' : 'Stay here';
     chapterList.querySelectorAll('.chapter-play').forEach((b,i) => b.setAttribute('aria-current',String(i === index)));
@@ -1471,7 +1479,7 @@ function endTour(keep = false) {
     engine.setView(savedView, true, y); station = v?.key ?? ''; setView(savedView);
   }
   else if (engine.circling) goView(chapters[tourIndex].view); // it was going round: the plain view from above, still
-  firstLook(); $('#tour-launch').focus({preventScroll:true});
+  firstLook(); focusOn('#tour-launch');
 }
 $('#tour-launch').onclick = $('#walk-tour').onclick = startTour;
 $('#tour-exit').onclick = () => endTour();

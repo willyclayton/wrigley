@@ -31,7 +31,6 @@
   <div class="walk-footer">
     <div class="walk-day"><small id="walk-game"></small><button id="walk-ticket" aria-pressed="false"></button></div>
     <div aria-live="polite"><h1 id="walk-title"></h1><p id="walk-note"></p></div>
-    <div id="walk-years" role="group" aria-labelledby="walk-any-note"><span id="walk-any-note">Any season, 1914 to 2025</span><div class="jumps"></div></div>
     <input id="walk-progress" type="range" min="0" step="any" aria-label="Position along walk to home plate" />
     <div class="tour-actions"><button id="walk-tour" class="play-tour">Take the tour</button><button id="walk-toggle"></button><button id="walk-skip">Skip to seat</button></div>
   </div>
@@ -70,20 +69,26 @@
   <button id="q-info" aria-label="History, season, photos and sources" aria-expanded="false" title="History, season, photos and sources (H)">History</button>
   <button id="more" aria-label="More options" aria-expanded="false" title="More">&#8943;</button>
   <div id="menu" hidden>
+    <button class="pocket" data-press="tour-launch">Take the tour</button>
+    <button class="pocket" data-press="walk-in">Walk in from the street</button>
+    <button class="pocket" data-press="q-compare">Compare two years</button>
+    <button class="pocket" data-press="q-win">Cubs win!</button>
+    <button class="pocket" data-press="rewind">What changed here</button>
+    <hr class="pocket" />
+    <button class="sound pocket" role="switch" aria-checked="false" aria-label="Ballpark sound" title="Ballpark sound: the crowd, the announcer, the organ, the street (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="s-on" d="M15.8 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/><path class="s-off" d="M16.2 9.6l4.8 4.8m0-4.8-4.8 4.8"/></svg><em>Sound</em><u aria-hidden="true"></u></button>
     <button id="q-time" aria-expanded="false" title="Time of day and sky (T)"><span id="q-time-icon"></span>Light &amp; sky <span id="q-time-label"></span></button>
-    <button id="t-pins" title="Camera pins where the photographs in the Photos tab were taken">Photo locations</button>
-    <button id="t-film" title="Tint the view like a photograph of its year">Old-photo look</button>
-    <button id="t-eras" hidden>Era collages</button>
-    <hr />
-    <button id="t-score" aria-pressed="false">Show score</button>
-    <button id="t-game" class="on">Moving players</button>
-    <button id="t-reel" class="on" title="Only the game's biggest plays, looping. Off: the whole game, on the clock">Highlights only</button>
-    <hr />
-    <button id="t-accuracy" title="Color the model by how each part is known">How sure are we?</button>
     <button id="t-help" class="act">Controls and shortcuts</button>
-    <hr />
-    <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy link to this view</button>
-    <button id="tour-link" class="act">Copy link to the tour</button>
+    <details id="menu-rest"><summary>More settings</summary>
+      <button id="t-score" aria-pressed="false">Show score</button>
+      <button id="t-game" class="on">Moving players</button>
+      <button id="t-reel" class="on" title="Only the game's biggest plays, looping. Off: the whole game, on the clock">Highlights only</button>
+      <button id="t-pins" title="Camera pins where the photographs in the Photos tab were taken">Photo locations</button>
+      <button id="t-film" title="Tint the view like a photograph of its year">Old-photo look</button>
+      <button id="t-eras" hidden>Era collages</button>
+      <button id="t-accuracy" title="Color the model by how each part is known">How sure are we?</button>
+      <button id="t-link" class="act" title="Copy a link to this year and viewpoint">Copy link to this view</button>
+      <button id="tour-link" class="act">Copy link to the tour</button>
+    </details>
   </div>
 </nav>
 
