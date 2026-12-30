@@ -353,6 +353,15 @@ const rivetTex = () => T.canvasTex('fRivet', 256, 32, (c, w, h) => {
   for (let i = 0; i < 8; i++) { const q = i * 32 + 16; c.fillStyle = 'rgba(8,16,14,0.72)'; c.beginPath(); c.arc(q, h / 2 + 3, 9, 0, 7); c.fill(); c.fillStyle = '#7d9a90'; c.beginPath(); c.arc(q, h / 2 - 2, 6, 0, 7); c.fill(); }
 });
 
+/** One bay of the shaded space under the stand, seen from the street. */
+function deepTex(): THREE.CanvasTexture {
+  return T.canvasTex('fDeep1', 256, 256, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#34383a'); g.addColorStop(0.45, '#4d504d'); g.addColorStop(0.85, '#79776e'); g.addColorStop(1, '#8d897d'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(28,34,32,0.55)'; c.lineWidth = 7; for (const q of [0.25, 0.75]) { c.beginPath(); c.moveTo(w * q, 0); c.lineTo(w * q, h); c.stroke(); }
+    c.lineWidth = 9; c.beginPath(); c.moveTo(0, h * 0.2); c.lineTo(w, h * 0.2); c.stroke();
+    c.lineWidth = 5; for (const q of [0.25, 0.75]) { c.beginPath(); c.moveTo(w * q, h * 0.42); c.lineTo(w * (q - 0.13), h * 0.2); c.moveTo(w * q, h * 0.42); c.lineTo(w * (q + 0.13), h * 0.2); c.stroke(); }
+  });
+}
 export function buildFacade(x: Ctx): Path {
   const { st, add } = x, kit = new Kit();
   const path = new Path(st.map(s => s.b), [-700, -700]), bw = path.len / BAYS;
@@ -362,6 +371,9 @@ export function buildFacade(x: Ctx): Path {
   // The dark behind the open level is drawn for the street only: from the seats the back of the stand is open, and daylight comes in
   // under the mezzanine over the last rows (1997, 2012 and 2025 photographs of the grandstand).
   const backM = sharedMat('fBack', () => new THREE.MeshStandardMaterial({ color: 0x141a19, roughness: 1 }));
+  // 1923-59: the depth of the stand behind the open storey, dim and not black: light off the floor at the foot, the shade under the
+  // seats at the top, a row of columns and the sloping beams. What stood there is not in any photograph; the shading is an assumption
+  const deepM = sharedMat('fDeep', () => new THREE.MeshStandardMaterial({ map: deepTex(), roughness: 1 }));
   const paleBack = sharedMat('fBackPale', () => new THREE.MeshStandardMaterial({ color: 0xb9b5a9, roughness: 1 }));
   const darkM = sharedMat('fDark', () => new THREE.MeshStandardMaterial({ color: 0x141a19, roughness: 1, side: THREE.DoubleSide }));
   const slabM = sharedMat('fSlab', () => new THREE.MeshStandardMaterial({ color: 0x8f8b80, map: T.concreteDetail('#e8e6df', 'fs'), roughness: 0.95, side: THREE.DoubleSide }));
@@ -546,7 +558,7 @@ export function buildFacade(x: Ctx): Path {
       else if (b.upper === 'solid') { kit.wall(path, a, z, u0 + beam, L.open, lit('infill', infillTex(L.stucco)), 0.02); kit.wall(path, z, a, u0 + beam, L.open, stuccoM, -0.1); }
       else {
         if (era === 'r') openLevel16(st16, k, s0, s1, u0 + beam, L.open, k < 21 || k > 29, railM);
-        else { kit.wall(path, s0, s1, u0, L.open, westG(k) ? paleBack : backM, -9); // pale behind the west side's frame, whose shadows cross it in the 1951 aerial
+        else { kit.wall(path, s0, s1, u0, L.open, westG(k) ? paleBack : year < 1960 ? deepM : backM, -9); // pale behind the west side's frame, whose shadows cross it in the 1951 aerial
            kit.slab(path, s0, s1, u0 + beam, -9, 0, slabM); kit.slab(path, s0, s1, L.open, -9, 0, slabM, false); }
         // Round the corner since 2016 there is no ramp in view: a deep girder and a green main under the ceiling, and pale braces
         // running down and back from the column heads (2019 and November 2025 photographs, above).

@@ -1383,8 +1383,10 @@ export function buildPark(year: number, o: ParkOpts): THREE.Group {
     // open, and daylight shows behind the last rows from the field (1997, 2012 and 2025: grandstand-from-right-1997.jpg,
     // first-base-grandstand-2012.jpg, grandstand-after-game-2025.jpg); the facade has its own dark wall there, seen from the street only
     const backM = sharedMat('facadeBack', () => mat({ color: 0x141a19, roughness: 1 }));
-    for (const run of runs(i => !gateSeg(i))) add('facade', ribbon(run, D => [[D - 9.2, year >= 1923 ? 25 : CONC], [D - 9.2, 0]], [20, 20]), backM, { cast: false });
-    for (const run of runs(gateSeg)) add('facade', ribbon(run, D => [[D - 9.2, year >= 1923 ? 25 : CONC], [D - 9.2, 9]], [20, 20]), backM, { cast: false });
+    // 1923-26 the facade's own shaded back hangs at 9 ft from the floor beam up, bay by bay: this one stands clear behind its chords
+    const bk = year >= 1923 && year < 1927 ? 10.6 : 9.2;
+    for (const run of runs(i => !gateSeg(i))) add('facade', ribbon(run, D => [[D - bk, year >= 1923 ? 25 : CONC], [D - bk, 0]], [20, 20]), backM, { cast: false });
+    for (const run of runs(gateSeg)) add('facade', ribbon(run, D => [[D - bk, year >= 1923 ? 25 : CONC], [D - bk, 9]], [20, 20]), backM, { cast: false });
     // the inside of the street wall's top beam, seen from the stand through the open back
     if (year >= 1923) add('facade', ribbon(st, D => [[D - 1.2, CONC - 0.1], [D - 1.2, year < 1927 ? 40.7 : 43.1]], [20, 20]), backM, { cast: false });
   }

@@ -379,4 +379,13 @@ The user opened the live site on a telephone, pressed Rooftop in 2025 and saw th
 - Looking straight down Clark Street, a phone's narrow picture (about 43 degrees across) held almost none of the ballpark. The camera
   stands where it did and now looks at (-190, -150, 17): the park fills the left, Clark runs on to the right.
 - No car is parked within 62 ft in front of it (`inClark`, `context.ts`); one filled the foreground in 2025.
-- Pressed as the site's own button at phone size in 1925, 1960 and 2025. Still open: the 1925 corner openings read solid black.
+- Pressed as the site's own button at phone size in 1925, 1960 and 2025.
+
+### 1925 entrance: no longer flat black behind the steel (29 Dec 2026)
+- The back wall of the open storey was one near-black colour. 1923-59 (not the pale west side) it is now a shaded picture of the space
+  under the stand: lighter at the floor, dark under the seats, faint columns and beams (`deepTex`, `facade.ts`). No photograph shows
+  this space, so it is an assumption.
+- That uncovered hard black rectangles: the plain backing in `park.ts` hung 0.2 ft behind the facade's back, and its longer chords cut
+  through it round the curve. In 1923-26 it hangs at 10.6 ft. Two backings close together on a curve will always do this.
+- Checked as phone pictures: 1925, 1929, 1951 entrance and Wrigleyville; 1925 concourse and plate.
+- The "click a spot ... Esc" hint in these pictures is the mouse wording; touch screens get "tap" (`TOUCH`, `main.ts`).
