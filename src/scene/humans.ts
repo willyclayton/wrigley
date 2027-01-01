@@ -232,6 +232,7 @@ function materials(mode: Mode, c: Clocks) {
       .replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec4 vHu; varying vec3 vMop;\n' + (kit ? 'varying vec4 vKit; uniform sampler2D uKit;' : smock ? 'varying vec4 vKit;' : ''))
       .replace('#include <map_fragment>', `
         vec4 tx = texture2D(map, vMapUv); diffuseColor = vec4(tx.rgb * vTint.rgb, vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5} ? tx.a : 1.0);
+        if (vHu.y > ${HAIR - 0.5} && vHu.y < ${HAIR + 0.5}) diffuseColor.rgb *= clamp(0.35 + 1.3 * tx.g, 0.3, 1.35); // dark between the locks: as the picture has it, a head of hair was one smooth shell
         if (vHu.y > ${SKIN - 0.5} && vHu.y < ${SKIN + 0.5}) diffuseColor.rgb = mix(diffuseColor.rgb, vMop * (0.5 + tx.g), clamp(2.0 - 2.0 * tx.a, 0.0, 1.0)); // brows, stubble and the scalp under the hair, painted in the skin's alpha (build.py facecell)
         float bald = vHu.y > ${SKIN - 0.5} && vHu.y < ${SKIN + 0.5} ? 1.0 - smoothstep(0.03, 0.11, vHu.x) : 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, vMop * 1.15, bald); // and what of it shows through (scalp)
         ${kit ? `if (vKit.w > 0.5) { // the fan jerseys (fanKit.ts), printed on the shirt
@@ -250,7 +251,7 @@ void RE_Direct_Human(const in IncidentLight directLight, const in vec3 geometryP
   float nl = dot(geometryNormal, directLight.direction), st = (gStrand - 0.5) * 1.6; vec3 up = (viewMatrix * vec4(0.0, 1.0, 0.12, 0.0)).xyz, T = normalize(up - geometryNormal * dot(up, geometryNormal) + 1e-4), H = normalize(directLight.direction + geometryViewDir);
   vec3 lit = directLight.color * smoothstep(-0.25, 0.55, nl); float a = dot(normalize(T + geometryNormal * (0.10 + 0.22 * st)), H), b = dot(normalize(T + geometryNormal * (-0.14 + 0.28 * st)), H);
   reflectedLight.directDiffuse += directLight.color * clamp(nl * 0.8 + 0.2, 0.0, 1.0) * BRDF_Lambert(material.diffuseColor);
-  reflectedLight.directSpecular += lit * clamp(0.55 + st, 0.1, 1.3) * (0.030 * pow(max(1.0 - a * a, 0.0), 40.0) + (material.diffuseColor * 0.22 + 0.006) * pow(max(1.0 - b * b, 0.0), 9.0));
+  reflectedLight.directSpecular += lit * clamp(0.55 + st, 0.1, 1.3) * (0.030 * pow(max(1.0 - a * a, 0.0), 40.0) + (material.diffuseColor * 0.15 + 0.004) * pow(max(1.0 - b * b, 0.0), 9.0));
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Human
@@ -260,7 +261,7 @@ void RE_Direct_Human(const in IncidentLight directLight, const in vec3 geometryP
       // how much sky the spot sees past the rest of the figure: under the chin, the arms, a hat's brim
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat hAo = mix(clamp(vHu.x * 1.12, 0.0, 1.0), 0.6, bald); reflectedLight.indirectDiffuse *= mix(0.18, 1.0, hAo); reflectedLight.indirectSpecular *= hAo; reflectedLight.directDiffuse *= mix(0.62, 1.0, hAo);');
   };
-  look.customProgramCacheKey = () => 'human-' + mode + '-13'; look.name = 'human';
+  look.customProgramCacheKey = () => 'human-' + mode + '-15'; look.name = 'human';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = sh => { uni(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vh).replace('#include <begin_vertex>', 'vec3 transformed = position, hn = vec3(0.0, 1.0, 0.0); human(transformed, hn);'); };
   depth.customProgramCacheKey = () => 'human-depth-' + mode + '-7';

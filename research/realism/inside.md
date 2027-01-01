@@ -180,3 +180,10 @@ The change years between photographs are assumptions.
   Measured again for 1995 (model, photograph): outfield 107 121 74, 88 97 70; infield 111 120 76, 68 75 56; dirt 195 149 108, 184 131 96. The infield is still light.
 - **Upper centre bleachers, 1937-2005**: 66 ft to the left and 72 ft to the right at the foot; parapet a paler grey-green (`#58756a`).
 - Seen in 1995 and not modelled: a sloping chain-link fence with people on the stair, beyond the parapets on the left.
+
+## People up close (1 January 2027)
+
+- **Faceless people in the concourse.** Only the nearest 110 people (300 when frames come quickly, 48 on a phone) are drawn with real bodies. Those in the seats overhead counted too, though the concrete hides them, and they took nearly every place: in 2025, 32 people stood within 62 ft in the concourse against some 1,000 in the seats. While the viewer stands on the walk (`onWalk` in `seating.ts`), the people of the concourse now come first, and out to the street's distance. Seen in 1925, 1937, 1970 and 2025.
+- **Hair like a cap.** The picture of each head of hair has its locks, but they were drawn too faint under one broad shine. The dark between them is now deeper and the shine weaker (`humans.ts`). Tried and dropped: raising the locks with a bump from the same picture, which came out as square speckle.
+- **Pointed heads** on the simple figures farther off: three or four bands round a sphere end in a cone. The poles are pressed down (`people.ts` `ellipsoid`), for no more triangles.
+- **Still wrong:** a small patch of skin at the right shoulder of some white shirts when the arms are crossed, and nicks at the collar of some 1925 shirts. Drawing the skin in under the shirt, or colouring it as cloth, did not cure it, and opened slits at the collar or whitened elbows. The simple figures with long hair still look like posts from about 40 ft on a slow machine.

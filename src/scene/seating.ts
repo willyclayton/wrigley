@@ -373,7 +373,7 @@ interface Group { m: number[]; cloth: number[]; skin: number[]; hat: number[]; p
  */
 export interface Strollers { group: THREE.Group; /** place everyone for a time, s */ tick: (t: number) => void; /** show them only from where the walk can be seen */ see: (cam: THREE.Vector3) => void }
 export function strollers(year: number, count: number, path: { p: THREE.Vector3; across: THREE.Vector3 }[], bands: [[number, number], [number, number]], floor: number, feature: string, shade?: THREE.Material, reach = 28): Strollers {
-  const group = new THREE.Group(); group.name = 'strollers';
+  const group = new THREE.Group(); group.name = 'strollers'; group.userData.onWalk = false; // whether the viewer stands on the walk (nearCrowd)
   const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + path[k].p.distanceTo(path[k - 1].p));
   const total = cum[cum.length - 1], crowd = new Crowd(year), heads: Head[] = ['hair', 'long', 'cap', 'brim'];
   if (count < 1 || total < 40) return { group, tick: () => {}, see: () => {} };
@@ -449,7 +449,7 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
     group.worldToLocal(eye.copy(cam));
     let near = false;
     if (eye.y < floor + 24) for (let k = 0; k < path.length && !near; k += 2) { const dx = path[k].p.x - eye.x, dz = path[k].p.z - eye.z; near = dx * dx + dz * dz < 200 * 200; }
-    if (!near) { group.visible = false; return; }
+    if (!near) { group.visible = group.userData.onWalk = false; return; }
     // where the viewer stands on the walk, if they do: the nearest point of its middle line
     eyeS = NaN;
     if (eye.y > floor && eye.y < floor + 11) {
@@ -460,6 +460,7 @@ export function strollers(year: number, count: number, path: { p: THREE.Vector3;
         if (d2 < best) { best = d2; eyeS = cum[k - 1] + f * (cum[k] - cum[k - 1]); eyeOff = dx * path[k - 1].across.x + dz * path[k - 1].across.z; }
       }
     }
+    group.userData.onWalk = eyeS === eyeS;
     // placed again when first seen and whenever the viewer has moved, so the bend follows them even with the clock held
     if (!group.visible || placed.distanceToSquared(eye) > 0.25) { group.visible = true; placed.copy(eye); tick(last); }
   };
@@ -478,7 +479,7 @@ let filming = false; export const filmCrowd = (on: boolean) => { filming = on; }
 /** A number of a spectator's own, from where they sit (their matrix, from `o`). */
 export const personNumber = (a: ArrayLike<number>, o: number) => hash(a[o + 12] * 0.713 + a[o + 14] * 1.171 + a[o + 13] * 0.37) * 97;
 export interface Near {
-  at: THREE.Vector3 | null; zoom?: number; blocks: Block[]; far: THREE.InstancedMesh[];
+  at: THREE.Vector3 | null; /** the walks under the seats (strollers), and whether the viewer stood on one */ walks: THREE.Object3D[]; inside: boolean; zoom?: number; blocks: Block[]; far: THREE.InstancedMesh[];
   /** Who is drawn in detail now: far mesh number * 65536 + instance, with the 3 x 3 part of the matrix taken from the far mesh. */
   taken: Map<number, Float32Array>; pools: Map<string, THREE.InstancedMesh>;
   /** The real figures by parent, and whether they are the ones in use. */
@@ -501,16 +502,16 @@ const nearTmp = new THREE.Vector3(), humanM = new Float32Array(16), I_COLS = ['i
 export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3, zoom = 1): boolean {
   let st = root.userData.near as Near | undefined;
   if (!st) {
-    st = { at: null, blocks: [], far: [], taken: new Map(), pools: new Map(), real: new Map(), human: false, lite: liteStep, hold: new Map(), rev: 0 };
-    root.traverse(o => { if (o.userData.crowd) st!.far.push(o as THREE.InstancedMesh); if (o.userData.block) st!.blocks.push(o.userData.block as Block); });
+    st = { at: null, walks: [], inside: false, blocks: [], far: [], taken: new Map(), pools: new Map(), real: new Map(), human: false, lite: liteStep, hold: new Map(), rev: 0 };
+    root.traverse(o => { if (o.userData.crowd) st!.far.push(o as THREE.InstancedMesh); if (o.userData.block) st!.blocks.push(o.userData.block as Block); if (o.userData.onWalk !== undefined) st!.walks.push(o); });
     root.userData.near = st;
   }
   viewer.copy(cam);
-  const human = humansReady(), fresh = human !== st.human || (human && st.lite !== liteStep);
+  const inside = st.walks.some(w => w.visible && w.userData.onWalk), human = humansReady(), fresh = human !== st.human || inside !== st.inside || (human && st.lite !== liteStep);
   if (!st.zoom || Math.abs(zoom / st.zoom - 1) > 0.12) { st.zoom = zoom; if (st.at) figures(st, cam); }
   if (!st.far.length || (!fresh && st.at && st.at.distanceToSquared(cam) < NEAR_STEP * NEAR_STEP)) return false;
   if (human && !st.human) { for (const p of st.pools.values()) { p.parent?.remove(p); p.geometry.dispose(); p.dispose(); } st.pools.clear(); }
-  st.human = human; st.lite = liteStep; const [reach, most, fine] = human ? nearHuman() : [NEAR_R, NEAR_N, 0];
+  st.human = human; st.lite = liteStep; st.inside = inside; const [reach, most, fine] = human ? nearHuman() : [NEAR_R, NEAR_N, 0];
   (st.at ??= new THREE.Vector3()).copy(cam); figures(st, cam);
   // the street has few people and long sight lines (42488187655 looks 200 ft up the plaza), so there the detail goes farther out than in the
   // seats, and farther still through a long lens, as the walkers' does (walkerDetail)
@@ -519,11 +520,13 @@ export function nearCrowd(root: THREE.Object3D, cam: THREE.Vector3, zoom = 1): b
   const found: [number, number][] = [];
   st.far.forEach((f, fi) => {
     if (!f.parent!.visible || (!human && (f.userData.crowd as CrowdInfo).close)) return; // a street crowd that is not out at this hour; people already drawn close
-    f.updateWorldMatrix(true, false); const c = f.worldToLocal(nearTmp.copy(cam)), a = f.instanceMatrix.array, n = f.count, far = f.userData.feature === 'streets' ? street : reach;
+    f.updateWorldMatrix(true, false); const c = f.worldToLocal(nearTmp.copy(cam)), a = f.instanceMatrix.array, n = f.count, here = inside && f.userData.feature === 'concourse', far = f.userData.feature === 'streets' || here ? street : reach;
     if (f.boundingSphere && f.boundingSphere.distanceToPoint(c) > far + 6) return;
     for (let i = 0; i < n; i++) {
       const o = i * 16, dx = a[o + 12] - c.x, dy = a[o + 13] - c.y, dz = a[o + 14] - c.z, d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < far * far) found.push([d2, fi * 65536 + i]);
+      // on the walk, those in the seats overhead are nearer than most of the people in sight and hidden by the concrete: they took nearly
+      // all the places, and the people a few feet off stayed plain figures without faces until January 2027. They come last there.
+      if (d2 < far * far) found.push([inside && !here ? d2 + 1e6 : d2, fi * 65536 + i]);
     }
   });
   if (!found.length && !st.taken.size) return false;

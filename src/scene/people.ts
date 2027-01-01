@@ -46,9 +46,11 @@ function ellipsoid(c: V3, r: V3, nLon: number, nLat: number, w: (n: V3) => W): T
   const pos: number[] = [], wt: number[] = [], wt2: number[] = [], idx: number[] = [];
   for (let j = 0; j <= nLat; j++) {
     const th = (j / nLat) * Math.PI, y = Math.cos(th), s = Math.sin(th);
+    // with three or four bands the crown came to a point, like an onion: the poles are pressed down and the bands moved toward them
+    const few = nLat === 3 || nLat === 4, pole = j === 0 || j === nLat, tall = !few ? 1 : pole ? 0.92 : nLat === 3 ? 1.14 : 1;
     for (let i = 0; i < nLon; i++) {
       const ph = (i / nLon) * Math.PI * 2 + Math.PI / 2, n: V3 = [Math.cos(ph) * s, y, Math.sin(ph) * s];
-      pos.push(c[0] + n[0] * r[0], c[1] + n[1] * r[1], c[2] + n[2] * r[2]); const k = w(n); wt.push(k[0], k[1], k[2], k[3]); wt2.push(k[4]);
+      pos.push(c[0] + n[0] * r[0], c[1] + y * r[1] * tall, c[2] + n[2] * r[2]); const k = w(n); wt.push(k[0], k[1], k[2], k[3]); wt2.push(k[4]);
     }
   }
   for (let j = 0; j < nLat; j++) for (let i = 0; i < nLon; i++) {
