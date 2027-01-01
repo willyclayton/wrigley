@@ -27,3 +27,8 @@ Both halves share one camera (`standYear` in `src/main.ts`). Seen in renders of 
 - left over: 1914 bleachers from today's station have a fence post and a sign's back in the picture.
 
 Not tested: real phones, Safari, Firefox.
+
+## After a win (1 January 2027)
+
+- **The song starts with the press.** Spotify's player used to be fetched on the press and took 5 to 6 seconds, by when a browser may no longer count the press as leave to play. It is now got ready while the visitor explores 2007 or later (`prepare` in `src/ui/win.ts`): measured 1.3 s from press to sound in desktop Chrome on a busy computer. It must be laid out to load (`#win.wait`); in a hidden box it does not. Signed out of Spotify it is a 30-second preview. Not tested on an iPhone, which may still want a tap on the player.
+- **"Sit with the fans" is over their heads**, up and back from the seat (`overCrowd` in `src/scene/engine.ts`), as far as nothing solid is in the way. The bleachers' seat is the back row, so there the camera goes up and hardly back: farther back it was over the street and the wall filled the picture.

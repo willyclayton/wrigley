@@ -970,3 +970,7 @@ body.tl-only #yearpick { display:none }
   #gamebar, #toast { bottom:calc(var(--base) + 64px) }
   #tour:not(.paused,.last) #tour-take { display:none } /* staying is offered once the tour is stopped */
 }
+/* The song's player, got ready out of sight (ui/win.ts `prepare`): laid out, or the browser would not load it, but not seen or pressed. */
+#win.wait[hidden] { display:block !important; position:fixed; z-index:-1; left:0; bottom:0; width:340px; height:80px; overflow:hidden; opacity:0; pointer-events:none }
+#win.wait[hidden] > :not(#win-bar), #win.wait[hidden] #win-bar > :not(#win-song) { display:none !important }
+#win.wait[hidden] #win-bar, #win.wait[hidden] #win-song { display:block !important; width:340px; height:80px; margin:0; padding:0 }

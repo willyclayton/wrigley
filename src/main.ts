@@ -652,7 +652,7 @@ function followView() {
   if (walkingIn()) { retrace(engine.viewYear); return; }
   const id = state.view, y = standYear(); if (!id || VIEWS[id]?.orbit) return;
   const v = viewAt(id, y);
-  if (!v) goView('aerial'); else if (v.key !== station) { engine.setView(id, true, y); station = v.key; }
+  if (!v) goView('aerial'); else if (v.key !== station) { engine.setView(id, true, y); station = v.key; if (win.seated) engine.overCrowd(id, true, y); }
 }
 $('#views').addEventListener('click', e => { const v = (e.target as HTMLElement).dataset.view; if (v) { if (walkingIn()) finishWalk(false); goView(v); } });
 // the row fades at an end that has more to show
@@ -956,7 +956,7 @@ const win = setupWin({ engine, year: () => engine.yearA, goYear: y => setYear(y)
   tour: () => { before = { id: state.view, year: standYear(), ...engine.viewpoint() }; engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); }, // where it is going: standing still, the camera has not moved yet
   moved: () => { circled = engine.viewpoint().pos.clone(); },
   // a seat among the fans while they celebrate (the ticket's own behind the plate, then the bleachers and the upper deck); the show again from it; whether the show still has the camera
-  sit: n => { const ids = ['seat', 'bleachers', 'upper'].filter(id => viewAt(id, standYear(id))); if (!ids.length) return false; const id = ids[n % ids.length]; goView(id); if (engine.camera.aspect < 1 && id !== 'upper') engine.lookDown(0.2); return true; }, // on a tall screen half the picture was sky, and the fans were under the bar
+  sit: n => { const ids = ['seat', 'bleachers', 'upper'].filter(id => viewAt(id, standYear(id))); if (!ids.length) return false; const id = ids[n % ids.length]; goView(id); engine.overCrowd(id, REDUCED(), standYear(id)); return true; },
   show: () => { engine.circle(REDUCED()); setView(''); circled = engine.viewpoint().pos.clone(); },
   ours: () => !state.view && (engine.circling || (REDUCED() && engine.camera.position.distanceTo(circled) < 1)),
   // back to where they were, unless they have since gone somewhere else of their own accord

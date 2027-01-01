@@ -2,7 +2,9 @@ import type { Engine } from '../scene/engine';
 import { WIN } from '../scene/win';
 
 // The W button: the park as it goes after a Cubs win, in the year on show. The song is in copyright, so the recording is not
-// copied here and nothing of it is imitated: it plays from Spotify's own player, fetched only once the button is pressed.
+// copied here and nothing of it is imitated: it plays from Spotify's own player. The player is fetched while the visitor
+// explores a year that sings it (`prepare`), so that the song starts with the press: fetched on the press it took five seconds or more, and
+// by then a browser may no longer take the press as leave to play (owner, 1 Jan 2027: "I have to press the play button").
 // The crowd is a recording of a real one, cheering, not singing: a crowd singing the song would be the song.
 
 const TRACK = '3eCeilhCdaLiz1Aj0hBbtL'; // "Go Cubs Go", Steve Goodman, on "Cubbies Are Rockin'" (Spotify's catalogue), 2:53
@@ -62,23 +64,34 @@ export function setupWin(d: WinDeps) {
     step();
   };
   const link = () => { $('#win-song').innerHTML = `<a href="https://open.spotify.com/track/${TRACK}" target="_blank" rel="noopener">Play the song on Spotify</a>`; };
+  /** Spotify's player, made out of sight and waiting. `ready`: it will take an order to play. */
+  let ready = false, making = 0;
+  const make = () => {
+    const el = $('#win-song'); if (making || player) return; const my = ++made; making = my; el.innerHTML = '<div></div>'; const slot = el.firstElementChild as HTMLElement;
+    spotify().then(a => { if (making !== my || !slot.isConnected) return; a.createController(slot, { uri: 'spotify:track:' + TRACK, width: '100%', height: 80 }, c => {
+      if (making !== my) { c.destroy(); return; } player = c; c.addListener('ready', () => { if (player !== c) return; ready = true; if (on && !el.hidden) play(); });
+      c.addListener('playback_update', e => { if (player !== c || !on) return; const was = !!song; song = e.data.isPaused || e.data.isBuffering || !(e.data.position > 0) ? null : { at: performance.now(), pos: e.data.position / 1000 }; if (song) heard = true; if (was !== !!song) level(); });
+    }); }).catch(() => { if (making === my) { making = 0; if (on && !el.hidden) link(); } });
+  };
+  let made = 0, heard = false, again = 0;
+  /** Play, and ask again if nothing is heard: a player just made sometimes lets the first order go by. */
+  const play = () => { heard = false; clearInterval(again); let n = 0; player?.play(); again = window.setInterval(() => { if (heard || !on || !player || ++n > 3) { clearInterval(again); return; } player.play(); }, 1500); };
+  const drop = () => { clearInterval(again); making = 0; ready = false; player?.destroy(); player = null; song = null; const el = $('#win-song'); el.innerHTML = ''; el.hidden = true; };
+  /** On the page but not seen (style.css, `.wait`): a browser does not load a player in a box that is not laid out. */
+  const prepare = () => { if (!on && d.year() >= WIN.sing && d.year() !== EMPTY) { box.classList.add('wait'); box.inert = true; make(); } };
   const music = (want: boolean) => {
-    const el = $('#win-song'); if (!want) { player?.destroy(); player = null; song = null; el.innerHTML = ''; el.hidden = true; return; }
-    if (player || !el.hidden) return; el.hidden = false; el.innerHTML = '<div></div>'; const slot = el.firstElementChild as HTMLElement, late = window.setTimeout(() => { if (!player && on) link(); }, 7000);
-    spotify().then(a => { if (!on || el.hidden || !slot.isConnected) return; a.createController(slot, { uri: 'spotify:track:' + TRACK, width: '100%', height: 80 }, c => {
-      clearTimeout(late); if (!on) { c.destroy(); return; } player = c; let asked = false; c.addListener('ready', () => { if (!asked) { asked = true; c.play(); } });
-      c.addListener('playback_update', e => { const was = !!song; song = e.data.isPaused || e.data.isBuffering || !(e.data.position > 0) ? null : { at: performance.now(), pos: e.data.position / 1000 }; if (was !== !!song) level(); });
-    }); }).catch(() => { clearTimeout(late); if (on) link(); });
+    const el = $('#win-song'); if (!want) { drop(); return; }
+    if (!el.hidden) return; el.hidden = false; make(); if (ready) play(); else setTimeout(() => { if (!player && on && !el.hidden) { making = 0; link(); } }, 7000);
   };
   engine.songAt = () => (song ? song.pos + (performance.now() - song.at) / 1000 : null);
   function start() {
     if (on) return; d.clear(); on = true; began = parkSince = performance.now(); seated = false; shown = 0; engine.celebrate(true, d.reduced()); d.tour();
-    box.hidden = false; if (document.activeElement === btn) $('#win-stop').focus({ preventScroll: true }); /* the W goes with the dock */ btn.setAttribute('aria-pressed', 'true'); document.body.classList.add('winning'); say();
+    box.classList.remove('wait'); box.inert = false; box.hidden = false; if (document.activeElement === btn) $('#win-stop').focus({ preventScroll: true }); /* the W goes with the dock */ btn.setAttribute('aria-pressed', 'true'); document.body.classList.add('winning'); say();
     void crowd();
     clearInterval(timer); timer = window.setInterval(() => { say(); direct(); if (next.hidden === (engine.showing || seated)) shots(); if (performance.now() - began > LENGTH * 1000) stop(); }, 120);
   }
   function stop() {
-    if (!on) return; const had = box.contains(document.activeElement); on = seated = false; clearInterval(timer); engine.celebrate(false); d.back(); music(false); night(false); hush(); setTimeout(() => { if (!on) void ctx?.suspend(); }, 2000);
+    if (!on) return; const had = box.contains(document.activeElement); on = seated = false; clearInterval(timer); engine.celebrate(false); d.back(); music(false); setTimeout(prepare, 2500); night(false); hush(); setTimeout(() => { if (!on) void ctx?.suspend(); }, 2000);
     box.hidden = true; btn.setAttribute('aria-pressed', 'false'); document.body.classList.remove('winning', 'filming'); if (had) btn.focus({ preventScroll: true });
   }
   // The camera's part, all from the one button: once round the park, then along the stands as television sweeps them (a section
@@ -101,5 +114,8 @@ export function setupWin(d: WinDeps) {
   btn.addEventListener('click', () => (on ? stop() : start())); $('#win-stop').addEventListener('click', stop);
   $('#win-now').addEventListener('click', () => void d.goYear(2025));
   $('#win-sound').addEventListener('click', e => { quiet = !quiet; const b = e.currentTarget as HTMLElement; b.textContent = quiet ? 'Crowd off' : 'Crowd on'; b.setAttribute('aria-pressed', String(!quiet)); level(); });
-  return { start, stop, get on() { return on; }, /** the crowd alone, for the tour's look at the celebration */ hear: (want: boolean) => { if (want === lent) return; lent = want; if (lent) { quiet = false; void crowd(); } else if (!on) hush(); }, /** for the renders: bring the bar up to date */ look: shots, /** for the checks: go to the stands or the park now; let so many seconds of the park's turn pass */ film, skip: (s: number) => { parkSince -= s * 1000; } };
+  // got ready from the visitor's second tap or so on, or as soon as the menu with the button opens or the pointer comes to the dock
+  const soon = () => { if (!document.body.classList.contains('arriving')) prepare(); };
+  document.addEventListener('pointerdown', () => setTimeout(soon, 1500)); $('#more').addEventListener('click', soon); $('#dock').addEventListener('pointerenter', soon); btn.addEventListener('focus', soon);
+  return { start, stop, prepare, get on() { return on; }, get seated() { return on && seated; }, /** the crowd alone, for the tour's look at the celebration */ hear: (want: boolean) => { if (want === lent) return; lent = want; if (lent) { quiet = false; void crowd(); } else if (!on) hush(); }, /** for the renders: bring the bar up to date */ look: shots, /** for the checks: go to the stands or the park now; let so many seconds of the park's turn pass */ film, skip: (s: number) => { parkSince -= s * 1000; } };
 }

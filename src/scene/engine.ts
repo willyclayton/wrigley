@@ -469,6 +469,20 @@ export class Engine {
     this.flyTo(P, Lk, instant, !v.orbit);
     return true;
   }
+  /** Over the heads of the crowd at a seat's view, up and back from the seat as far as there is room, looking down a little over them to
+   *  the field: from the seat itself, with everybody on their feet, two backs filled the picture ("way too zoomed in", owner, 1 Jan 2027). */
+  overCrowd(id: string, instant = false, year = this.viewYear) {
+    const v = viewAt(id, year), w = this.worlds.get(this.yearA); if (!v || !w) return;
+    const tf = (p: [number, number, number]) => { const q = V(...p); return v.early ? fromEarly(q) : q; }, P = tf(v.pos), fwd = tf(v.look).sub(P).setY(0).normalize(), roots = w.root.children.slice(0, 2), ray = new THREE.Raycaster();
+    const clear = (from: THREE.Vector3, d: THREE.Vector3, far: number) => { ray.set(from, d); ray.near = 0; ray.far = far; return !ray.intersectObjects(roots, true).some(h => { const m = [(h.object as THREE.Mesh).material].flat()[0] as THREE.Material; return !(m.transparent || m.alphaTest > 0); }); };
+    const sides = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].map(a => new THREE.Vector3(...a));
+    let at = P.clone();
+    for (const [back, up] of id === 'bleachers' ? [[3, 8], [1, 6], [0, 3]] /* the seat is the back row: farther back is the street, and the wall fills the picture */ : [[30, 15], [24, 13], [18, 11], [12, 9], [7, 7], [3, 5], [0, 3]]) {
+      const q = P.clone().addScaledVector(fwd, -back); q.y += up; const d = q.clone().sub(P), far = d.length();
+      if (clear(P, d.normalize(), far + 3) && sides.every(s => clear(q, s, 4)) && clear(q, fwd, 90)) { at = q; break; }
+    }
+    const look = at.clone().addScaledVector(fwd, 100); look.y -= (this.camera.aspect < 1 ? 30 : 22) * (id === 'seat' ? 1 : id === 'bleachers' && year >= 2007 ? 2.6 /* the song's player hides the foot of the picture */ : 1.8); /* in the bleachers and the upper deck there is less room behind, and the crowd is nearer under the eye */ this.flyTo(at, look, instant, true);
+  }
   get viewYear() { return this.yearA; }
   /** The walk in from the street as it goes in a year (scripts/route-check.cjs). */
   walkFor = walkFor;
